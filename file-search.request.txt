@@ -1,0 +1,10 @@
+mode=name
+location=BOTH
+keyword=4A25C20A
+basis=created
+start=-
+end=-
+ds2=C:\BM-Logging\CLO1A
+ds3=C:\BM-Logging\CLO1A1
+timeout=120
+limit=100
