@@ -1,0 +1,157 @@
+SETTINGS SHEET SPEC - MACHINE MACRO (v3)
+Petsa    : 2026-11-26
+Sheet    : 1 - Settings
+Batay    : new_macro_procedure.txt, Lot Tracking spec v2, Hold Lots spec v1,
+           File Search spec v2
+Palit sa : settings_sheet_spec_v2.txt
+
+Ano ang binago sa v3:
+- Nadagdag sa Timing: Search timeout (File Search) at Hold alert count
+  (Hold Lots)
+- Nadagdag sa settings.ini: search_timeout, hold_alert_count
+- Dagdag na validation at error message para sa dalawang bago
+
+==================================================
+1. LAYUNIN
+==================================================
+Ang Settings ang TANGING LUGAR NG INPUT ng macro. Dito kinukuha ng lahat
+ng ibang sheet at BAT file ang paths, shift, machine name, at timing.
+Walang hiwalay na config file na ie-edit ng user.
+
+==================================================
+2. LOCKED NA MGA DESISYON
+==================================================
+- Shift time format: hh:mm:ss AM/PM (halimbawa 07:30:00 AM)
+- Bawat path ay may checker kung connected
+- Settings sa sheet lang ang input
+- Shift folder name: yyyy-mm-dd_morning o yyyy-mm-dd_night
+- Ang night shift ay gumagamit ng date ng SIMULA ng shift
+- Golden rule: VBA + BAT combo. Ang BAT ang gumagawa ng reading para
+  hindi mag-lag ang VBA
+- Iisang BAT para sa lot tracking: lot-tracking.bat
+- Server na nawalan ng connection: tuloy sa Saving path, at kusang
+  mag-sync pagbalik (server-sync.bat)
+- Manual stop: tatagal hanggang sa susunod na shift
+
+==================================================
+3. LAYOUT NG SHEET
+==================================================
+A. PATHS (5 rows)
+   Label           | Input      | Test        | Status                    | Huling check
+   Server path     | user input | Test button | Connected / Not connected | oras
+   Data source 1   | user input | Test button | Connected / Not connected | oras
+   Data source 2   | user input | Test button | Connected / Not connected | oras
+   Data source 3   | user input | Test button | Connected / Not connected | oras
+   Saving path     | user input | Test button | Connected / Not connected | oras
+
+   Notes:
+   - Saving path: dito nilalagay ang mga nakukuha ng lot-tracking.bat
+   - Data source 1: para sa Master at Calibration
+   - Data source 2 at 3: para sa Lot Tracking at File Search
+
+B. SHIFT
+   Shift    | Start            | End
+   Morning  | hh:mm:ss AM/PM   | hh:mm:ss AM/PM
+   Night    | hh:mm:ss AM/PM   | hh:mm:ss AM/PM
+
+C. MACHINE
+   Machine name | user input (required)
+   Gagamitin sa folder name, sa result file, at sa Dashboard.
+
+D. TIMING AT LIMITS
+   Setting          | Default | Para saan
+   Idle timeout     | minuto  | ilang minutong walang bagong file bago maging
+                    |         | "done" ang ongoing measurement (Lot Tracking)
+   Search delay     | 60 sec  | ilang segundong hindi na nagbabago ang file
+                    |         | bago hanapin ang "Average" (Lot Tracking) at
+                    |         | bago ipadala (File Search)
+   Sync interval    | segundo | gaano kadalas susubukan ang Server path
+   Search timeout   | 120 sec | hanggang kailan maghahanap ang
+                    |         | file-search.bat bago huminto (File Search)
+   Hold alert count | 3       | bilang ng measurement ng Open na lote bago
+                    |         | ma-highlight sa Hold Lots
+   Lahat ay user input at may validation (buong numero lang, mas malaki
+   sa 0).
+
+E. MONITORING CONTROLS
+   - Start at Stop buttons. Kapag active, nagiging green ang Start.
+   - Ang mga ito ay kontrol ng lot-tracking.bat (iisang proseso ito sa
+     Lot Tracking sheet).
+
+==================================================
+4. PATH CHECKER
+==================================================
+- Tine-test ng Test button ang bawat path: existing ba at puwede bang
+  sulatan
+- Status: Connected (green) o Not connected (pula)
+- Ang Start ay disabled kapag may Not connected sa kahit anong path
+  bago mag-start
+- Auto re-check sa bawat simula ng shift
+- Kapag nawalan ng connection habang tumatakbo:
+    * Server path: HINDI humihinto ang lot tracking. Tuloy ito sa Saving
+      path, at ipinapakita sa Lot Tracking ang "Not connected -
+      Shutdown". Ang server-sync.bat ang tuloy-tuloy na susubok
+      kumonekta at kusang magpapasa ng mga wala pa sa server pagbalik.
+    * Ibang path (DS 1, 2, 3, Saving path): magiging pula ang status at
+      magpapakita ng babala.
+
+==================================================
+5. SHIFT RULES
+==================================================
+- Dapat tama ang format na hh:mm:ss AM/PM, kung hindi ay may error at
+  hindi masi-save
+- Hindi puwedeng magkapatong ang Morning at Night
+- Ang Night shift ay puwedeng tumawid ng hatinggabi, at valid ito
+- Ang kasalukuyang shift ay tinutukoy sa pamamagitan ng oras ngayon
+  laban sa Start at End
+
+==================================================
+6. START / STOP
+==================================================
+- Sa SIMULA ng shift: awtomatikong tatakbo ang lot-tracking.bat
+  (katumbas ng pagpindot sa Start, nagiging green), at gagawa ng shift
+  folder
+- Sa KATAPUSAN ng shift: awtomatikong titigil ang lahat ng BAT
+- Manual na Start: puwede anumang oras
+- Manual na Stop: may tanong na "Titigil ang lot tracking hanggang
+  susunod na shift. Ituloy?". Kapag oo, titigil hanggang sa susunod na
+  shift, kung saan kusang magsisimula ulit. "Stopped manually" ang
+  ipapakita, at itatala ang oras sa log.
+
+==================================================
+7. SHIFT FOLDER
+==================================================
+- Gagawa ng subfolder sa SAVING PATH at SERVER PATH sa simula ng shift
+- Pangalan: yyyy-mm-dd_morning o yyyy-mm-dd_night
+- Halimbawa: ang 11:30 PM ng 11/26 at 2:00 AM ng 11/27 ay parehong
+  2026-11-26_night
+- Kapag Not connected ang Server path sa simula ng shift, ang folder sa
+  Saving path lang ang gagawin; ang sa server ay gagawin ng
+  server-sync.bat pagbalik ng connection.
+
+==================================================
+8. SETTINGS PAPUNTA SA BAT
+==================================================
+Hindi nakakabasa ng Excel cells ang BAT. Kaya sa bawat Start (manual o
+auto), kusang gagawa ang VBA ng settings.ini mula sa sheet. Hindi ito
+ie-edit ng user.
+
+Mga key: server_path, data_source_1, data_source_2, data_source_3,
+saving_path, machine_name, morning_start, morning_end, night_start,
+night_end, shift_folder, idle_timeout, search_delay, sync_interval,
+search_timeout, hold_alert_count
+
+==================================================
+9. MGA MENSAHE NG ERROR
+==================================================
+- Path na hindi connected: ipapakita kung aling path ang pumalya
+- Maling format ng oras: ipapakita kung aling field
+- Magkapatong na shift: ipapakita kung aling dalawang shift
+- Blangkong machine name: hindi makakapag-start
+- Maling Idle timeout, Search delay, Sync interval, Search timeout, o
+  Hold alert count: ipapakita kung aling field
+
+==================================================
+10. BUKAS PA NA ITEMS
+==================================================
+Wala sa ngayon.

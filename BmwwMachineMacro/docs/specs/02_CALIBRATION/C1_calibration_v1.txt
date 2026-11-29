@@ -1,0 +1,431 @@
+CALIBRATION SHEET SPEC - MACHINE MACRO (v1)
+Petsa    : 2026-11-26
+Sheet    : 6 - Calibration
+Batay    : new_macro_procedure.txt, Settings spec v3, Dashboard spec v4,
+           sheet_design_spec_v2.txt, master_sheet_spec_v1.txt, at ang
+           Calibration page ng BMWW_website (branch developerOne, commit
+           c12c96b; binasa ang code, hindi lang ang README)
+Palit sa : wala (bagong sheet). Sinasagot nito ang bukas na item 4 ng
+           sheet_design_spec_v2 para sa Calibration.
+
+Ano ang bago sa v1:
+- Kopya ng Calibration ng website papunta sa Machine macro: Calibration
+  Correl, Compare sliders, at Calibration Repeatability
+- Ang Calibration ay kopya ng Master sa halos lahat ng bagay. Para hindi
+  magkaiba ang dalawang spec, ang mga panuntunang pareho ay tinutukoy sa
+  master_sheet_spec_v1 (tinatawag na "Master spec" dito) at isinasaad
+  lang ang pagkakaiba. Ang mga numero ay galing sa CODE ng website.
+- Ang mga adaptasyon para sa Excel/VBA/BAT ay nasa seksyon 11, at ang mga
+  hindi pa sigurado ay nasa seksyon 12 (kailangan ng sagot mo bago i-code).
+
+==================================================
+1. LAYUNIN
+==================================================
+Kunin ang mga calibration CSV sa Data source 1 at kuwentahin kung gaano
+katugma ang Actual (After) sa Master ng bawat slider. May tatlong bahagi:
+  A. Calibration Correl       : pinakabagong calibration record ngayon
+  B. Compare sliders          : Correl ngayon laban sa naunang record
+  C. Calibration Repeatability: lahat ng record sa saklaw ng petsa
+
+Ang Calibration sheet ay nasa MACHINE MACRO lang (pareho sa Master; ang
+Calibration page ng website ay hindi nakikita ng LEAD PC).
+
+==================================================
+2. LOCKED NA MGA DESISYON (galing sa website; wala nang tanong)
+==================================================
+- Ang pinagkukunan ay ang Data source 1 (Settings) lang.
+- Ang Calibration file ay kinikilala sa ISANG paraan: ang unang cell ng
+  row 1 ay nagsisimula sa "Calibration Status List" (hindi sensitibo sa
+  laki ng letra), AT may group na "After" at "Master" sa row 3 na
+  magkapareho ang bilang ng barcode. Hindi sa bilang ng header (iyon
+  ang Master) at hindi sa haba ng pangalan ng file.
+- Actual = After. Kapag BLANGKO ang After ng record (Daily Check),
+  ang Before ang Actual (seksyon 3B).
+- Ang Date ng Calibration Correl ay laging TODAY at readonly.
+- Walang kusang takbo: pinipindot ang button.
+- Pagkatapos ng Calibration Correl: kusang Excel export. Pagkatapos ng
+  Calibration Repeatability: kusang Excel export. Ang Compare ay
+  nag-e-export din kusa kapag may nabuong compare.
+- Ang Calibration ay WALANG sync ng status o worst slider sa LEAD PC sa
+  website (ang Excel sa server ang binabasa ng Dashboard). Tingnan ang
+  seksyon 8 at seksyon 12 item 3.
+- Bago gamitin ang isang record, sinusuri ang barcode (seksyon 5).
+- Golden rule: BAT ang bumabasa ng CSV; VBA ang nagpapakita (tingnan ang
+  Master spec seksyon 12 item 1 tungkol sa kung sino ang nagkukuwenta;
+  iisang desisyon ang para sa Master at Calibration).
+
+==================================================
+3. LAYOUT NG CSV (calibration file)
+==================================================
+Hindi fixed ang column, kaya hinahanap ang ayos ng bawat file. (Ang
+numero ng row ay 1-based; A = column 1.)
+
+A. Mga row
+   Title          row 1   unang cell: "Calibration Status List"
+   Group          row 3   mga group cell: Before / After / Master ...
+   Barcode        row 4   header ng bawat reading (ang barcode)
+   Data           row 5 pababa
+   Petsa/oras     column B (M/D/Y; D/M/Y kapag ang una ay higit 12;
+                  Y-M-D; may oras o wala)
+B. Paghahanap ng ayos
+   - Ang data ng isang group ay nagsisimula sa column PAGKATAPOS ng
+     cell ng group (halimbawa After sa column X, ang unang barcode ay
+     nasa X+1).
+   - Ang listahan ng barcode ng group ay binabasa pakanan hanggang sa
+     blangkong header o sa isa sa: avg, avg., max, max., std. phase,
+     slice (hindi sensitibo sa laki ng letra).
+   - Ang bilang ng barcode ng Master group ay DAPAT KAPAREHO ng sa After;
+     kung hindi, hindi ito calibration file (nilalaktawan).
+   - Before: ginagamit lang kung may Before group at kapareho ang bilang
+     ng barcode ng After.
+   - AVG column ng After, Before at Master: hinahanap sa loob ng 3
+     column pagkatapos ng huling barcode ng group (header na nagsisimula
+     sa "avg"). Kung wala, ang average ng mga reading ang gagamitin.
+C. Alin ang Actual ng isang row
+   - May kahit isang numero ang After -> Actual = After
+   - Blangko ang After pero may numero ang Before -> Actual = Before at
+     ang record ay "Daily Check" (may dagdag na " (Daily Check)" sa
+     pangalan ng file/record)
+   - Blangko ang pareho -> nilalaktawan ang row
+   - Ang Master ay laging ang Master group ng parehong row.
+D. Laki ng CSV: hanggang 50 MB; mas malaki ay nilalaktawan.
+
+==================================================
+4. LAYOUT NG SHEET
+==================================================
+TOP BAR (sheet_design_spec_v2): pangalan na "Calibration", Machine,
+Shift, Server chip, Huling update.
+
+A. DATA SOURCE
+   - Ipinapakita ang Data source 1 at ang status nito. Kapag Not
+     connected o blangko: disabled ang lahat ng button at may pulang
+     caption kung bakit.
+
+B. CARD 1 - CALIBRATION CORREL
+   Field / Button        | Laman
+   Date                  | today, readonly
+   Button                | Calibration Correl (primary green)
+   Status line           | progress habang nagbabasa, mensahe pagkatapos
+   Resulta (pagkatapos):
+   - Status badge: PASS / WARNING / FAIL
+   - Stats: R Square (4 decimal), Date ng record, Actual AVG, Master AVG
+     (6 decimal), File (may " (Daily Check)" kung Before ang ginamit)
+   - Table: Barcode | Actual (After) | Master (may kulay ang Actual ayon
+     sa level, seksyon 6C). Ang bilang ng row ay ang bilang ng barcode
+     ng file (27 hanggang 30).
+   - Scatter chart: x = Master, y = Actual, may trendline at equation.
+     Pamagat: "<machine name> Calibration Correl"
+   - Bar chart: Actual AVG vs Master AVG
+   - Legend ng kulay: Green hanggang 1.5; Orange higit 1.5 hanggang 2.5;
+     Red higit 2.5
+   - Double-click sa barcode (o sa point) = lalaki ang point at
+     ma-highlight ang row; ulitin para ibalik.
+   - Ang Worst slider ay HINDI ipinapakita sa Correl card; nasa Compare
+     card ito (parehong gawi ng Master).
+   - Ang Slope at Intercept ay nasa Excel export lang.
+
+C. CARD 2 - COMPARE SLIDERS
+   - Button: Compare vs previous (primary green); disabled hangga't
+     wala pang Calibration Correl run.
+   - Ang resulta ay KAPAREHO ng sa Master spec seksyon 4C (banner ng
+     worst slider, stats, table na naka-group na Previous at Today,
+     default na hindi green o lumalala lang, line chart), pero para sa
+     calibration record. Pamagat ng chart: "Calibration Diff vs Master:
+     Previous at Today".
+   - Walang LEAD PC sync line sa card na ito (wala nito sa website).
+
+D. CARD 3 - CALIBRATION REPEATABILITY
+   Field / Button        | Laman
+   Start date            | default: 7 araw bago ang today
+   End date              | default: today
+   Data points           | dropdown: All data points (flat) /
+                         | Latest per shift
+   Button                | Calibration Repeatability (primary green)
+   Status line           | progress at mensahe
+   Resulta (pagkatapos):
+   - Status badge: PASS / WARNING / FAIL
+   - Stats: Repeatability %, Avg diff, Worst slider, Max diff, Actual
+     avg, Master avg, Difference, Records, CSV files, Calibration files,
+     Range, Mode
+   - Table kada barcode: Barcode | Master | Actual avg | Avg diff |
+     Max diff
+   - Line chart: isang linya kada record (ang pangalan ng linya ay ang
+     petsa at oras, may " (Daily Check)" kung Before), makapal na itim
+     na MASTER. Hanggang 150 pinakahuling record sa chart lang.
+   - Listahan ng Files: isang file kada row, may column na "Show"
+     (double-click para i-toggle), at "Napili: n / total na file".
+   - Ang file na nilaktawan dahil hindi tugma ang barcode (seksyon 6E)
+     ay HINDI ipinapakita sa website; makikita lang sa bilang na
+     "Calibration files" (ginamit) laban sa "CSV files" (lahat), at nasa
+     result file (skipped_files). Ganoon din dito.
+   - Mga tala sa ilalim ng resulta (kung mayroon):
+       * "n file ang nilaktawan dahil mali ang barcode: <file (dahilan)>"
+         (seksyon 5)
+       * "n file ang hindi nabasa at nilaktawan"
+
+Pag-alis at pagbalik sa sheet: nananatili ang huling resulta ng
+tatlong card. Ang Correl ay ibinabalik lang kung ngayong araw pa.
+
+==================================================
+5. BARCODE CHECKER (Calibration)
+==================================================
+Ang mga patakaran ay kapareho ng Master spec seksyon 5, pero ang BILANG
+ng barcode ay 27 HANGGANG 30 (hindi eksaktong 15):
+- 27 hanggang 30 ang bilang
+- Walang blangkong slot
+- Walang dobleng barcode
+- Walang espasyo at walang , ; " ' < >
+Pagkakaiba sa kung ano ang nangyayari kapag may mali:
+- Calibration Correl at Compare: HINDI itutuloy ang pagbasa; pulang
+  mensahe na may pangalan ng file at dahilan. Sinusuri lang ito kapag
+  may nahanap nang record na gagamitin ng file na iyon.
+- Calibration Repeatability: ang file na may record pero mali ang
+  barcode ay NILALAKTAWAN (hindi hihinto ang buong run) at itatala sa
+  ilalim ng resulta. Kapag LAHAT ng file ay mali: error na may dahilan
+  ng una.
+
+==================================================
+6. MGA FORMULA AT THRESHOLD (kopya ng website)
+==================================================
+A. CALIBRATION CORREL
+   - Sinusuri ang hanggang 60 pinakabagong CSV (ayon sa modified time).
+   - Sa bawat calibration file: hanapin ang record na ang petsa ay
+     today (00:00 hanggang bago ang kinabukasan) at may Actual (After o
+     Before). Ang pinakabagong oras ang panalo. Ang UNANG file
+     (pinakabago) na may ganoong record ang gagamitin, at doon hihinto.
+   - R Square = RSQ ng Excel (x = Master, y = Actual); kailangan ng
+     hindi bababa sa 2 kumpletong pares at hindi pare-pareho ang x o y.
+     Kung hindi makalkula: error "noRegression".
+   - Status (PAREHO sa Master):
+       R Square >= 0.99     PASS
+       R Square <  0.97     FAIL
+       sa pagitan           WARNING
+B. WORST SLIDER: ang barcode na may pinakamalaking |Actual - Master|
+   (kumpletong pares lang).
+C. LEVEL NG ISANG READING (PAREHO sa Master)
+       Diff <= 1.5      green
+       Diff <= 2.5      yellow  (ipinapakita bilang ORANGE)
+       higit pa         red
+   Diff = |Actual - Master|, binibilog sa 6 na decimal.
+D. CALIBRATION REPEATABILITY
+   - Saklaw: mga CSV na ang LAST MODIFIED ay mula 00:00 ng Start date
+     hanggang bago ang kinabukasan ng End date.
+   - Bawat row na may valid na petsa at may Actual ay isang record. Ang
+     pangalan ng record ay ang petsa at oras (+ " (Daily Check)" kung
+     Before). Kapag magkapareho ang pangalan, ang nauna ang nananatili.
+   - BAWAT RECORD ay inihahambing sa SARILING Master (hindi sa Master ng
+     pinakabagong record lang). Ito ang pagkakaiba sa Master
+     Repeatability, na iisang Master ang gamit.
+   - Ang Master column ng table at ang MASTER line ng chart ay ang
+     Master ng pinakabagong record (para sa display lang).
+   - Avg diff = kabuuang diff / bilang ng pares; walang pares = 999.
+   - Repeatability % = max(0, 100 - Avg diff); 0 kung walang pares.
+   - Max diff, Worst slider, Actual avg, Master avg, Difference: gaya
+     ng Master Repeatability (Master spec seksyon 6D).
+   - Status (batay sa Avg diff): <= 1 PASS; <= 3 WARNING; higit sa 3 FAIL.
+E. REFERENCE NA BARCODE AT PAGLALAKTAW NG FILE
+   - Ang listahan ng barcode ng resulta ay ang PINAKAMAHABANG listahan
+     sa mga file na may record (kapag pareho ang haba, ang mas bagong
+     file).
+   - Ang record ay binabasa bilang mapa ng barcode -> Actual at Master,
+     kaya tama kahit magkaiba ang ayos ng barcode ng mga file. Ang
+     barcode na wala sa isang record ay blangko.
+   - Ang file na ang tugmang barcode ay MAS MABABA sa kalahati (0.5) ng
+     reference ay nilalaktawan at nasa listahan ng skipped. Halimbawa:
+     15 slider na 5AHG447 laban sa 30 slider na 5AHG459. Ang 29 at
+     30 slider na parehong 5AHG459 ay parehong ginagamit.
+   - Ang "Calibration files" ay ang ginamit lang; ang "CSV files" ay
+     ang lahat sa saklaw.
+F. MODE: LATEST PER SHIFT: kapareho ng Master spec seksyon 6E (oras ng
+   shift galing sa Settings; Night na tumatawid ng hatinggabi; labas sa
+   dalawang shift ay hindi isinasama). Pagkatapos pumili, kinakalkula
+   ulit ang stats gamit ang sariling Master ng bawat napiling record.
+   Ang puwang sa shift ay nasa seksyon 12 item 2.
+G. COMPARE VS PREVIOUS: ang mga panuntunan ng Master spec seksyon 6F
+   (lookback 7 araw, Change >= 0.3 o level, worst slider na yellow o
+   red lang, tugmaan ayon sa barcode, tala kapag nagbago ang Master),
+   pero:
+   - Ang previous ay hinahanap sa mga CALIBRATION file (60 pinakabago)
+     at ang Actual ay After (o Before kung Daily Check).
+   - Previous = ang pinakabagong record mula (Date - 7 araw) hanggang
+     BAGO ang 00:00 ng Date. Walang nahanap: error "noPreviousRecord".
+   - Dahil 27 hanggang 30 ang slider at puwedeng magkaiba ang barcode
+     ng dalawang record, ang slider na walang katugma sa previous ay
+     "Walang previous".
+
+==================================================
+7. MGA FILE AT BAT
+==================================================
+Kapareho ng Master spec seksyon 7; iisang master-analyze.bat ang
+tinatawag para sa dalawa. Ang pinagkaiba lang:
+A. Dagdag na mode ng master-analyze.bat (o isang hiwalay na
+   calibration-analyze.bat, tingnan ang seksyon 12 item 4):
+     calibration-correl | calibration-compare | calibration-repeatability
+B. RESULT FILES (sa Saving path, ino-overwrite kada run)
+   <saving>\calibration\results\correl_latest.txt
+   <saving>\calibration\results\compare_latest.txt
+   <saving>\calibration\results\repeatability_latest.txt
+   Format at mga key: kapareho ng Master spec 7B (key=value sa taas,
+   table sa ibaba, error=<code> kapag error). Mga pagkakaiba:
+   - correl: walang kailangang worst_barcode; dagdag na record_source
+     (after / before); ang table ay may kasing-dami ng row ng bilang ng
+     barcode (slot | barcode | actual | master | diff | level).
+   - repeatability: dagdag na calibration_files at skipped_files (na may
+     file | barcode_count | overlap) at rejected_files (file | dahilan);
+     ang readings table ay may master values ng bawat record (30 actual
+     at 30 master na hiniwalay ng |), at ang record_time ay may
+     " (Daily Check)" kapag Before.
+C. EXCEL EXPORT (VBA ang gumagawa)
+   - Correl:
+       <saving>\calibration-correl\<yyyy-mm-dd>\
+         calibration-correl_<yyyy-mm-dd ng record>_<yyyymmdd-hhmmss>.xlsx
+       Sheet "Calibration Correl": buod (title CALIBRATION CORREL,
+       Machine, Status, R Square, Slope, Intercept, Date range, Data
+       source, Exported), table Barcode | Actual | Master na may kulay
+       ng level, at scatter chart na may trendline.
+   - Compare:
+       <saving>\calibration-compare\<yyyy-mm-dd>\
+         calibration-compare_<record ngayon>_vs_<previous na record>_<stamp>.xlsx
+       Mga sheet "Compare" at "Chart"; title CALIBRATION CORREL COMPARE.
+   - Repeatability:
+       <saving>\calibration-repeatability\<yyyy-mm-dd>\
+         calibration-repeatability_<all|shift>_<start>_to_<end>_<stamp>.xlsx
+       Mga sheet "Repeatability" at "Readings"; title CALIBRATION
+       REPEATABILITY.
+   - Puting cell at header, manipis na border, walang gridlines,
+     autofit. Ang <yyyy-mm-dd> na folder ay ang petsa ng export.
+D. KOPYA SA SERVER (server-sync.bat; overwrite mula Saving papunta
+   Server lang)
+   <server>\calibration-correl\<machine>\<yyyy-mm-dd>\
+       calibration-correl_latest.xlsx
+   <server>\calibration-compare\<machine>\<yyyy-mm-dd>\
+       calibration-compare_latest.xlsx
+   <server>\calibration-repeatability\<machine>\<yyyy-mm-dd>\
+       calibration-repeatability_latest.xlsx
+   - Ang <machine> ay nililinis gaya ng Master spec 7D (mga bawal na
+     character ay _; walang machine name = hindi makaka-start).
+   - Kapag Not connected ang Server: naka-save pa rin sa Saving path, at
+     kusang kokopya ang server-sync.bat pagbalik.
+
+==================================================
+8. STATUS PAPUNTA SA NAGMO-MONITOR
+==================================================
+Sa WEBSITE: ang Calibration ay WALANG status file (walang katumbas ng
+correl\<machine>.json o compare\<machine>.json ng Master). Ang Dashboard
+ng website ay binabasa mismo ang Excel sa server
+(calibration-correl\<machine>\<petsa>\) para sa status, R Square, at
+OUTDATED.
+
+Sa MACRO, hindi mabubuksan ng BAT ang .xlsx nang mabilis. Kaya
+iminumungkahi (ADAPTASYON; hindi pa locked, seksyon 12 item 3):
+  <server>\calibration\status\<machine>_correl.status
+- Isinusulat ng server-sync.bat mula sa correl_latest.txt pagkatapos
+  ng Calibration Correl.
+- Laman: schema_version, machine, status, r_squared (4 decimal),
+  record_time, file_name, record_source, written_time.
+- Ang status na luma sa 24 oras ay STALE.
+- WALANG katumbas na status para sa Compare at Repeatability (pareho
+  sa website).
+- Hindi pa binabago ng spec na ito ang Dashboard v4.
+
+==================================================
+9. MGA SETTING NA KAILANGAN
+==================================================
+WALANG BAGONG INPUT sa Settings. Ginagamit ang umiiral: Data source 1,
+Saving path, Server path, Machine name, Morning at Night (Start, End).
+- calibration_barcode_length (30): HABA NG PANGALAN NG .CSV para sa
+  Dashboard detection ng Calibration. HINDI ito ang bilang ng slider
+  (27 hanggang 30) at HINDI ito ang pangkilala ng file para sa Sheet 6
+  (seksyon 2). Huwag pagsamahin.
+
+Mga constant (hindi input; nasa modMasterConfig at isinusulat ng VBA sa
+master.ini; ang mga ito ay dagdag sa Master spec seksyon 9, at ang mga
+parehong constant ay iisang kopya lang):
+  cal_title_prefix=calibration status
+  cal_row_title=1   cal_row_group=3   cal_row_barcode=4
+  cal_row_data_start=5   cal_date_column=B
+  cal_group_after=after   cal_group_before=before   cal_group_master=master
+  cal_end_markers=avg,avg.,max,max.,std. phase,slice
+  cal_avg_scan_columns=3
+  cal_slider_min=27   cal_slider_max=30
+  cal_max_files=60
+  cal_min_barcode_overlap=0.5
+  cal_daily_check_suffix= (Daily Check)
+Ang correl_pass_min, correl_fail_below, level_green_max,
+level_yellow_max, repeat_pass_max, repeat_warning_max,
+repeat_default_days, repeat_max_chart_lines, compare_lookback_days at
+compare_worsen_min ay GALING sa Master (iisang kopya; kapareho ang
+numero sa website). Walang magic number sa loob ng logic.
+
+==================================================
+10. MGA MENSAHE NG ERROR (friendly; walang VBA/BAT error na ipapakita)
+==================================================
+Ang mga pareho sa Master (noSource, notConnected, emptyFolder,
+noFileInRange, noRecordInRange, noRecordInShift, badDates,
+startAfterEnd, noRegression, readFail, exportFail, serverFailed,
+cancelled) ay kapareho ng Master spec seksyon 10. Mga pagkakaiba at
+dagdag:
+  noCalibrationFile Walang calibration file (Calibration Status List
+                    na may After at Master) sa mga file na nabasa.
+  noRecordToday     Walang calibration record sa napiling petsa.
+  noPreviousRecord  Walang naunang calibration record sa nakaraang {n}
+                    araw bago ang napiling Date.
+  noCurrent         Patakbuhin muna ang Calibration Correl bago
+                    mag-compare.
+  badDate           Maglagay ng valid na Date.
+  barcodeCheck      (seksyon 5; 27 hanggang 30)
+Ang CSV na hindi mabasa (naka-lock, sira) ay nilalaktawan at binibilang
+sa "unreadable". Ang popup ay sumusunod sa sheet_design_spec_v2; may On
+Error handler sa bawat entry point na nagsusulat sa log.
+
+==================================================
+11. MGA ADAPTASYON SA EXCEL (pagkakaiba sa website)
+==================================================
+Lahat ng adaptasyon sa Master spec seksyon 11 ay nalalapat din dito
+(orange sa halip na yellow, teal na accent, Cancel button, "Show"
+column, double-click, Excel mismo ang gumagawa ng xlsx, server-sync.bat
+ang kumokopya, walang open-handler, shift sa hh:mm:ss AM/PM, "today" ay
+petsa sa kalendaryo). Dagdag para sa Calibration:
+1. Ang Calibration status file (seksyon 8) ay bago sa macro; wala nito
+   sa website.
+2. Ang mga pangalan ng folder ay <saving>\calibration\results\ at
+   <server>\calibration\status\ (hiwalay sa master\).
+
+==================================================
+12. BUKAS PA NA ITEMS (kailangan ng sagot mo)
+==================================================
+1. SINO ANG NAGKUKUWENTA (CSV AT R SQUARE)? Iisang sagot ito para sa
+   Master at Calibration (Master spec seksyon 12 item 1): A. BAT na
+   tumatawag ng PowerShell, o B. pure BAT + VBA. Mas mahirap ang
+   Calibration kaysa sa Master para sa B, dahil dynamic ang column
+   (hinahanap ang After, Before at Master sa row 3, at 27 hanggang 30
+   ang barcode). Ang spec ay nakasulat para sa A.
+2. PUWANG SA SHIFT. Ang "Latest per shift" ng Calibration Repeatability
+   ay kinopya ang Master ng website: ang record sa pagitan ng End ng
+   Morning at Start ng Night (default 6:30 PM hanggang 7:30 PM) at ng
+   End ng Night at Start ng Morning ay HINDI kasama. Sa Lot Tracking
+   (Yugto 0) ay pinasya mong Day ang 6:30 PM hanggang 7:30 PM. Gusto
+   mo bang ipasok sa Day? (Iisang sagot para sa Master at Calibration.)
+3. STATUS SA DASHBOARD. Ang website ay binabasa ang Excel sa server
+   para sa Calibration; ang macro ay hindi. Gusto mo ba ang iminungkahing
+   <machine>_correl.status (seksyon 8), o iba pa? Kapag oo, ang Dashboard
+   v5 ay puwedeng magpakita ng Calibration Correl status at R Square.
+4. ISANG BAT O DALAWA? Isang master-analyze.bat na may 6 na mode
+   (3 Master, 3 Calibration), o hiwalay na calibration-analyze.bat?
+   Mas simple ang isa; mas malinaw ang hiwalay kapag may sira.
+5. DAGDAG NA SERVER FOLDER. Ang calibration-correl, calibration-compare,
+   calibration-repeatability at calibration\status ay nasa Server path
+   mismo (kapareho ng Master). Okay ba, o ilalagay sa ilalim ng
+   "lot tracking\"? (Iisang sagot para sa Master at Calibration.)
+6. DAILY CHECK. Sa website, ang record na blangko ang After ay ginagamit
+   ang Before at may " (Daily Check)" sa pangalan. Ang macro ay
+   ganoon din. Kung may iba kang tawag o ayaw mong pagsamahin ang
+   Calibration at Daily Check sa iisang chart, sabihin.
+7. NIGHT SHIFT NA LUMAMPAS NG HATINGGABI. Ang Calibration Correl ay
+   naghahanap ng record sa petsa ng "today" sa kalendaryo; kapag 1:00 AM
+   na at ang huling record ay kagabi, ang sagot ay "Walang calibration
+   record sa napiling petsa" (pareho sa website). Gusto mo bang tumingin
+   din sa kahapon kapag Night pa ang kasalukuyang shift?
+8. LIMITASYON: hindi pa nasubukan ang kahit anong bahagi nito sa totoong
+   PC o BAT. Ang mga numero ay kopya ng code ng website, na
+   Node/jsdom at headless Chromium lang ang nasubukan.

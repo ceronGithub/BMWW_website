@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>BmwwMachineMacro.Tests</RootNamespace>
+    <AssemblyName>BmwwMachineMacro.Tests</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.6.0" />
+    <PackageReference Include="xunit" Version="2.4.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.4.5">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\BmwwMachineMacro.Core\BmwwMachineMacro.Core.csproj" />
+    <ProjectReference Include="..\..\src\BmwwMachineMacro.Infrastructure\BmwwMachineMacro.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\BmwwMachineMacro.Presentation\BmwwMachineMacro.Presentation.csproj" />
+  </ItemGroup>
+
+</Project>

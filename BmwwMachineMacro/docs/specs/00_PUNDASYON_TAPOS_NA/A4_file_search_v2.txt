@@ -1,0 +1,175 @@
+FILE SEARCH SHEET SPEC - MACHINE MACRO (v2)
+Petsa    : 2026-11-26
+Sheet    : 7 - File Search
+Batay    : new_macro_procedure.txt, Settings spec v2, Lot Tracking spec v2
+Palit sa : file_search_sheet_spec_v1.txt
+
+Ano ang binago sa v2:
+- Naayos ang 8 flaw (seksyon 9)
+- Nadagdag ang mga improvement (seksyon 10)
+- Sinagot ang bukas na item: skip ang default kapag may kaparehong file
+
+==================================================
+1. LAYUNIN
+==================================================
+Maghanap ng mga file sa Data source 2 at 3, at ipadala ang mga napili
+sa isang path, na may status kung Sent o Failed.
+
+==================================================
+2. LOCKED NA MGA DESISYON
+==================================================
+- Hahanapin sa DS 2 at DS 3 (galing sa Settings)
+- 3 mode: by name, by date range, get latest
+- May dynamic na button na "Send"
+- May "Send to" (user input, path)
+- May status na sent successfully o failed send
+- Gamit ang BAT para hindi mag-lag ang VBA
+- Kapag may kaparehong file na sa Send to path: SKIP ang default
+  (Skipped - existing), at may "Overwrite" na checkbox
+- Isinasama ang mga folder sa search at send (may column na Type)
+
+==================================================
+3. LAYOUT NG SHEET
+==================================================
+A. Search
+   Field       | Laman
+   Mode        | By name / By date range / Get latest
+   Location    | DS 2 / DS 3 / Both (default Both)
+   Keyword     | para sa By name
+   Time basis  | Created / Modified (default Created)
+   Start       | para sa By date range (petsa at oras, hh:mm:ss AM/PM)
+   End         | para sa By date range (petsa at oras)
+   Quick picks | This shift / Last shift / Today
+   Button      | Search (nagiging Cancel habang naghahanap)
+
+B. Result list
+   Column     | Laman
+   [ ]        | checkbox (may Select all)
+   File name  | may extension
+   Type       | File / Folder
+   Location   | DS 2 o DS 3
+   Created    | creation time (o Modified, ayon sa Time basis)
+   Size       | laki
+   Status     | Pending / Sending / Sent / Skipped / Failed (+ dahilan)
+   Note       | "Sent 11/26 2:10 PM" kung nasa sendlog.txt na
+
+   Sa taas ng list: bilang ng nahanap (halimbawa "48 found") at total
+   size ng mga napili.
+
+C. Send
+   - Button: "Send (n)", ang n ay bilang ng napili
+   - Send to: user input (path), may Test button at status
+     Connected / Not connected
+   - Overwrite: checkbox (default off)
+   - Retry failed button
+   - Cancel button habang nagsesend
+   - Progress: "Sending 3 of 10"
+   - Summary: halimbawa "Sent 3 of 4, 1 failed"
+
+D. Naaalala ang huling Mode at huling Send to path.
+
+==================================================
+4. MGA MODE
+==================================================
+1. By name
+   - Partial match, hindi sensitive sa laki ng letra
+   - Hinahanap sa buong file name (kasama ang Lot Unit)
+2. By date range
+   - Ayon sa Time basis (Created o Modified)
+   - Dapat tama ang format ng oras; Start ay hindi puwedeng mas huli
+     sa End
+   - Quick picks: This shift (mula Start ng shift hanggang ngayon),
+     Last shift (ang nakaraang shift), Today
+3. Get latest
+   - Mga file na nasa loob ng kasalukuyang shift (mula Start ng shift
+     hanggang ngayon, ayon sa Settings)
+   - Kasama ang night shift na tumatawid ng hatinggabi
+   - Mga file lang mula Start ng shift ang sinusuri, kaya mabilis
+
+Limit: 500 results, pinakabago muna. Kapag lampas, may mensahe na
+"May higit pa; paliitin ang search."
+
+==================================================
+5. SEND
+==================================================
+- KINOKOPYA lang ang file, hindi inililipat
+- Ang kopya ay sa temp name (.part) muna, tapos ire-rename sa tamang
+  pangalan pagkatapos kumpirmahin (parehong laki). Hindi makikita ng
+  tatanggap ang half-written na file.
+- Kapag Folder: robocopy /E na may limitadong retry; Sent lang kapag
+  maayos ang exit code
+- Kapag walang napili: mensahe na "Pumili muna ng file" (hindi
+  naka-disable ang button)
+- Kapag Not connected ang Send to: Failed ang lahat ng napili, dahilan
+  "Path not connected"
+- Kapag may kaparehong file na sa Send to path:
+    * Overwrite off: Skipped - existing
+    * Overwrite on: papalitan
+- Mga posibleng dahilan ng Failed: path not connected, file in use,
+  walang space, access denied, file missing, file pa ay sinusulat
+
+==================================================
+6. BAT AT VBA
+==================================================
+- file-search.bat: tumatakbo kapag pinindot ang Search, hindi
+  tuloy-tuloy; may timeout; isinusulat ang resulta sa text file (temp
+  muna, tapos rename)
+- file-send.bat: tumatakbo kapag pinindot ang Send; isinusulat ang
+  status kada file sa text file
+- Hiwalay ang dalawa sa lot-tracking.bat, kaya hindi naaapektuhan ang
+  tuloy-tuloy na pagbabasa ng bagong file
+- Ang keyword at ang mga path ay ipinapasa sa pamamagitan ng input file
+  (hindi sa command line), at lahat ng path ay naka-quote
+- VBA: kinukuha ang mga input, tinatawag ang BAT, at ipinapakita ang
+  resulta at status
+
+==================================================
+7. SETTINGS NA KAILANGAN
+==================================================
+Idagdag sa Settings spec (Timing):
+- Search timeout (segundo, default 120): hanggang kailan maghahanap ang
+  file-search.bat bago huminto
+- Ang Search delay (default 60 segundo) ay ginagamit din dito
+Idagdag sa settings.ini: search_timeout
+
+==================================================
+8. SEND LOG
+==================================================
+- sendlog.txt sa Saving path (kinokopya sa server ng server-sync.bat)
+- Format: oras | machine | file name | mula | papunta | status | dahilan
+- Dito rin kinukuha ang "Sent before" na Note sa result list
+
+==================================================
+9. MGA FLAW AT FIX
+==================================================
+1. File na sinusulat pa: nilalaktawan ang file na nabago sa loob ng
+   Search delay; kokopyahin sa .part muna bago i-rename.
+2. Keyword na dumidiretso sa BAT: letra, numero, _, -, at . lang ang
+   papayagan; input file ang daan ng keyword at path; naka-quote ang
+   lahat ng path.
+3. Mabagal na search: may "Searching...", Cancel, at timeout; pinakabago
+   muna ang lalabas; sa Get latest, mga file lang mula Start ng shift.
+4. Maling date range: may Time basis (Created o Modified), at nakasulat
+   sa sheet kung alin ang gamit.
+5. Send to na mismong source: hindi papayagan ang DS 2, DS 3, Saving
+   path, o nasa loob ng mga ito.
+6. File na nawala pagkatapos ng search: tinitingnan ulit kung existing
+   bago kopyahin; kung wala na, Failed na "File missing".
+7. Kaparehong file sa destination: skip bilang default, may Overwrite
+   na checkbox.
+8. Folder na putol ang kopya: robocopy /E na may limitadong retry;
+   Sent lang kapag maayos ang exit code.
+
+==================================================
+10. MGA IMPROVEMENT
+==================================================
+- Quick picks sa date range
+- "Sent before" na Note
+- Progress at Cancel habang nagsesend
+- Bilang ng nahanap at total size ng mga napili
+- Naaalala ang huling Mode at Send to path
+
+==================================================
+11. BUKAS PA NA ITEMS
+==================================================
+Wala sa ngayon.

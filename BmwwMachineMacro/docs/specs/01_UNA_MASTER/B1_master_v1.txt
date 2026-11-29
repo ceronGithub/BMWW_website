@@ -1,0 +1,482 @@
+MASTER SHEET SPEC - MACHINE MACRO (v1)
+Petsa    : 2026-11-26
+Sheet    : 5 - Master
+Batay    : new_macro_procedure.txt, Settings spec v3, Dashboard spec v4,
+           sheet_design_spec_v2.txt, at ang Master page ng BMWW_website
+           (branch developerOne, commit c12c96b; binasa ang code, hindi
+           lang ang README)
+Palit sa : wala (bagong sheet). Sinasagot nito ang bukas na item 4 ng
+           sheet_design_spec_v2 para sa Master. Calibration (Sheet 6) ay
+           hiwalay na spec.
+
+Ano ang bago sa v1:
+- Kopya ng Master ng website papunta sa Machine macro: Master Correl,
+  Compare sliders, at Master Repeatability
+- Mga panuntunan at numero (threshold, kulay, formula) ay GALING SA
+  CODE ng website. Ang mga adaptasyon para sa Excel/VBA/BAT ay nasa
+  seksyon 11, at ang mga hindi pa sigurado ay nasa seksyon 12 (kailangan
+  ng sagot mo bago i-code).
+
+==================================================
+1. LAYUNIN
+==================================================
+Kunin ang mga master CSV sa Data source 1, kuwentahin kung gaano
+katugma ang Actual sa Master ng 15 slider, at ipakita ang resulta sa
+sheet. May tatlong bahagi:
+  A. Master Correl       : pinakabagong master record ngayong araw
+  B. Compare sliders     : Master Correl ngayon laban sa naunang record
+  C. Master Repeatability: lahat ng record sa saklaw ng petsa
+
+Ang Master sheet ay nasa MACHINE MACRO lang. Wala ito sa Monitoring
+macro (pareho sa website: hindi nakikita ng LEAD PC ang Master page).
+Ang nagmo-monitor ay nakakakita ng resulta sa pamamagitan ng mga file
+sa Server path (seksyon 8).
+
+==================================================
+2. LOCKED NA MGA DESISYON (galing sa website; wala nang tanong)
+==================================================
+- Ang pinagkukunan ay ang Data source 1 (Settings) lang.
+- Master file = CSV na may EKSAKTONG 15 header sa row 2. Ang iba ay
+  nilalaktawan (iyon ang Calibration).
+- 15 slider kada record. Barcode ng bawat slider ay nasa row 4.
+- Ang Date ng Master Correl ay laging TODAY at readonly.
+- Walang kusang takbo: pinipindot ang button (Master Correl, Compare vs
+  previous, Master Repeatability).
+- Pagkatapos ng Master Correl: kusang (1) ipadala ang status sa server
+  at (2) mag-export ng Excel. Pagkatapos ng Master Repeatability: kusang
+  mag-export ng Excel. Ang Compare ay nag-e-export din kusa kapag may
+  nabuong compare.
+- Bago gamitin ang kahit anong CSV, sinusuri ang barcode (seksyon 5).
+- Ang Master Correl ay laging gumagawa ng BAGONG Excel sa Saving path
+  at ino-overwrite ang _latest sa Server path.
+- Golden rule: BAT ang bumabasa ng CSV; VBA ang nagpapakita (tingnan ang
+  seksyon 12 item 1 tungkol sa kung paano ang kalkulasyon).
+
+==================================================
+3. LAYOUT NG CSV (master file)
+==================================================
+Lahat ay mula sa CONFIG.MASTER ng website. (A=column 1.)
+  Header row           row 2   (bilangin ang hindi blangkong header,
+                                hanggang column 300; dapat 15)
+  Barcode row          row 4   column F hanggang T (15 barcode)
+  Data                 row 5 pababa
+  Petsa/oras ng record column B
+  Actual               column F hanggang T (15 reading)
+  Master               column DA hanggang DO (15 reading)
+  Actual AVG           column U
+  Master AVG           column DQ
+  Laki ng CSV          hanggang 50 MB; mas malaki ay nilalaktawan
+  Format ng petsa      M/D/Y; D/M/Y kapag ang unang bahagi ay higit 12;
+                       Y-M-D; may oras o wala
+- Kapag blangko ang Actual AVG o Master AVG sa file, ang average ng 15
+  reading ang gagamitin.
+
+==================================================
+4. LAYOUT NG SHEET
+==================================================
+TOP BAR (sheet_design_spec_v2): pangalan na "Master", Machine, Shift,
+Server chip, Huling update.
+
+A. DATA SOURCE
+   - Ipinapakita ang Data source 1 (galing sa Settings) at ang status
+     nito (Connected / Not connected). Kapag Not connected o blangko:
+     disabled ang lahat ng button at may pulang caption kung bakit.
+
+B. CARD 1 - MASTER CORREL
+   Field / Button        | Laman
+   Date                  | today, readonly
+   Button                | Master Correl (primary green)
+   Status line           | progress habang nagbabasa, mensahe pagkatapos
+   Resulta (pagkatapos)  | tingnan sa ibaba
+   Resulta:
+   - Status badge: PASS / WARNING / FAIL
+   - Stats: R Square, Slope, Intercept, Record (petsa at oras), File,
+     Actual AVG, Master AVG, bilang ng nabasa/nilaktawang file
+   - Table, 15 row: Barcode | Actual | Master | Diff
+     (kulay ng Diff at Actual ayon sa level, seksyon 6C)
+   - Scatter chart: x = Master, y = Actual, may trendline, equation at
+     R squared. Pamagat: "<machine name> Master Correl"
+   - Bar chart: Actual AVG vs Master AVG
+   - Legend ng kulay: Green hanggang 1.5; Orange higit 1.5 hanggang 2.5;
+     Red higit 2.5
+   - Double-click sa barcode (o sa point) = lalaki ang point nang 2.4x
+     at ma-highlight ang row; ulitin para ibalik.
+
+C. CARD 2 - COMPARE SLIDERS
+   Field / Button        | Laman
+   Button                | Compare vs previous (primary green);
+                         | disabled hangga't wala pang Master Correl run
+   Status line           | progress at mensahe
+   Resulta (pagkatapos):
+   - Banner ng WORST SLIDER (barcode, diff ngayon, level, previous diff,
+     trend)
+   - Stats: R Square (today / previous / change), Status, Previous
+     record, Lumalala / Gumaganda / Pareho / Walang previous
+   - Table na naka-group na Previous at Today: Barcode | Actual |
+     Master | Diff | Change | Trend. Default na ipinapakita: ang
+     slider na hindi green o lumalala lang; may button na "Ipakita
+     lahat ng slider (15)".
+   - Line chart: Diff vs Master ng Previous at Today
+   - Status ng LEAD PC sync (seksyon 8D)
+
+D. CARD 3 - MASTER REPEATABILITY
+   Field / Button        | Laman
+   Start date            | default: 7 araw bago ang today
+   End date              | default: today
+   Data points           | dropdown: All data points (flat) /
+                         | Latest per shift
+   Button                | Master Repeatability (primary green)
+   Status line           | progress at mensahe
+   Resulta (pagkatapos):
+   - Status badge: PASS / WARNING / FAIL
+   - Stats: Repeatability %, Avg diff, Max diff, Worst slider, Actual
+     avg, Master avg, Difference, Records, CSV files, Master files,
+     Range, Mode
+   - Table kada barcode: Barcode | Master | Actual avg | Avg diff |
+     Max diff
+   - Line chart: isang linya kada record, makapal na itim na MASTER.
+     Pamagat: "<machine name> Master Repeatability". Hanggang 150
+     pinakahuling record lang ang nasa chart; kumpleto ang kalkulasyon
+     (may tala kapag nabawasan).
+   - Listahan ng Files na nasa TAAS ng chart, isang file kada row, may
+     scroll, may column na "Show" (lahat nakasama). I-toggle ang Show
+     para alisin ang linya ng file sa chart (double-click sa Show).
+     May "Napili: n / total na file".
+
+Pag-alis at pagbalik sa sheet: nananatili ang huling resulta ng
+tatlong card (nasa sheet mismo). Ang resulta ng Master Correl ay
+ibinabalik lang kung ngayong araw pa; kung luma na, binubura.
+
+==================================================
+5. BARCODE CHECKER
+==================================================
+Bago gamitin ang isang CSV, sinusuri ang 15 barcode ng row 4:
+- Eksaktong 15 ang bilang (min = max = 15)
+- Walang blangkong slot
+- Walang dobleng barcode
+- Walang espasyo at walang , ; " ' < >
+Kapag may mali: HINDI itutuloy ang pagbasa, at may pulang mensahe na
+may pangalan ng file at dahilan, halimbawa:
+  "Hindi tinuloy ang pagbasa ng <file>: may dobleng barcode: <list>.
+   Suriin ang file para maiwasan ang maling basa ng data."
+Hanggang 5 halimbawa lang ang ilalagay sa mensahe, may "at iba pa".
+
+==================================================
+6. MGA FORMULA AT THRESHOLD (kopya ng website)
+==================================================
+A. MASTER CORREL
+   - Sinusuri ang hanggang 60 pinakabagong CSV (ayon sa modified time).
+   - Sa bawat CSV na may 15 header: hanapin ang record na ang petsa ay
+     today (00:00 hanggang bago ang kinabukasan); pinakabagong oras ang
+     panalo. Ang UNANG file (pinakabago) na may record ngayon ang
+     gagamitin, at doon hihinto.
+   - R Square = RSQ ng Excel (x = Master, y = Actual); kailangan ng
+     hindi bababa sa 2 kumpletong pares at hindi pare-pareho ang x o y.
+     Kung hindi makalkula: error "noRegression".
+   - Status:
+       R Square >= 0.99          PASS
+       R Square <  0.97          FAIL
+       sa pagitan                WARNING
+B. WORST SLIDER (Correl)
+   - Ang barcode na may pinakamalaking |Actual - Master| (kumpletong
+     pares lang).
+C. LEVEL NG ISANG READING
+   - Diff = |Actual - Master|, binibilog sa 6 na decimal
+       Diff <= 1.5      green
+       Diff <= 2.5      yellow  (ipinapakita bilang ORANGE, seksyon 11)
+       higit pa         red
+   - Walang kulay kapag kulang ang Actual o Master.
+D. MASTER REPEATABILITY
+   - Saklaw: ang mga CSV na ang LAST MODIFIED ay mula 00:00 ng Start
+     date hanggang bago ang kinabukasan ng End date.
+   - Bawat row na may valid na petsa ay isang record (isang "column" ng
+     chart). Kapag pareho ang petsa at oras ng dalawang record, ang
+     nauna ang nananatili.
+   - Ang barcode ng buong resulta ay galing sa unang master file na
+     nabasa; ang Master (reference) ay ang Master ng PINAKABAGONG
+     record sa saklaw.
+   - Para sa bawat Actual na may kapares na Master:
+       diff = |Actual - Master|
+   - Avg diff = kabuuang diff / bilang ng pares. Walang pares =
+     999 (NO_PAIR_DIFFERENCE).
+   - Repeatability % = max(0, 100 - Avg diff); 0 kung walang pares.
+   - Max diff at Worst slider = pinakamalaking diff at ang barcode nito.
+   - Difference = |Actual avg - Master avg|.
+   - Per barcode: Actual avg, Avg diff, Max diff.
+   - Status (batay sa Avg diff):
+       Avg diff <= 1      PASS
+       Avg diff <= 3      WARNING
+       higit sa 3         FAIL
+E. MODE: LATEST PER SHIFT
+   - Kinukuha ang PINAKAHULING record ng Morning at ng Night kada
+     petsa ng shift (hanggang 2 kada petsa), nakaayos ayon sa oras, at
+     kinakalkula ulit ang stats gamit lang ang mga napili.
+   - Oras ng shift: galing sa Settings (Morning at Night, Start at
+     End). Hindi na hardcoded ang 7:30 at 6:30.
+   - Ang Night ay tumatawid ng hatinggabi: ang record mula 12:00 AM
+     hanggang sa End ng Night ay kabilang sa Night ng NAKARAANG petsa.
+   - Ang record na labas sa dalawang shift (nasa pagitan ng End ng
+     Morning at Start ng Night, o ng End ng Night at Start ng Morning)
+     ay HINDI isinasama. Tingnan ang seksyon 12 item 2.
+   - Kapag walang record sa kahit anong shift: error "noRecordInShift".
+F. COMPARE VS PREVIOUS
+   - Previous record = ang pinakabagong master record sa loob ng
+     7 araw bago ang napiling Date (hindi kasama ang today), gamit ang
+     parehong paraan ng A.
+   - Pinagtutugma ang slider ayon sa PANGALAN ng barcode, hindi ayon sa
+     posisyon.
+   - Per slider: Diff ngayon, Diff dati, Change = Diff ngayon - Diff
+     dati, Level ngayon at dati.
+   - Trend:
+       Lumalala      Change >= 0.3 O tumaas ang ranggo ng level
+                     (green -> yellow -> red)
+       Gumaganda     Change <= -0.3 O bumaba ang ranggo ng level
+       Pareho        wala sa dalawa
+       Walang previous  kung walang katugmang barcode o kulang ang data
+   - Worst slider ay "na-detect" lang kapag ang level nito ay yellow o
+     red. Kapag green lahat: "Walang worst slider na na-detect" at
+     WALANG compare na gagawin (walang export, walang sync na alert).
+   - May tala kapag nagbago ang Master mula sa previous record; ang
+     Diff ay laban sa sarili nitong Master.
+   - May tala kapag walang record sa araw bago ang Date: ang ginamit na
+     previous ay ang record noong <petsa>.
+   - Walang naunang record sa nakaraang 7 araw: error
+     "noPreviousRecord".
+
+==================================================
+7. MGA FILE AT BAT
+==================================================
+Golden rule: BAT ang bumabasa ng CSV at nagsusulat ng text file;
+VBA ang nagpapakita at gumagawa ng Excel.
+
+A. BAT
+   - master-calib.bat (UMIIRAL NA sa Dashboard v4): tuloy-tuloy na
+     nagbabantay sa Data source 1 kung may bagong folder (ongoing).
+     HINDI ito ginagalaw ng spec na ito.
+   - master-analyze.bat (BAGO): tinatawag ng VBA kapag pinindot ang
+     isang button. Binabasa ang master.ini, binabasa ang mga CSV ng
+     Data source 1, at sumusulat ng result file (7B). May tatlong mode:
+       correl | compare | repeatability
+   - Hindi ito tumatakbo sa background; isang beses kada pindot, tapos
+     lalabas. May Cancel (patatayin ng VBA ang proseso).
+   - Sumusulat sa temp muna, tapos rename (para hindi mabasa ng VBA
+     ang kalahating file).
+
+B. RESULT FILES (sa Saving path, ino-overwrite kada run)
+   <saving>\master\results\correl_latest.txt
+   <saving>\master\results\compare_latest.txt
+   <saving>\master\results\repeatability_latest.txt
+   - Format: mga linyang key=value sa taas, tapos table (isang row
+     kada linya, hiniwalay ng |). Oras ay laging yyyy-mm-dd hh:nn:ss.
+   - Mga key ng correl: schema_version, machine, run_time, status,
+     r_squared, slope, intercept, record_time, file_name, actual_avg,
+     master_avg, checked_files, unreadable_files, worst_barcode,
+     worst_diff
+     Table: slot | barcode | actual | master | diff | level
+   - Mga key ng compare: schema_version, machine, run_time,
+     current_file, current_record, previous_file, previous_record,
+     current_r_squared, previous_r_squared, current_status,
+     previous_status, worse_count, better_count, same_count,
+     unknown_count, has_worst, worst_barcode, worst_diff, worst_level,
+     gap_note
+     Table: barcode | cur_actual | cur_master | prev_actual |
+     prev_master | cur_diff | prev_diff | change | cur_level |
+     prev_level | trend | master_changed | attention
+   - Mga key ng repeatability: schema_version, machine, run_time, mode,
+     start_date, end_date, status, repeatability_pct, avg_diff,
+     max_diff, worst_barcode, actual_avg, master_avg, difference,
+     records, csv_files, master_files, skipped_files
+     Mga table: per barcode (barcode | master | actual_avg | avg_diff
+     | max_diff) at readings (record_time | file_name | shift |
+     15 actual na hiniwalay ng |)
+   - Kapag error: error=<code> lang ang laman (hal. error=noRecordToday).
+     Ang VBA ang nagsasalin sa friendly na mensahe (seksyon 10).
+
+C. EXCEL EXPORT (VBA ang gumagawa; Excel na mismo ang gagamit)
+   Mga pangalan at lokasyon, kapareho ng website:
+   - Correl:
+       <saving>\master-correl\<yyyy-mm-dd>\
+         master-correl_<yyyy-mm-dd ng record>_<yyyymmdd-hhmmss>.xlsx
+       Sheet "Correl": buod (title MASTER CORREL, Machine, Status,
+       R Square, Slope, Intercept, Record, File, Data source, Exported),
+       table Barcode | Actual | Master na may kulay ng level, at
+       scatter chart na may trendline.
+   - Compare:
+       <saving>\master-compare\<yyyy-mm-dd>\master-compare_<stamp>.xlsx
+       Mga sheet "Compare" at "Chart".
+   - Repeatability:
+       <saving>\master-repeatability\<yyyy-mm-dd>\
+         master-repeatability_<all|shift>_<start>_to_<end>_<stamp>.xlsx
+       Mga sheet "Repeatability" (buod at per barcode) at "Readings"
+       (lahat ng record, MASTER row, may line chart).
+   - Puting cell at header, manipis na border, walang gridlines,
+     autofit ang column.
+   - Ang <yyyy-mm-dd> na folder ay ang petsa ng export.
+
+D. KOPYA SA SERVER (server-sync.bat ang kumokopya; overwrite lang
+   mula Saving papunta Server, gaya ng Lot Tracking)
+   <server>\master-correl\<machine>\<yyyy-mm-dd>\master-correl_latest.xlsx
+   <server>\master-compare\<machine>\<yyyy-mm-dd>\master-compare_latest.xlsx
+   <server>\master-repeatability\<machine>\<yyyy-mm-dd>\
+       master-repeatability_latest.xlsx
+   - Ang <machine> ay nililinis: ang mga bawal na character
+     (< > : " / \ | ? * at control) ay pinapalitan ng _, at tinatanggal
+     ang espasyo at tuldok sa dulo. Walang machine name = hindi makaka-
+     start (Settings).
+   - Kapag Not connected ang Server: naka-save pa rin sa Saving path,
+     at kusang kokopya ang server-sync.bat pagbalik ng connection
+     (parehong patakaran ng Settings v3).
+
+==================================================
+8. STATUS PAPUNTA SA LEAD / NAGMO-MONITOR
+==================================================
+A. Pagkatapos ng Master Correl, ang server-sync.bat ang magsusulat ng:
+     <server>\master\status\<machine>_correl.status
+   mula sa correl_latest.txt. Laman: schema_version, machine, status,
+   r_squared (4 decimal), record_time, file_name, written_time.
+B. Pagkatapos ng Compare na may worst slider, ang server-sync.bat ang
+   magsusulat ng:
+     <server>\master\status\<machine>_compare.status
+   Laman: machine, run_time, worst_barcode, worst_diff, worst_level,
+   trend, listahan ng slider na kailangang tingnan. Kapag walang worst
+   slider, nililinis ang file (walang alert).
+C. Ang status na luma sa 24 oras ay ituturing na luma ng
+   nagbabasa (STALE).
+D. Sa sheet, may maliit na linya sa ilalim ng card: "Server: na-update
+   (oras)" / "Not connected - kokopya pagbalik" / "Walang machine name".
+E. HINDI pa binabago ng spec na ito ang Dashboard. Ang pagpapakita ng
+   Master Correl status, R Square at Compare alert sa Dashboard ay
+   bukas na item (seksyon 12 item 5).
+F. Ang LEAD PC (Monitoring macro) ay hindi sumusulat ng mga ito.
+
+==================================================
+9. MGA SETTING NA KAILANGAN
+==================================================
+WALANG BAGONG INPUT sa Settings. Ginagamit ang umiiral:
+- Data source 1 (kailangang Connected)
+- Saving path at Server path
+- Machine name
+- Morning at Night (Start, End) para sa Latest per shift
+- master_barcode_length (15): HABA NG PANGALAN NG .CSV para sa
+  Dashboard detection. HINDI ito ang bilang ng slider. Huwag
+  pagsamahin.
+
+Mga constant (hindi input ng user; nasa iisang module na modMasterConfig
+at isinusulat ng VBA sa master.ini kada takbo para mabasa ng BAT):
+  master_header_count=15          master_slider_count=15
+  master_max_files=60             master_csv_max_bytes=52428800
+  correl_pass_min=0.99            correl_fail_below=0.97
+  level_green_max=1.5             level_yellow_max=2.5
+  repeat_pass_max=1               repeat_warning_max=3
+  repeat_default_days=7           repeat_max_chart_lines=150
+  compare_lookback_days=7         compare_worsen_min=0.3
+  compare_detect_min_level=yellow
+  round_digits=6
+Pati ang mga column (F, T, U, DA, DO, DQ), rows (2, 4, 5) at ang
+barcode checker rules (15, walang , ; " ' < > at espasyo) ay nasa
+parehong lugar. Walang magic number sa loob ng logic.
+
+==================================================
+10. MGA MENSAHE NG ERROR (friendly; walang VBA/BAT error na ipapakita)
+==================================================
+  noSource        Piliin muna ang Data source 1 sa Settings.
+  notConnected    Hindi makonekta ang Data source 1. Tingnan ang path
+                  sa Settings.
+  emptyFolder     Walang CSV file sa Data source folder.
+  noMasterFile    Walang master file na may 15 headers sa mga file na
+                  nabasa.
+  noRecordToday   Walang master record sa napiling petsa.
+  noFileInRange   Walang file sa napiling petsa.
+  noRecordInRange Walang record sa napiling petsa.
+  noRecordInShift Walang record sa Morning o Night shift sa napiling
+                  petsa (tingnan ang oras ng shift sa Settings).
+  badDates        Maglagay ng valid na Start date at End date.
+  startAfterEnd   Hindi puwedeng mas huli ang Start date kaysa sa End
+                  date.
+  noRegression    Hindi makalkula ang R Square (kulang o pare-pareho
+                  ang data).
+  noPreviousRecord Walang naunang master record sa nakaraang 7 araw
+                  bago ang napiling Date.
+  noCurrent       Patakbuhin muna ang Master Correl bago mag-compare.
+  barcodeCheck    (seksyon 5)
+  readFail        May problema sa pagbabasa ng mga file. Subukan ulit.
+  exportFail      Hindi na-save ang Excel file. Subukan ulit.
+  serverFailed    Na-save sa Saving path, hindi nakopya sa Server path:
+                  <dahilan>.
+  cancelled       Kinansela.
+Kapag ang CSV ay hindi mabasa (naka-lock, sira): nilalaktawan at
+binibilang sa "unreadable"; may tala na "n file ang hindi nabasa at
+nilaktawan". Ang popup ay sumusunod sa sistema ng sheet_design_spec_v2
+(toast, dialog, error); may On Error handler sa bawat entry point na
+nagsusulat sa log.
+
+==================================================
+11. MGA ADAPTASYON SA EXCEL (pagkakaiba sa website)
+==================================================
+1. Kulay: ang "yellow" na level ay ORANGE (#E8710A, fill #FDEBDD) sa
+   screen at sa Excel export, dahil bawal ang dilaw/gold sa
+   sheet_design_spec_v2. Green #1E8E3E (fill #E6F4EA); Red #D93025
+   (fill #FCE8E6). Ang salitang "yellow" ay nananatili sa data
+   file (key level), para pareho sa website.
+   PASS = green, WARNING = orange, FAIL = red.
+2. Teal (#0B7285) ang accent ng Master sa sheet, gaya ng design spec.
+3. May CANCEL button habang nagbabasa (wala sa website).
+4. Ang file panel ng Repeatability ay column na "Show" na ina-toggle
+   sa double-click, kapalit ng checkbox.
+5. Ang click sa barcode para lumaki ang point ay double-click.
+6. Ang Excel export ay gagawin ng Excel mismo (VBA), hindi ng sariling
+   xlsx writer ng website.
+7. Ang kopya sa server ay hindi na ginagawa ng page; server-sync.bat
+   ang gumagawa, kaya may pila kapag Not connected.
+8. Walang open-handler (bmww-open:). Ang pagbubukas ng file o folder ay
+   sa pamamagitan ng Shell mismo ng VBA kung kailangan.
+9. Ang oras ng shift ay hh:mm:ss AM/PM (Settings v3), mas pino kaysa sa
+   minuto sa website. Ang End ng Morning ay kasama (<=), gaya ng
+   website.
+10. Ang "today" ay ang petsa sa kalendaryo (00:00), gaya ng website.
+
+==================================================
+12. BUKAS PA NA ITEMS (kailangan ng sagot mo)
+==================================================
+1. SINO ANG NAGKUKUWENTA (REGRESSION, PAGBASA NG CSV)?
+   Hindi kaya ng pure BAT ang pagbasa ng CSV (may quoted na field) at
+   ang R Square. Dalawang paraan:
+   A. master-analyze.bat ay tumatawag ng PowerShell (kasama na sa
+      Windows). Mabilis, hindi nagla-lag ang Excel, pareho ang logic
+      sa tools/ongoing-monitor ng website. Ang kapalit: lumalabas
+      sa "VBA + BAT" ang PowerShell, kaya kailangang payagan ito ng
+      IT sa mga PC ng machine.
+   B. Pure BAT + VBA: BAT lang ang kumukuha ng mga kailangang linya ng
+      CSV, at VBA ang nagkukuwenta. Walang PowerShell, pero mabigat sa
+      BAT ang CSV na may quoted field at mas posibleng mag-lag ang
+      VBA sa malalaking file (hanggang 60 file, 50 MB bawat isa).
+   Ang spec na ito ay nakasulat para sa A. Kapag B ang pasya, ang 7A at
+   7B lang ang magbabago.
+2. PUWANG SA SHIFT. Sa website, ang record na nasa pagitan ng End ng
+   Morning at Start ng Night (default 6:30 PM hanggang 7:30 PM) at
+   sa pagitan ng End ng Night at Start ng Morning (6:30 AM hanggang
+   7:30 AM) ay HINDI kasama sa "Latest per shift". Pero sa Lot Tracking
+   (Yugto 0) ay pinasya mong ang 6:30 PM hanggang 7:30 PM ay Day, at
+   ang OUTDATED sa Dashboard ng website ay walang puwang. Ang v1 ay
+   kinopya ang gawi ng Master ng website. Gusto mo bang ipasok ang
+   puwang sa Day (parang Lot Tracking)?
+3. DASHBOARD. Sa website, may Master Correl, Master Repeatability at
+   Compare tile ang Dashboard, at OUTDATED badge. Sa Dashboard v4 ng
+   macro, ang Master ay "ongoing" lang. Gusto mo bang magkaroon ng
+   Dashboard v5 na magpapakita ng status/R Square (seksyon 8)?
+4. DAGDAG NA SERVER FOLDER. Ang master-correl, master-compare,
+   master-repeatability at master\status ay nasa Server path mismo,
+   hindi sa ilalim ng "lot tracking". Okay ba, o ilalagay sa ilalim ng
+   "lot tracking\"?
+5. SETTINGS v4 AT DESIGN SPEC. Kapag naaprubahan ito, ang Settings v3
+   ay walang kailangang baguhin (seksyon 9), pero ang sheet_design_spec_v2
+   ay kailangang magtala na tapos na ang bukas na item 4 para sa Master.
+6. NIGHT SHIFT NA LUMAMPAS NG HATINGGABI. Ang Master Correl ay naghahanap
+   ng record sa petsa ng "today" sa kalendaryo. Kapag 1:00 AM na ng
+   kinabukasan at ang pinakabagong record ay kagabi (Night shift), ang
+   sagot ay "Walang master record sa napiling petsa" (pareho sa
+   website). Gusto mo bang tumingin din sa kahapon kapag Night pa ang
+   kasalukuyang shift?
+7. LIMITASYON: hindi pa nasubukan ang kahit anong bahagi nito sa totoong
+   PC o BAT. Ang mga numero ay kopya ng code ng website, na
+   Node/jsdom at headless Chromium lang ang nasubukan.

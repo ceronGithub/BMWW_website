@@ -1,0 +1,9 @@
+feat(app): add WinForms shell with tabs and unexpected error logging
+
+- add MainForm with seven placeholder tabs in spec order and a status bar
+- log unexpected errors and show a friendly message, no stack trace
+- keep all screen text in UiText
+- add app.manifest and App.config for high DPI
+- add the solution file
+
+Refs: E1 sec 6, protocol sec 4B

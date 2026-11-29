@@ -1,0 +1,410 @@
+SHEET DESIGN SPEC - MACHINE MACRO AT MONITORING MACRO (v2)
+Petsa    : 2026-11-26
+Palit sa : sheet_design_spec_v1.txt (ang v1 ay nananatiling batayan ng layout,
+           column widths, at wireframe ng bawat sheet; ang v2 ay nagpapalit
+           lang ng itsura na nakasulat sa ibaba)
+Saklaw   : Sheet 1 Settings, 2 Lot Tracking, 3 Dashboard, 4 Hold Lots,
+           7 File Search
+
+Ano ang binago sa v2:
+- TDK Blue na ang brand color (seksyon 1)
+- Bagong disenyo ng buttons (seksyon 2)
+- Mga animation (seksyon 3)
+- Sistema ng popup: toast, dialog, warning, error (seksyon 4)
+- Auto-fit sa laki ng screen (seksyon 6), dahil hindi pa alam ang screen
+  size ng mga PC
+
+TAPAT NA PAALALA TUNGKOL SA EXCEL
+- Walang CSS transition o hover sa Excel. Ang "smooth" dito ay ginagaya ng
+  VBA sa maiikling hakbang (hindi lalampas sa 250 ms) at hindi dapat
+  makaantala sa pagbasa ng BAT. Kung masyadong mabigat sa PC ng machine,
+  may "Reduce motion" na setting na nagpapatay sa lahat ng animation.
+- Ang hover sa shape button ay hindi suportado; ang kapalit ay press
+  effect at highlight ng kasalukuyang row (seksyon 2 at 3).
+- Ang userform fade ay gumagamit ng Windows API; gumagana sa Windows, hindi
+  sa Mac. Mga PC ninyo ay Windows (BAT), kaya ayos.
+
+==================================================
+1. KULAY (PALIT SA SEKSYON 1B NG v1)
+==================================================
+TDK BLUE
+- Hindi ko mahanap ang opisyal na hex ng TDK Blue online. Ang ginagamit
+  muna ay #1B4F9C bilang PANSAMANTALA. Kunin ang tamang hex sa brand
+  guide ng TDK (o sa logo file), at palitan sa iisang constant na
+  COLOR_BRAND sa modTheme; susunod na ang lahat ng sheet.
+- Ayon sa brand guide ng TDK Ventures, tanging puti lang ang gamitin sa
+  TDK Blue na background, kaya puting text sa lahat ng blue na bar.
+- Walang kopya o ginuhit na logo ng TDK sa macro. Kung gusto ng logo,
+  ilalagay mo ang opisyal na logo file mo sa assets (Picture sa top bar).
+
+PALETTE
+  TDK Blue (brand)   #1B4F9C   top bar, table header, links, input border,
+                               Info popup
+  TDK Blue dark      #123A75   madilim na bahagi ng gradient, pinindot na
+                               brand button
+  TDK Blue light     #E8EFF9   light fill (selected row, info banner)
+  Page bg            #F4F6F8   | Card #FFFFFF | Border #D0D5DD
+  Text #1F2937 | Muted #6B7280
+  Primary green      #1E8E3E   LAHAT ng pangunahing action (Start, Search,
+                               Send, Export). Dark green #176B30 (pinindot).
+  Teal               #0B7285   Master at Calibration status (hindi na blue,
+                               para hindi malito sa TDK Blue)
+  Gray               #6B7280   Idle, Shift off, disabled
+  Orange             #E8710A   Stopped manually, Stale, Warning
+  Red                #D93025   Offline, Onhold, Not connected, Error
+  Light fills        green #E6F4EA | teal #E3F3F5 | gray #EEF0F2 |
+                     orange #FDEBDD | red #FCE8E6
+- BAWAL ang gold o dilaw saanman. Orange ang gamit sa babala.
+- Binago sa v1: "Brand navy #1F2A44" ay napalitan ng TDK Blue; "Blue
+  #1A73E8" ay napalitan ng TDK Blue (input border, links); Master at
+  Calibration ay teal.
+
+TOP BAR
+- Gradient (Shape sa likod ng row 1 hanggang 3): mula TDK Blue dark sa
+  kaliwa papunta sa TDK Blue sa kanan; puting text. Taas 48 px.
+- Sa kaliwa: pangalan ng sheet (18 bold). Sa kanan: Machine, Shift, Server
+  chip, Huling update.
+- Ang chip ay rounded pill: puting text sa semi-transparent na kulay ng
+  status (green/red).
+- May manipis na 3px na accent line sa ilalim ng top bar na nagpapakita ng
+  status: green kapag maayos, orange kapag may babala, red kapag may
+  Offline o Not connected.
+
+==================================================
+2. BUTTONS (PALIT SA SEKSYON 1D NG v1)
+==================================================
+ITSURA (Rounded Rectangle shape, 128x34 px, radius 8)
+- Subtle gradient: sa taas ay bahagyang mas maliwanag (+6%) kaysa sa baba.
+- Soft shadow: offset 1 px pababa, blur 4 px, 25% na itim.
+- May icon na glyph sa kaliwa ng text (Segoe UI Symbol, 11): ▶ Start,
+  ■ Stop, ⟳ Retry o Refresh, 🔍 Search, ➤ Send, ✓ Test, ⬇ Export,
+  ✕ Cancel. Pare-pareho ang puwang (icon, 6 px, text).
+- Text: Segoe UI 10 bold. Magkatabing button: 10 px ang puwang.
+
+MGA URI
+  Primary (green)    puting text; Start, Search, Send, Export.
+  Brand (TDK Blue)   puting text; Test, Apply, Open; pangalawang action
+                     na mahalaga pero hindi pangunahin.
+  Secondary          puting fill, 1 pt gray border, TDK Blue na text;
+                     Retry, Reopen, Cancel.
+  Danger             puting fill, red border at red text; Stop lot
+                     tracking, Clear. Ang confirm button sa loob ng
+                     dialog ng Clear ay solid red.
+  Disabled           #E5E7EB fill, muted text, walang shadow, walang
+                     macro na naka-assign. Laging may paliwanag kung bakit
+                     (red na caption sa ilalim).
+  Compact            96x26 px, para sa loob ng row (Clear, Reopen, Test).
+
+STATES (ginagaya ng VBA)
+- Press: pagpindot, lumilipat ang shape ng 1 px pababa, nagdidilim ang
+  fill (dark variant), nawawala ang shadow sa loob ng 120 ms, tapos
+  bumabalik. Ito ang kapalit ng hover.
+- Loading: ang text ay nagiging "Searching...", "Sending...", "Testing..."
+  na may spinner glyph na umiikot (◐ ◓ ◑ ◒ kada 150 ms gamit ang OnTime,
+  hanggang matapos). Disabled ang button habang naglo-load at ang
+  Cancel ay lalabas sa tabi nito.
+- Success: pagkatapos ng matagumpay na aksyon, ang button ay pansamantalang
+  nagiging "✓ Done" (green) sa loob ng 1.2 segundo.
+- Active (Start): "Monitoring active" na may kumikislap na ● (seksyon 3),
+  dark green (#176B30). Ang Stop ay nagiging aktibong danger.
+- Isang primary button lang kada seksyon.
+
+==================================================
+3. ANIMATION (LAHAT OPTIONAL; may "Reduce motion" sa Settings)
+==================================================
+Panuntunan: maikli (50 hanggang 250 ms kada epekto), non-blocking, at
+hindi tumatakbo habang nagre-refresh ang table (para hindi mag-lag).
+Walang animation sa loob ng Dashboard refresh loop; tumatakbo lang ito
+pagkatapos nito.
+
+LISTAHAN
+1. Press ng button (seksyon 2): 120 ms.
+2. Live indicator: ang ● sa tabi ng "Monitoring active" at sa top bar ay
+   kumikislap (full to 40% opacity) kada 1 segundo. Titigil kapag Stopped o
+   Reduce motion.
+3. Count-up ng KPI sa Dashboard: kapag nagbago ang numero (hal. 3 -> 5),
+   gumagalaw ito ng bawat 1 sa loob ng 300 ms. Kapag higit 20 ang
+   diperensya, tuwiran na.
+4. Flash ng nagbagong cell: kapag nagbago ang Status ng machine o ang
+   Remarks, ang cell ay magkakaroon ng TDK Blue light (#E8EFF9) na fill
+   at dahan-dahang babalik (4 na hakbang, 600 ms). Isang cell lang kada
+   machine kada refresh.
+5. Slide at fade ng toast (seksyon 4): lumilitaw mula sa ibaba-kanan
+   (slide 24 px at fade-in, 200 ms) at nawawala (fade-out, 150 ms).
+6. Progress bar ng File Search: ang fill ay gumagalaw nang paunti-unti
+   (easing) papunta sa bagong porsyento, hindi tumatalon.
+7. Collapse/expand ng detalye ng row (Hold Lots, Dashboard): ang taas ay
+   nagbabago sa 4 na hakbang (150 ms).
+8. Banner (Offline, Not connected, Previously measured): lumilitaw na
+   nagsasara (collapse) at bumubukas (expand) nang smooth, 150 ms, para
+   hindi tumatalon ang table.
+9. Pagbago ng sheet: walang transition (mas mabilis at mas ligtas).
+
+HIGHLIGHT NG KASALUKUYANG ROW (kapalit ng hover)
+- Sa Worksheet_SelectionChange: ang row ng napiling cell ay nilalagyan ng
+  TDK Blue light na fill at 3px na TDK Blue na left bar; ibinabalik ang
+  dating fill (conditional formatting ang pinagbabatayan, kaya hindi
+  nasisira ang kulay ng status). Nilalaktawan kapag edit mode.
+- Ito ay nasa Dashboard, Hold Lots, Lot Tracking, at File Search results.
+
+PERFORMANCE
+- Lahat ng animation ay gumagamit ng Application.OnTime o maikling loop na
+  may DoEvents; hindi hihigit sa 250 ms bawat tawag.
+- Kapag mahigit 30 ang nagbago sa isang refresh: walang animation, tuwiran
+  na ang update.
+- Reduce motion (Settings, default Off; awtomatikong On sa Monitoring PC na
+  mabagal): pinapatay ang 2 hanggang 8 sa itaas.
+
+==================================================
+4. POPUP AT MENSAHE
+==================================================
+A. MGA URI AT KULAY
+   Success   green   ✓   nawawala nang kusa (3 segundo)
+   Info      TDK Blue  i   nawawala nang kusa (4 na segundo)
+   Warning   orange  !   nananatili hanggang Acknowledge (o 10 segundo kung
+                         hindi kritikal; tingnan ang listahan)
+   Error     red     ✕   nananatili hanggang Acknowledge; may "Ano ang
+                         gagawin"
+   Confirm   TDK Blue ?   dialog na may dalawang button; hindi kusang
+                         nawawala
+
+B. TOAST (hindi humaharang)
+   - Modeless userform sa ibabang-kanang bahagi ng window ng Excel; 380 px
+     ang lapad, rounded, soft shadow, puting card.
+   - Layout: 6 px na kulay na left bar | bilog na icon (kulay ng uri) |
+     title (bold) at mensahe (hanggang 2 linya) | ✕ na close sa kanan |
+     progress line sa ilalim na umuurong habang nauubos ang oras.
+   - Hanggang 3 toast na nakapatong nang sunod-sunod; kapag higit pa:
+     "+ n pang mensahe" na maliit na toast na pinipindot para makita ang
+     listahan (seksyon 4F).
+   - Slide at fade (seksyon 3, #5). Pindutin ang toast: isara.
+   - Hindi nakakaagaw ng focus kaya hindi naaabala ang pagta-type ng operator
+     (ShowModal = False at hindi kinukuha ang focus).
+
+C. DIALOG (humaharang; para sa Error, Confirm, at kritikal na Warning)
+   - 460 px ang lapad. Taas: TDK Blue na title bar (puting text) para sa
+     Info at Confirm; red para sa Error; orange para sa Warning.
+   - Katawan: malaking bilog na icon sa kaliwa, title (12 bold),
+     mensahe (10), at kung kailangan, "Ano ang gagawin" sa light gray na
+     kahon (muted na label).
+   - Sa ilalim: mga button (kanan; primary sa pinakakanan). Ang Danger na
+     confirm (Clear, Stop) ay solid red, at ang default na naka-focus ay
+     ang SAFE na option (Cancel).
+   - Esc = Cancel; Enter = default (safe) na button.
+   - "Detalye" na maliit na link: ipinapakita ang teknikal na dahilan at
+     code (hal. "Err 52, DS2") sa loob ng collapse. Hindi kailanman
+     ipinapakita ang stack trace o raw na error ng VBA/BAT sa unang tingin
+     (Rule 14 ng protocol). Ang teknikal na detalye ay nasa log.
+   - Fade-in 150 ms.
+
+D. FIELD-LEVEL NA ERROR (hindi popup)
+   - Red border sa input, at red na caption (9) sa ilalim, na may ✕ na
+     icon. Nagsasara kapag naayos ang halaga.
+   - Sa Settings, ang popup ay para lang sa kabuuang problema (hindi
+     makapag-start); ang mali sa isang field ay caption lang.
+
+E. BANNER (nasa loob ng sheet, nananatili hangga't totoo ang kondisyon)
+   - Kapareho ng toast, pero buong lapad sa ilalim ng top bar: light fill ng
+     kulay, 4 px na left bar, icon, mensahe, at action link (hal. "Subukan
+     ulit"). Offline at Not connected ay red; Previously measured at clock
+     diff ay orange.
+   - Hanggang 2 banner ang nakikita; ang iba ay "+ n pa" na link.
+
+F. SINGLE POPUP PARA SA MARAMI (Dashboard v4 seksyon 9 #10)
+   - Kapag higit sa isa ang sabay na alert: isang dialog na may listahan
+     (icon, machine, mensahe, oras), at isang Acknowledge all.
+
+G. MGA MENSAHE (Taglish, maikli; Title | Mensahe | Ano ang gagawin)
+   ERROR
+   1. Path na Not connected (Start)
+      "Hindi makapag-start" | "Hindi ma-access ang Data source 2." |
+      "Tingnan ang path at pindutin ang Test."
+   2. Blangkong machine name
+      "Kulang ang Machine name" | "Kailangan ito bago mag-start." |
+      "Ilagay ang pangalan sa Settings."
+   3. Maling oras ng shift
+      "Maling oras" | "Morning Start: hindi tama ang format." |
+      "Gamitin ang hh:mm:ss AM/PM, hal. 07:30:00 AM."
+   4. Magkapatong na shift
+      "Magkapatong ang shift" | "Nagsasapaw ang Morning at Night." |
+      "Baguhin ang Start o End ng isa."
+   5. Maling halaga (Idle timeout, atbp.)
+      "Maling halaga" | "Idle timeout: buong numero na mas malaki sa 0." |
+      "Itama ang field na may pulang border."
+   6. Hindi mabasa ang page o data (Rule 14)
+      "May problema sa pagbabasa" | "Hindi nabasa ang holds_summary.txt." |
+      "Subukan ulit. Kung nauulit, sabihan ang admin." (Detalye: code)
+   7. Send to na source
+      "Hindi puwedeng destination" | "Ang napiling path ay source ng files."
+      | "Pumili ng ibang Send to."
+   8. Pumalya ang pagpapadala
+      "Hindi naipadala" | "1 sa 4 na file ang pumalya: Path not
+      connected." | "Pindutin ang Retry failed."
+   9. Hold data unavailable (Dashboard)
+      "Hold data unavailable" | "Hindi mabasa ang hold summary; hindi ito
+      nangangahulugang walang hold." | "Subukan ulit o i-check ang server."
+   WARNING
+   10. Server Not connected (habang tumatakbo)
+      "Not connected - Shutdown" | "Hindi maabot ang server." |
+      "Tuloy ang pag-save sa Saving path; magsi-sync pagbalik."
+   11. Previously measured
+      "Na-measure na ang lote" | "4A25C20A: Measurement #2, na-measure na sa
+      MWW 1, 10:15 AM." | (walang kailangang gawin; impormasyon)
+   12. Offline na machine (Monitoring macro)
+      "Offline: MWW 2" | "Walang heartbeat sa loob ng 45 segundo." |
+      "I-check ang machine. Acknowledge para isara."
+   13. Bagong hold
+      "New hold: 4A25C20A (MWW 2)" | "Walang Average na nahanap." |
+      "Buksan ang Hold Lots."
+   14. Hold alert count
+      "4A25C20A: 3 beses na na-measure" | "Umabot na sa alert count." |
+      "Suriin ang lote."
+   15. Clock diff
+      "Magkaiba ang oras ng PC at server" | "Diperensya: 75 segundo." |
+      "Ayusin ang oras ng PC para tumpak ang record."
+   16. Magkaibang bersyon ng macro (Dashboard)
+      "Magkaibang bersyon" | "MWW 3 ay v4; ang iba ay v5." |
+      "I-update ang macro ng machine."
+   17. Estimated (walang Monitoring PC)
+      "Estimated na oras" | "Walang Monitoring PC; sariling oras ng PC ang
+      gamit." | wala
+   CONFIRM
+   18. Stop lot tracking
+      "Titigil ang lot tracking?" | "Titigil hanggang susunod na shift."
+      | Mga button: [Cancel] (default) [Stop]
+   19. Clear na kontra sa Onhold
+      "Onhold pa ang huling measurement" | "Ituloy ang Clear ng
+      4A25C20A?" | Kailangan ng note; mga button: [Cancel] (default) [Clear]
+   20. Mark (New count) sa Open na lote
+      "Open pa ang lote na ito sa Hold Lots" | "I-Clear din ba?" |
+      [Hindi] (default) [Oo, i-Clear]
+   21. Palitan ang machine name
+      "Mahahati ang history" | "Ang pagpalit ng pangalan ay hihiwalay sa
+      dating records." | [Cancel] (default) [Palitan]
+   22. Retire machine (Monitoring)
+      "Alisin sa Dashboard?" | "MWW 5 ay itatago hanggang i-Show retired." |
+      [Cancel] (default) [Retire]
+   SUCCESS / INFO
+   23. "Connected" pagkatapos ng Test (toast, 3 s)
+   24. "Sent 4 of 4" pagkatapos ng Send (toast, 3 s)
+   25. "Back online: MWW 2" (toast, 4 s, info)
+   26. "New machine: MWW 5" (toast, 4 s, info)
+   27. "Start ng shift: Morning. Nagsimula ang lot tracking." (toast, 4 s)
+   28. "Na-save ang Mark" at "Na-save ang Clear" (toast, 3 s)
+
+H. ALITUNTUNIN NG TONO
+   - Maikli, malinaw, walang paninisi ("Hindi ma-access ang...", hindi
+     "Mali ka").
+   - Isang mensahe = isang problema + isang gagawin.
+   - Walang teknikal na termino sa unang tingin; ang detalye ay nasa
+     "Detalye".
+   - Lahat ng text ay nasa iisang table sa modMessages (key, title, body,
+     action, type). Walang mensahe na naka-hardcode sa logic (Rule 7).
+
+==================================================
+5. PAGBABAGO SA BAWAT SHEET (BUKOD SA v1)
+==================================================
+SETTINGS
+- Control card sa itaas ay may gradient na puti papuntang TDK Blue light,
+  malaking Start (green) at Stop (danger) na button, at live indicator.
+- Test button ay Brand (TDK Blue) na compact, may spinner habang tine-test,
+  at "✓" na flash kapag Connected.
+- Bagong checkbox: Reduce motion (kasama sa Timing at Limits).
+- Error ay field-level (seksyon 4D); ang popup ay para sa Start na hindi
+  makapag-proceed.
+
+LOT TRACKING
+- Status cards ay may shadow at 4 px na kulay sa itaas na border ayon sa
+  status. Ang Ongoing measurement card ay mas malaki at may spinner glyph na
+  umiikot kapag ongoing.
+- Previously measured at clock diff ay banner (seksyon 4E) na lumalabas
+  na smooth.
+- Row na bago ay mag-flash (seksyon 3 #4). Ang bagong row ay may maliit na
+  "NEW" na pill sa loob ng 10 segundo.
+- Mark na dropdown ay may confirm (#20).
+
+DASHBOARD
+- KPI cards: puting card, soft shadow, 4 px na kulay sa itaas, malaking
+  numero (24 bold), count-up animation (seksyon 3 #3).
+- Offline: pulang card na puting text; may kislap ng border (isang beses)
+  kapag unang nag-Offline.
+- Row ng Offline machine: light red; ang Status cell ay may ● na pulang
+  bilog na kumikislap (kapag Reduce motion Off).
+- Alert popup ay Warning o Error toast; maramihan ay isang dialog (#F).
+- Berde na "Walang naka-hold" na banner ay may ✓ at slide-in.
+
+HOLD LOTS
+- Clear button (Danger compact) ay may confirm dialog (#19). Reopen ay
+  Secondary compact.
+- Expand/collapse ng detalye ay animated (seksyon 3 #7).
+- Row ay may TDK Blue na highlight kapag napili.
+- "Against Onhold" na red pill ay bahagyang kumikislap ng isang beses kapag
+  bagong Clear.
+
+FILE SEARCH
+- Search ay green na may spinner at Cancel (danger) sa tabi habang
+  naghahanap.
+- Send (n): ang bilang ay nagbabago nang may maliit na bounce (isang
+  hakbang na lumalaki at bumabalik, 100 ms) kapag nagbago ang napili.
+- Progress bar ay smooth (seksyon 3 #6), may porsyento at "Sending 3 of 10".
+- Pagkatapos ng Send: summary toast (Success o Error) at ang mga row ay
+  nag-flash ng kani-kanilang status color.
+- Status pills: Sent (green), Skipped (orange), Failed (red; pindutin para
+  sa dahilan).
+
+==================================================
+6. AUTO-FIT SA LAKI NG SCREEN
+==================================================
+Hindi pa alam ang screen size ng machine PC at Monitoring PC, kaya
+awtomatiko ito:
+- Sa Workbook_Open at sa Window_Resize, kinukuwenta ang Zoom ayon sa lapad
+  ng window: Zoom = lapad ng window / kabuuang lapad ng sheet (sa pixels),
+  nasa pagitan ng 80% at 125%. Ang sheet ay idinisenyo sa 1366 px (v1
+  seksyon 1F), kaya sa 1920 px ay lalaki ito nang hanggang 125% at ang
+  natitirang puwang ay margin.
+- Kung masyadong makitid pa rin (mas mababa sa 80%): may horizontal scroll
+  at naka-freeze ang unang mga column (v1).
+- Sa Settings: "Display size" (Auto / Compact / Comfortable), default Auto.
+- Ang mga Shape (buttons, banner) ay naka-anchor sa cell (Placement =
+  xlMoveAndSize) para sumunod sa zoom at laki ng column.
+- Panukat: ipagpalagay na 1366x768 hanggang 1920x1080 ang suportado. Kung
+  may mas maliit na screen, sabihin.
+
+==================================================
+7. PARA SA VBA
+==================================================
+Mga module (bawat isa ay may header comment, VERSION, at comment sa
+bawat function, ayon sa protocol):
+  modTheme       : lahat ng kulay (COLOR_BRAND, atbp.), font, sukat, oras ng
+                   animation, at Named Styles. Walang hardcoded na kulay
+                   saanman.
+  modMessages    : table ng mga mensahe (seksyon 4G).
+  modToast       : ShowToast(key, ...), stacking, auto-dismiss, slide at fade.
+  modDialog      : ShowDialog(key, ...), Confirm, Error, "Detalye".
+  modAnimate     : PressButton, SetLoading, FlashCell, CountUp, FadeForm,
+                   Collapse; lahat ay may ReduceMotion check at limit ng
+                   oras.
+  modLayout      : AutoFitZoom, anchor ng shapes.
+  frmToast, frmDialog : dalawang userform lang, ginagamit ng lahat ng popup
+                   (isang style).
+- Ang animation ay hindi tumatakbo sa loob ng refresh loop at hindi
+  humaharang sa timer ng Dashboard (OnTime).
+- Fade ng userform: SetLayeredWindowAttributes (user32). Kapag pumalya ang
+  API call: walang fade, lumilitaw nang tuwiran (hindi error).
+- Reduce motion at Display size ay nakasulat sa settings.ini (para sa
+  Monitoring macro din); walang epekto sa mga BAT.
+- Ang popup ay hindi kailanman nagpapakita ng error ng VBA o BAT; may
+  On Error handler sa bawat entry point na nagsusulat sa log at nagpapakita
+  ng friendly na mensahe (Rule 14).
+
+==================================================
+8. BUKAS PA NA ITEMS
+==================================================
+1. Hex ng TDK Blue: kunin sa brand guide o logo file ng TDK; palitan ang
+   COLOR_BRAND (pansamantala #1B4F9C). Opisyal na logo file: may ibibigay
+   ka ba para sa top bar?
+2. Screen size ng mga PC: hindi pa alam; auto-fit ang solusyon.
+3. Gusto mo ba ng tunog sa Offline o New hold na popup? Default: walang
+   tunog; opsyonal na beep para sa Offline sa Monitoring macro lang.
+4. Master at Calibration (website): hiwalay na design spec kapag ibinigay
+   ang stack at layout.

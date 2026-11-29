@@ -1,0 +1,278 @@
+LOT TRACKING SHEET SPEC - MACHINE MACRO (v3.1)
+Petsa    : 2026-11-26
+Sheet    : 2 - Lot Tracking
+Batay    : new_macro_procedure.txt, Settings spec v1, mga sagot ni user
+Palit sa : lot_tracking_sheet_spec_v2.txt
+
+Ano ang binago sa v3 at v3.1:
+- Measurement # ay bilang sa LAHAT ng machine (hindi sariling machine lang)
+- May Mark (marking ng operator) para magsimula ng bagong bilang
+- Ang Mark ay HIWALAY sa hold cycle; may tanong lang kapag Open ang lote
+  (kinumpirma ni user, 26 Nov)
+- Communication ng mga machine sa pamamagitan ng server (lot_index.txt)
+- Babala sa Lot Tracking kapag na-measure na ang lote sa ibang machine
+- Pangalan ng lot monitoring at lot tracking files ay may machine name
+  (naayos ang banggaan ng mga machine sa server)
+
+==================================================
+1. LAYUNIN
+==================================================
+Ipakita kung anong lote ang kasalukuyang sinusukat ng machine, at itala
+ang lahat ng na-measure kada shift. Sa katapusan ng shift, gagawa ng
+Excel na isi-save sa Saving path at Server path.
+
+==================================================
+2. LOCKED NA MGA DESISYON
+==================================================
+- Isang BAT lang para sa lot tracking: lot-tracking.bat (wala nang
+  hiwalay na monitoring.bat)
+- Tuloy-tuloy ang pagbabasa ng BAT kahit naka-close ang macro
+- Kapag may na-detect na bagong file o folder, kusang magbubukas ang
+  macro
+- May button na "Stop lot tracking"
+- "Merge" sa Date, Lot Unit, at Wafer = merged cells para sa mga row ng
+  parehong lote
+- Isang row kada measurement, may column na "Measurement #"
+- End Measure = oras na lumabas ang SUSUNOD na file ng parehong machine
+  (kinumpirma ni user). Ang huling file ng shift: End = end ng shift
+- Sa Server na nawalan ng connection: Option A, tuloy sa Saving path at
+  kusang mag-sync pagbalik
+- Hiwalay na BAT para sa server sync (server-sync.bat)
+- Bawat shift (Morning at Night) ay may sariling Excel sa katapusan
+- Manual stop: tatagal hanggang sa susunod na shift (Option A)
+
+==================================================
+3. DEPENDS SA SETTINGS
+==================================================
+Data source 2 at 3, Saving path, Server path, Machine name, Shift, at
+shift folder (yyyy-mm-dd_morning / yyyy-mm-dd_night).
+
+Mga bagong setting na kailangang idagdag sa Settings spec:
+- Idle timeout (minuto): ilang minutong walang bagong file bago maging
+  "done" ang ongoing
+- Search delay (segundo, default 60): ilang segundong hindi na nagbabago
+  ang file bago hanapin ang "Average"
+- Sync interval (segundo): gaano kadalas susubukan ang Server path
+
+==================================================
+4. BAHAGI A - STATUS AT LIVE (taas ng sheet)
+==================================================
+   Field               | Laman                                | Edit?
+   Lot tracking status | Active (green) / Stopped manually    | hindi
+   Server status       | Connected (green) /                  | hindi
+                       | Not connected - Shutdown (pula)      |
+   Ongoing measurement | file name lang, walang extension     | hindi
+   Location            | DS 2 o DS 3, kung alin ang nabasa    | hindi
+   Date                | date ngayon, automatic               | readonly
+   Operator (shift)    | isang beses itype kada shift         | oo
+   Button              | Stop lot tracking                    |
+
+   Previously measured | babala kapag ang ongoing na lote ay na-measure
+                       | na sa ibang machine (hal. "Measurement #2 -
+                       | na-measure na sa MWW 1, 10:15 AM")     | hindi
+
+Notes:
+- Auto focus sa sheet kapag active ang lot tracking
+- Ang Operator (shift) ay kusang pupunta sa lahat ng row ng shift;
+  puwede pa ring baguhin kada row
+- Ang Server status ay galing sa status file ng server-sync.bat
+
+==================================================
+5. BAHAGI B - LOT TRACKING RESULT (baba ng sheet)
+==================================================
+   Column            | Pinagkukunan
+   Date              | date ng SHIFT (tugma sa folder name), merged
+   Lot Unit          | file name, 8 chars: 4A25C20A, merged
+   Wafer             | unang 5 chars: 4A25C, merged
+   Rowbar No.        | char 6-7: 20
+   Blk               | char 8: A
+   Measurement #     | 1st, 2nd, 3rd... (bilang ng parehong Lot Unit
+                     | sa LAHAT ng machine, mula sa huling Mark;
+                     | tingnan ang seksyon 6)
+   Mark              | user input ng operator: wala / New count
+   Start Measure     | CREATION TIME ng file (hindi oras ng detect)
+   End Measure       | tingnan ang seksyon 7
+   Status            | ongoing / done
+   Machine name      | Settings
+   Operator          | user input (default galing Operator ng shift)
+   Previous Process  | user input
+   Next Process      | user input
+   Remarks           | resulta ng search-average.bat
+
+FINAL: Kinumpirma ni user na ang columns sa new_macro_procedure.txt ang
+kumpletong listahan ng RESULT. Walang ibang column na idadagdag.
+
+Halimbawa ng parsing: 4A25C20A_261020134704
+   Lot Unit = 4A25C20A | Wafer = 4A25C | Rowbar = 20 | Blk = A
+
+Mga file/folder na hindi tumama sa pattern ng Lot Unit ay lalaktawan at
+isusulat sa skipped.log (nasa shift folder), hindi lalabas sa RESULT.
+
+==================================================
+6. MEASUREMENT # AT MARK  (binago sa v3)
+==================================================
+- Isang row kada measurement. Hindi gagamit ng dynamic na columns
+  (1st, 2nd, 3rd...), dahil sisira ito sa filter at sort.
+- Ang bilang ay para sa LOT UNIT, sa LAHAT ng machine, magkakasunod ayon
+  sa Start Measure (creation time ng file). Hindi na kada araw lang: tuloy
+  ang bilang hanggang may Mark.
+- MARK: ang operator ang naglalagay ng "New count" sa isang row. Ang
+  markadong row ang nagiging #1 ng bagong bilang ng lote na iyon (sa
+  lahat ng machine). Ang mga nauna ay hindi nabubura, hindi na lang
+  kasama sa bilang.
+- Puwedeng tanggalin ang Mark (Remove mark). Kailangan ang pangalan ng
+  operator at maikling note sa pag-lagay at pag-alis.
+- Isinusulat ang Mark sa marks log (hindi sa lot-tracking file):
+    <saving>\lot tracking\marks\<machine>_marks_yyyy-mm.txt
+    event_time | machine | lot unit | file name | event | operator | note
+    event: MARK o UNMARK
+  Kinokopya ito ng server-sync.bat sa server, gaya ng measure log.
+- Ang mga log ay buwanan. Binabasa ang kasalukuyang buwan at ang
+  nakaraang buwan lang (parehong panuntunan sa Hold Lots). Kapag walang
+  Mark sa panahong iyon, ang bilang ay mula sa panahong iyon lang at
+  may marka na "mula <petsa>".
+- Ang Mark ay HIWALAY sa hold cycle ng Hold Lots. Hindi nito binabago
+  ang Open/Cleared.
+- Kapag ang lote ay OPEN pa sa Hold Lots at nag-Mark ang operator, may
+  tanong: "Open pa ang lote na ito sa Hold Lots. I-Clear din ba?"
+  Default: Hindi. Kapag Oo, dadaan ito sa normal na manual Clear ng Hold
+  Lots (kailangan ng note; may marka na "against Onhold" kung Onhold pa
+  ang huling remarks).
+
+==================================================
+7. END MEASURE, STATUS, AT IDLE
+==================================================
+- End Measure ng isang file = creation time ng SUSUNOD na file ng
+  parehong machine. Kapag nangyari yan, ang Status ng nauna ay "done".
+- Ang huling file ng shift: End Measure = End ng shift.
+- Idle timeout: kapag walang bagong file sa loob ng itinakdang minuto,
+  magiging "done" ang ongoing, kasama ang End Measure = oras ng huling
+  pagbabago ng file.
+
+==================================================
+8. REMARKS (search-average.bat)
+==================================================
+- Hahanapin ang keyword na "Average" sa file (halimbawa
+  4A25C20A_261020134704)
+- Gagawin lang ang paghahanap kapag ang file ay:
+    (a) may sumunod na file, O
+    (b) hindi na nagbabago sa loob ng Search delay
+- May nahanap: Remarks = OK
+- Walang nahanap sa puntong yan: Remarks = "Onhold", at lalabas sa
+  sheet 4 (Hold Lots)
+- Ang huling file ng shift ay chine-check sa katapusan ng shift.
+
+==================================================
+9. BAT FILES
+==================================================
+A. lot-tracking.bat
+   - Binabasa ang folder ng DS 2 at DS 3 nang tuloy-tuloy
+   - Kinukuha ang file name lang (walang extension) at ang creation time
+     (dir /t:c)
+   - Walang duplicate: tinitingnan ang processed.txt (isang file name
+     kada linya, nasa shift folder). Pag nag-restart ang BAT, binabasa
+     ulit ang processed.txt kaya hindi nauulit ang row.
+   - Isinusulat ang resulta sa text file (temp muna, tapos rename) para
+     hindi mabasa ng VBA ang half-written
+   - Kapag may bagong file o folder: bubuksan ang macro kung sarado
+   - Tumatakbo kahit sarado ang macro; titigil sa Stop o sa end ng shift
+
+B. search-average.bat
+   - Gumagana ayon sa seksyon 8
+   - Ibinabalik ang Remarks sa lot-tracking.bat / sa text file
+
+C. server-sync.bat (HIWALAY, para hindi ma-block ang pagbabasa ng file
+   kapag na-freeze ang server)
+   - Sinusubukan ang Server path kada Sync interval
+   - Isinusulat ang status sa status file: Connected / Not connected
+   - Kapag Not connected: tuloy ang pag-save sa Saving path at tuloy ang
+     pagsubok na kumonekta
+   - Kapag bumalik: ipapasa ang mga file at folder na wala pa sa server
+     (mula Saving papunta Server LAMANG). Walang buburahin sa server.
+     Kung ano ang nasa Saving ay nasa Server din.
+   - Kasama sa ipinapasa ang inputs.txt
+
+Panuntunan: ang BAT ay susulat sa text file; ang VBA ay magre-refresh
+sa timer o sa pagbabago ng cell. Hindi dapat sabay-sabay na sumusulat sa
+sheet ang mga BAT.
+
+D. COMMUNICATION NG MGA MACHINE (bago sa v3)
+   - Walang direktang usapan ang machine sa machine. Ang Server path ang
+     daan (ayon sa procedure).
+   - Bawat machine ay nagsusulat sa Saving path: measure log (Hold Lots
+     spec) at marks log. Kinokopya ito ng server-sync.bat sa server.
+   - lot_index.txt (iisa sa server): <server>\lot tracking\index\
+     lot_index.txt. Gawa ng dashboard-merge.bat sa MONITORING PC lang
+     (temp muna, tapos rename). Kada Lot Unit: bilang mula sa huling Mark,
+     mga machine, huling measure, at huling Remarks.
+   - Binabasa ito ng bawat machine kada Sync interval. Kapag nag-start ang
+     lote, ipinapakita ang Previously measured at ang Measurement #.
+   - Fallback: walang lot_index.txt o luma na (higit 3 x Sync interval):
+     ang machine na ang magko-compute mula sa measure logs at marks logs sa
+     server. Kapag offline ang server: lokal na bilang lang at "Local lang"
+     ang marka.
+   - Sabay na nag-start ang dalawang machine ng parehong lote: pansamantala
+     ang bilang ("provisional") at kinukuwenta ulit ayon sa Start Measure,
+     kaya pareho nilang makikita ang tamang bilang pagkatapos.
+   - Ang parehong bilang ang ginagamit ng Dashboard (Lot Monitoring).
+
+==================================================
+10. USER INPUT (inputs.txt)
+==================================================
+- Ang Operator, Previous Process, at Next Process ay isinusulat sa
+  inputs.txt (nasa shift folder): filename | operator | previous | next
+- Isinusulat ito tuwing may binago sa cell, hindi sa timer
+- Pagbukas ng macro, binabasa ito pabalik sa sheet
+- Ang key ng bawat row ay ang file name; ang auto columns lang ang
+  ina-update ng VBA, kaya hindi nabubura ang input kapag nire-refresh
+
+==================================================
+11. STOP LOT TRACKING
+==================================================
+- Bago huminto: tanong na "Titigil ang lot tracking hanggang susunod na
+  shift. Ituloy?"
+- Kapag oo: titigil ang lot-tracking.bat; "Stopped manually" ang status
+- Tatagal hanggang sa susunod na shift, kung saan kusang magsisimula
+  ulit
+- Puwede pa ring pindutin ang Start anumang oras
+- Ang oras ng stop at start ay itinatala sa log
+
+==================================================
+12. KATAPUSAN NG SHIFT: CSV AT EXCEL
+==================================================
+Ang CSV ang tunay na record; ang Excel ay pormat lamang nito.
+1. Sa end of shift, ang BAT ang magsusulat ng CSV (RESULT ng shift) sa
+   Saving path at Server path, kahit sarado ang macro
+2. Bubuksan ng BAT ang macro, at ang macro ang gagawa ng .xlsx na may
+   merged cells
+3. Kung hindi nakapagbukas ang macro, ang macro na rin ang gagawa ng
+   Excel sa susunod na pagbukas, kapag may CSV na walang katapat na
+   xlsx
+4. Parehong shift (Morning at Night) ay may sariling CSV at Excel
+
+==================================================
+13. PANGALAN NG MGA FILE
+==================================================
+   Lot tracking kada shift  : <machine>_yyyy-mm-dd_<shift>_lottracking.txt
+   Lot monitoring (combined): <machine>_yyyy-mm-dd_lotmonitoring.txt
+                              (may machine name para hindi mag-overwrite
+                              ang mga machine sa server)
+   CSV sa katapusan         : yyyy-mm-dd_<shift>_monitoring.csv
+   Excel sa katapusan       : yyyy-mm-dd_<shift>_monitoring.xlsx
+   Mga support file         : processed.txt, inputs.txt, skipped.log
+                              (nasa loob ng shift folder)
+Ang lot monitoring ay pinagsasama ang Morning at Night; ang araw nito ay
+sumusunod sa simula ng Morning shift. Sabay na nagre-record ang lot
+tracking at lot monitoring.
+
+==================================================
+14. DASHBOARD (para sa sheet 3)
+==================================================
+- Bawat machine ay may "huling update" na oras, para makita agad kung
+  patay ang machine
+
+==================================================
+15. BUKAS PA NA ITEMS
+==================================================
+Wala sa ngayon. (Settings v3 ay sakop na ang Idle timeout, Search delay,
+at Sync interval; sarado na ang Mark at ang hold cycle, 26 Nov.)

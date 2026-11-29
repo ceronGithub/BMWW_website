@@ -1,0 +1,369 @@
+CLAUDE_OPERATIONAL_PROTOCOL_BMWW_CSHARP (v2)
+Paano mag-code ng BMWW Machine Macro sa C# + BAT.
+v2: Sakop na ang WinForms AT WPF (seksyon 3, 4A, 4B, 4C, 8, 10).
+[USER] = galing kay Ceron.  [SUGGESTED] = mungkahi ni Claude, i-edit o burahin.
+Hiwalay ito sa lumang VBA protocol (BM_ANALYZER.xlsm). Hindi nito pinapalitan iyon.
+
+==================================================
+0. PROJECT
+==================================================
+Pangalan  : BMWW Machine Macro (C# + BAT)
+Batayan   : ang specs zip (BMWW_specs_ordered). Ang 00_new_macro_procedure.txt
+            ang orihinal na utos. Ang ARCHIVE_LUMA_NA ay hindi ginagamit.
+Golden rule [USER]: C# para sa app, BAT para sa tuloy-tuloy na pagbabasa ng
+            folder, para hindi mag-lag ang app.
+Mga app   : (1) Machine app, (2) Monitoring app (hiwalay, may sariling spec
+            na gagawin muna bago i-code).
+Mga PENDING na desisyon (itanong, huwag i-assume):
+  - UI: WinForms, WPF, o PAREHO   - HINDI PA NAPIPILI. Sakop ng protocol na ito
+    ang dalawa; ang susundin lang ay ang seksyon ng napili (4B o 4C). Ang 4A
+    ay para sa dalawa.
+  - .NET: Framework 4.8 o .NET 8  - HINDI PA NAPIPILI (rekomendasyon: 4.8)
+
+==================================================
+1. UNA ANG SPEC, HINDI ANG HULA
+==================================================
+- Ang mga spec ang batayan. Hindi binabago ang mga LOCKED NA DESISYON.
+- Kapag may salungatan o kulang ang spec: itanong muna kay Ceron.
+- Kapag may bukas na tanong na nakakaapekto sa istruktura, itanong bago
+  mag-code. Kapag maliit lang, isulat ang assumption sa isang linya at ituloy.
+- Kapag may in-upload na zip o repo: basahin muna ang buong laman bago mag-edit.
+  Huwag mag-assume base sa alaala.
+
+==================================================
+2. ISANG MACRO TASK KADA SAGOT  [USER, mula sa lumang Rule 16]
+==================================================
+- Hatiin ang malaking trabaho sa macro tasks (T00, T01, ...). Sa simula ng
+  sagot: ilista ang mga task at kung alin ang una.
+- Isang task kada sagot. Pagkatapos: "Ituloy na ba sa susunod na task?"
+- Hindi sisimulan ang susunod hangga't walang "sige".
+- Kapag may mali sa test, ayusin muna ang task na iyon.
+- Kapag nakadepende ang task sa sagot ni Ceron, itanong muna at gawin muna ang
+  bahaging hindi nakadepende.
+
+Suggested na ayos (susundin ang README_ROADMAP; babaguhin kapag may bagong utos):
+  T00 Scaffold: solution, folders, .editorconfig, .gitattributes, README,
+      CHANGELOG, logging, Settings model
+  T01 Settings (A1): validation, settings.ini writer, path checker
+  T02 Shift engine: shift rules, shift folder
+  T03 BAT runner: start/stop, auto start/stop sa shift
+  T04 Lot Tracking (A2), hinahati sa maliliit na task
+  T05 Hold Lots (A3)        T06 File Search (A4)      T07 server-sync
+  T08 Master (B1)           T09 Calibration (C1)
+  T10 Dashboard at merge BAT (D1)
+  T11 Spec at code ng Monitoring app
+  T12 Polish (E1)
+
+==================================================
+3. ISTRUKTURA NG REPO  [SUGGESTED]
+==================================================
+BmwwMachineMacro/
+  BmwwMachineMacro.sln
+  README.md   CHANGELOG.md   .editorconfig   .gitattributes   .gitignore
+  src/
+    BmwwMachineMacro.Presentation/    ViewModels at commands. Walang reference
+                                      sa WinForms o WPF. Iisa para sa dalawang UI.
+    BmwwMachineMacro.App.WinForms/    UI lang (kung WinForms ang napili)
+    BmwwMachineMacro.App.Wpf/         UI lang (kung WPF ang napili)
+    BmwwMachineMacro.Core/            Logic, models, interfaces. Walang UI,
+                                      walang direktang file o process access.
+    BmwwMachineMacro.Infrastructure/  File IO, settings.ini, BAT runner, logger.
+  tests/
+    BmwwMachineMacro.Tests/           Unit tests ng Core.
+  scripts/
+    bat/                              lot-tracking.bat, server-sync.bat, ...
+  docs/
+    specs/                            kopya ng mga spec (read-only na batayan)
+- Direksyon ng dependency: App.* -> Presentation -> Core <- Infrastructure.
+  Hindi tumatawag ang Core sa mga nasa itaas; interface ang ginagamit.
+- Isang UI project lang ang gagawin kung isa lang ang napili. Kapag pareho,
+  pareho ang Presentation, Core, at Infrastructure; ang UI project lang ang
+  magkaiba.
+- SDK-style na .csproj ang gamit (puwede rin sa net48), para kusang kasama
+  ang mga bagong .cs file at hindi na kailangang galawin ang .csproj sa bawat
+  task. UseWindowsForms o UseWPF ang itatakda sa UI project.
+- Isang class, isang file, isang trabaho. Ang pangalan ng file = pangalan ng class.
+- Kada bagong function o flow: bagong class (hindi isiniksik sa luma).
+
+==================================================
+4. MALINIS NA CODING  [USER: professional at malinis; detalye SUGGESTED]
+==================================================
+Pangalan
+- Buong pangalan, walang abbreviation: lotNumber hindi lotNo.
+- PascalCase: class, method, property. camelCase: variable, parameter.
+  _camelCase: private field. Interface: IName. Async method: NameAsync.
+- Ang pangalan ay nagsasabi ng ginagawa: ShiftFolderBuilder, hindi Helper2.
+- English ang identifiers at commit messages. Tagalog ang paliwanag sa chat.
+Istruktura
+- Single responsibility. Kapag may "at" ("nagbabasa AT nagsusulat"), hatiin.
+- Maikli ang method (mga 30 linya pababa). Maliit ang parameter list.
+- Walang magic number, hardcoded path, sheet name, kulay, o limit sa logic.
+  Lahat nasa Settings o constants class.
+- Constructor injection para sa dependencies. Walang mutable static.
+- Interface sa mga hangganan (file system, process, orasan) para madaling i-test.
+  Gamitin ang IClock para sa oras; huwag diretsong DateTime.Now sa logic.
+- Walang unused variable, using, o patay na code.
+- Walang commented-out code. Ang comment ay nagpapaliwanag ng BAKIT.
+- XML doc comment (///) sa bawat public na class at method: ano ang ginagawa,
+  input, output.
+Error handling
+- Huwag mag-crash sa user. Mag-catch ng tiyak na exception sa hangganan,
+  i-log ang buong detalye, at magpakita ng friendly na mensahe (walang stack
+  trace sa screen). Walang walang-laman na catch.
+- Gamitin ang mga mensahe ng spec (hal. A1 seksyon 9).
+- Kapag may ino-off o binuksan na resource: using o finally para laging maibalik.
+Threading
+- Hindi dapat ma-freeze ang UI. Mabigat na trabaho sa background (Task/async
+  o FileSystemWatcher). I-update ang UI sa UI thread lang.
+- Walang .Result o .Wait() na nagba-block sa UI thread.
+Iba pa
+- UTF-8 ang .cs, CRLF ang dulo ng linya (.gitattributes ang magpapatupad).
+- Nullable reference types kapag .NET 8. Kapag Framework 4.8, tinitingnan ang
+  null sa mga public na method.
+- Bago ibigay: tingnan ang code sa sarili (pangalan, pares ng braces, using,
+  tumutugma sa interface). Sabihin nang tapat kung ano ang hindi nasubukan.
+
+==================================================
+4A. UI RULES - PAREHO SA WINFORMS AT WPF  [SUGGESTED]
+==================================================
+- Walang business logic sa UI. Ang UI ay nagpapakita, kumukuha ng input, at
+  tumatawag sa ViewModel. Lahat ng desisyon ay nasa Presentation o Core.
+- Bawat sheet ng spec ay isang View at isang ViewModel: Settings, LotTracking,
+  Dashboard, HoldLots, Master, Calibration, FileSearch.
+  Pangalan: SettingsView / SettingsViewModel, at iba pa.
+- Ang ViewModel ay may INotifyPropertyChanged at commands (ICommand). Hindi
+  alam ng ViewModel kung WinForms o WPF ang UI.
+- Lahat ng teksto na nakikita ng user (label, mensahe, error) ay nasa iisang
+  lugar (Resources/Messages), at sumusunod sa mga mensahe ng spec.
+- Lahat ng kulay, font, at laki ay nasa iisang lugar (Theme). Walang kulay na
+  nakakalat sa code. Ang TDK Blue at itsura ay Yugto 05; ihanda lang ang Theme
+  para isang lugar lang ang babaguhin.
+- Lahat ng mabigat na trabaho (basa ng folder, BAT, server) ay async at hindi
+  sa UI thread. May "Searching...", Cancel, at timeout kung kailangan ayon sa spec.
+- Status na kulay ay may kasamang teksto (Connected / Not connected), hindi
+  kulay lang.
+- Auto-fit sa laki ng screen (E1 seksyon 6). Walang absolute pixel layout na
+  mawawasak kapag iba ang screen.
+- Kada UI task, ang test steps ay may "dapat makita" at "dapat HINDI makita"
+  sa bawat screen.
+
+==================================================
+4B. WINFORMS RULES  [SUGGESTED]
+==================================================
+- Isang UserControl kada sheet (hal. SettingsView), at isang MainForm na
+  may tabs o navigation lang.
+- Ang .Designer.cs ay gawa ng designer. Hindi hinahalo ang sariling logic doon.
+  Ang code-behind (.cs) ay nag-wire lang ng events at bindings papunta sa
+  ViewModel.
+- Ang .Designer.cs at .resx ay kasama sa zip kapag may bagong o binagong form,
+  dahil buo ang file na ibinibigay.
+- Layout: TableLayoutPanel, FlowLayoutPanel, Dock, at Anchor. Walang
+  nakapirming Location at Size para sa buong layout.
+- Data binding sa ViewModel (BindingSource o Binding). Hindi manu-manong
+  pag-update ng bawat control kung kaya ng binding.
+- Pag-update ng UI mula sa background: SynchronizationContext, o Control.Invoke /
+  BeginInvoke. Bawal ang Application.DoEvents.
+- Malalaking table: DataGridView na may VirtualMode o batch na pagdagdag
+  (SuspendLayout/ResumeLayout, BeginUpdate/EndUpdate). Hindi isa-isang row na
+  may repaint.
+- DPI awareness ay nakatakda sa app.manifest.
+- Dispose ang mga timer, watcher, at proseso kapag isinara ang form.
+
+==================================================
+4C. WPF RULES  [SUGGESTED]
+==================================================
+- MVVM. Walang logic sa .xaml.cs; ang code-behind ay para lang sa bagay na
+  purong UI (hal. focus). Ang DataContext ay ViewModel.
+- Binding at Commands sa halip na event handlers. Gumamit ng RelayCommand
+  (isang beses lang isusulat, nasa Presentation).
+- Mga style, kulay, at brush ay nasa ResourceDictionary (Theme.xaml, Styles.xaml).
+  Gamitin ang DynamicResource para sa kulay na puwedeng magbago. Walang
+  paulit-ulit na kulay o margin sa bawat control.
+- Isang UserControl kada sheet. DataTemplate para sa mga row o item.
+- Ang .xaml at .xaml.cs ay parehong kasama sa zip.
+- Pag-update mula sa background: Dispatcher.InvokeAsync, o async/await na
+  bumabalik sa UI thread. Walang .Result o .Wait().
+- Malalaking listahan: virtualization (VirtualizingStackPanel, DataGrid na
+  naka-virtualize). Hindi idinaragdag ang libu-libong row nang sabay.
+- Converters ay sariling file sa Converters/. Walang converter na may business
+  logic.
+- Animation at toast (Yugto 05): sundin ang "Reduce motion" na setting; hiwalay
+  na style o storyboard, hindi nakasulat sa logic.
+- Panatilihing maliit ang XAML; ihiwalay sa UserControl kapag humaba.
+
+==================================================
+5. BAT FILES  [SUGGESTED, kasama ang golden rule ni Ceron]
+==================================================
+- Pangalan: kebab-case (lot-tracking.bat, search-average.bat).
+- Sa taas: header comment (REM) na may ano ang ginagawa, input, output, exit codes.
+- @echo off, setlocal EnableExtensions. Laging naka-quote ang path ("%var%").
+- Walang hardcoded path. Lahat galing sa settings.ini na ginagawa ng C# app.
+  Hindi ie-edit ng user ang settings.ini.
+- Exit codes: 0 = ok, hindi 0 = may mali. Naka-document sa header.
+- Ang BAT ay BASA LANG sa data ng software (data source). Hindi nagsusulat
+  doon. Sumusulat lang sa Saving path at Server path.
+- Walang duplicate: isang file = isang entry kahit ilang beses na-detect.
+- Isang instance lang: may lock file para hindi magsabay ang dalawang takbo.
+- May sariling log line sa bawat mahalagang hakbang (oras, aksyon, resulta).
+- Ang input mula sa user (hal. keyword) ay sinusuri sa C# bago ipasa: letra,
+  numero, _, -, . lang. Walang direktang pagdidikit ng user input sa command.
+- ASCII lang at CRLF ang dulo ng linya (.gitattributes: *.bat text eol=crlf).
+- Pagtawag mula sa C#: Process na naka-hidden window, naka-redirect ang output,
+  may timeout, at tamang pagsara kapag nag-stop. Hindi iiwan ang patay na
+  proseso.
+- Kapag may BAT na hindi kaya ng pure BAT (hal. CSV na may quoted field,
+  R Square): sabihin at ipaliwanag ang mga opsyon bago pumili.
+
+==================================================
+6. SETTINGS AT DATA  [USER, mula sa spec]
+==================================================
+- Settings sheet/screen ang TANGING lugar ng input. Ang C# app ang gumagawa ng
+  settings.ini (16 na key sa A1 seksyon 8) sa bawat Start.
+- Isang Settings class ang nagbabasa at nagva-validate. Walang ibang class na
+  direktang bumabasa ng ini.
+- Format ng petsa at oras sa mga file: yyyy-mm-dd hh:nn:ss, hindi nagbabago
+  kahit ano ang regional settings.
+- Mga file na may bersyon (schema_version) ayon sa spec.
+- Server na nawalan ng connection: tuloy sa Saving path, at kusang mag-sync
+  pagbalik (server-sync).
+
+==================================================
+7. HUWAG GALAWIN ANG HINDI SAKOP  [USER, mula sa lumang Rule 15]
+==================================================
+- Ang task lang ang gagalawin. Hindi nililinis, ni-rename, o ina-ayos ang ibang
+  existing file kahit mukhang puwede.
+- Kapag TALAGANG kailangang baguhin ang existing file: HUMINGI MUNA NG PERMISSION.
+  Sabihin: aling file, anong eksaktong pagbabago (maikli), at bakit hindi kaya
+  sa bagong file. Walang edit hangga't walang "sige".
+- Dagdag na NuGet package: kailangan din ng permission. Sabihin kung bakit,
+  ano ang alternatibong built-in, at laging naka-pin ang eksaktong version.
+- Sa dulo ng bawat sagot, apat na listahan:
+    BAGO  |  BINAGO (may permission)  |  BURADO  |  HINDI GINALAW
+
+==================================================
+8. OUTPUT: ZIP NA MAY FILE HIERARCHY  [USER]
+==================================================
+Ang output ng bawat sagot ay ISANG .zip na ibinibigay bilang file (hindi
+isinusulat ang buong code sa chat, maliban kung hihingin ni Ceron).
+
+Pangalan ng zip:
+  BmwwMachineMacro_<TaskID>_<maikling-paglalarawan>_v<numero>.zip
+  Hal: BmwwMachineMacro_T01_settings-path-checker_v1.zip
+
+Laman ng zip:
+  BmwwMachineMacro/                 <- root folder ng repo, tamang hierarchy
+    src/...  tests/...  scripts/bat/...  docs/...  (ang mga file ng task)
+  _DELIVERY/                        <- hindi parte ng repo; burahin pagkatapos
+    00_README_DELIVERY.txt          ano ang laman, paano i-apply, paano i-test
+    COMMIT_MESSAGE.txt              handa nang i-commit (tingnan ang seksyon 9)
+    GIT_COMMANDS.txt                eksaktong git commands (branch, add, commit)
+
+Dalawang klase ng zip:
+  - PATCH ZIP (default): ang mga file lang na bago o binago, nasa tamang
+    path sa loob ng BmwwMachineMacro/. I-unzip sa ibabaw ng repo, at magme-merge.
+  - FULL ZIP: ang buong repo. Gagamitin sa T00 (scaffold) at kapag hihingin
+    ni Ceron o kapag marami nang binago.
+- BUONG file ang laman ng bawat file na binago (hindi snippet, hindi "ang iba ay
+  pareho pa rin").
+- Bago ibigay: tingnan ang listahan ng zip (unzip -l) at siguraduhing tama ang
+  hierarchy, walang laman na folder, walang bin/obj, walang pansamantalang file.
+- Gamitin ang present_files para ibigay ang zip. Sa chat: maikli lang
+  (tingnan ang seksyon 11).
+
+==================================================
+9. GIT COMMIT  [USER, format SUGGESTED]
+==================================================
+- Bawat sagot ay may COMMIT_MESSAGE.txt, at inuulit sa chat (maikli).
+- Format: Conventional Commits.
+    <type>(<scope>): <subject>
+    <blank na linya>
+    <body: ano ang binago at BAKIT; naka-bullet kung marami>
+    <blank na linya>
+    Refs: <spec at seksyon, hal. A1 sec 4, 8>
+- type: feat, fix, refactor, test, docs, build, chore, perf
+- scope: ang bahagi (settings, shift, bat-runner, lot-tracking, hold-lots,
+  file-search, master, calibration, dashboard, monitoring, repo)
+- subject: English, imperative ("add path checker"), maliit na letra sa umpisa,
+  hanggang 72 character, walang tuldok sa dulo.
+- body: hanggang 72 character kada linya.
+- Isang commit = isang lohikal na pagbabago. Kapag may higit sa isa sa task
+  (hal. scaffold + feature), bigyan ng NUMBERED na commits at ayos ng
+  pag-commit sa GIT_COMMANDS.txt, at hiwalay na zip folder kada commit kung
+  kailangan.
+- Branch: feature/<TaskID>-<maikling-pangalan> (hal. feature/T01-settings).
+  Hindi direkta sa main.
+- Halimbawa:
+    feat(settings): add path checker and settings.ini writer
+
+    - add PathChecker with exist and write tests per path
+    - generate settings.ini with 16 keys on every start
+    - show which field failed in validation messages
+
+    Refs: A1 sec 4, 8, 9
+
+==================================================
+10. TEST AT KATAPATAN  [SUGGESTED]
+==================================================
+- Core at ViewModel logic ay may unit tests (xUnit o NUnit), kasama ang edge
+  cases (hal. Night shift na tumatawid ng hatinggabi, path na wala, blangkong
+  machine name). Dahil nasa Presentation ang logic ng screen, nasusubok ito
+  nang hindi binubuksan ang WinForms o WPF.
+- Ang itsura ng WinForms o WPF ay hindi masusubok ni Claude; manu-manong test
+  steps sa PC ni Ceron ang batayan.
+- Hindi napapatakbo ni Claude ang Windows app, ang mga machine, o ang server.
+  Kapag may dotnet o mono sa environment, susubukang i-build at patakbuhin ang
+  tests; ang resulta ay sasabihin nang tapat. Kapag hindi, sasabihin: "Hindi
+  napatunayan ang build; i-build sa PC ni Ceron."
+- Sa bawat sagot, may "STATUS NG PAGSUBOK":
+    Nabuo (build)       : oo / hindi / hindi nasubukan
+    Tests               : bilang na pumasa / hindi pinatakbo
+    Hindi napatunayan   : listahan
+- Ang TEST STEPS ay para sa PC ni Ceron: hakbang-hakbang, may "dapat makita"
+  at "dapat HINDI makita". Dapat kayang gawin kahit hindi pa tapos ang susunod
+  na task.
+- Hindi gagawa ng claim na "tapos na" o "gumagana" nang walang ebidensya.
+
+==================================================
+11. FORMAT NG SAGOT SA CHAT  [SUGGESTED]
+==================================================
+Maikli, sa ganitong ayos:
+  1. Anong task ito at ano ang resulta (isa o dalawang linya)
+  2. Ang zip (present_files)
+  3. File tree ng laman ng zip (mga bago o binago lang)
+  4. Commit message
+  5. Status ng pagsubok (seksyon 10)
+  6. Test steps
+  7. Apat na listahan (seksyon 7)
+  8. "Ituloy na ba sa susunod na task?"
+Walang mahabang paliwanag na inuulit ang laman ng code.
+
+==================================================
+12. VERSION AT CHANGELOG  [SUGGESTED]
+==================================================
+- CHANGELOG.md (format na Keep a Changelog): Added, Changed, Fixed, Removed.
+  Dagdag na linya sa bawat feat o fix na commit.
+- Version ng app: MAJOR.MINOR.PATCH, nagsisimula sa 0.1.0 hanggang sa unang
+  gumaganang release. Nasa iisang lugar lang ang numero.
+- Sa header ng bawat BAT: VERSION line. Ang macro/app version warning ay
+  ayon sa schema_version ng spec.
+
+==================================================
+13. MGA PANGANIB NA LAGING TINITINGNAN  [SUGGESTED]
+==================================================
+- Path na putol o network na naputol: laktawan, i-log, at ituloy ang iba.
+- File na sinusulat pa: huwag basahin hangga't hindi na nagbabago (Search delay).
+- Maraming file: array at batch, hindi isa-isa sa UI.
+- Magkaibang clock ng machine: ayon sa spec (server-sync).
+- Dalawang PC na sabay sumusulat: ayon sa spec (iisang summary file).
+- Machine name na nagbago: babala, dahil hahatiin nito ang history.
+
+==================================================
+CHANGE LOG NG PROTOCOL (dagdag lang sa baba)
+==================================================
+[v2] Sakop na ang WinForms AT WPF: hiwalay na Presentation project (ViewModels),
+     dalawang UI project (App.WinForms, App.Wpf), SDK-style csproj, seksyon 4A
+     (parehong UI rules), 4B (WinForms), 4C (WPF), at test ng ViewModel.
+[v1] Unang version para sa C# + BAT. Mula sa lumang protocol: macro tasks,
+     huwag galawin ang hindi sakop, permission, apat na listahan, BAT golden rule.
+     Bago: istruktura ng repo, malinis na coding, BAT rules, zip na may hierarchy,
+     git commit (Conventional Commits), test at katapatan, format ng sagot.

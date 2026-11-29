@@ -1,0 +1,26 @@
+GIT COMMANDS - T00 (run inside the BmwwMachineMacro folder)
+
+Kung bagong repo:
+    git init
+    git checkout -b feature/T00-scaffold
+
+Kung may repo na:
+    git checkout -b feature/T00-scaffold
+
+Commit 1
+    git add .editorconfig .gitattributes .gitignore Directory.Build.props README.md CHANGELOG.md docs
+    git commit -F ../_DELIVERY/COMMIT_1.txt
+
+Commit 2
+    git add src/BmwwMachineMacro.Core src/BmwwMachineMacro.Infrastructure src/BmwwMachineMacro.Presentation tests
+    git commit -F ../_DELIVERY/COMMIT_2.txt
+
+Commit 3
+    git add src/BmwwMachineMacro.App.WinForms BmwwMachineMacro.sln
+    git commit -F ../_DELIVERY/COMMIT_3.txt
+
+Tingnan:
+    git log --oneline
+    git status
+
+Tandaan: ang _DELIVERY folder ay hindi parte ng repo. Burahin pagkatapos.

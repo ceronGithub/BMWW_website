@@ -1,0 +1,9 @@
+chore(repo): add repo config, docs and specs
+
+- add .editorconfig, .gitattributes and .gitignore (CRLF for code and bat)
+- add Directory.Build.props: net48, C# 7.3, version 0.1.0 in one place
+- add README and CHANGELOG
+- add the spec files in docs/specs as the read-only reference
+- add the working protocol in docs/protocol
+
+Refs: protocol sec 3, 8, 9, 12

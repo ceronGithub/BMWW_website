@@ -1,0 +1,318 @@
+DASHBOARD SHEET SPEC - MACHINE MACRO AT MONITORING MACRO (v4)
+Palit sa : dashboard_sheet_spec_v3.txt
+
+Ano ang binago sa v4:
+- Nadagdag ang ON HOLD LOTS table (seksyon 4E): nakikita ng nagmo-monitor
+  kung aling lot unit ang naka-hold pa (Open)
+
+Ano ang binago sa v3:
+- Nadagdag ang LOT MONITORING (seksyon 4D at 3G), na nakalimutan sa v2
+- Binago ang pangalan ng lot monitoring file para hindi magbanggaan ang
+  mga machine (seksyon 3G)
+
+Ano ang binago sa v2:
+- Master o Calibration ay tinutukoy sa haba ng barcode (15 = Master,
+  30 = Calibration). Tingnan ang seksyon 3B at 3F.
+Petsa    : 2026-11-26
+Sheet    : 3 - DASHBOARD
+Batay    : new_macro_procedure.txt, Settings v3, Lot Tracking v2, Hold Lots v2,
+           File Search v2, mga sagot ni user (26 Nov)
+
+==================================================
+1. LAYUNIN
+==================================================
+Ipakita sa iisang table ang lahat ng machine na nagse-send sa Server path:
+ano ang ginagawa (Lot / Master / Calibration), kung buhay pa, at ilan ang
+Open holds. Pareho ang itsura at laman sa Machine macro at Monitoring macro.
+
+==================================================
+2. LOCKED NA MGA DESISYON
+==================================================
+- Walang fixed na listahan ng machine. Kung sinong machine ang nagse-send
+  sa server, siya ang lalabas (auto-discover sa folder na machines).
+- Kasama ang Master at Calibration (galing sa Data source 1) sa Dashboard.
+- Dalawang macro: Machine macro (bawat machine) at Monitoring macro (ibang
+  PC). Iisang set ng modules (modDashboard...) sa dalawa, may Role setting
+  (Machine / Monitor) at version number sa header ng bawat module.
+- View lang ang Dashboard sa v1. Walang remote Start/Stop.
+- Golden rule: BAT ang bumabasa at sumusulat ng files; VBA ang nagpapakita.
+
+==================================================
+3. MGA FILE
+==================================================
+A. HEARTBEAT (kada machine, ino-overwrite)
+   <server>\lot tracking\machines\<machine>.status
+   - Isinusulat ng server-sync.bat kada Heartbeat interval (default 15 sec)
+     mula sa local status file ng machine (temp muna, tapos rename).
+   - Mga linya (key=value), oras ay laging yyyy-mm-dd hh:nn:ss:
+       schema_version, machine, macro_version, state, shift, shift_folder,
+       lot_file, lot_location, lot_since, mc_type, mc_file, mc_since,
+       operator, server_sync, lots_today, written_time
+   - state: Running / Stopped manually / Shift off
+   - mc_type: Master / Calibration / (blangko kung wala)
+   - Ang "written_time" ay impormasyon lang; ang edad ng heartbeat ay
+     kinukuha sa LastWriteTime ng file sa server (tingnan ang seksyon 6).
+
+B. MASTER/CALIBRATION READER (bagong BAT: master-calib.bat)
+   - Hiwalay sa lot-tracking.bat. Tuloy-tuloy na binabasa ang Data source 1.
+   - Kapag may bagong folder: ongoing ang Master/Calibration. Sa loob nito
+     ay _time.csv, .csv, at folder; ang kinukuha ay ang file name ng .csv
+     (walang extension).
+   - Isinusulat sa local status file: mc_type, mc_file, mc_since.
+   - mc_type ay galing sa HABA ng barcode (tingnan ang 3F).
+   - Maging "done" kapag walang bagong pagbabago sa loob ng Idle timeout
+     (Settings), gaya ng Lot Tracking.
+   - Walang duplicate: processed_mc.txt sa shift folder.
+
+C. DASHBOARD_SUMMARY (iisa sa server)
+   <server>\lot tracking\dashboard\dashboard_summary.txt
+   - Gawa ng dashboard-merge.bat, sa MONITORING PC LANG, kada Refresh
+     interval. Temp muna, tapos rename. Ang Machine macro ay HINDI sumusulat
+     dito.
+   - Laman: isang linya kada machine (galing sa heartbeat files), kasama
+     ang computed status, edad ng heartbeat, at Open holds (galing sa
+     holds_summary.txt).
+   - May hiwalay na lotmonitoring_summary.txt para sa Lot Monitoring
+     table (seksyon 4D), kapareho ng proseso.
+
+D. MONITOR HEARTBEAT
+   <server>\lot tracking\dashboard\monitor.status, isinusulat ng Monitoring
+   PC kada refresh. Gamit ito bilang "oras ng server" (seksyon 6).
+
+E. RETIRED LIST
+   <server>\lot tracking\dashboard\retired.txt (isang machine kada linya).
+   Ang Monitoring macro lang ang nag-eedit.
+
+F. PAGTUKOY NG MASTER O CALIBRATION
+   - Ang barcode ay ang file name ng .csv (walang extension), ayon sa
+     procedure.
+   - Bilangin ang characters:
+       15 characters -> Master
+       30 characters -> Calibration
+       Iba ang haba  -> hindi Master o Calibration; lalaktawan at
+                        isusulat sa skipped.log (nasa shift folder),
+                        hindi lalabas sa Dashboard
+   - Ang mga haba (15 at 30) ay nasa Settings (hindi hardcoded), para
+     madaling baguhin kung magbago ang barcode.
+   - Ang Lot file (halimbawa 4A25C20A_261020134704, 21 characters) ay
+     hindi maaapektuhan, dahil ang Lot ay sa DS 2 at 3 lang at ang
+     Master/Calibration ay sa DS 1 lang.
+
+G. LOT MONITORING AT LOT TRACKING FILES (galing sa procedure)
+   - Lot tracking (kada shift): <server>\lot tracking\lot tracking\
+       <machine>_yyyy-mm-dd_<shift>_lottracking.txt
+   - Lot monitoring (Morning + Night na pinagsama, kada araw):
+       <server>\lot tracking\lot monitoring\
+       <machine>_yyyy-mm-dd_lotmonitoring.txt
+   - FLAW na naayos: sa Lot Tracking spec v2, ang pangalan ay
+     yyyy-mm-dd_lotmonitoring.txt lang, kaya mag-o-overwrite ang mga
+     machine sa isa't isa sa server. Kaya may <machine>_ sa unahan. (Kailangan
+     ding baguhin ang Lot Tracking spec seksyon 13.)
+   - Ang araw ng lot monitoring ay sumusunod sa simula ng Morning shift;
+     ang Night na lumampas ng hatinggabi ay nasa petsa ng simula nito.
+   - Sabay na nagre-record ang lot tracking at lot monitoring
+     (lot-tracking.bat ang sumusulat sa dalawa).
+   - Isinusulat ng lot-tracking.bat sa Saving path; kinokopya ng
+     server-sync.bat sa server (overwrite mula sa Saving papunta Server
+     lamang).
+
+==================================================
+4. LAYOUT NG SHEET
+==================================================
+A. Taas (summary)
+   Measuring (Lot) | Master | Calibration | Idle | Offline | Stopped |
+   Open holds (kabuuan) | Huling update | Server status
+   - Pula ang Offline kapag higit sa 0. Pulang banner kapag Not connected
+     ang server, na may "Local lang".
+
+B. Table (isang row kada machine, nakaayos: Offline, Measuring, Idle...)
+   Column               | Laman
+   Machine              | pangalan (sariling machine ay naka-highlight sa
+                        | Machine macro)
+   Status               | tingnan ang seksyon 5
+   Activity             | Lot / Master / Calibration / -
+   Ongoing measurement  | file name lang
+   Location             | DS 1 / DS 2 / DS 3
+   Since                | oras ng simula, at Duration
+   Last heartbeat       | edad (halimbawa 12 sec ago)
+   Operator             | operator ng shift
+   Shift                | Morning / Night
+   Server sync          | Connected / Not connected
+   Open holds           | bilang ng Open na lote ng machine na iyon
+   Lots today           | bilang ng measurement ngayong araw
+   Macro version        | may babala kapag iba sa iba
+
+C. Filter: Lahat / Offline lang / Measuring lang. Search sa machine name.
+   Sa Monitoring macro lang: Retire machine, Show retired.
+
+D. LOT MONITORING (ilalim ng machine table, ngayong araw)
+   - Pinagsamang lahat ng machine at parehong shift ng araw (Morning +
+     Night). Ito ang kapareho ng Lot Tracking RESULT, pero lahat ng machine.
+   Column         | Laman
+   Date           | date ng shift
+   Lot Unit       | 4A25C20A
+   Wafer          | 4A25C
+   Rowbar No.     | 20
+   Blk            | A
+   Measurement #  | bilang ng lote SA LAHAT NG MACHINE, mula sa huling Mark
+                  | ng operator (Lot Tracking v3, seksyon 6)
+   Machine        | machine name
+   Shift          | Morning / Night
+   Start / End    | Start Measure at End Measure
+   Status         | ongoing / done
+   Operator       | operator
+   Previous / Next Process | user input
+   Remarks        | OK / Onhold (pula ang Onhold)
+   - Filter: Machine, Shift, Status, at Remarks; search sa Lot Unit.
+   - Pinakabago muna. Limit 500 row; kapag lampas, "May higit pa;
+     paliitin ang filter."
+   - Walang merged cells sa Dashboard (sisira sa filter at sort); ang
+     merged na bersyon ay nasa Excel sa katapusan ng shift.
+   - Date picker: puwedeng tingnan ang ibang araw (kasalukuyan o
+     nakaraang araw lang, galing sa mga file sa server).
+   - Lot Unit na lumabas sa higit sa isang machine ay may marka na
+     "Multi-machine".
+   - Ang pagsasama ng mga file ay ginagawa ng dashboard-merge.bat (Monitor
+     PC) sa lotmonitoring_summary.txt, kaya hindi VBA ang nagbabasa ng
+     maraming file. Fallback sa seksyon 7 ay sakop din ito.
+
+E. ON HOLD LOTS (Open lang, nasa pagitan ng machine table at Lot Monitoring)
+   Ayos ng sheet mula taas: A Summary, B Machine table, E On Hold Lots,
+   D Lot Monitoring.
+   Column            | Laman
+   Lot Unit          | 4A25C20A
+   Wafer             | 4A25C
+   Held since        | tagal mula sa unang Onhold (halimbawa 5h 20m);
+                     | pinakamatagal muna sa taas
+   Total measured    | sa kasalukuyang cycle, lahat ng machine
+   Times held        | bilang ng cycle
+   Machines          | halimbawa MWW 1, MWW 2
+   Huling measure    | oras at machine
+   Huling remarks    | Onhold / OK
+   Note              | maikling tala mula sa Hold Lots
+   - Pinagkukunan: holds_summary.txt (Hold Lots spec, seksyon 8). Hindi
+     VBA ang pagsasama ng mga log. Fallback ay gaya ng seksyon 7.
+   - Highlight na pula ang row kapag ang Total measured ay umabot sa Hold
+     alert count (Settings, default 3). Bawal gold/yellow.
+   - Sa taas ng table: "On hold: n lot unit" (pulang banner kapag higit
+     sa 0), at "Walang naka-hold" (berde) kapag zero.
+   - Filter: Machine, Wafer; search sa Lot Unit.
+   - Pindutin ang row: ipapakita ang bawat measurement ng lote (machine,
+     Measurement #, start, end, operator, remarks), gaya ng detalye sa
+     Hold Lots.
+   - VIEW LANG sa Dashboard. Ang Clear at Reopen ay sa Hold Lots sheet
+     lang, para walang aksidenteng pag-Clear ng nagmo-monitor.
+   - Kapag walang holds_summary.txt at hindi makuwenta: "Hold data
+     unavailable" (pula), hindi "Walang naka-hold", para hindi
+     magmukhang ligtas ang lote na hindi lang nababasa.
+   - Cleared na lote ay wala dito; makikita sa Hold Lots (filter Cleared).
+   - Ang bilang na "Open holds" sa summary (A) at sa bawat machine row (B)
+     ay galing sa parehong data, kaya laging tugma sa table na ito.
+
+==================================================
+5. STATUS NG MACHINE
+==================================================
+   Measuring (Lot)       berde     may ongoing sa DS 2 o 3, di pa done
+   Master measuring      asul      may ongoing sa DS 1 (Master)
+   Calibration measuring asul      may ongoing sa DS 1 (Calibration)
+   Idle                  abo       buhay ang heartbeat, walang ongoing
+   Stopped manually      orange    Stopped manually ang state
+   Shift off             abo       labas ng shift, normal
+   Offline               pula      walang bagong heartbeat sa loob ng
+                                   3 x Heartbeat interval
+   Stale                 orange    luma na ang heartbeat pero wala pang
+                                   Offline (bawal gold/yellow)
+   - Priority kung sabay ang Lot at Master/Calibration: ipakita ang dalawa
+     sa Activity (halimbawa "Lot + Master"); ang Status ay Measuring.
+   - Ang machine na Not connected ang server: Offline ito sa paningin ng
+     Monitoring PC pero may "Server sync: Not connected" na galing sa
+     huling heartbeat, kaya malinaw kung bakit.
+
+==================================================
+6. ORAS AT CLOCK
+==================================================
+- Edad ng heartbeat = oras ng server ngayon - LastWriteTime ng
+  <machine>.status sa server. "Oras ng server ngayon" = LastWriteTime ng
+  monitor.status na kasisulat lang. Hindi umaasa sa clock ng alinmang PC.
+- Ang Machine macro na walang Monitoring PC (walang bagong monitor.status):
+  gagamit ng sariling clock at may marka na "Estimated".
+- Babala kapag lampas 60 sec ang diperensya ng clock ng machine at server
+  (galing sa server-sync.bat, gaya ng Hold Lots spec).
+
+==================================================
+7. REFRESH AT PERFORMANCE
+==================================================
+- Mga text file lang ang binabasa. Walang xlsx sa server.
+- Refresh interval (Settings, default 15 sec), gamit ang OnTime.
+- Isusulat ang table sa sheet gamit ang array, nang sabay-sabay, na naka-off
+  ang ScreenUpdating at EnableEvents, at ibabalik sa dating halaga.
+- Kapag nasa edit mode ang user (error 1004): laktawan ang refresh at
+  subukan sa susunod.
+- Kapag locked ang file: 3 retry, tapos gamitin ang huling data at lagyan
+  ng "Stale".
+- Ititigil ang OnTime sa BeforeClose, at uulitin sa Workbook_Open.
+- Fallback: kapag walang dashboard_summary.txt o mas luma sa 3 x Refresh
+  interval, ang macro na mismo ang magko-compute mula sa machines\*.status
+  (mas mabagal, tuloy ang trabaho).
+- Limit: 100 machine; kapag lampas, may mensahe.
+
+==================================================
+8. ALERTS
+==================================================
+- Popup ay sa MONITORING macro lang (para walang dobleng popup):
+    * "Offline: MWW 2" kapag lumipat sa Offline, isang beses bawat
+      pagkakataon; may Acknowledge
+    * "Back online: MWW 2"
+    * "New hold: 4A25C20A (MWW 2)" (galing sa Hold Lots)
+    * "New machine: MWW 5" kapag unang beses lumabas
+- Machine macro: badge at kulay lang, walang popup, maliban sa sariling
+  Offline ng server.
+- Badge na "Open holds: n" (galing sa Hold Lots spec).
+
+==================================================
+9. MGA FLAW AT FIX
+==================================================
+1. Maling Offline dahil sa clock: tingnan ang seksyon 6.
+2. Idle na napagkamalang patay: heartbeat age ang batayan, hindi ang
+   huling file.
+3. Magkaibang resulta ng dalawang Dashboard: iisang summary file.
+4. Monitoring PC na nawala: fallback sa seksyon 7.
+5. Machine na na-rename: lilitaw ang lumang pangalan bilang Offline;
+   gamitin ang Retire machine.
+6. Dalawang Monitoring PC: isa lang ang dapat sumulat ng summary. Ang
+   dashboard-merge.bat ay may lock file; ang pangalawa ay "View only".
+7. Hindi tugma ang bersyon ng macro: may schema_version at babala.
+8. Regional settings ng date: laging yyyy-mm-dd hh:nn:ss sa files.
+9. Nagyeyelong server: hiwalay ang BAT, kaya hindi nafri-freeze ang VBA.
+10. Maraming alert nang sabay-sabay: isang popup na may listahan, hindi
+    kada machine.
+
+==================================================
+10. NAGBABAGO SA IBANG SPEC
+==================================================
+Settings (idadagdag sa v4):
+- Heartbeat interval (default 15 sec)
+- Master barcode length (default 15) at Calibration barcode length
+  (default 30)
+- Refresh interval (default 15 sec)
+- Role (Machine / Monitor)
+- settings.ini: heartbeat_interval, refresh_interval, role, clear_after_ok,
+  master_barcode_length (15), calibration_barcode_length (30)
+Monitoring macro: sariling Settings (Server path, Role = Monitor, Refresh
+interval, Offline multiplier default 3).
+Lot Tracking: server-sync.bat ang magsusulat ng heartbeat (idagdag sa
+seksyon 9C).
+Bagong BAT: master-calib.bat at dashboard-merge.bat.
+
+==================================================
+11. BUKAS PA NA ITEMS
+==================================================
+1. SAGOT NA: haba ng barcode (15 = Master, 30 = Calibration).
+2. BUKAS: Ang palatandaan ng "done" at ang Operator ng Master/Calibration
+   ay nababasa sa MISMONG FILE nila (sabi ni user). Hihintayin ang sample
+   na file (o listahan ng linya/field) para malaman kung alin ang
+   babasahin.
+   Pansamantala (hanggang may sample): "done" = Idle timeout (Settings),
+   at Operator = Operator ng shift. Papalitan ito kapag nasagot na.
+   Ang pagbasa ng laman ng file ay gagawin ng master-calib.bat, hindi ng
+   VBA, at idadagdag sa heartbeat (mc_operator, mc_done).

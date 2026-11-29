@@ -1,0 +1,231 @@
+HOLD LOTS SHEET SPEC - MACHINE MACRO (v3)
+Petsa    : 2026-11-26
+Sheet    : 4 - Hold Lots
+Batay    : new_macro_procedure.txt, Settings spec v3, Lot Tracking spec v2,
+           File Search spec v2
+Palit sa : hold_lots_sheet_spec_v2.txt
+
+Ano ang binago sa v3:
+- Ang Mark ng Lot Tracking v3.1 ay hiwalay sa hold cycle (seksyon 9)
+- Ang Dashboard v4 ay may ON HOLD LOTS table (view lang; seksyon 9)
+
+Ano ang binago sa v2:
+- Measure log kada machine (kapalit ng cache na umaasa sa server)
+- Oras ng event = creation time ng file
+- Clear after OK count (setting)
+- Manual Clear na kontra sa Onhold: kailangan ng note
+- Babala sa clock diff
+- holds-merge.bat at holds_summary.txt
+- Buwanang rotation ng mga log
+- Group by Wafer, badge sa Dashboard, export, natatanging machine name
+
+==================================================
+1. LAYUNIN
+==================================================
+Imonitor ang mga lote na may issue (Remarks = "Onhold") at kung ilang
+beses na-measure ang mga ito sa LAHAT ng machines.
+
+==================================================
+2. LOCKED NA MGA DESISYON
+==================================================
+- Ang lote ay Onhold kapag walang "Average" na nahanap sa file nito
+  (Lot Tracking, seksyon 8)
+- Cleared: PAREHO, kusa at manual
+    * Kusa: kapag may sapat na measurement na may Average (Clear after
+      OK count, default 1)
+    * Manual: Clear button
+- Nakikita ang lahat ng machines, hindi lang ang sariling machine
+- Ang oras ng bawat event ay ang CREATION TIME ng file
+
+==================================================
+3. MGA FILE NA ISINUSULAT
+==================================================
+A. MEASURE LOG (kada machine, append-only)
+   - Lokasyon: <saving>\lot tracking\measures\<machine>_measures_yyyy-mm.txt
+   - Kinokopya ng server-sync.bat sa Server path
+   - Isang linya kada measurement, isinusulat ng lot-tracking.bat kapag
+     tapos nang matukoy ang Remarks
+   - Format:
+       event_time | written_time | machine | lot unit | wafer |
+       file name | measurement # | remarks | operator
+     (event_time = creation time ng file; remarks = Onhold o OK)
+   - Hindi na umaasa sa cache ng server; kumpleto ang bilang kahit
+     hindi pa nasi-sync ang ibang machine.
+
+B. HOLD REGISTER (kada machine, append-only, MANUAL na event lang)
+   - Lokasyon: <saving>\lot tracking\onhold\<machine>_onhold_yyyy-mm.txt
+   - Kinokopya ng server-sync.bat sa Server path
+   - Format:
+       event_time | machine | lot unit | event | operator | note | against
+   - Mga event:
+       CLEAR_MANUAL : na-clear ng user
+       REOPEN       : manual na ibinalik sa Open
+   - against = 1 kapag ang Clear ay ginawa habang Onhold pa ang huling
+     remarks (cleared against Onhold)
+
+C. HOLDS_SUMMARY (iisa sa server)
+   - Lokasyon: <server>\lot tracking\onhold\holds_summary.txt
+   - Gawa ng holds-merge.bat (seksyon 8). Ito ang binabasa ng mga
+     machine.
+
+D. BUWANANG ROTATION
+   - Ang measure log at hold register ay may buwan sa pangalan
+     (yyyy-mm)
+   - Nilo-load ng sheet ang kasalukuyang buwan at ang nakaraang buwan
+   - Ang mga Cleared na lampas 90 araw ay hindi na ipapakita; nasa
+     archive pa rin
+
+==================================================
+4. LOGIC NG STATUS
+==================================================
+Ang bawat lote ay inaayos ayon sa lahat ng measurement at manual event
+nito (sa lahat ng machine), pinagsunod-sunod ayon sa event_time. Kapag
+magkapareho ang oras, ang file creation time ang tie-break.
+
+   Measure na Onhold                      -> Open
+   OK na measurement, bilang ng magkakasunod na OK pagkatapos ng huling
+   Onhold ay umabot sa Clear after OK     -> Cleared (auto)
+   CLEAR_MANUAL                           -> Cleared (manual)
+   REOPEN                                 -> Open
+
+- Hold cycle: nagsisimula ang bagong cycle kapag may Onhold na
+  measurement habang Cleared (o wala pang hold) ang lote.
+- Total measured = bilang ng lahat ng measurement ng lote, sa lahat ng
+  machine, sa kasalukuyang cycle (mula sa unang Onhold nito).
+- Times held = bilang ng cycle ng lote (sa loob ng ipinapakitang
+  panahon).
+- Clear after OK count: bagong setting (default 1, tugma sa orihinal na
+  desisyon). Puwedeng gawing 2 o 3 para mas mahigpit.
+
+==================================================
+5. LAYOUT NG SHEET
+==================================================
+A. Taas
+   - Filter: Open / Cleared / Lahat
+   - Search: Lot Unit
+   - View: Per lote / Group by Wafer
+   - Huling update (oras), bilang ng Open, at babala sa clock diff
+     (kung mayroon)
+   - Button: Export Open to Excel
+
+B. Table (Per lote)
+   Column           | Laman
+   Lot Unit         | halimbawa 4A25C20A
+   Wafer            | 4A25C
+   Total measured   | sa kasalukuyang cycle, lahat ng machine
+   Times held       | bilang ng cycle
+   Machines         | halimbawa MWW 1, MWW 2
+   Unang onhold     | petsa, oras, machine
+   Huling measure   | oras, machine
+   Huling remarks   | Onhold / OK
+   Status           | Open / Cleared (auto) / Cleared (manual)
+   Cleared by       | operator at oras; pula ang "against Onhold" kung
+                    | against = 1
+   Note             | maikling tala
+
+C. Group by Wafer
+   - Isang row kada wafer (halimbawa 4A25C), na may bilang ng Open na
+     lote at kabuuang Total measured
+   - Kapag pinindot, lalabas ang mga lote (rowbar at blk) ng wafer na
+     iyon
+
+D. Detalye ng row (kapag pinindot)
+   - Listahan ng bawat measurement ng lote: machine, measurement #,
+     start, end, operator, remarks
+
+E. Buttons sa row
+   - Clear (tingnan ang seksyon 6)
+   - Reopen (para sa Cleared na lote)
+
+F. Alert
+   - Highlight ang row kapag Open at ang Total measured ay umabot sa
+     Hold alert count (Settings, default 3)
+   - Badge sa Dashboard: "Open holds: n"
+   - Popup kapag may bagong hold sa kahit anong machine: halimbawa
+     "New hold: 4A25C20A (MWW 2)". Isang beses lang bawat lote bawat
+     cycle.
+
+==================================================
+6. MANUAL CLEAR
+==================================================
+- Kailangan ang pangalan ng operator
+- Optional ang note, MALIBAN kung ang huling remarks ay Onhold pa
+  (cleared against Onhold): kailangan ng note at may kumpirmasyon
+  ("Onhold pa ang huling measurement. Ituloy ang Clear?")
+- Isinusulat ang CLEAR_MANUAL sa hold register ng sariling machine, na
+  may against = 1 kung kontra sa Onhold
+- Reopen: kailangan din ang pangalan ng operator
+
+==================================================
+7. MGA PANGANIB AT SOLUSYON
+==================================================
+1. Maling bilang kapag luma ang cache: hindi na ginagamit ang cache;
+   measure log ng bawat machine ang pinagkukunan (seksyon 3A).
+2. Maling pagkakasunod ng oras: creation time ng file ang event_time;
+   itinatala rin ang written_time.
+3. Masyadong maagang auto-clear: Clear after OK count.
+4. Manual Clear na kontra sa data: kailangan ng note at kumpirmasyon;
+   may marka na "against Onhold".
+5. Magkaibang clock ng machine: ikinukumpara ng server-sync.bat ang
+   oras ng PC sa oras ng server tuwing sync (gamit ang timestamp ng
+   heartbeat file sa server). Kapag lampas 60 segundo ang diperensya,
+   may babala sa Hold Lots at Lot Tracking.
+6. Mabigat na pagbabasa ng VBA: holds_summary.txt ang binabasa ng mga
+   machine (seksyon 8).
+7. Lumalaking log: buwanang rotation at 90 araw na limit sa view
+   (seksyon 3D).
+8. Dalawang PC na sabay na nag-Clear: parehong event ang isusulat; ang
+   huling event ayon sa oras ang mananaig.
+9. Machine name na nagbago: hahatiin nito ang history. Kaya may
+   validation sa Settings (seksyon 9).
+
+==================================================
+8. BAT AT VBA
+==================================================
+- lot-tracking.bat: nagsusulat sa measure log
+- server-sync.bat: kumokopya ng measure log at hold register sa Server
+  path; ikinukumpara ang clock sa server
+- holds-merge.bat: binubuo ang holds_summary.txt mula sa lahat ng
+  measure log at hold register sa Server path
+    * Tumatakbo sa PC ng nagmo-monitor (monitoring macro), kada Sync
+      interval
+    * Isinusulat sa temp muna, tapos rename
+    * Iisang PC lang ang gumagawa nito para walang banggaan
+- VBA (machine macro): binabasa ang holds_summary.txt kada Sync
+  interval at binubuo ang table. Ang Clear at Reopen ay nagsusulat ng
+  event sa hold register ng sariling machine.
+- Fallback: kapag walang holds_summary.txt o mas luma sa 3 beses ng Sync
+  interval, ang machine ang mismong magko-compute mula sa mga log ng
+  server (mas mabagal pero tuloy ang trabaho).
+
+==================================================
+9. NAGBAGO SA IBANG SPEC
+==================================================
+Settings (idadagdag sa v4):
+- Clear after OK count (default 1)
+- settings.ini: clear_after_ok
+- Validation ng Machine name: dapat natatangi (kinukumpara sa mga
+  machine na nasa server); babala kapag papalitan, dahil mahahati ang
+  history
+
+Lot Tracking:
+- lot-tracking.bat ay nagsusulat na rin sa measure log
+- Babala sa clock diff sa Lot Tracking
+
+Dashboard (para sa sheet 3, v4):
+- Badge na "Open holds: n"
+- Popup para sa bagong hold (Monitoring macro lang)
+- ON HOLD LOTS table (Open lang), galing sa holds_summary.txt. VIEW LANG;
+  ang Clear at Reopen ay sa sheet na ito lang.
+
+Lot Tracking (v3.1):
+- Ang Mark ("New count") ay hindi nagbabago ng hold cycle. Kapag Open ang
+  lote at nag-Mark ang operator, may tanong na "I-Clear din ba?" (default
+  Hindi). Kapag Oo, dadaan sa manual Clear ng seksyon 6.
+- Ang Total measured dito ay hold cycle; ang Measurement # sa Lot Tracking
+  ay mula sa huling Mark. Magkaiba ang dalawa, at may label sa bawat isa.
+
+==================================================
+10. BUKAS PA NA ITEMS
+==================================================
+Wala sa ngayon.

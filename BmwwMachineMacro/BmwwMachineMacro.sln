@@ -1,0 +1,45 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BmwwMachineMacro.Core", "src\BmwwMachineMacro.Core\BmwwMachineMacro.Core.csproj", "{042A8F25-0992-516C-801D-94871A9AA392}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BmwwMachineMacro.Infrastructure", "src\BmwwMachineMacro.Infrastructure\BmwwMachineMacro.Infrastructure.csproj", "{EFAB816A-4F5E-5A86-8271-3DC4137D15AA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BmwwMachineMacro.Presentation", "src\BmwwMachineMacro.Presentation\BmwwMachineMacro.Presentation.csproj", "{489438E6-0E5F-5FD1-BF41-DED86EF1A42D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BmwwMachineMacro.App.WinForms", "src\BmwwMachineMacro.App.WinForms\BmwwMachineMacro.App.WinForms.csproj", "{DA478D99-74F5-5A65-BE88-73914B79B978}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BmwwMachineMacro.Tests", "tests\BmwwMachineMacro.Tests\BmwwMachineMacro.Tests.csproj", "{6426AEB5-B06A-55BA-8AC5-04CDFCB48B66}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{042A8F25-0992-516C-801D-94871A9AA392}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{042A8F25-0992-516C-801D-94871A9AA392}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{042A8F25-0992-516C-801D-94871A9AA392}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{042A8F25-0992-516C-801D-94871A9AA392}.Release|Any CPU.Build.0 = Release|Any CPU
+		{EFAB816A-4F5E-5A86-8271-3DC4137D15AA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EFAB816A-4F5E-5A86-8271-3DC4137D15AA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EFAB816A-4F5E-5A86-8271-3DC4137D15AA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EFAB816A-4F5E-5A86-8271-3DC4137D15AA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{489438E6-0E5F-5FD1-BF41-DED86EF1A42D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{489438E6-0E5F-5FD1-BF41-DED86EF1A42D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{489438E6-0E5F-5FD1-BF41-DED86EF1A42D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{489438E6-0E5F-5FD1-BF41-DED86EF1A42D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DA478D99-74F5-5A65-BE88-73914B79B978}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DA478D99-74F5-5A65-BE88-73914B79B978}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DA478D99-74F5-5A65-BE88-73914B79B978}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DA478D99-74F5-5A65-BE88-73914B79B978}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6426AEB5-B06A-55BA-8AC5-04CDFCB48B66}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6426AEB5-B06A-55BA-8AC5-04CDFCB48B66}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6426AEB5-B06A-55BA-8AC5-04CDFCB48B66}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6426AEB5-B06A-55BA-8AC5-04CDFCB48B66}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

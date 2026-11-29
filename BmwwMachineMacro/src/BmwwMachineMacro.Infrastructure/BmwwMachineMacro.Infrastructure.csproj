@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>BmwwMachineMacro.Infrastructure</RootNamespace>
+    <AssemblyName>BmwwMachineMacro.Infrastructure</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\BmwwMachineMacro.Core\BmwwMachineMacro.Core.csproj" />
+  </ItemGroup>
+
+</Project>

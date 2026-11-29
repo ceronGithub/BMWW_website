@@ -1,0 +1,9 @@
+feat(core): add settings models, logger, clock and base view model
+
+- add MachineSettings with paths, shifts and timing; defaults from spec A1
+- add IAppLogger and FileAppLogger (one log file per day, never throws)
+- add IClock and SystemClock so logic does not call DateTime.Now
+- add ViewModelBase, RelayCommand and MainViewModel in Presentation
+- add unit tests for the above
+
+Refs: A1 sec 3D, protocol sec 4, 4A

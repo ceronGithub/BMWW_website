@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>BmwwMachineMacro.Presentation</RootNamespace>
+    <AssemblyName>BmwwMachineMacro.Presentation</AssemblyName>
+  </PropertyGroup>
+
+</Project>

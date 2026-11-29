@@ -1,0 +1,48 @@
+macro para sa machines
+
+meron 7 sheets, 1 settings, 2 lot tracking, 3 DASHBOARD, 4 Hold Lots, 5 master, 6 calibration, 7 file search.
+
+settings : user input yung 5 paths > server path, data source 1 ~ 3, saving path (dito ilalagay yung mga nakukuha sa monitoring.bat)
+settings : morning & night shift, user input (format : morning (header) start - end. Same din sa night shift)
+settings : machine name (user input)
+settings : every start ng shift mag auto start yung monitoring.bat file, which is start monitoring button (change color to green), create new subfolder name date-today-shift(morning/night) sa saving at server. auto stop monitoring naman kapag end shift na.
+settings : merong start monitoring button, at stop monitoring button.
+
+dashboard : dito makikita yung mga existing na machines, each machines nag sesend ng data sa server path, sample : server path\lot tracking\lot monitoring & lot tracking & saving path\lot tracking\lot monitoring & lot tracking, 
+lot tracking per shift(eto ay automatic na nag seset, eto ay yung lahat ng na measured ng machines : file name > dateToday_DS_LotTracking). 
+lot monitoring naman is same sa lot tracking but combine na, i cocombine yung na measured ng Night shift at day shift : file > datetoday_lotmonitoring). same time nag rerecord ang lot tracking at lot monitoring.
+
+note : every start of the shift all bat files will automatically run continues, at the end of the shift all bat files will stop running.
+
+note : etong ginagawa natin ay iseset natin sa bawat machines. and both machine ay way makakapg communicate sila is thru server path, so lahat na measured na lote, ilagay sa notepad, at i overwrite nalang from time to time, use bat files for this one. give me an options kung paano eto.
+
+monitoring.bat : kukunin yung tatlong data source sa settings at continues yung reading, dont duplicate the output, kukunin lang yung filename indi kasama yung file extension. i paste sa lot tracking ang result.
+
+lot tracking : once start monitoring is active change this color to green, auto focus
+ongoing measurement : yung file name lang
+location : kung alin sa data source 2 or 3 na basa ni monitoring bat.
+date : date today (automatic, readonly)
+
+lot-tracking.bat : read data source 2,3 that was set in the settings > continues reading sa folder mismo, kung ano ang mga na generate inside the folder > i paste eto sa lot_tracking sa baba ng lot-tracking-result
+
+lot-tracking-result : display all generated files (mapa excel or folder), kada end shift. mag gegenerate ng excel file at i save sa saving path & server path named date-shift-monitoring excel.
+date Merge | 
+Lot unit Merge (file name w/o extension : 4A25C20A_261020134704, get 4A25C20A) | 
+wafer Merge (filename : 4A25C20A_261020134704, get 4A25C, from 4A25C20A) | 
+Rowbar No. (filename : 4A25C20A_261020134704, get 20, from 4A25C20A) | Blk (filename : 4A25C20A_261020134704, get A, from 4A25C20A) | Start Measure (time) which is detected by monitoring when file is generated | End measure (time) | status : ongoing / done kapag may na detect na new generated file | machine name | operator | Previous process (user input) | Next Process (user input) | Remarks (new bat named : search Average, i oopen ang file. 4A25C20A_261020134704 at isearch ang Average na keyword, kapag walang nahanap Remarks onhold.)
+
+note sa lot-tracking-result : gusto ko may header na 1st measurement, 2nd measurement, ganun, so give me ideas about this.
+
+onhold : 
+bigyan moko ng idea kasi eto yung lote na may issue, at gusto ko mamonitor kung ilang beses eto minesure, sa lahat ng machines na existing na machines. 
+
+File search : so from data source 2,3 mag sesearch eto ng files. merong 3 modes eto : search by name, search by range date (start - end date), Get latest Files ( kukunin lang yung mga files na within that shift), meron dynamic button named Send, tapos merong send to (user input, path eto), paki lagyan din ng status kung sent successfully or failed send.
+
+
+master and calibration yung website.
+
+master and calibration, para maidentify kung ongoing measurement ang machine > data source 1 > look on the newly created folder > inside makikita mo yung _time.csv at .csv at folder > get the file name of the .csv file, create a bat file na for this one, na icontinues reading yung data source 1, kung may na create bang folder, meaning ongoing measurement ang machine.
+
+golden rule : gagamit tayo ng VBA at bat. ha combo yan, gagamit ng BAT para indi mag lag si VBA file.
+
+macro naman na para sa mga nag momonitor lang. separated eto sa machine + bat nung sa machine, sa monitoring may sariling macro at bat file.
