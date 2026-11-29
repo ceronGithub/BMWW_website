@@ -1,9 +1,12 @@
 FILE    : tools/local-launcher/README-LOCAL.txt
 PURPOSE : paano gamitin ang local launcher (Task 5 at 9)
+VERSION : v2 | 2026-11-29 | localhost na ang PANGUNAHING paraan ng pagbukas (hindi na opsyonal); iisang port at browser
 VERSION : v1 | 2026-11-24 | bagong file (Batch F)
 
-BAKIT: sa double-click (file://) hindi nagtatagal ang permission ng folder. Sa http://localhost,
-puwedeng piliin ng Chrome/Edge ang "Allow on every visit", kaya hindi na magtatanong ulit.
+BAKIT (v2): ito ang PANGUNAHING paraan ng pagbukas ng BMWW. Iisang address (http://localhost:8765)
+ang laging gamit, kaya pare-pareho ang naka-save na folder at settings ng browser. Sa double-click
+(file://) hindi nagtatagal ang permission ng folder at magkaiba ang trato ng Chrome at Edge. Sa
+localhost, puwedeng piliin ng Chrome/Edge ang "Allow on every visit", kaya hindi na magtatanong ulit.
 
 HAKBANG
 1. I-double-click ang start-bmww-local.bat (huwag isara ang itim na window habang gumagamit).
@@ -15,7 +18,8 @@ HAKBANG
    eksaktong lumabas sa tanong.
 
 PARA SA ARAW-ARAW: gumawa ng shortcut ng start-bmww-local.bat sa Desktop (right click > Send to > Desktop),
-o ilagay sa Startup folder (Win+R > shell:startup).
+o ilagay sa Startup folder (Win+R > shell:startup). Laging iisang port (8765) at iisang browser
+(Chrome o Edge). Huwag gamitin ang tools\desktop-shortcut (file:// ang binubuksan niyon, hindi localhost).
 
 LIMITASYON (tapat)
 - Hindi pa nasubukan sa totoong Windows at Chrome/Edge; hindi ko mapatakbo ang PowerShell dito.

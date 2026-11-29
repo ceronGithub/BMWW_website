@@ -1,4 +1,4 @@
-BMWW SETUP PER PC (v2 | 2026-11-24)
+BMWW SETUP PER PC (v3 | 2026-11-29)
 Para sa PC na walang internet. Lahat ay offline. Walang kailangang i-install na program maliban sa nakalista sa seksyong KAILANGAN BAGO MAG-SETUP.
 
 KAILANGAN BAGO MAG-SETUP (v2 | 2026-11-24)
@@ -20,17 +20,28 @@ B. I-INSTALL ANG OPEN HANDLER (para gumana ang Open latest ... file)
 1. Buksan ang <website folder>\tools\open-handler\ at i-double-click ang install-open-handler.bat. DAPAT lumabas ang TAPOS.
 2. Kung naka-block ang .bat o PowerShell (company PC): ipaalam sa IT. Nagsusulat lang ito sa HKCU\Software\Classes\bmww-open (para sa user lang, walang admin).
 
-C. SETTINGS SA WEBSITE
-1. Buksan ang index.html sa Chrome o Edge > Settings.
+C. BUKSAN ANG BMWW SA LOCALHOST (ITO ANG PANGUNAHING PARAAN) (v3)
+1. Buksan ang <website folder>\tools\local-launcher\ at i-double-click ang start-bmww-local.bat. HUWAG ISARA ang itim na window habang gumagamit ng BMWW. Magbubukas ang Chrome o Edge sa http://localhost:8765/index.html.
+2. Para sa araw-araw: right-click ang start-bmww-local.bat > Send to > Desktop (shortcut), o ilagay sa Startup folder (Win+R > shell:startup). Laging ito ang gamitin, hindi ang index.html.
+3. Laging iisang port (8765) at iisang browser (Chrome o Edge) sa PC na ito. Kapag nagpalit ng port o browser, ibang "address" iyon at kailangang piliin ulit ang mga folder.
+4. Laktawan ang tools\desktop-shortcut: file:// ang binubuksan niyon, ibang address kaysa localhost. Gumawa ng shortcut ng start-bmww-local.bat (hakbang 2).
+5. Ang double-click ng index.html ay para sa mabilisang tingin lang, hindi para sa araw-araw na gamit.
+6. Kung gagamit ng Ongoing Monitor: sa tools\ongoing-monitor\ongoing-monitor-config.txt, ilagay ang WebsiteUrl=http://localhost:8765/index.html at patakbuhin ulit ang install-ongoing-monitor.bat. Kapag blangko ang WebsiteUrl, file:// ang bubuksan.
+
+D. SETTINGS SA WEBSITE (sa http://localhost:8765/index.html)
+1. Buksan ang Settings.
 2. Machine name: piliin ang uri at ilagay ang pangalan (hal. MWW 1).
-3. Saving path (BMWW): Pumili > piliin ang BMWW folder > ilagay ang FULL PATH nito (isang beses; hindi ito mahuhulaan ng browser).
+3. Saving path (BMWW): Pumili > piliin ang BMWW folder > ilagay ang FULL PATH nito (isang beses; hindi ito mahuhulaan ng browser). Kung dati nang nag-setup sa double-click, blangko ang Settings dito (ibang address), kaya piliin ulit ang mga folder isang beses. Pagkapili ng BMWW folder, ibabalik ang naka-save na settings mula sa <Saving path>\settings kung mayroon.
 4. Data source 1, 2, 3: Pumili ang folder (hal. C:\BM-Logging\Calib). Awtomatikong lalabas ang Full path; tingnan kung tama.
 5. Server path (kung mayroon). Pindutin ang Save settings.
-6. Sa Master page: sa unang pindot ng Open latest ... file, magtatanong ang browser: i-tick ang Always allow at pindutin ang Open.
+6. Kapag nagtanong ang browser ng permission sa folder, piliin ang "Allow on every visit" kung nandoon (Chrome 122 pataas).
+7. Sa Master page: sa unang pindot ng Open latest ... file, magtatanong ang browser: i-tick ang Always allow at pindutin ang Open.
 
-D. KAPAG MAY BAGONG VERSION
+E. KAPAG MAY BAGONG VERSION
 - Ipalit lang ang mga binagong file (tingnan ang 00_INSTRUCTIONS.txt). Ang open-file.ps1 ay ipapalit lang; hindi kailangang i-install ulit ang handler. Ang naka-save na Settings ay nasa <Saving path>\settings, kaya hindi nawawala.
 
-E. KUNG MAY PROBLEMA
-- Walang bumukas: tools\open-handler\open-handler.log.
+F. KUNG MAY PROBLEMA
+- Walang bumukas na Open latest ... file: tools\open-handler\open-handler.log.
+- Hindi bumukas ang BMWW: tiyaking tumatakbo ang itim na window ng start-bmww-local.bat. Kung may mensaheng "Hindi masimulan ang server sa port 8765", baka bukas na ang server; buksan mismo ang http://localhost:8765/index.html.
+- Blangko ang Settings: tingnan kung http://localhost:8765 ang address at iisa ang browser na ginagamit (iba ang address = iba ang naka-save sa browser).
 - Hindi pa nasubukan ng gumawa ang Windows part (open-file.ps1); ang unang test ay sa PC mo.

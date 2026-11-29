@@ -1,3 +1,13 @@
+=== TASK (v36): localhost na ang pangunahing paraan ng pagbukas ===
+BINAGO (docs lang): tools/SETUP-PER-PC.txt, tools/local-launcher/README-LOCAL.txt, README.txt, 00_INSTRUCTIONS.txt. Walang code ng website, .bat o .ps1 na ginalaw. Palitan ang may parehong pangalan.
+TEST (Windows, Chrome o Edge):
+  - I-double-click ang tools\local-launcher\start-bmww-local.bat: DAPAT lumabas ang itim na window na "BMWW local server - HUWAG ISARA" at magbukas ang browser sa http://localhost:8765/index.html.
+  - Gumawa ng shortcut ng .bat sa Desktop (Send to > Desktop) at buksan ito: DAPAT bumukas ang BMWW sa parehong address.
+  - Settings: piliin ang BMWW folder at mga path, Save settings, i-refresh (Ctrl+F5): DAPAT nandoon pa ang settings; kapag nagtanong ang browser ng permission, tingnan kung may "Allow on every visit".
+  - Buksan ang tools\SETUP-PER-PC.txt: DAPAT may seksyong C (localhost) at D (Settings); ang KAILANGAN BAGO MAG-SETUP ay hindi nagbago.
+DAPAT HINDI mangyari: bumukas ang index.html sa file:// kapag ang shortcut ng .bat ang ginamit; error sa console.
+Hindi pa nasubukan sa totoong Windows at Chrome/Edge.
+
 === TASK 1B (v35): ON HOLD sa Dashboard at Remarks sa LOT Monitoring ===
 BAGO: js/core/hold-tile-config.js, js/core/hold-tile.js, css/pages/hold-tile.css. BINAGO: js/pages/dashboard-machines.js, pages/dashboard.html, js/templates/dashboard.template.js, js/core/lot-lead-config.js, pages/lot-tracking-lead.html, js/templates/lot-tracking-lead.template.js, README.txt, 00_INSTRUCTIONS.txt. Ilagay muna ang v34 (Task 1A). Ctrl+F5 pagkatapos.
 TEST:
