@@ -1,0 +1,21 @@
+# Build output
+bin/
+obj/
+publish/
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Runtime files (ginagawa ng app sa tabi ng exe)
+logs/
+settings.ini
+*.lock
+
+# Test results
+TestResults/
+
+# Secrets (huwag i-commit)
+*.pfx
+secrets.*

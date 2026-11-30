@@ -1,0 +1,11 @@
+<Project>
+  <!-- Iisang lugar ng Version at shared na setting ng lahat ng project. -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,12 @@
+<!--
+  FILE     : App.xaml
+  PURPOSE  : Application definition ng WPF app; walang StartupUri dahil ang App.xaml.cs ang nagbubukas ng window.
+  DEPENDS  : App.xaml.cs
+  VERSION  : v1 | 2026-12-01 | T00 initial
+-->
+<Application x:Class="SliderLapping.App.Wpf.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ShutdownMode="OnMainWindowClose">
+    <Application.Resources />
+</Application>
