@@ -21,3 +21,11 @@ Format: Keep a Changelog. Versioning: MAJOR.MINOR.PATCH.
   crosses midnight (spec A1, sections 5 and 7).
 - Shift folder name (yyyy-mm-dd_morning / yyyy-mm-dd_night) and the service
   that makes it in the Saving path and the Server path.
+- BAT runner: starts and stops one BAT file as a hidden process, with the
+  output in the app log, a lock file so only one copy of the app runs it, a
+  stop file for a polite exit, and a forced end after a grace period (protocol
+  section 5).
+- Shift supervisor: starts the BAT at the start of each shift and stops it at
+  the end; manual Start at any time; manual Stop lasts until the next shift;
+  retries after a delay when the BAT cannot start or exits by itself (spec A1,
+  section 6).
