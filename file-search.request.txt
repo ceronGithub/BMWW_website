@@ -1,9 +1,9 @@
-mode=name
+mode=date
 location=BOTH
-keyword=4A25C20A
+keyword=-
 basis=created
-start=-
-end=-
+start=2026-11-16 00:00:00
+end=2026-12-01 05:27:03
 ds2=C:\BM-Logging\CLO1A
 ds3=C:\BM-Logging\CLO1A1
 timeout=120
