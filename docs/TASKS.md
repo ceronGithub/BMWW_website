@@ -1,11 +1,11 @@
 # TASKS
 
 ## NEXT
-T01 - Settings core
+T02 - Theme at shell
 
 ## LIST
 [x] T00 Scaffold
-[ ] T01 Settings core (6 path, settings.ini, path validator, tests)
+[x] T01 Settings core (6 path, settings.ini, path validator, tests)
 [ ] T02 Theme at shell (Light theme, header, status bar na may version)
 [ ] T03 Settings screen (6 path: i-type o Browse, buong path ang ipinapakita)
 [ ] T04 Startup gate (kulang o invalid ang settings = Settings screen muna)

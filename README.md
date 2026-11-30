@@ -12,8 +12,18 @@ Windows desktop app (WPF + BAT) para sa Slider Lapping. Ang C# app ang screens a
 2. Build > Configuration: Release.
 3. Ipamahagi ang BUONG laman ng `src\SliderLapping.App.Wpf\bin\Release\net48\` (naka-zip).
 
-## Settings (plano, T01 at T03)
-Kailangang kumpleto at valid ang 6 na path bago gumana ang app: server path, saving path, send-to path, data source 1, 2, at 3. Ang data sources ay basa lang; ang saving, send-to, at server path ay kailangang masusulatan.
+## Settings (T01)
+Nasa `%LocalAppData%\SliderLapping\settings.ini` (kada user; ginagawa ng app, hindi ie-edit ng user). Kailangang kumpleto at valid ang 6 na folder bago gumana ang app.
+
+| Key | Para saan | Kailangan |
+|---|---|---|
+| `schema_version` | Bersyon ng format (ngayon: 1) | - |
+| `server_path` | Server folder | masusulatan |
+| `saving_path` | Saving folder | masusulatan |
+| `send_to_path` | Send-to folder | masusulatan |
+| `data_source_1_path`, `data_source_2_path`, `data_source_3_path` | Data sources | basa lang |
+
+Format: `key=value`, isang linya kada key, UTF-8 na walang BOM, CRLF. Ito rin ang babasahin ng BAT.
 
 ---
 

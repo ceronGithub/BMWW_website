@@ -2,6 +2,11 @@
 
 Format: [Keep a Changelog](https://keepachangelog.com/). Version: MAJOR.MINOR.PATCH (nasa `Directory.Build.props`).
 
+## [Unreleased]
+
+### Added
+- T01: Settings core: `AppSettings` (6 folder), `IniSettingsStore` (`settings.ini` sa `%LocalAppData%`), `FolderPathValidator`, `SettingsValidator`, at unit tests.
+
 ## [0.1.0] - 2026-12-01
 
 ### Added
