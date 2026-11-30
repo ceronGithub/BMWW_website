@@ -1,9 +1,9 @@
-feat(app): add WinForms shell with tabs and unexpected error logging
+feat(settings): add path checker with timeout
 
-- add MainForm with seven placeholder tabs in spec order and a status bar
-- log unexpected errors and show a friendly message, no stack trace
-- keep all screen text in UiText
-- add app.manifest and App.config for high DPI
-- add the solution file
+- add PathChecker: folder exists and can be written to
+- probe runs on a background task; a path that does not answer in
+  5 seconds counts as Not connected
+- add IDirectoryProbe and WindowsDirectoryProbe (write test file)
+- check all five paths at the same time
 
-Refs: E1 sec 6, protocol sec 4B
+Refs: A1 sec 4

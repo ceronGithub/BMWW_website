@@ -13,3 +13,11 @@ Format: Keep a Changelog. Versioning: MAJOR.MINOR.PATCH.
 - Base view model and relay command.
 - WinForms shell with seven placeholder tabs and a status bar.
 - Friendly message and log entry for unexpected errors.
+- Settings input validation: time format, shift overlap, machine name and
+  whole-number rules (spec A1, sections 3, 5, 9).
+- Path checker with a timeout: exists and can be written to (spec A1, section 4).
+- settings.ini builder and file writer with the 16 keys (spec A1, section 8).
+- Shift engine: current, previous and next shift, with a Night shift that
+  crosses midnight (spec A1, sections 5 and 7).
+- Shift folder name (yyyy-mm-dd_morning / yyyy-mm-dd_night) and the service
+  that makes it in the Saving path and the Server path.

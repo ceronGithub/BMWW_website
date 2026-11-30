@@ -1,9 +1,11 @@
-feat(core): add settings models, logger, clock and base view model
+feat(shifts): add shift folder service
 
-- add MachineSettings with paths, shifts and timing; defaults from spec A1
-- add IAppLogger and FileAppLogger (one log file per day, never throws)
-- add IClock and SystemClock so logic does not call DateTime.Now
-- add ViewModelBase, RelayCommand and MainViewModel in Presentation
-- add unit tests for the above
+- add ShiftFolderService: make the shift folder in the Saving path
+  and the Server path
+- Server path not connected: make only the Saving path folder and
+  leave the server one for server-sync
+- a folder that cannot be made is logged, never thrown
+- add IDirectoryCreator and WindowsDirectoryCreator
+- update CHANGELOG for the T02 changes
 
-Refs: A1 sec 3D, protocol sec 4, 4A
+Refs: A1 sec 7

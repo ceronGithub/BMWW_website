@@ -1,26 +1,40 @@
-GIT COMMANDS - T00 (run inside the BmwwMachineMacro folder)
+GIT COMMANDS - T02 (run in the repo root: the folder that has
+BmwwMachineMacro inside it, and where .git is)
 
-Kung bagong repo:
-    git init
-    git checkout -b feature/T00-scaffold
+Step 1 - branch (T01 must already be merged or checked out)
+    git checkout -b feature/T02-shift-engine
 
-Kung may repo na:
-    git checkout -b feature/T00-scaffold
+Step 2 - copy the files
+    Copy the BmwwMachineMacro folder from the zip over the
+    BmwwMachineMacro folder of the repo (merge, do not delete).
+    Keep the zip's _DELIVERY folder OUTSIDE the repo. Copy the
+    COMMIT_*.txt files to C:\temp\delivery.
 
 Commit 1
-    git add .editorconfig .gitattributes .gitignore Directory.Build.props README.md CHANGELOG.md docs
-    git commit -F ../_DELIVERY/COMMIT_1.txt
+    git add BmwwMachineMacro/src/BmwwMachineMacro.Core/Shifts/ShiftKind.cs ^
+            BmwwMachineMacro/src/BmwwMachineMacro.Core/Shifts/ShiftPeriod.cs ^
+            BmwwMachineMacro/src/BmwwMachineMacro.Core/Shifts/ShiftEngine.cs ^
+            BmwwMachineMacro/src/BmwwMachineMacro.Core/Shifts/ShiftFolderName.cs ^
+            BmwwMachineMacro/tests/BmwwMachineMacro.Tests/Shifts/ShiftPeriodTests.cs ^
+            BmwwMachineMacro/tests/BmwwMachineMacro.Tests/Shifts/ShiftEngineTests.cs ^
+            BmwwMachineMacro/tests/BmwwMachineMacro.Tests/Shifts/ShiftFolderNameTests.cs ^
+            BmwwMachineMacro/tests/BmwwMachineMacro.Tests/Support/ShiftSettingsFactory.cs
+    git commit -F C:\temp\delivery\COMMIT_1.txt
 
 Commit 2
-    git add src/BmwwMachineMacro.Core src/BmwwMachineMacro.Infrastructure src/BmwwMachineMacro.Presentation tests
-    git commit -F ../_DELIVERY/COMMIT_2.txt
+    git add BmwwMachineMacro/src/BmwwMachineMacro.Core/Shifts/IDirectoryCreator.cs ^
+            BmwwMachineMacro/src/BmwwMachineMacro.Core/Shifts/ShiftFolderOutcome.cs ^
+            BmwwMachineMacro/src/BmwwMachineMacro.Core/Shifts/ShiftFolderResult.cs ^
+            BmwwMachineMacro/src/BmwwMachineMacro.Core/Shifts/ShiftFolderService.cs ^
+            BmwwMachineMacro/src/BmwwMachineMacro.Infrastructure/Shifts ^
+            BmwwMachineMacro/tests/BmwwMachineMacro.Tests/Shifts/ShiftFolderServiceTests.cs ^
+            BmwwMachineMacro/tests/BmwwMachineMacro.Tests/Support/FakeDirectoryCreator.cs ^
+            BmwwMachineMacro/tests/BmwwMachineMacro.Tests/Infrastructure/WindowsDirectoryCreatorTests.cs ^
+            BmwwMachineMacro/CHANGELOG.md
+    git commit -F C:\temp\delivery\COMMIT_2.txt
 
-Commit 3
-    git add src/BmwwMachineMacro.App.WinForms BmwwMachineMacro.sln
-    git commit -F ../_DELIVERY/COMMIT_3.txt
-
-Tingnan:
+Check
     git log --oneline
     git status
-
-Tandaan: ang _DELIVERY folder ay hindi parte ng repo. Burahin pagkatapos.
+(The ^ at the end of a line is for Command Prompt. In PowerShell use `
+ or put each command on one line.)

@@ -1,0 +1,9 @@
+feat(settings): add settings.ini builder and writer
+
+- add SettingsIniContentBuilder with the 16 keys in spec order
+- add SettingsIniFileWriter: temp file then swap, so a BAT file
+  never reads a half-written file
+- reject blank values and line breaks inside values
+- update CHANGELOG for the T01 changes
+
+Refs: A1 sec 8
