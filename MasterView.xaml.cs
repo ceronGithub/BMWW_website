@@ -157,7 +157,7 @@ public partial class MasterView : UserControl
     {
         var box = new Border
         {
-            BorderBrush = Res("RuleBrush"), BorderThickness = new Thickness(1), Padding = new Thickness(12, 8),
+            BorderBrush = Res("RuleBrush"), BorderThickness = new Thickness(1), Padding = new Thickness(12, 8, 12, 8),
             Margin = new Thickness(0, 0, 10, 10), MinWidth = 120, Background = Brushes.White
         };
         var stack = new StackPanel();
