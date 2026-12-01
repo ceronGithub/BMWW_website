@@ -17,6 +17,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Sender_Sync.bat: nakalagay katabi ng TDK-TPC.exe (build at publish) -->
+    <None Include="Sender_Sync.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- gumagawa ng .xlsx (may chart sa loob) para sa EXPORT TO EXCEL -->
     <PackageReference Include="ClosedXML" Version="0.104.2" />
   </ItemGroup>

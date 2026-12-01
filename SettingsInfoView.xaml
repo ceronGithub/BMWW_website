@@ -35,6 +35,14 @@
                 </Grid>
             </Border>
         </DataTemplate>
+        <Style x:Key="SyncLabel" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+        </Style>
+        <Style x:Key="SyncText" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="LineHeight" Value="20"/>
+        </Style>
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -72,6 +80,69 @@
             </Border>
 
             <local:TrendShiftView x:Name="TrendShift" Margin="0,24,0,0"/>
+
+            <TextBlock Text="Sender Sync (BAT)" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+            <Border Style="{StaticResource Sheet}">
+                <StackPanel>
+                    <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,13">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Purpose" Style="{StaticResource SyncLabel}"/>
+                            <TextBlock Grid.Column="1" Style="{StaticResource SyncText}"
+                                       Text="Sender_Sync.bat keeps your sender folder on the server up to date: [Server path]\sender\[PC name]\[Sender name]. It keeps checking your Saving path and copies every new or changed export there: Correlation and Repeatability (Master, Calibration), and master_trend.xlsx, master_trend.png and trend_latest.png of Trend. It also catches up the exports that were made while the server could not be reached. It only copies; it never deletes anything."/>
+                        </Grid>
+                    </Border>
+                    <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,13">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Install" Style="{StaticResource SyncLabel}"/>
+                            <TextBlock Grid.Column="1" Style="{StaticResource SyncText}"
+                                       Text="1. Press Open Sender_Sync.bat location (below).&#10;2. Double-click Sender_Sync.bat and choose [1] Install.&#10;3. Enter how often to check (5 to 3600 seconds, Enter = 30). Install reads the paths saved on this page, creates the sender folder, does a first copy and puts a Sender Sync shortcut on your Desktop."/>
+                        </Grid>
+                    </Border>
+                    <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,13">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Start" Style="{StaticResource SyncLabel}"/>
+                            <TextBlock Grid.Column="1" Style="{StaticResource SyncText}"
+                                       Text="Double-click the Sender Sync shortcut on your Desktop (or choose [3] Start in the BAT). Keep that window open: it checks every few seconds and copies what is new. Close the window or press Ctrl+C to stop. Only one Sender Sync can run at a time."/>
+                        </Grid>
+                    </Border>
+                    <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,13">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Uninstall" Style="{StaticResource SyncLabel}"/>
+                            <TextBlock Grid.Column="1" Style="{StaticResource SyncText}"
+                                       Text="Double-click Sender_Sync.bat and choose [2] Uninstall. It stops a running Sender Sync, deletes the Desktop shortcut and its settings and log. The files already copied to the server and to your Saving path are not deleted."/>
+                        </Grid>
+                    </Border>
+                    <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,0" Padding="16,13">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Good to know" Style="{StaticResource SyncLabel}"/>
+                            <TextBlock Grid.Column="1" Style="{StaticResource SyncText}"
+                                       Text="If you change the Server path, Saving path or Sender name here, the running Sender Sync uses the new values on its next check. Choose [4] Status in the BAT to see if it is installed and running. The log is in %AppData%\Slider_lapping\SenderSync\sync.log."/>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Border>
+            <Button Content="Open Sender_Sync.bat location" Style="{StaticResource GhostButton}"
+                    HorizontalAlignment="Left" Margin="0,12,0,0" Click="SenderSync_Click"/>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

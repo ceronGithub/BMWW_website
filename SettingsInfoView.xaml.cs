@@ -66,6 +66,28 @@ public partial class SettingsInfoView : UserControl
         }
     }
 
+    // Open Sender_Sync.bat location: buksan sa Explorer ang folder ng BAT (naka-select ang file)
+    private void SenderSync_Click(object sender, RoutedEventArgs e)
+    {
+        var bat = Path.Combine(AppContext.BaseDirectory, "Sender_Sync.bat");
+        try
+        {
+            if (!File.Exists(bat))
+            {
+                MessageBox.Show(Window.GetWindow(this),
+                    $"Sender_Sync.bat cannot be found next to the app:\n{bat}\n\nCopy Sender_Sync.bat into the same folder as TDK-TPC.exe.",
+                    "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{bat}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(Window.GetWindow(this), $"Cannot open the folder:\n{bat}\n\n{ex.Message}", "TDK-TPC",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private static string Or(string? v) => string.IsNullOrWhiteSpace(v) ? "—" : v;
 
     private int _showVersion;
