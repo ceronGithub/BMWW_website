@@ -1,0 +1,58 @@
+<UserControl x:Class="Slider_lapping.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <UserControl.Resources>
+        <DataTemplate x:Key="PathRow">
+            <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="130"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+
+                    <TextBox Grid.Column="1" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"/>
+
+                    <Button Grid.Column="2" Content="Browse" Style="{StaticResource GhostButton}"
+                            Padding="14,6" Margin="10,0,0,0" Click="Browse_Click"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="28,22,28,16">
+                <TextBlock x:Name="IntroText" Text="Choose the 6 folders Slider_lapping uses. All are required."
+                           FontSize="15" FontWeight="SemiBold" Margin="0,0,0,22"/>
+
+                <TextBlock Text="Server and output" Style="{StaticResource SectionTitle}"/>
+                <Border Style="{StaticResource Sheet}">
+                    <ItemsControl x:Name="LocationList" ItemTemplate="{StaticResource PathRow}"/>
+                </Border>
+
+                <TextBlock Text="Data sources" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+                <Border Style="{StaticResource Sheet}">
+                    <ItemsControl x:Name="SourceList" ItemTemplate="{StaticResource PathRow}"/>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="1" Background="{StaticResource PanelBrush}"
+                BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,1,0,0" Padding="28,14">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Cancel" Style="{StaticResource GhostButton}" MinWidth="90" Click="Cancel_Click"/>
+                <Button Content="Save changes" Style="{StaticResource PrimaryButton}"
+                        MinWidth="120" Margin="10,0,0,0" Click="Save_Click"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>
