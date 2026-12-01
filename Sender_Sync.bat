@@ -13,7 +13,8 @@ rem    Saving\Repeatability\<Master|Calibration>\<PC>\* ->  Sender\Repeatability
 rem    Saving\trend\<PC>\master_trend.xlsx, master_trend.png, trend_latest.png  ->  Sender\trend\
 rem
 rem  The paths are read from the TDK-TPC Settings (Slider_lapping_settings.json).
-rem  Install also puts a shortcut in the Windows Startup folder, so it starts at login (minimized).
+rem  Install also adds it to the Windows Startup folder: it starts at login, hidden in the background
+rem  (no window). Use [4] Stop in the menu to stop it.
 rem ============================================================
 
 set "APPDIR=%APPDATA%\Slider_lapping\SenderSync"
@@ -24,10 +25,13 @@ set "LOG=%APPDIR%\sync.log"
 set "TMPLOG=%APPDIR%\last_copy.tmp"
 set "SS_BAT=%~f0"
 set "SS_LOG=%LOG%"
+set "VBS=%APPDIR%\SenderSyncHidden.vbs"
+set "SS_VBS=%VBS%"
 set "INTERVAL=30"
 set "MACHINE=%COMPUTERNAME%"
 set "LASTERR="
 
+if /i "%~1"=="hidden" goto hidden
 if /i "%~1"=="start" goto start
 
 :menu
@@ -40,14 +44,18 @@ echo   with the files in your Saving path.
 echo.
 echo   [1] Install
 echo   [2] Uninstall
-echo   [3] Start   (keeps checking and updating)
-echo   [4] Status
-echo   [5] Exit
+echo   [3] Start   (in the background, no window)
+echo   [4] Stop
+echo   [5] Status
+echo   [6] Watch live  (run in this window)
+echo   [7] Exit
 echo.
-choice /c 12345 /n /m "Choose 1-5: "
-if errorlevel 5 exit /b 0
-if errorlevel 4 goto status
-if errorlevel 3 goto start
+choice /c 1234567 /n /m "Choose 1-7: "
+if errorlevel 7 exit /b 0
+if errorlevel 6 goto start
+if errorlevel 5 goto status
+if errorlevel 4 goto stop
+if errorlevel 3 goto bg_start
 if errorlevel 2 goto uninstall
 if errorlevel 1 goto install
 goto menu
@@ -103,7 +111,10 @@ pause
 goto menu
 
 :install_dest_ok
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$w=New-Object -ComObject WScript.Shell; $d=[Environment]::GetFolderPath('Desktop'); $s=$w.CreateShortcut($d+'\Sender Sync.lnk'); $s.TargetPath=$env:SS_BAT; $s.Arguments='start'; $s.WorkingDirectory=Split-Path $env:SS_BAT; $s.Description='Slider_lapping Sender Sync'; $s.Save(); $t=[Environment]::GetFolderPath('Startup'); $u=$w.CreateShortcut($t+'\Sender Sync.lnk'); $u.TargetPath=$env:SS_BAT; $u.Arguments='start'; $u.WorkingDirectory=Split-Path $env:SS_BAT; $u.WindowStyle=7; $u.Description='Slider_lapping Sender Sync (starts at login, minimized)'; $u.Save()" >nul 2>nul
+> "%VBS%" echo q = Chr(34)
+>> "%VBS%" echo bat = "%SS_BAT%"
+>> "%VBS%" echo CreateObject("WScript.Shell").Run "cmd /c " ^& q ^& q ^& bat ^& q ^& " hidden" ^& q, 0, False
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$w=New-Object -ComObject WScript.Shell; $d=[Environment]::GetFolderPath('Desktop'); $s=$w.CreateShortcut($d+'\Sender Sync.lnk'); $s.TargetPath=$env:SS_BAT; $s.WorkingDirectory=Split-Path $env:SS_BAT; $s.Description='Slider_lapping Sender Sync (menu)'; $s.Save(); $t=[Environment]::GetFolderPath('Startup'); $u=$w.CreateShortcut($t+'\Sender Sync.lnk'); $u.TargetPath=$env:SystemRoot+'\System32\wscript.exe'; $u.Arguments='//B '+[char]34+$env:SS_VBS+[char]34; $u.WorkingDirectory=Split-Path $env:SS_BAT; $u.Description='Slider_lapping Sender Sync (runs hidden at login)'; $u.Save()" >nul 2>nul
 call :log "Installed. Checking every %IVN% seconds."
 echo.
 echo Doing the first copy...
@@ -111,13 +122,16 @@ call :sync_all
 if errorlevel 1 echo First copy skipped: %ERR%
 echo.
 echo Installed.
-echo - A "Sender Sync" shortcut was put on your Desktop.
-echo - Sender Sync will also start by itself every time you log in to Windows
-echo   (minimized in the taskbar).
+echo - Sender Sync starts by itself every time you log in to Windows. It runs
+echo   hidden in the background, so there is no window to close.
+echo - A "Sender Sync" shortcut on your Desktop opens this menu (Start, Stop, Status).
 echo.
 choice /c YN /n /m "Start Sender Sync now? Y/N: "
 if errorlevel 2 goto menu
-goto start
+call :bg_launch
+if "%RUNNING%"=="1" (echo Sender Sync is now running in the background.) else echo It did not start. Try [6] Watch live to see why.
+pause
+goto menu
 
 rem ------------------------------------------------------------
 :uninstall
@@ -130,7 +144,8 @@ pause
 goto menu
 
 :un_ask
-echo This stops Sender Sync, deletes its Desktop and Startup shortcuts, its settings and its log.
+echo This stops Sender Sync, deletes its Desktop and Startup shortcuts, its settings and its log,
+echo so it no longer starts at login.
 echo Files already copied to the server and to your Saving path are NOT deleted.
 echo.
 choice /c YN /n /m "Uninstall now? Y/N: "
@@ -138,20 +153,12 @@ if errorlevel 2 goto menu
 call :is_running
 if "%RUNNING%"=="0" goto un_do
 echo Stopping the running Sender Sync...
-> "%STOP%" echo stop
-set /a TRIES=0
-
-:un_wait
-call :is_running
-if "%RUNNING%"=="0" goto un_do
-set /a TRIES+=1
-if %TRIES% GTR 60 goto un_fail
-ping -n 2 127.0.0.1 >nul
-goto un_wait
+call :stop_running
+if errorlevel 1 goto un_fail
+goto un_do
 
 :un_fail
-echo Could not stop it. Close the Sender Sync window, then try again.
-del "%STOP%" >nul 2>nul
+echo Could not stop it. Try again in a few seconds.
 pause
 goto menu
 
@@ -160,6 +167,52 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "Remove-Item -Force -Erro
 rd /s /q "%APPDIR%" >nul 2>nul
 echo.
 echo Sender Sync was uninstalled.
+pause
+goto menu
+
+rem ------------------------------------------------------------
+:bg_start
+cls
+echo === Start in the background ===
+echo.
+if exist "%VBS%" goto bg_ok
+echo Sender Sync is not installed yet. Choose [1] Install first.
+pause
+goto menu
+
+:bg_ok
+call :is_running
+if "%RUNNING%"=="0" goto bg_go
+echo Sender Sync is already running. Choose [4] Stop to stop it.
+pause
+goto menu
+
+:bg_go
+call :bg_launch
+if "%RUNNING%"=="1" (echo Sender Sync is now running in the background. There is no window to close.) else echo It did not start. Try [6] Watch live to see why.
+pause
+goto menu
+
+:stop
+cls
+echo === Stop ===
+echo.
+call :is_running
+if "%RUNNING%"=="1" goto stop_go
+echo Sender Sync is not running.
+pause
+goto menu
+
+:stop_go
+echo Stopping Sender Sync...
+call :stop_running
+if errorlevel 1 goto stop_fail
+echo Sender Sync was stopped. It starts again at your next login, or choose [3] Start.
+pause
+goto menu
+
+:stop_fail
+echo Could not stop it. Try again in a few seconds.
 pause
 goto menu
 
@@ -214,7 +267,7 @@ exit /b 1
 for /f "usebackq tokens=1,* delims==" %%A in ("%CFG%") do if /i "%%A"=="INTERVAL" set "INTERVAL=%%B"
 call :is_running
 if "%RUNNING%"=="0" goto start_go
-echo Sender Sync is already running in another window.
+echo Sender Sync is already running (hidden or in another window). Choose [4] Stop first.
 pause
 exit /b 0
 
@@ -222,7 +275,7 @@ exit /b 0
 del "%STOP%" >nul 2>nul
 cls
 echo ==================================================
-echo   Sender Sync is running
+echo   Sender Sync is running (live view)
 echo   Checking every %INTERVAL% seconds.
 echo   Keep this window open. Close it or press Ctrl+C to stop.
 echo ==================================================
@@ -237,6 +290,47 @@ echo.
 echo.
 pause
 exit /b 0
+
+rem ------------------------------------------------------------
+:hidden
+if not exist "%CFG%" exit /b 1
+for /f "usebackq tokens=1,* delims==" %%A in ("%CFG%") do if /i "%%A"=="INTERVAL" set "INTERVAL=%%B"
+call :is_running
+if "%RUNNING%"=="1" exit /b 0
+del "%STOP%" >nul 2>nul
+2>nul (
+  9>>"%LOCK%" (
+    call :loop
+  )
+)
+exit /b 0
+
+rem Starts the hidden background copy (the VBS launcher has no window). Sets RUNNING.
+:bg_launch
+del "%STOP%" >nul 2>nul
+start "" "%SystemRoot%\System32\wscript.exe" //B "%VBS%"
+ping -n 5 127.0.0.1 >nul
+call :is_running
+exit /b 0
+
+rem Asks a running Sender Sync to stop and waits. Errorlevel 1 if it did not stop.
+:stop_running
+call :is_running
+if "%RUNNING%"=="0" exit /b 0
+> "%STOP%" echo stop
+set /a TRIES=0
+
+:sr_wait
+call :is_running
+if "%RUNNING%"=="0" exit /b 0
+set /a TRIES+=1
+if %TRIES% GTR 60 goto sr_fail
+ping -n 2 127.0.0.1 >nul
+goto sr_wait
+
+:sr_fail
+del "%STOP%" >nul 2>nul
+exit /b 1
 
 rem ------------------------------------------------------------
 :loop
