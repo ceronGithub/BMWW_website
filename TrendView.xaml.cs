@@ -98,6 +98,8 @@ public partial class TrendView : UserControl
     private void UpdateButtons()
     {
         RunButton.IsEnabled = !_busy && SourceOk;
+        ExportButton.IsEnabled = !_busy;
+        MasterButton.IsEnabled = !_busy && SourceOk;
         ResetAllButton.IsEnabled = !_busy && _run != null && _overrides.Count > 0;
     }
 
@@ -188,6 +190,7 @@ public partial class TrendView : UserControl
             {
                 _run = null;
                 TrendPanel.Visibility = Visibility.Collapsed;
+                DayTitle.Visibility = DayCard.Visibility = Visibility.Collapsed;
                 ShowStatus(TrendStatus, run.Error!, Res("BadBrush"));
                 return;
             }
@@ -198,6 +201,7 @@ public partial class TrendView : UserControl
             ShowStatus(ExportStatus, "");
             Rebuild();
             TrendPanel.Visibility = Visibility.Visible;
+            DayTitle.Visibility = DayCard.Visibility = Visibility.Visible;     // lalabas lang pagkatapos ng Run Trend
 
             // buksan ulit ang napiling araw (kung meron) gamit ang bagong resulta
             if (DayDate.SelectedDate != null) await LoadDayAsync();
@@ -426,21 +430,77 @@ public partial class TrendView : UserControl
     //  EXPORT TO EXCEL
     // =====================================================================
 
-    private void ShowExportResult(ExportResult res)
+    private void ShowExportResult(ExportResult res, TextBlock? target = null)
     {
+        target ??= ExportStatus;
         if (res.Errors.Count == 0)
         {
-            ShowStatus(ExportStatus, "Saved:\n" + string.Join("\n", res.Files), Res("OkBrush"));
+            ShowStatus(target, "Saved:\n" + string.Join("\n", res.Files), Res("OkBrush"));
             return;
         }
         var text = (res.Files.Count > 0 ? "Saved:\n" + string.Join("\n", res.Files) + "\n" : "") +
                    "Not saved:\n" + string.Join("\n", res.Errors);
-        ShowStatus(ExportStatus, text, res.Files.Count > 0 ? Res("WarnBrush") : Res("BadBrush"));
+        ShowStatus(target, text, res.Files.Count > 0 ? Res("WarnBrush") : Res("BadBrush"));
     }
 
-    private void Export_Click(object sender, RoutedEventArgs e)
+    // UPDATE MASTER_TREND: basahin lahat ng Data source 1 at i-update ang master_trend.xlsx (hindi kailangan ng Run Trend)
+    private async void MasterTrend_Click(object sender, RoutedEventArgs e)
     {
-        if (_run == null || _points.Count == 0) return;
+        if (_busy || !SourceOk) return;
+
+        SetBusy(true);
+        ShowStatus(MasterStatus, "Reading Data source 1...");
+        try
+        {
+            var settings = _settings;
+            var overrides = TrendOverrides.Load();
+            var folder = SourceFolder;
+            var shifts = Shifts;
+            var progress = new Progress<string>(text => ShowStatus(MasterStatus, text));
+
+            var res = await Task.Run(() =>
+            {
+                var all = ErrorTrap.Run("Trend", () => TrendAnalysis.ReadAll(folder, shifts, progress));
+                if (!all.Ok)
+                {
+                    var r = new ExportResult();
+                    r.Errors.Add("master_trend: " + all.Error);
+                    return r;
+                }
+                return TrendExport.UpdateMasterTrend(settings, TrendAnalysis.PickAllPoints(all.Value!.Records, overrides));
+            });
+            ShowExportResult(res, MasterStatus);
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(MasterStatus, ErrorText(ex), Res("BadBrush"));
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private void MasterOpen_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var res = TrendExport.OpenLocations(_settings);
+            if (res.Errors.Count == 0) ShowStatus(MasterStatus, "Opened:\n" + string.Join("\n", res.Files), Res("OkBrush"));
+            else ShowStatus(MasterStatus, string.Join("\n", res.Errors), res.Files.Count > 0 ? Res("WarnBrush") : Res("BadBrush"));
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(MasterStatus, ErrorText(ex), Res("BadBrush"));
+        }
+    }
+
+    private async void Export_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || _run == null || _points.Count == 0) return;
+
+        SetBusy(true);
+        ShowStatus(ExportStatus, "Exporting...");
         try
         {
             byte[]? png = null;
@@ -453,12 +513,41 @@ public partial class TrendView : UserControl
             }
             catch (Exception ex) { pictureError = ex.Message; }
 
-            ShowExportResult(TrendExport.Export(_settings, _run, _points, _changes, png));
+            var settings = _settings;
+            var run = _run;
+            var points = _points.ToList();
+            var changes = _changes.ToList();
+            var overrides = new Dictionary<string, string>(_overrides);
+            var folder = SourceFolder;
+            var shifts = Shifts;
+            var progress = new Progress<string>(text => ShowStatus(ExportStatus, text));
+
+            // 1) Excel ng saklaw na pinili  2) master_trend: basahin LAHAT ng Data source 1 at i-update ang umiiral na file
+            var res = await Task.Run(() =>
+            {
+                var r = TrendExport.Export(settings, run, points, changes, png);
+                var all = ErrorTrap.Run("Trend", () => TrendAnalysis.ReadAll(folder, shifts, progress));
+                if (!all.Ok)
+                {
+                    r.Errors.Add("master_trend: " + all.Error);
+                    return r;
+                }
+                var m = TrendExport.UpdateMasterTrend(settings, TrendAnalysis.PickAllPoints(all.Value!.Records, overrides));
+                r.Files.AddRange(m.Files);
+                r.Errors.AddRange(m.Errors);
+                return r;
+            });
+
+            ShowExportResult(res);
             if (pictureError != null) ExportStatus.Text += "\nThe chart picture could not be saved: " + pictureError;
         }
         catch (Exception ex)
         {
             ShowStatus(ExportStatus, ErrorText(ex), Res("BadBrush"));
+        }
+        finally
+        {
+            SetBusy(false);
         }
     }
 

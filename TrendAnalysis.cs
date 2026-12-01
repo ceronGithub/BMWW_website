@@ -159,6 +159,48 @@ public static class TrendAnalysis
         };
     }
 
+    /// <summary>
+    /// Binabasa LAHAT ng master file sa Data source 1 (walang saklaw ng petsa) para sa master_trend.
+    /// Basa lang; walang isinusulat sa Data source.
+    /// </summary>
+    public static TrendRun ReadAll(string folder, ShiftTimes shifts, IProgress<string>? progress)
+    {
+        var files = MasterCsv.ListCsv(folder, out int skipped);
+        if (files.Count == 0) throw new MasterError("emptyFolder");
+
+        var map = new Dictionary<string, TrendRecord>();
+        int masterFiles = 0, unreadable = skipped;
+        var ordered = files.OrderBy(f => f.Modified).ToList();
+        for (int i = 0; i < ordered.Count; i++)
+        {
+            var f = ordered[i];
+            progress?.Report($"master_trend: reading {i + 1} of {ordered.Count}: {f.Name}");
+            List<string[]> rows;
+            try { rows = MasterCsv.ReadRows(f.Path); }
+            catch { unreadable++; continue; }
+
+            if (MasterCsv.CountHeaders(rows) != MasterConfig.HeaderCount) continue;
+            masterFiles++;
+            ReadFileRecords(rows, f.Name, LocateColumns(rows), DateTime.MinValue, DateTime.MaxValue, shifts, map);
+        }
+        if (masterFiles == 0) throw new MasterError("noMasterFile");
+
+        var list = map.Values.OrderBy(r => r.Time).ToList();
+        if (!list.Any(r => r.Shift != "")) throw new MasterError("noRecordInRange");
+
+        var first = list.First(r => r.Shift != "");
+        var last = list.Last(r => r.Shift != "");
+        return new TrendRun
+        {
+            Records = list, Start = DateTime.Parse(first.ShiftDay), End = DateTime.Parse(last.ShiftDay),
+            FileCount = ordered.Count, MasterFileCount = masterFiles, UnreadableCount = unreadable
+        };
+    }
+
+    /// <summary>Ang point ng bawat shift ng lahat ng petsa (may Set ng user).</summary>
+    public static List<TrendPoint> PickAllPoints(IEnumerable<TrendRecord> records, IDictionary<string, string> overrides) =>
+        PickPoints(records, overrides, DateTime.MinValue, DateTime.MaxValue);
+
     /// <summary>Ang point ng bawat shift kada petsa: ang Set ng user kung meron, kung wala ang pinakahuling record.</summary>
     public static List<TrendPoint> PickPoints(IEnumerable<TrendRecord> records, IDictionary<string, string> overrides, DateTime start, DateTime end)
     {
