@@ -1,0 +1,255 @@
+<UserControl x:Class="Slider_lapping.MasterView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Master tab: port ng Master page ng BMWW_website (developerOne): Master Correl, Compare sliders, Master Repeatability. Read-only. -->
+    <UserControl.Resources>
+        <Style x:Key="MGrid" TargetType="DataGrid">
+            <Setter Property="AutoGenerateColumns" Value="False"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+            <Setter Property="CanUserDeleteRows" Value="False"/>
+            <Setter Property="CanUserResizeRows" Value="False"/>
+            <Setter Property="CanUserSortColumns" Value="False"/>
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="SelectionMode" Value="Single"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource RuleBrush}"/>
+            <Setter Property="Background" Value="{StaticResource PanelBrush}"/>
+            <Setter Property="RowBackground" Value="{StaticResource PanelBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource RuleBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="RowHeaderWidth" Value="0"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="Margin" Value="0,12,0,0"/>
+        </Style>
+
+        <Style x:Key="MHeader" TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="{StaticResource PlateBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="BorderBrush" Value="{StaticResource RuleBrush}"/>
+            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+        </Style>
+
+        <Style x:Key="MCell" TargetType="DataGridCell">
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridCell">
+                        <Border Background="Transparent" Padding="10,6">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="MRow" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#DDE6EE"/>
+                    <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+                </Trigger>
+                <DataTrigger Binding="{Binding IsBold}" Value="True">
+                    <Setter Property="FontWeight" Value="Bold"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Cell na may kulay (green / yellow / red) -->
+        <DataTemplate x:Key="DiffCell">
+            <Border Background="{Binding DiffBrush}" Margin="-10,-6" Padding="10,6">
+                <TextBlock Text="{Binding Diff}"/>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,22,28,16">
+
+            <TextBlock Text="Master Correl and Master Repeatability from Data source 1. Read-only; nothing in the folder is changed."
+                       FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,14"/>
+
+            <!-- Data source 1 -->
+            <Border Style="{StaticResource Sheet}" BorderThickness="1" Padding="16,13">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="150"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto" MinWidth="120"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Data source 1" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="SourcePath" Grid.Column="1" FontFamily="Consolas" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" Margin="0,0,16,0"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Rectangle x:Name="SourceDot" Width="9" Height="9" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="SourceStatus" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- ================= Master Correl ================= -->
+            <TextBlock Text="Master Correl" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+            <Border Style="{StaticResource Sheet}" BorderThickness="1" Padding="16,14">
+                <StackPanel>
+                    <TextBlock Text="Latest Master record of today. The date is always today and cannot be changed."
+                               Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <TextBlock Text="Date" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <TextBlock x:Name="CorrelDate" FontFamily="Consolas" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,24,0"/>
+                        <Button x:Name="CorrelButton" Content="MASTER CORREL" Style="{StaticResource PrimaryButton}"
+                                MinWidth="140" Padding="12,9" Click="Correl_Click"/>
+                    </StackPanel>
+                    <TextBlock x:Name="CorrelStatus" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,10,0,0" Visibility="Collapsed"/>
+
+                    <StackPanel x:Name="CorrelPanel" Visibility="Collapsed">
+                        <WrapPanel x:Name="CorrelStatPanel" Margin="0,14,0,0"/>
+                        <DataGrid x:Name="CorrelGrid" Style="{StaticResource MGrid}" RowStyle="{StaticResource MRow}"
+                                  ColumnHeaderStyle="{StaticResource MHeader}" CellStyle="{StaticResource MCell}"
+                                  PreviewMouseWheel="Grid_PreviewMouseWheel" SelectionChanged="CorrelGrid_SelectionChanged">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Barcode" Binding="{Binding Barcode}" Width="170"/>
+                                <DataGridTextColumn Header="Actual" Binding="{Binding Actual}" Width="110"/>
+                                <DataGridTextColumn Header="Master" Binding="{Binding Master}" Width="110"/>
+                                <DataGridTemplateColumn Header="Diff" Width="110" CellTemplate="{StaticResource DiffCell}"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Text="Click a barcode row to enlarge its point in the chart."
+                                   Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0"/>
+                        <ContentControl x:Name="CorrelChart"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- ================= Compare sliders ================= -->
+            <TextBlock Text="Compare sliders" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+            <Border Style="{StaticResource Sheet}" BorderThickness="1" Padding="16,14">
+                <StackPanel>
+                    <TextBlock Text="Compare the sliders of the last Master Correl with the previous record. It does not run by itself; press Compare vs previous."
+                               Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                    <Button x:Name="CompareButton" Content="COMPARE VS PREVIOUS" Style="{StaticResource PrimaryButton}"
+                            HorizontalAlignment="Left" MinWidth="180" Padding="12,9" Margin="0,10,0,0"
+                            IsEnabled="False" Click="Compare_Click"/>
+                    <TextBlock x:Name="CompareStatus" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,10,0,0" Visibility="Collapsed"/>
+
+                    <StackPanel x:Name="ComparePanel" Visibility="Collapsed">
+                        <Border x:Name="CompareBanner" Padding="14,10" Margin="0,14,0,0" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock x:Name="BannerTitle" FontSize="15" FontWeight="Bold"/>
+                                <TextBlock x:Name="BannerLine" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <WrapPanel x:Name="CompareStatPanel" Margin="0,12,0,0"/>
+                        <CheckBox x:Name="ShowAll" Content="Show all sliders" Margin="0,12,0,0" Click="ShowAll_Click"/>
+                        <TextBlock x:Name="CompareNote" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        <DataGrid x:Name="CompareGrid" Style="{StaticResource MGrid}" RowStyle="{StaticResource MRow}"
+                                  ColumnHeaderStyle="{StaticResource MHeader}" CellStyle="{StaticResource MCell}"
+                                  PreviewMouseWheel="Grid_PreviewMouseWheel">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Barcode" Binding="{Binding Barcode}" Width="140"/>
+                                <DataGridTextColumn Header="Prev Actual" Binding="{Binding PrevActual}" Width="90"/>
+                                <DataGridTextColumn Header="Prev Master" Binding="{Binding PrevMaster}" Width="90"/>
+                                <DataGridTemplateColumn Header="Prev Diff" Width="90">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{Binding PrevBrush}" Margin="-10,-6" Padding="10,6">
+                                                <TextBlock Text="{Binding PrevDiff}"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Today Actual" Binding="{Binding TodayActual}" Width="95"/>
+                                <DataGridTextColumn Header="Today Master" Binding="{Binding TodayMaster}" Width="100"/>
+                                <DataGridTemplateColumn Header="Today Diff" Width="90">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{Binding TodayBrush}" Margin="-10,-6" Padding="10,6">
+                                                <TextBlock Text="{Binding TodayDiff}"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Change" Binding="{Binding Change}" Width="80"/>
+                                <DataGridTemplateColumn Header="Trend" Width="120">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Trend}" Foreground="{Binding TrendBrush}" FontWeight="SemiBold"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock x:Name="CompareMasterNote" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        <ContentControl x:Name="CompareChart"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- ================= Master Repeatability ================= -->
+            <TextBlock Text="Master Repeatability" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+            <Border Style="{StaticResource Sheet}" BorderThickness="1" Padding="16,14">
+                <StackPanel>
+                    <TextBlock Text="Choose the Start date and End date. The file date (last modified) is used."
+                               Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                    <Grid Margin="0,10,0,0" MaxWidth="520" HorizontalAlignment="Left">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="220"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="220"/>
+                        </Grid.ColumnDefinitions>
+                        <DatePicker x:Name="RangeStart"/>
+                        <TextBlock Grid.Column="1" Text="to" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="10,0"/>
+                        <DatePicker x:Name="RangeEnd" Grid.Column="2"/>
+                    </Grid>
+
+                    <TextBlock Text="Data points" FontWeight="SemiBold" Margin="0,12,0,4"/>
+                    <RadioButton x:Name="ModeAll" GroupName="RangeMode" IsChecked="True" Content="All data points (flat)" Margin="0,0,0,3"/>
+                    <RadioButton x:Name="ModeShift" GroupName="RangeMode" Content="Latest per shift (Morning / Night times come from Settings)"/>
+
+                    <Button x:Name="RangeButton" Content="MASTER REPEATABILITY" Style="{StaticResource PrimaryButton}"
+                            HorizontalAlignment="Left" MinWidth="190" Padding="12,9" Margin="0,12,0,0" Click="Range_Click"/>
+                    <TextBlock x:Name="RangeStatus" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,10,0,0" Visibility="Collapsed"/>
+
+                    <StackPanel x:Name="RangePanel" Visibility="Collapsed">
+                        <WrapPanel x:Name="RangeStatPanel" Margin="0,14,0,0"/>
+                        <TextBlock x:Name="RangeNote" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        <DataGrid x:Name="RangeGrid" Style="{StaticResource MGrid}" RowStyle="{StaticResource MRow}"
+                                  ColumnHeaderStyle="{StaticResource MHeader}" CellStyle="{StaticResource MCell}"
+                                  PreviewMouseWheel="Grid_PreviewMouseWheel">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Barcode" Binding="{Binding Barcode}" Width="150"/>
+                                <DataGridTextColumn Header="Master" Binding="{Binding Master}" Width="100"/>
+                                <DataGridTemplateColumn Header="Actual Avg" Width="110">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{Binding ActualBrush}" Margin="-10,-6" Padding="10,6">
+                                                <TextBlock Text="{Binding ActualAvg}"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Avg Diff" Binding="{Binding AvgDiff}" Width="100"/>
+                                <DataGridTemplateColumn Header="Max Diff" Width="100">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{Binding MaxBrush}" Margin="-10,-6" Padding="10,6">
+                                                <TextBlock Text="{Binding MaxDiff}"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <ContentControl x:Name="RangeChart"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

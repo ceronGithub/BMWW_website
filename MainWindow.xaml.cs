@@ -11,11 +11,15 @@ public partial class MainWindow : Window
     private const double SlideDistance = 40;
 
     private AppSettings _settings = new();
-    private bool _onSettings;
+    private int _page;                      // 0 = Search Files, 1 = Master, 2 = Settings
+    private readonly FrameworkElement[] _views;
+    private readonly TranslateTransform[] _shifts;
 
     public MainWindow()
     {
         InitializeComponent();
+        _views = new FrameworkElement[] { HomeView, MasterHost, SettingsHost };
+        _shifts = new[] { HomeShift, MasterShift, SettingsShift };
         SettingsInfo.ChangeRequested += (_, _) => OpenChangeDialog();
         Search.ChangeSendToPathRequested += (_, _) => OpenChangeDialog("Send to path");
     }
@@ -25,6 +29,7 @@ public partial class MainWindow : Window
         _settings = SettingsService.Load();
         RefreshHome(250);
         SettingsInfo.Show(_settings);
+        Master.Refresh(_settings);
         NotifyShortcut();                           // kumpleto na ang paths -> shortcut sa Desktop
 
         // first run / kulang ang settings: buksan agad ang popup para makapag-setup
@@ -42,6 +47,7 @@ public partial class MainWindow : Window
         _settings = SettingsService.Load();         // na-save na: basahin ulit
         RefreshHome(0);                             // Search Files tab
         SettingsInfo.Show(_settings);               // Settings page
+        Master.Refresh(_settings);                  // Master tab
         NotifyShortcut();                           // kakatapos lang mag-setup -> gawin ang shortcut
     }
 
@@ -53,31 +59,34 @@ public partial class MainWindow : Window
             "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
-    private void NavHome_Click(object sender, RoutedEventArgs e) => Navigate(false);
-    private void NavSettings_Click(object sender, RoutedEventArgs e) => Navigate(true);
+    private void NavHome_Click(object sender, RoutedEventArgs e) => Navigate(0);
+    private void NavMaster_Click(object sender, RoutedEventArgs e) => Navigate(1);
+    private void NavSettings_Click(object sender, RoutedEventArgs e) => Navigate(2);
 
     // ---------- page transition ----------
-    private void Navigate(bool toSettings)
+    private void Navigate(int to)
     {
-        if (_onSettings == toSettings) return;
-        _onSettings = toSettings;
+        if (_page == to) return;
+        int from = _page;
+        _page = to;
 
-        MoveNav(toSettings ? 1 : 0);
+        MoveNav(to);
 
-        int dir = toSettings ? 1 : -1;
-        FrameworkElement outView = toSettings ? HomeView : SettingsHost;
-        TranslateTransform outShift = toSettings ? HomeShift : SettingsShift;
-        FrameworkElement inView = toSettings ? SettingsHost : HomeView;
-        TranslateTransform inShift = toSettings ? SettingsShift : HomeShift;
+        int dir = to > from ? 1 : -1;
+        FrameworkElement outView = _views[from];
+        TranslateTransform outShift = _shifts[from];
+        FrameworkElement inView = _views[to];
+        TranslateTransform inShift = _shifts[to];
 
         Motion.SwapOut(outView, outShift, -dir * SlideDistance, () =>
         {
-            if (_onSettings == toSettings)         // hindi pa bumalik ang user sa view na ito
+            if (_page != from)                     // hindi pa bumalik ang user sa view na ito
                 outView.Visibility = Visibility.Collapsed;
         });
         Motion.SwapIn(inView, inShift, dir * SlideDistance, 140);
 
-        if (toSettings) SettingsInfo.Show(_settings, 220);
+        if (to == 2) SettingsInfo.Show(_settings, 220);
+        else if (to == 1) Master.Refresh(_settings);
         else RefreshHome(240);
     }
 
@@ -88,8 +97,10 @@ public partial class MainWindow : Window
 
         NavHome.BeginAnimation(OpacityProperty,
             new DoubleAnimation(index == 0 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
-        NavSettings.BeginAnimation(OpacityProperty,
+        NavMaster.BeginAnimation(OpacityProperty,
             new DoubleAnimation(index == 1 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
+        NavSettings.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(index == 2 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
     }
 
     // ---------- Search Files tab at footer ----------
