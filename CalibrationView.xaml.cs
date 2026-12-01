@@ -21,6 +21,13 @@ public partial class CalibrationView : UserControl
     private bool _busy;
     private string _latestShift = MasterAnalysis.ShiftAll;
 
+    // napiling barcode sa ilalim ng Compare at Repeatability chart (-1 = wala) at huling Repeatability para sa export
+    private int _compareHi = -1;
+    private int _rangeHi = -1;
+    private RangeResult? _range;
+    private string _rangeShift = MasterAnalysis.ShiftAll;
+    private DateTime _rangeEnd = DateTime.Today;
+
     // mga record na nakita sa napiling petsa, naghihintay mapili (kapag higit sa isa)
     private RecordListResult? _pending;
     private DateTime _pendingDate;
@@ -245,9 +252,11 @@ public partial class CalibrationView : UserControl
         _pendingShift = shift;
 
         RecordPick.ItemsSource = list.Options.Select(o => new RecordChoice(o,
-            $"{MasterCsv.FormatDateTime(o.Date, true)}  |  {o.Shift ?? "Outside shift"}  |  {o.FileName}{CalibrationAnalysis.TypeSuffix(o.Source)}")).ToList();
+            MasterAnalysis.DescribeOption(o, o.FileName + CalibrationAnalysis.TypeSuffix(o.Source)))).ToList();
         RecordPick.SelectedIndex = 0;
-        RecordPickNote.Text = $"{list.Options.Count} Calibration records found on {date:yyyy-MM-dd} ({ShiftLabel(shift)}). Choose one; the latest is selected.";
+        RecordPickNote.Text = $"{list.Options.Count} Calibration records found on {date:yyyy-MM-dd} ({ShiftLabel(shift)}): {MasterAnalysis.CountByShift(list.Options)}. " +
+                              (shift == MasterAnalysis.ShiftAll ? "Includes the Night shift records after midnight. " : "") +
+                              "Choose one; the latest is selected.";
         RecordPickPanel.Visibility = Visibility.Visible;
     }
 
@@ -282,6 +291,7 @@ public partial class CalibrationView : UserControl
 
     private void ShowCorrel(LatestResult r)
     {
+        ShowStatus(CorrelExportStatus, "", null);
         CorrelStatPanel.Children.Clear();
         AddStat(CorrelStatPanel, "Status", r.Status, StatusBrush(r.Status));
         AddStat(CorrelStatPanel, "R Square", r.Regression.RSquared.ToString("F4", CultureInfo.InvariantCulture));
@@ -312,10 +322,19 @@ public partial class CalibrationView : UserControl
     private void DrawCorrelChart(int highlight)
     {
         if (_latest == null) return;
-        CorrelChart.Content = MasterCharts.Scatter(
+        var r = _latest;
+        var chart = MasterCharts.Scatter(
             (string.IsNullOrWhiteSpace(_settings.SenderName) ? "" : _settings.SenderName + " ") + "Calibration Correl",
-            _latest.Barcodes, _latest.Master, _latest.Actual, _latest.Regression, highlight);
+            r.Barcodes, r.Master, r.Actual, r.Regression, highlight);
+
+        // barcodes sa ilalim ng chart: pindutin = lalaki ang point nito (sabay sa table sa itaas); pindutin ulit = alisin
+        var tints = r.Barcodes.Select((_, i) => TintOf(MasterAnalysis.ClassifyDeviation(r.Actual[i], r.Master[i]))).ToList();
+        CorrelChart.Content = MasterCharts.WithBarcodes(chart, r.Barcodes, tints, highlight,
+            i => CorrelGrid.SelectedIndex = CorrelGrid.SelectedIndex == i ? -1 : i);
     }
+
+    // kulay ng chip ng barcode (walang kulay kung walang pares na Actual / Master)
+    private static Brush? TintOf(DeviationLevel level) => level == DeviationLevel.None ? null : CellBrush(level);
 
     // pindutin ang barcode sa table = lalaki ang point nito sa chart
     private void CorrelGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
@@ -328,6 +347,7 @@ public partial class CalibrationView : UserControl
     private void ResetCompare()
     {
         _compare = null;
+        _compareHi = -1;
         ComparePanel.Visibility = Visibility.Collapsed;
         ShowStatus(CompareStatus, "", null);
         UpdateButtons();
@@ -436,6 +456,7 @@ public partial class CalibrationView : UserControl
     private void ShowCompare(WorstSlider worst)
     {
         if (_compare == null) return;
+        _compareHi = -1;
         var c = _compare;
         var worstSlider = c.Sliders.FirstOrDefault(s => s.Barcode == worst.Barcode);
         ShowBanner(worst, worstSlider);
@@ -488,15 +509,19 @@ public partial class CalibrationView : UserControl
     {
         if (_compare == null) return;
         var sliders = _compare.Sliders;
-        CompareChart.Content = MasterCharts.Lines(
+        var barcodes = sliders.Select(s => s.Barcode).ToList();
+        Action<int> pick = i => { _compareHi = _compareHi == i ? -1 : i; DrawCompareChart(); };
+
+        var chart = MasterCharts.Lines(
             "Diff vs Master: Previous and Today",
-            sliders.Select(s => s.Barcode).ToList(),
+            barcodes,
             new List<ChartSeries>
             {
                 new() { Name = "Previous", Color = MasterCharts.Hex("#D97706"), Values = sliders.Select(s => s.PreviousDifference).ToList() },
                 new() { Name = "Today", Color = MasterCharts.Hex("#2563EB"), Values = sliders.Select(s => s.CurrentDifference).ToList() },
             },
-            "|Actual - Master|");
+            "|Actual - Master|", _compareHi, pick);
+        CompareChart.Content = MasterCharts.WithBarcodes(chart, barcodes, sliders.Select(s => TintOf(s.CurrentLevel)).ToList(), _compareHi, pick);
     }
 
     // =====================================================================
@@ -541,6 +566,8 @@ public partial class CalibrationView : UserControl
                 return;
             }
 
+            _rangeShift = shiftFilter;
+            _rangeEnd = end;
             ShowRange(run.Value!);
             AddStat(RangeStatPanel, "Shift", ShiftLabel(shiftFilter));
             ShowStatus(RangeStatus, "", null);
@@ -557,6 +584,9 @@ public partial class CalibrationView : UserControl
 
     private void ShowRange(RangeResult r)
     {
+        _range = r;
+        _rangeHi = -1;
+        ShowStatus(RangeExportStatus, "", null);
         var st = r.Stats;
         RangeStatPanel.Children.Clear();
         AddStat(RangeStatPanel, "Status", st.Status, StatusBrush(st.Status));
@@ -596,6 +626,15 @@ public partial class CalibrationView : UserControl
             MaxBrush = CellBrush(b.MaxDifference.HasValue ? MasterAnalysis.ClassifyDeviation(b.MaxDifference, 0) : DeviationLevel.None)
         }).ToList();
 
+        DrawRangeChart();
+        RangePanel.Visibility = Visibility.Visible;
+    }
+
+    private void DrawRangeChart()
+    {
+        if (_range == null) return;
+        var r = _range;
+
         // line chart: isang linya kada record + MASTER (pinakahuling MAX_LINES lang)
         var shown = r.Columns.Skip(Math.Max(0, r.Columns.Count - MasterConfig.RangeMaxLines)).ToList();
         var series = shown.Select((col, i) => new ChartSeries
@@ -606,9 +645,61 @@ public partial class CalibrationView : UserControl
         }).ToList();
         series.Add(new ChartSeries { Name = "MASTER", Color = MasterCharts.Hex("#1B2229"), Values = r.Master, Dashed = true, Thickness = 2.4 });
 
-        RangeChart.Content = MasterCharts.Lines(
+        Action<int> pick = i => { _rangeHi = _rangeHi == i ? -1 : i; DrawRangeChart(); };
+        var chart = MasterCharts.Lines(
             (string.IsNullOrWhiteSpace(_settings.SenderName) ? "" : _settings.SenderName + " ") + "Calibration Repeatability",
-            r.Barcodes, series, "Reading");
-        RangePanel.Visibility = Visibility.Visible;
+            r.Barcodes, series, "Reading", _rangeHi, pick);
+
+        // barcodes sa ilalim ng chart (kulay ayon sa Actual Avg vs Master)
+        var tints = r.Barcodes.Select(b =>
+        {
+            var s = r.Stats.PerBarcode.FirstOrDefault(x => x.Barcode == b);
+            return s == null ? null : TintOf(MasterAnalysis.ClassifyDeviation(s.ActualAverage, s.Master));
+        }).ToList();
+        RangeChart.Content = MasterCharts.WithBarcodes(chart, r.Barcodes, tints, _rangeHi, pick);
+    }
+
+    // =====================================================================
+    //  EXPORT TO EXCEL (CSV sa Saving path at Server path)
+    // =====================================================================
+
+    private void ShowExportResult(TextBlock target, ExportResult res)
+    {
+        if (res.Errors.Count == 0)
+        {
+            ShowStatus(target, "Saved:\n" + string.Join("\n", res.Files), Res("OkBrush"));
+            return;
+        }
+        var text = (res.Files.Count > 0 ? "Saved:\n" + string.Join("\n", res.Files) + "\n" : "") +
+                   "Not saved:\n" + string.Join("\n", res.Errors);
+        ShowStatus(target, text, res.Files.Count > 0 ? Res("WarnBrush") : Res("BadBrush"));
+    }
+
+    // Master Correl na nasa screen (kasama ang Compare sliders kung napindot na) -> CSV
+    private void CorrelExport_Click(object sender, RoutedEventArgs e)
+    {
+        if (_latest == null) return;
+        try
+        {
+            var shiftName = MasterAnalysis.GetShiftOf(_latest.RecordDate, Shifts)?.Name ?? "Outside";
+            ShowExportResult(CorrelExportStatus, ExportService.ExportCorrel(_settings, "Calibration", _latestDate, shiftName, _latest, _compare));
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(CorrelExportStatus, ErrorText(ex), Res("BadBrush"));
+        }
+    }
+
+    private void RangeExport_Click(object sender, RoutedEventArgs e)
+    {
+        if (_range == null) return;
+        try
+        {
+            ShowExportResult(RangeExportStatus, ExportService.ExportRepeat(_settings, "Calibration", _rangeEnd, ShiftLabel(_rangeShift), _range));
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(RangeExportStatus, ErrorText(ex), Res("BadBrush"));
+        }
     }
 }

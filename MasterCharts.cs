@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
@@ -182,7 +183,10 @@ public static class MasterCharts
 
     // ---------- line chart: kategorya (barcode) sa x ----------
 
-    public static FrameworkElement Lines(string title, IList<string> categories, IList<ChartSeries> series, string? yTitle = null)
+    /// <param name="highlight">index ng barcode na pinili (-1 = wala)</param>
+    /// <param name="onPick">tinatawag kapag pinindot ang barcode sa ilalim ng chart (index ng barcode)</param>
+    public static FrameworkElement Lines(string title, IList<string> categories, IList<ChartSeries> series, string? yTitle = null,
+        int highlight = -1, Action<int>? onPick = null)
     {
         var c = NewCanvas();
         Title(c, title);
@@ -199,12 +203,27 @@ public static class MasterCharts
         YAxis(c, yMin, yMax, plotLeft, plotRight, plotTop, plotBottom);
         if (!string.IsNullOrEmpty(yTitle)) Put(c, Label(yTitle, 12, AxisBrush, true), 8, 10);
 
+        // napiling barcode: may kulay na guhit sa likod ng mga linya
+        if (highlight >= 0 && highlight < categories.Count)
+        {
+            var band = new Rectangle { Width = 26, Height = plotBottom - plotTop, Fill = Hex("#CFE3F8"), Opacity = 0.7, IsHitTestVisible = false };
+            Put(c, band, SX(highlight) - 13, plotTop);
+        }
+
         // label ng barcode: nakahilig para hindi magkapatong
         for (int i = 0; i < categories.Count; i++)
         {
-            var t = Label(categories[i], 11, AxisBrush);
+            bool isPicked = i == highlight;
+            var t = Label(categories[i], 11, isPicked ? InkBrush : AxisBrush, isPicked);
             t.RenderTransformOrigin = new Point(1, 0);
             t.RenderTransform = new RotateTransform(-40);
+            if (onPick != null)
+            {
+                int idx = i;
+                t.Cursor = Cursors.Hand;
+                t.ToolTip = "Click to highlight " + categories[i];
+                t.MouseLeftButtonUp += (_, _) => onPick(idx);
+            }
             Put(c, t, SX(i) - t.DesiredSize.Width + 4, plotBottom + 8);
             AddLine(c, SX(i), plotBottom, SX(i), plotBottom + 4, AxisBrush);
         }
@@ -233,12 +252,13 @@ public static class MasterCharts
             for (int i = 0; i < s.Values.Count && i < categories.Count; i++)
             {
                 if (!s.Values[i].HasValue) continue;
+                double dotSize = i == highlight ? 10 : 6;
                 var dot = new Ellipse
                 {
-                    Width = 6, Height = 6, Fill = s.Color, Stroke = Brushes.White, StrokeThickness = 1,
+                    Width = dotSize, Height = dotSize, Fill = s.Color, Stroke = Brushes.White, StrokeThickness = 1,
                     ToolTip = $"{s.Name}  {categories[i]}: {Fmt(s.Values[i]!.Value)}"
                 };
-                Put(c, dot, SX(i) - 3, SY(s.Values[i]!.Value) - 3);
+                Put(c, dot, SX(i) - dotSize / 2, SY(s.Values[i]!.Value) - dotSize / 2);
             }
         }
 
@@ -255,6 +275,47 @@ public static class MasterCharts
             legend.Children.Add(new TextBlock { Text = $"+{series.Count - LegendMax} more", FontSize = 11, Foreground = AxisBrush });
 
         return Wrap(c, legend);
+    }
+
+    // ---------- barcodes sa ilalim ng chart (clickable) ----------
+
+    private static readonly Brush ChipDefault = Hex("#EEF2F5");
+
+    /// <summary>
+    /// Chart + hanay ng barcode sa ilalim nito. Pindutin ang barcode = napipili / nahi-highlight sa chart (pindutin ulit = alisin).
+    /// </summary>
+    /// <param name="tints">kulay ng bawat chip (ayon sa green / yellow / red); null o kulang = neutral</param>
+    public static FrameworkElement WithBarcodes(FrameworkElement chart, IList<string> barcodes, IList<Brush?>? tints, int highlight, Action<int> onPick)
+    {
+        var strip = new WrapPanel { Margin = new Thickness(0, 8, 0, 0), MaxWidth = Width };
+        for (int i = 0; i < barcodes.Count; i++)
+        {
+            int idx = i;
+            bool picked = i == highlight;
+            var chip = new Border
+            {
+                Background = (tints != null && i < tints.Count ? tints[i] : null) ?? ChipDefault,
+                BorderBrush = picked ? InkBrush : Hex("#CBD2D8"),
+                BorderThickness = new Thickness(picked ? 2 : 1),
+                CornerRadius = new CornerRadius(3),
+                Padding = new Thickness(8, 3, 8, 3),
+                Margin = new Thickness(0, 0, 6, 6),
+                Cursor = Cursors.Hand,
+                ToolTip = "Click to highlight " + barcodes[i],
+                Child = new TextBlock
+                {
+                    Text = barcodes[i], FontSize = 12, Foreground = InkBrush,
+                    FontWeight = picked ? FontWeights.Bold : FontWeights.Normal
+                }
+            };
+            chip.MouseLeftButtonUp += (_, _) => onPick(idx);
+            strip.Children.Add(chip);
+        }
+
+        var panel = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left };
+        panel.Children.Add(chart);
+        panel.Children.Add(strip);
+        return panel;
     }
 
     private static FrameworkElement Wrap(Canvas c, FrameworkElement? below)

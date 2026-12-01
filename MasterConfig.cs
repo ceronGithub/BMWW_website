@@ -24,6 +24,7 @@ public static class MasterConfig
     public const double PassMin = 0.99;         // PASS >= 0.99
     public const double FailBelow = 0.97;       // FAIL < 0.97, WARNING sa pagitan
     public const int LatestMaxFiles = 60;
+    public const int DayScanMaxFiles = 300;     // pinakamaraming file na tinitingnan para sa isang araw (lahat ng file mula sa napiling petsa pataas)
 
     // --- Master Repeatability ---
     public const double RangePassMax = 1;       // PASS <= 1

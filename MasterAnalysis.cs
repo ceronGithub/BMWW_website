@@ -131,6 +131,9 @@ public class RecordOption
     public DateTime Date { get; set; }
     public string? Shift { get; set; }                 // "Morning" / "Night" / null kung labas sa dalawang shift
     public ActualSource Source { get; set; }           // Calibration lang (After o Before = Daily Check)
+    public string? ShiftDay { get; set; }              // araw ng shift (yyyy-MM-dd); ang Night na lampas hatinggabi ay sa naunang araw
+    public double? RSquared { get; set; }              // para makita agad sa listahan kung alin ang maganda
+    public string Status { get; set; } = "";
 }
 
 public class RecordListResult
@@ -714,12 +717,41 @@ public static class MasterAnalysis
     public static bool MatchesShift(DateTime recordDate, DateTime startDay, DateTime endDay, string shift, ShiftTimes shifts)
     {
         if (shift == ShiftAll || string.IsNullOrEmpty(shift))
-            return recordDate >= startDay.Date && recordDate < endDay.Date.AddDays(1);
+        {
+            // ayon sa kalendaryo (kasama ang madaling-araw ng Night shift ng naunang araw = "before") ...
+            if (recordDate >= startDay.Date && recordDate < endDay.Date.AddDays(1)) return true;
+
+            // ... at pati ang Night shift ng napiling araw na lumampas na ng hatinggabi (= "after")
+            var own = GetShiftOf(recordDate, shifts);
+            return own != null
+                && DateTime.TryParseExact(own.Value.DayKey, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var ownDay)
+                && ownDay >= startDay.Date && ownDay <= endDay.Date;
+        }
 
         var s = GetShiftOf(recordDate, shifts);
         if (s == null || s.Value.Name != shift) return false;
         if (!DateTime.TryParseExact(s.Value.DayKey, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)) return false;
         return day >= startDay.Date && day <= endDay.Date;
+    }
+
+    /// <summary>Isang linya ng record sa listahan: oras | shift | file | R Square at status.</summary>
+    public static string DescribeOption(RecordOption o, string fileLabel)
+    {
+        string shift = o.Shift ?? "Outside shift";
+        // Night na lampas hatinggabi: sabihin kung anong araw ng shift ito kabilang
+        if (o.Shift != null && o.ShiftDay != null && o.ShiftDay != o.Date.ToString("yyyy-MM-dd"))
+            shift += $" (of {o.ShiftDay})";
+        var r2 = o.RSquared.HasValue ? $"R\u00B2 {o.RSquared.Value.ToString("F4", CultureInfo.InvariantCulture)} {o.Status}" : "R\u00B2 -";
+        return $"{MasterCsv.FormatDateTime(o.Date, true)}  |  {shift}  |  {fileLabel}  |  {r2}";
+    }
+
+    /// <summary>"3 records: 1 Morning, 2 Night" para sa mensahe ng listahan.</summary>
+    public static string CountByShift(IEnumerable<RecordOption> options)
+    {
+        var parts = options.GroupBy(o => o.Shift ?? "Outside shift")
+            .OrderBy(g => g.Key == ShiftMorning ? 0 : g.Key == ShiftNight ? 1 : 2)
+            .Select(g => $"{g.Count()} {g.Key}");
+        return string.Join(", ", parts);
     }
 
     public static MasterError NoRecordError(string shift, bool previous = false) =>
@@ -738,7 +770,7 @@ public static class MasterAnalysis
     {
         var files = MasterCsv.ListCsv(folder, out int skipped);
         if (files.Count == 0) throw new MasterError("emptyFolder");
-        files = files.OrderByDescending(f => f.Modified).Take(MasterConfig.LatestMaxFiles).ToList();
+        files = files.OrderByDescending(f => f.Modified).Take(MasterConfig.DayScanMaxFiles).ToList();
 
         bool hasMasterFile = false;
         int unreadable = skipped;
@@ -767,10 +799,15 @@ public static class MasterAnalysis
                 var d = MasterCsv.ParseAnyDate(MasterCsv.Cell(rows, r, MasterConfig.DateColumn));
                 if (!d.HasValue || !MatchesShift(d.Value, startDay, endDay, shift, shifts)) continue;
                 if (!seen.Add(d.Value)) continue;
+
+                ReadPoints(rows, r, out var optActual, out var optMaster);
+                var optReg = ComputeRegression(optMaster, optActual);
+                var optShift = GetShiftOf(d.Value, shifts);
                 options.Add(new RecordOption
                 {
                     FileName = item.Name, FilePath = item.Path, Row = r, Date = d.Value,
-                    Shift = GetShiftOf(d.Value, shifts)?.Name
+                    Shift = optShift?.Name, ShiftDay = optShift?.DayKey,
+                    RSquared = optReg?.RSquared, Status = optReg == null ? "" : ClassifyLatest(optReg.RSquared)
                 });
             }
         }

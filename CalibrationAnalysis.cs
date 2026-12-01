@@ -535,7 +535,7 @@ public static class CalibrationAnalysis
     {
         var files = MasterCsv.ListCsv(folder, out int skipped);
         if (files.Count == 0) throw new CalibrationError("emptyFolder");
-        files = files.OrderByDescending(f => f.Modified).Take(CalibrationConfig.LatestMaxFiles).ToList();
+        files = files.OrderByDescending(f => f.Modified).Take(MasterConfig.DayScanMaxFiles).ToList();
 
         bool hasCalibrationFile = false;
         int unreadable = skipped;
@@ -567,10 +567,15 @@ public static class CalibrationAnalysis
                 var source = GetActualSource(rows, r, layout);
                 if (source == ActualSource.None) continue;
                 if (!seen.Add((d.Value, source))) continue;
+
+                ReadPoints(rows, r, layout, source, out var optActual, out var optMaster);
+                var optReg = MasterAnalysis.ComputeRegression(optMaster, optActual);
+                var optShift = MasterAnalysis.GetShiftOf(d.Value, shifts);
                 options.Add(new RecordOption
                 {
                     FileName = item.Name, FilePath = item.Path, Row = r, Date = d.Value, Source = source,
-                    Shift = MasterAnalysis.GetShiftOf(d.Value, shifts)?.Name
+                    Shift = optShift?.Name, ShiftDay = optShift?.DayKey,
+                    RSquared = optReg?.RSquared, Status = optReg == null ? "" : MasterAnalysis.ClassifyLatest(optReg.RSquared)
                 });
             }
         }

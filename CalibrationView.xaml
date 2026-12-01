@@ -123,6 +123,11 @@
 
                     <StackPanel x:Name="CorrelPanel" Visibility="Collapsed">
                         <WrapPanel x:Name="CorrelStatPanel" Margin="0,14,0,0"/>
+                        <Button x:Name="CorrelExportButton" Content="EXPORT TO EXCEL" Style="{StaticResource PrimaryButton}"
+                                HorizontalAlignment="Left" MinWidth="150" Padding="12,9" Click="CorrelExport_Click"/>
+                        <TextBlock Text="Saves a CSV in the Saving path and the Server path. If you ran Compare sliders, it saves that too, as a separate -compare.csv file."
+                                   Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        <TextBlock x:Name="CorrelExportStatus" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" Margin="0,6,0,0" Visibility="Collapsed"/>
                         <DataGrid x:Name="CorrelGrid" Style="{StaticResource MGrid}" RowStyle="{StaticResource MRow}"
                                   ColumnHeaderStyle="{StaticResource MHeader}" CellStyle="{StaticResource MCell}"
                                   PreviewMouseWheel="Grid_PreviewMouseWheel" SelectionChanged="CorrelGrid_SelectionChanged">
@@ -133,7 +138,7 @@
                                 <DataGridTemplateColumn Header="Diff" Width="110" CellTemplate="{StaticResource DiffCell}"/>
                             </DataGrid.Columns>
                         </DataGrid>
-                        <TextBlock Text="Click a barcode row to enlarge its point in the chart."
+                        <TextBlock Text="Click a barcode row, or a barcode under the chart, to enlarge its point in the chart."
                                    Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0"/>
                         <ContentControl x:Name="CorrelChart"/>
                     </StackPanel>
@@ -240,6 +245,9 @@
 
                     <StackPanel x:Name="RangePanel" Visibility="Collapsed">
                         <WrapPanel x:Name="RangeStatPanel" Margin="0,14,0,0"/>
+                        <Button x:Name="RangeExportButton" Content="EXPORT TO EXCEL" Style="{StaticResource PrimaryButton}"
+                                HorizontalAlignment="Left" MinWidth="150" Padding="12,9" Click="RangeExport_Click"/>
+                        <TextBlock x:Name="RangeExportStatus" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" Margin="0,6,0,0" Visibility="Collapsed"/>
                         <TextBlock x:Name="RangeNote" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                         <DataGrid x:Name="RangeGrid" Style="{StaticResource MGrid}" RowStyle="{StaticResource MRow}"
                                   ColumnHeaderStyle="{StaticResource MHeader}" CellStyle="{StaticResource MCell}"
