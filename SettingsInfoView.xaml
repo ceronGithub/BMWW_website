@@ -103,7 +103,7 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="Install" Style="{StaticResource SyncLabel}"/>
                             <TextBlock Grid.Column="1" Style="{StaticResource SyncText}"
-                                       Text="1. Press Open Sender_Sync.bat location (below).&#10;2. Double-click Sender_Sync.bat and choose [1] Install.&#10;3. Enter how often to check (5 to 3600 seconds, Enter = 30). Install reads the paths saved on this page, creates the sender folder, does a first copy and puts a Sender Sync shortcut on your Desktop."/>
+                                       Text="1. Press Open Sender_Sync.bat location (below).&#10;2. Double-click Sender_Sync.bat and choose [1] Install.&#10;3. Enter how often to check (5 to 3600 seconds, Enter = 30). Install reads the paths saved on this page, creates the sender folder, does a first copy, puts a Sender Sync shortcut on your Desktop and adds it to Windows Startup."/>
                         </Grid>
                     </Border>
                     <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,13">
@@ -114,7 +114,7 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="Start" Style="{StaticResource SyncLabel}"/>
                             <TextBlock Grid.Column="1" Style="{StaticResource SyncText}"
-                                       Text="Double-click the Sender Sync shortcut on your Desktop (or choose [3] Start in the BAT). Keep that window open: it checks every few seconds and copies what is new. Close the window or press Ctrl+C to stop. Only one Sender Sync can run at a time."/>
+                                       Text="After Install it starts by itself every time you log in to Windows, as a minimized window in the taskbar. Do not close that window: it keeps checking and copies what is new. To start it by hand, double-click the Sender Sync shortcut on your Desktop (or choose [3] Start in the BAT). Close the window or press Ctrl+C to stop; it starts again at the next login. Only one Sender Sync can run at a time."/>
                         </Grid>
                     </Border>
                     <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,13">
@@ -125,7 +125,7 @@
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="Uninstall" Style="{StaticResource SyncLabel}"/>
                             <TextBlock Grid.Column="1" Style="{StaticResource SyncText}"
-                                       Text="Double-click Sender_Sync.bat and choose [2] Uninstall. It stops a running Sender Sync, deletes the Desktop shortcut and its settings and log. The files already copied to the server and to your Saving path are not deleted."/>
+                                       Text="Double-click Sender_Sync.bat and choose [2] Uninstall. It stops a running Sender Sync, deletes the Desktop and Startup shortcuts and its settings and log, so it no longer starts at login. The files already copied to the server and to your Saving path are not deleted."/>
                         </Grid>
                     </Border>
                     <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,0" Padding="16,13">

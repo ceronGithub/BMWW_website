@@ -13,6 +13,7 @@ rem    Saving\Repeatability\<Master|Calibration>\<PC>\* ->  Sender\Repeatability
 rem    Saving\trend\<PC>\master_trend.xlsx, master_trend.png, trend_latest.png  ->  Sender\trend\
 rem
 rem  The paths are read from the TDK-TPC Settings (Slider_lapping_settings.json).
+rem  Install also puts a shortcut in the Windows Startup folder, so it starts at login (minimized).
 rem ============================================================
 
 set "APPDIR=%APPDATA%\Slider_lapping\SenderSync"
@@ -102,17 +103,21 @@ pause
 goto menu
 
 :install_dest_ok
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=[Environment]::GetFolderPath('Desktop'); $s=(New-Object -ComObject WScript.Shell).CreateShortcut($d+'\Sender Sync.lnk'); $s.TargetPath=$env:SS_BAT; $s.Arguments='start'; $s.WorkingDirectory=Split-Path $env:SS_BAT; $s.Description='Slider_lapping Sender Sync'; $s.Save()" >nul 2>nul
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$w=New-Object -ComObject WScript.Shell; $d=[Environment]::GetFolderPath('Desktop'); $s=$w.CreateShortcut($d+'\Sender Sync.lnk'); $s.TargetPath=$env:SS_BAT; $s.Arguments='start'; $s.WorkingDirectory=Split-Path $env:SS_BAT; $s.Description='Slider_lapping Sender Sync'; $s.Save(); $t=[Environment]::GetFolderPath('Startup'); $u=$w.CreateShortcut($t+'\Sender Sync.lnk'); $u.TargetPath=$env:SS_BAT; $u.Arguments='start'; $u.WorkingDirectory=Split-Path $env:SS_BAT; $u.WindowStyle=7; $u.Description='Slider_lapping Sender Sync (starts at login, minimized)'; $u.Save()" >nul 2>nul
 call :log "Installed. Checking every %IVN% seconds."
 echo.
 echo Doing the first copy...
 call :sync_all
 if errorlevel 1 echo First copy skipped: %ERR%
 echo.
-echo Installed. A "Sender Sync" shortcut was put on your Desktop.
-echo Double-click it (or choose [3] Start here) to keep the server updated.
-pause
-goto menu
+echo Installed.
+echo - A "Sender Sync" shortcut was put on your Desktop.
+echo - Sender Sync will also start by itself every time you log in to Windows
+echo   (minimized in the taskbar).
+echo.
+choice /c YN /n /m "Start Sender Sync now? Y/N: "
+if errorlevel 2 goto menu
+goto start
 
 rem ------------------------------------------------------------
 :uninstall
@@ -125,7 +130,7 @@ pause
 goto menu
 
 :un_ask
-echo This stops Sender Sync, deletes its Desktop shortcut, its settings and its log.
+echo This stops Sender Sync, deletes its Desktop and Startup shortcuts, its settings and its log.
 echo Files already copied to the server and to your Saving path are NOT deleted.
 echo.
 choice /c YN /n /m "Uninstall now? Y/N: "
@@ -151,7 +156,7 @@ pause
 goto menu
 
 :un_do
-powershell -NoProfile -ExecutionPolicy Bypass -Command "Remove-Item -Force -ErrorAction SilentlyContinue ([Environment]::GetFolderPath('Desktop')+'\Sender Sync.lnk')" >nul 2>nul
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Remove-Item -Force -ErrorAction SilentlyContinue ([Environment]::GetFolderPath('Desktop')+'\Sender Sync.lnk'), ([Environment]::GetFolderPath('Startup')+'\Sender Sync.lnk')" >nul 2>nul
 rd /s /q "%APPDIR%" >nul 2>nul
 echo.
 echo Sender Sync was uninstalled.
@@ -173,6 +178,7 @@ for /f "usebackq tokens=1,* delims==" %%A in ("%CFG%") do if /i "%%A"=="INTERVAL
 echo Interval  : every %INTERVAL% seconds
 call :is_running
 if "%RUNNING%"=="1" (echo Running   : Yes) else echo Running   : No
+if exist "%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\Sender Sync.lnk" (echo At login   : Starts automatically) else echo At login   : Does not start automatically
 
 :st_paths
 call :load_settings
