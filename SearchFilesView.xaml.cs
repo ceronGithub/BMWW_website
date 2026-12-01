@@ -35,6 +35,7 @@ public partial class SearchFilesView : UserControl
     private readonly ObservableCollection<SearchItem> _items = new();
     private CancellationTokenSource? _cts;
     private bool _busy;
+    private bool _sending;          // True lang habang may ipinapadala (para hindi mapatungan ang huling mensahe)
     private bool _suspendCount;     // habang maramihang pagbabago ng checkbox (Select all, bagong resulta)
 
     private static readonly string AppDataDir =
@@ -119,9 +120,17 @@ public partial class SearchFilesView : UserControl
     {
         _busy = busy;
         SearchButton.IsEnabled = !busy;
-        SendButton.IsEnabled = !busy;
         ClearButton.IsEnabled = !busy;
         StopButton.IsEnabled = busy;
+        ResultGrid.IsEnabled = !busy;      // walang puwedeng baguhin sa pinili habang may ginagawa
+        UpdateSendEnabled();
+    }
+
+    /// <summary>Naka-disable ang SEND habang may ginagawa, at kapag wala pang napili (para walang double send).</summary>
+    private void UpdateSendEnabled()
+    {
+        if (SendButton == null) return;
+        SendButton.IsEnabled = !_busy && SelectedFiles().Count > 0;
     }
 
     // ---------- search ----------
@@ -315,6 +324,7 @@ public partial class SearchFilesView : UserControl
         int sendable = _items.Count;
         int selected = SelectedFiles().Count;
         SelectedText.Text = "Selected: " + selected;
+        UpdateSendEnabled();
         if (sendable > 0 && SelectAll != null) SelectAll.IsChecked = selected == sendable ? true : (selected == 0 ? false : null);
     }
 
@@ -508,12 +518,19 @@ public partial class SearchFilesView : UserControl
             SendProgress.Visibility = Visibility.Visible;
             SetSendStatus($"Sending: 0/{total}", "AccentBrush");
 
-            var summary = await Task.Run(() => FileSearchEngine.Send(selected, dest, overwrite, token,
-                (_, done) => Dispatcher.BeginInvoke(() =>
-                {
-                    SendProgress.Value = done;
-                    SetSendStatus($"Sending: {done}/{total}", "AccentBrush");
-                })));
+            _sending = true;
+            SendSummary summary;
+            try
+            {
+                summary = await Task.Run(() => FileSearchEngine.Send(selected, dest, overwrite, token,
+                    (_, done) => Dispatcher.BeginInvoke(() =>
+                    {
+                        if (!_sending) return;     // tapos na: huwag nang palitan ang huling mensahe
+                        SendProgress.Value = done;
+                        SetSendStatus($"Sending... {done}/{total}", "AccentBrush");
+                    })));
+            }
+            finally { _sending = false; }
 
             var processed = selected.Where(i => i.Status != FileSearchConfig.Pending).ToList();
             var logMessage = WriteLog(processed, dest);
@@ -521,6 +538,31 @@ public partial class SearchFilesView : UserControl
             var text = (summary.IsStopped ? "Sending stopped. " : "") +
                        $"Done: {summary.Sent} SENT, {summary.Replaced} REPLACED, {summary.Exists} EXISTS (not replaced), {summary.Failed} FAILED.";
             SetSendStatus(text + logMessage, summary.Failed > 0 ? "BadBrush" : "OkBrush");
+
+            // ang mga nai-send na ay tinatanggal sa pagkakapili para hindi maipadala ulit nang hindi sinasadya
+            _suspendCount = true;
+            foreach (var it in processed)
+                if (it.Status is FileSearchConfig.Sent or FileSearchConfig.Replaced) it.IsChecked = false;
+            _suspendCount = false;
+            UpdateSelectedCount();
+
+            // tapos na: itago ang progress at magpakita ng malinaw na mensahe
+            SendProgress.Visibility = Visibility.Collapsed;
+            SendButton.Content = "SEND";
+            int ok = summary.Sent + summary.Replaced;
+            var owner = Window.GetWindow(this);
+            if (summary.IsStopped)
+                MessageBox.Show(owner, $"Sending stopped. {ok} item(s) were sent before it stopped.",
+                    "Send to", MessageBoxButton.OK, MessageBoxImage.Information);
+            else if (summary.Failed > 0)
+                MessageBox.Show(owner, $"{ok} item(s) sent, {summary.Failed} FAILED.\n\nSee the Status column.",
+                    "Send to", MessageBoxButton.OK, MessageBoxImage.Warning);
+            else
+                MessageBox.Show(owner,
+                    (ok > 0 ? $"Sent successfully: {ok} item(s)." : "Nothing was sent.") +
+                    (summary.Exists > 0 ? $"\n{summary.Exists} already in the destination (not replaced)." : "") +
+                    $"\n\nTo: {dest}",
+                    "Send to", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception)
         {
