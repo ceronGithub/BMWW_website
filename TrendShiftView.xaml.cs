@@ -1,0 +1,54 @@
+using System.Globalization;
+using System.Windows.Controls;
+
+namespace Slider_lapping;
+
+/// <summary>Isang linya ng label at value na pang-display lang (read-only).</summary>
+public class InfoRowVm
+{
+    public string Label { get; set; } = "";
+    public string Value { get; set; } = "";
+}
+
+/// <summary>
+/// Read-only na Trend limits at Shift. Ginagamit sa Overview at sa Settings page,
+/// kaya iisa lang ang itsura at laman ng dalawa.
+/// </summary>
+public partial class TrendShiftView : UserControl
+{
+    public TrendShiftView()
+    {
+        InitializeComponent();
+    }
+
+    private static string Fmt(double? v) => v?.ToString(CultureInfo.InvariantCulture) ?? "—";
+
+    public void Show(AppSettings s, double baseDelayMs = 0)
+    {
+        s.Normalize();
+
+        var trend = TrendMetrics.List.Select(m =>
+        {
+            var limit = s.TrendLimits[m.Key];
+            return new TrendRowVm
+            {
+                Key = m.Key,
+                Label = m.Label,
+                Ucl = Fmt(limit.Ucl),
+                Cl = Fmt(limit.Cl),
+                Lcl = Fmt(limit.Lcl),
+            };
+        }).ToList();
+
+        var shift = new List<InfoRowVm>
+        {
+            new() { Label = "Day (Morning): start",         Value = s.Shifts.DayStart },
+            new() { Label = "Day (Morning): end (Master only)", Value = s.Shifts.DayEnd },
+            new() { Label = "Night: start",                 Value = s.Shifts.NightStart },
+            new() { Label = "Night: end (Master only)",     Value = s.Shifts.NightEnd },
+        };
+
+        Motion.Reload(TrendList, trend, baseDelayMs);
+        Motion.Reload(ShiftList, shift, baseDelayMs + 6 * 55);
+    }
+}

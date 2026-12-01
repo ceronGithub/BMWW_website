@@ -23,3 +23,4 @@ C:\Users\Ceron Calsena\OneDrive\Desktop\BM_ANALYZER_Files\trial\lapping_1\Slider
 C:\Users\Ceron Calsena\OneDrive\Desktop\BM_ANALYZER_Files\trial\lapping_1\Slider_lapping\obj\Release\net8.0-windows\SettingsView.g.cs
 C:\Users\Ceron Calsena\OneDrive\Desktop\BM_ANALYZER_Files\trial\lapping_1\Slider_lapping\obj\Release\net8.0-windows\GeneratedInternalTypeHelper.g.cs
 C:\Users\Ceron Calsena\OneDrive\Desktop\BM_ANALYZER_Files\trial\lapping_1\Slider_lapping\obj\Release\net8.0-windows\Slider_lapping_MarkupCompile.lref
+C:\Users\Ceron Calsena\OneDrive\Desktop\BM_ANALYZER_Files\trial\lapping_1\Slider_lapping\obj\Release\net8.0-windows\Slider_lapping.sourcelink.json

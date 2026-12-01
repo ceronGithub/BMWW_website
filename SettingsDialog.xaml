@@ -1,0 +1,12 @@
+<Window x:Class="Slider_lapping.SettingsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Slider_lapping"
+        Title="Change settings" Width="860" Height="720" MinWidth="700" MinHeight="520"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Style="{StaticResource AppWindow}"
+        Loaded="Window_Loaded">
+
+    <!-- Popup na may editable na form. Save -> isasara ang dialog; Cancel o Esc -> isasara nang walang pagbabago. -->
+    <local:SettingsView x:Name="Editor"/>
+</Window>

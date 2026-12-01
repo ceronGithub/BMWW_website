@@ -1,6 +1,7 @@
 <UserControl x:Class="Slider_lapping.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Slider_lapping">
 
     <UserControl.Resources>
         <DataTemplate x:Key="PathRow">
@@ -14,12 +15,53 @@
 
                     <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center"/>
 
-                    <TextBox Grid.Column="1" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBox Grid.Column="1" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
+                             LostFocus="Path_LostFocus"/>
 
                     <Button Grid.Column="2" Content="Browse" Style="{StaticResource GhostButton}"
                             Padding="14,6" Margin="10,0,0,0" Click="Browse_Click"/>
                 </Grid>
             </Border>
+        </DataTemplate>
+
+        <!-- One Trend value: UCL, CL, LCL. A red frame shows on the cell that failed validation. -->
+        <DataTemplate x:Key="TrendRow">
+            <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,8">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="130"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+
+                    <Border x:Name="uclFrame" Grid.Column="1" BorderThickness="2" BorderBrush="Transparent" Margin="0,0,8,0">
+                        <TextBox Text="{Binding Ucl, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                                 MaxLength="{x:Static local:SettingsRules.LimitMaxLength}"/>
+                    </Border>
+                    <Border x:Name="clFrame" Grid.Column="2" BorderThickness="2" BorderBrush="Transparent" Margin="0,0,8,0">
+                        <TextBox Text="{Binding Cl, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                                 MaxLength="{x:Static local:SettingsRules.LimitMaxLength}"/>
+                    </Border>
+                    <Border x:Name="lclFrame" Grid.Column="3" BorderThickness="2" BorderBrush="Transparent">
+                        <TextBox Text="{Binding Lcl, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                                 MaxLength="{x:Static local:SettingsRules.LimitMaxLength}"/>
+                    </Border>
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding UclBad}" Value="True">
+                    <Setter TargetName="uclFrame" Property="BorderBrush" Value="{StaticResource BadBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ClBad}" Value="True">
+                    <Setter TargetName="clFrame" Property="BorderBrush" Value="{StaticResource BadBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding LclBad}" Value="True">
+                    <Setter TargetName="lclFrame" Property="BorderBrush" Value="{StaticResource BadBrush}"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
     </UserControl.Resources>
 
@@ -31,8 +73,13 @@
 
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="28,22,28,16">
-                <TextBlock x:Name="IntroText" Text="Choose the 6 folders Slider_lapping uses. All are required."
-                           FontSize="15" FontWeight="SemiBold" Margin="0,0,0,22"/>
+                <TextBlock x:Name="IntroText"
+                           Text="Choose the 6 folders Slider_lapping uses. All are required. Start with Saving path: if settings were saved there before, they load automatically."
+                           FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,14"/>
+
+                <!-- Result ng settings checker (nakatago hangga't walang na-check na Saving path) -->
+                <TextBlock x:Name="CheckText" Visibility="Collapsed" TextWrapping="Wrap"
+                           FontWeight="SemiBold" Margin="0,0,0,18"/>
 
                 <TextBlock Text="Server and output" Style="{StaticResource SectionTitle}"/>
                 <Border Style="{StaticResource Sheet}">
@@ -42,6 +89,91 @@
                 <TextBlock Text="Data sources" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
                 <Border Style="{StaticResource Sheet}">
                     <ItemsControl x:Name="SourceList" ItemTemplate="{StaticResource PathRow}"/>
+                </Border>
+
+                <!-- Trend limits -->
+                <TextBlock Text="Trend limits" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
+                <TextBlock Text="UCL, CL and LCL of each Trend value. One set for all cantilevers. Leave blank what you do not need."
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <Border Style="{StaticResource Sheet}">
+                    <StackPanel>
+                        <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,9">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Value" FontWeight="Bold"/>
+                                <TextBlock Grid.Column="1" Text="UCL" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                <TextBlock Grid.Column="2" Text="CL" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                <TextBlock Grid.Column="3" Text="LCL" FontWeight="Bold" HorizontalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                        <ItemsControl x:Name="TrendList" ItemTemplate="{StaticResource TrendRow}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Shift -->
+                <TextBlock Text="Shift" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
+                <TextBlock Text="Shift times (HH:MM, 24-hour) used by all pages. The start times are used everywhere; the end times are for Master Repeatability only. Keep them the same on the Sender and LEAD PC."
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <Border x:Name="ShiftSheet" Style="{StaticResource Sheet}">
+                    <StackPanel>
+                        <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="230"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Day (Morning): start" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Border x:Name="DayStartFrame" Grid.Column="1" BorderThickness="2" BorderBrush="Transparent">
+                                    <TextBox x:Name="DayStartBox" Width="110" MaxLength="5" TextChanged="Shift_TextChanged"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="230"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Day (Morning): end (Master only)" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Border x:Name="DayEndFrame" Grid.Column="1" BorderThickness="2" BorderBrush="Transparent">
+                                    <TextBox x:Name="DayEndBox" Width="110" MaxLength="5" TextChanged="Shift_TextChanged"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="230"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Night: start" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Border x:Name="NightStartFrame" Grid.Column="1" BorderThickness="2" BorderBrush="Transparent">
+                                    <TextBox x:Name="NightStartBox" Width="110" MaxLength="5" TextChanged="Shift_TextChanged"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="230"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Night: end (Master only)" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Border x:Name="NightEndFrame" Grid.Column="1" BorderThickness="2" BorderBrush="Transparent">
+                                    <TextBox x:Name="NightEndBox" Width="110" MaxLength="5" TextChanged="Shift_TextChanged"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,12">
+                            <Button Content="Reset to default" Style="{StaticResource GhostButton}"
+                                    HorizontalAlignment="Left" Padding="14,6" Click="ResetShift_Click"/>
+                        </Border>
+                    </StackPanel>
                 </Border>
             </StackPanel>
         </ScrollViewer>

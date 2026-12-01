@@ -12,6 +12,34 @@ public class AppSettings
     public string DataSource2 { get; set; } = "";
     public string DataSource3 { get; set; } = "";
 
+    /// <summary>UCL/CL/LCL ng bawat value ng Trend (key = TrendMetrics.List). Iisa para sa lahat ng cantilever.</summary>
+    public Dictionary<string, TrendLimit> TrendLimits { get; set; } = TrendMetrics.Defaults();
+
+    /// <summary>Global na oras ng shift (Day start/end, Night start/end).</summary>
+    public ShiftTimes Shifts { get; set; } = new();
+
+    /// <summary>
+    /// Kinukumpleto ang trend/shift pagkatapos basahin ang file (lumang file na wala pa nito, o may null/mali):
+    /// kulang na value -> blangko; walang kahit isang limit na naka-set -> default; maling shift -> default.
+    /// Kapareho ng ginagawa ng trend-limits.js at shift-times.js sa website.
+    /// </summary>
+    public void Normalize()
+    {
+        var map = new Dictionary<string, TrendLimit>();
+        foreach (var (key, _) in TrendMetrics.List)
+        {
+            TrendLimit? limit = null;
+            if (TrendLimits != null) TrendLimits.TryGetValue(key, out limit);
+            map[key] = limit ?? new TrendLimit();
+        }
+        TrendLimits = map.Values.Any(l => l.Ucl != null || l.Cl != null || l.Lcl != null)
+            ? map
+            : TrendMetrics.Defaults();
+
+        Shifts ??= new ShiftTimes();
+        if (!SettingsRules.ValidateShift(Shifts, out _)) Shifts = new ShiftTimes();
+    }
+
     public bool IsComplete =>
         !string.IsNullOrWhiteSpace(ServerPath) &&
         !string.IsNullOrWhiteSpace(SavingPath) &&
@@ -19,6 +47,62 @@ public class AppSettings
         !string.IsNullOrWhiteSpace(DataSource1) &&
         !string.IsNullOrWhiteSpace(DataSource2) &&
         !string.IsNullOrWhiteSpace(DataSource3);
+}
+
+/// <summary>
+/// Mga value ng Trend at ang default na limits nila.
+/// Kapareho ng METRIC_LIST at DEFAULT_LIMITS sa js/core/trend-config.js ng BMWW_website (Intercept: walang default).
+/// </summary>
+public static class TrendMetrics
+{
+    public static readonly IReadOnlyList<(string Key, string Label)> List = new[]
+    {
+        ("meanOffset", "Mean Offset"),
+        ("stdev",      "Stdev"),
+        ("cv",         "CV"),
+        ("slope",      "Slope"),
+        ("intercept",  "Intercept"),
+        ("r2",         "R2"),
+    };
+
+    public static Dictionary<string, TrendLimit> Defaults() => new()
+    {
+        ["meanOffset"] = new TrendLimit { Ucl = 1.2,  Cl = 0,    Lcl = -1.2 },
+        ["stdev"]      = new TrendLimit { Ucl = 3,    Cl = 1.5,  Lcl = 0 },
+        ["cv"]         = new TrendLimit { Ucl = 1.5,  Cl = 0.75, Lcl = 0 },
+        ["slope"]      = new TrendLimit { Ucl = 1.1,  Cl = 1,    Lcl = 0.9 },
+        ["intercept"]  = new TrendLimit(),
+        ["r2"]         = new TrendLimit { Ucl = 1.01, Cl = 0.99, Lcl = 0.97 },
+    };
+}
+
+/// <summary>Trend limits: UCL / CL / LCL. Null = walang limit (ginagamit ng SettingsRules).</summary>
+public class TrendLimit
+{
+    public double? Ucl { get; set; }
+    public double? Cl { get; set; }
+    public double? Lcl { get; set; }
+}
+
+/// <summary>Oras ng shift sa anyong "HH:MM" (ginagamit ng SettingsRules.ValidateShift).</summary>
+public class ShiftTimes
+{
+    // default: kapareho ng DEFAULT_TIMES sa js/core/shift-times.js ng BMWW_website
+    public string DayStart { get; set; } = "07:30";
+    public string DayEnd { get; set; } = "18:30";
+    public string NightStart { get; set; } = "19:30";
+    public string NightEnd { get; set; } = "06:30";
+}
+
+/// <summary>Resulta ng pag-check ng settings file sa isang Saving Path.</summary>
+public enum SettingsCheck
+{
+    /// <summary>May settings file at nabasa ito.</summary>
+    Found,
+    /// <summary>Wala pang settings file (o wala pang folder) - kailangan mag-setup.</summary>
+    NotFound,
+    /// <summary>May file pero hindi mabasa (sira ang JSON, walang access, atbp).</summary>
+    Unreadable
 }
 
 /// <summary>
@@ -40,6 +124,40 @@ public static class SettingsService
     /// <summary>Full path ng settings file na kasalukuyang ginagamit (null kung wala pa).</summary>
     public static string? CurrentFilePath { get; private set; }
 
+    /// <summary>
+    /// Checker: tingnan kung may naka-save nang settings file sa ibinigay na Saving Path.
+    /// Walang binabago sa disk at hindi nag-ta-throw; ang error (kung meron) ay nasa <paramref name="error"/>.
+    /// </summary>
+    public static SettingsCheck CheckAt(string savingPath, out AppSettings? settings, out string? error)
+    {
+        settings = null;
+        error = null;
+
+        if (string.IsNullOrWhiteSpace(savingPath)) return SettingsCheck.NotFound;
+
+        try
+        {
+            var path = Path.Combine(savingPath.Trim(), SettingsFileName);
+            if (!File.Exists(path)) return SettingsCheck.NotFound;
+
+            var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path));
+            if (s == null)
+            {
+                error = "The file is empty.";
+                return SettingsCheck.Unreadable;
+            }
+
+            s.Normalize();
+            settings = s;
+            return SettingsCheck.Found;
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            return SettingsCheck.Unreadable;
+        }
+    }
+
     public static AppSettings Load()
     {
         try
@@ -52,7 +170,7 @@ public static class SettingsService
                 if (dir.Length > 0 && File.Exists(path))
                 {
                     var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path));
-                    if (s != null) { CurrentFilePath = path; return s; }
+                    if (s != null) { s.Normalize(); CurrentFilePath = path; return s; }
                 }
             }
 
@@ -60,7 +178,7 @@ public static class SettingsService
             if (File.Exists(LegacyFile))
             {
                 var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(LegacyFile));
-                if (s != null) { CurrentFilePath = LegacyFile; return s; }
+                if (s != null) { s.Normalize(); CurrentFilePath = LegacyFile; return s; }
             }
         }
         catch { /* corrupt file -> blank settings */ }

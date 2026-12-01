@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 
 namespace Slider_lapping;
 
@@ -24,20 +25,30 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        SettingsView.Saved += (_, _) =>
-        {
-            _settings = SettingsService.Load();
-            Navigate(false);
-        };
-        SettingsView.Cancelled += (_, _) => Navigate(false);
+        SettingsInfo.ChangeRequested += (_, _) => OpenChangeDialog();
     }
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
         _settings = SettingsService.Load();
         RefreshView(250);
+        SettingsInfo.Show(_settings);
+
+        // first run / kulang ang settings: buksan agad ang popup para makapag-setup
         if (!_settings.IsComplete)
-            Navigate(true);          // first run: dumiretso sa Settings
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(OpenChangeDialog));
+    }
+
+    // ---------- change settings (popup dialog) ----------
+    // Ang Settings page ay read-only. Dito lang nag-e-edit: sa popup.
+    private void OpenChangeDialog()
+    {
+        var dlg = new SettingsDialog(_settings) { Owner = this };
+        if (dlg.ShowDialog() != true) return;       // Cancel / Esc: walang pagbabago
+
+        _settings = SettingsService.Load();         // na-save na: basahin ulit
+        RefreshView(0);                             // Overview
+        SettingsInfo.Show(_settings);               // Settings page
     }
 
     private void NavHome_Click(object sender, RoutedEventArgs e) => Navigate(false);
@@ -64,7 +75,7 @@ public partial class MainWindow : Window
         });
         Motion.SwapIn(inView, inShift, dir * SlideDistance, 140);
 
-        if (toSettings) SettingsView.Load(_settings, 220);
+        if (toSettings) SettingsInfo.Show(_settings, 220);
         else RefreshView(240);
     }
 
@@ -129,6 +140,7 @@ public partial class MainWindow : Window
 
         Motion.Reload(LocationList, locations, baseDelayMs);
         Motion.Reload(SourceList, sources, baseDelayMs + 3 * 55);
+        OverviewTrendShift.Show(_settings, baseDelayMs + 6 * 55);
 
         // status text: fade in + smooth color change
         SolidColorBrush target;
@@ -139,7 +151,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            StatusText.Text = $"{6 - found} of 6 folders need attention. Open Settings to fix them.";
+            StatusText.Text = $"{6 - found} of 6 folders need attention. Open Settings and press Change settings to fix them.";
             target = missing > 0 ? bad : warn;
         }
         var from = (StatusText.Foreground as SolidColorBrush)?.Color ?? target.Color;

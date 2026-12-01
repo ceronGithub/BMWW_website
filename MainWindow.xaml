@@ -115,6 +115,9 @@
                         <Border Style="{StaticResource Sheet}">
                             <ItemsControl x:Name="SourceList" ItemTemplate="{StaticResource FolderRow}"/>
                         </Border>
+
+                        <!-- Trend limits at Shift: kapareho ng nasa Settings page (read-only) -->
+                        <local:TrendShiftView x:Name="OverviewTrendShift" Margin="0,24,0,0"/>
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
@@ -123,7 +126,7 @@
                 <Grid.RenderTransform>
                     <TranslateTransform x:Name="SettingsShift"/>
                 </Grid.RenderTransform>
-                <local:SettingsView x:Name="SettingsView"/>
+                <local:SettingsInfoView x:Name="SettingsInfo"/>
             </Grid>
         </Grid>
 

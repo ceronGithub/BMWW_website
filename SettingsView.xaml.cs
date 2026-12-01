@@ -1,7 +1,9 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Microsoft.Win32;
 
 namespace Slider_lapping;
@@ -10,6 +12,8 @@ public class PathItem : INotifyPropertyChanged
 {
     private string _value = "";
     public string Label { get; set; } = "";
+    /// <summary>True lang sa "Saving path" row - ito ang chine-check para sa existing settings file.</summary>
+    public bool IsSavingPath { get; set; }
     public string Value
     {
         get => _value;
@@ -18,9 +22,33 @@ public class PathItem : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 }
 
+/// <summary>Isang row ng Trend limits sa form: UCL, CL, LCL bilang text, at flag kung mali ang cell.</summary>
+public class TrendRowVm : INotifyPropertyChanged
+{
+    private string _ucl = "", _cl = "", _lcl = "";
+    private bool _uclBad, _clBad, _lclBad;
+
+    public string Key { get; set; } = "";
+    public string Label { get; set; } = "";
+
+    // pag may tinype ulit ang user, mawawala ang pulang frame ng cell na iyon
+    public string Ucl { get => _ucl; set { _ucl = value; UclBad = false; Raise(nameof(Ucl)); } }
+    public string Cl  { get => _cl;  set { _cl = value;  ClBad = false;  Raise(nameof(Cl)); } }
+    public string Lcl { get => _lcl; set { _lcl = value; LclBad = false; Raise(nameof(Lcl)); } }
+
+    public bool UclBad { get => _uclBad; set { _uclBad = value; Raise(nameof(UclBad)); } }
+    public bool ClBad  { get => _clBad;  set { _clBad = value;  Raise(nameof(ClBad)); } }
+    public bool LclBad { get => _lclBad; set { _lclBad = value; Raise(nameof(LclBad)); } }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    private void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
+
 public partial class SettingsView : UserControl
 {
     private List<PathItem> _items = new();
+    private List<TrendRowVm> _trendRows = new();
+    private string _lastChecked = "";     // huling Saving path na na-check (para hindi paulit-ulit)
 
     public event EventHandler? Saved;
     public event EventHandler? Cancelled;
@@ -36,16 +64,150 @@ public partial class SettingsView : UserControl
         _items = new List<PathItem>
         {
             new() { Label = "Server path",   Value = s.ServerPath },
-            new() { Label = "Saving path",   Value = s.SavingPath },
+            new() { Label = "Saving path",   Value = s.SavingPath, IsSavingPath = true },
             new() { Label = "Send to path",  Value = s.SendToPath },
             new() { Label = "Data source 1", Value = s.DataSource1 },
             new() { Label = "Data source 2", Value = s.DataSource2 },
             new() { Label = "Data source 3", Value = s.DataSource3 },
         };
 
+        // ang laman ng form ay galing na sa settings, hindi na kailangang i-check ulit
+        _lastChecked = (s.SavingPath ?? "").Trim();
+        CheckText.Visibility = Visibility.Collapsed;
+
+        // Trend limits: isang row kada value; ang laman ay galing sa settings
+        _trendRows = TrendMetrics.List
+            .Select(m => new TrendRowVm { Key = m.Key, Label = m.Label })
+            .ToList();
+        ApplyTrendAndShift(s);
+
         Motion.FadeIn(IntroText, baseDelayMs);
         Motion.Reload(LocationList, _items.Take(3).ToList(), baseDelayMs);        // server, saving, send to
         Motion.Reload(SourceList, _items.Skip(3).ToList(), baseDelayMs + 3 * 55); // data source 1-3
+        Motion.Reload(TrendList, _trendRows, baseDelayMs + 6 * 55);               // trend limits
+        Motion.FadeIn(ShiftSheet, baseDelayMs + 12 * 55);                         // shift
+    }
+
+    // ---------- trend limits at shift ----------
+
+    private static string Fmt(double? v) => v?.ToString(CultureInfo.InvariantCulture) ?? "";
+
+    /// <summary>Ilagay ang trend limits at shift ng <paramref name="s"/> sa form (sa mga row at box na bukas na).</summary>
+    private void ApplyTrendAndShift(AppSettings s)
+    {
+        s.Normalize();
+
+        foreach (var row in _trendRows)
+        {
+            var limit = s.TrendLimits[row.Key];
+            row.Ucl = Fmt(limit.Ucl);
+            row.Cl  = Fmt(limit.Cl);
+            row.Lcl = Fmt(limit.Lcl);
+        }
+
+        DayStartBox.Text   = s.Shifts.DayStart;
+        DayEndBox.Text     = s.Shifts.DayEnd;
+        NightStartBox.Text = s.Shifts.NightStart;
+        NightEndBox.Text   = s.Shifts.NightEnd;
+        ClearShiftErrors();
+    }
+
+    private void ClearShiftErrors()
+    {
+        foreach (var frame in new[] { DayStartFrame, DayEndFrame, NightStartFrame, NightEndFrame })
+            frame.BorderBrush = Brushes.Transparent;
+    }
+
+    private void Shift_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        // pag may tinype ulit ang user, mawawala ang pulang frame ng box na iyon
+        if (((FrameworkElement)sender).Parent is Border frame)
+            frame.BorderBrush = Brushes.Transparent;
+    }
+
+    private void ResetShift_Click(object sender, RoutedEventArgs e)
+    {
+        var d = new ShiftTimes();    // ang default na oras
+        DayStartBox.Text   = d.DayStart;
+        DayEndBox.Text     = d.DayEnd;
+        NightStartBox.Text = d.NightStart;
+        NightEndBox.Text   = d.NightEnd;
+        ClearShiftErrors();
+    }
+
+    private static bool Fail(Window? owner, string message)
+    {
+        MessageBox.Show(owner, message, "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
+        return false;
+    }
+
+    /// <summary>Sinusuri ang Trend limits: numero lang, at UCL >= CL >= LCL. Pinupulahan ang cell na mali.</summary>
+    private bool TryReadTrend(Window? owner, out Dictionary<string, TrendLimit> limits)
+    {
+        limits = new Dictionary<string, TrendLimit>();
+        foreach (var row in _trendRows) row.UclBad = row.ClBad = row.LclBad = false;
+
+        var parsed = new Dictionary<string, TrendLimit>();
+        foreach (var row in _trendRows)
+        {
+            const string notNumber = ": numero lang ang puwede (hal. 0.5 o -2).";
+
+            if (!SettingsRules.TryParseLimit(row.Ucl, out var ucl))
+            { row.UclBad = true; TrendList.BringIntoView(); return Fail(owner, row.Label + " UCL" + notNumber); }
+            if (!SettingsRules.TryParseLimit(row.Cl, out var cl))
+            { row.ClBad = true; TrendList.BringIntoView(); return Fail(owner, row.Label + " CL" + notNumber); }
+            if (!SettingsRules.TryParseLimit(row.Lcl, out var lcl))
+            { row.LclBad = true; TrendList.BringIntoView(); return Fail(owner, row.Label + " LCL" + notNumber); }
+
+            parsed[row.Key] = new TrendLimit { Ucl = ucl, Cl = cl, Lcl = lcl };
+        }
+
+        string? firstOrderError = null;
+        foreach (var row in _trendRows)
+        {
+            if (SettingsRules.IsOrdered(parsed[row.Key])) continue;
+            row.UclBad = row.ClBad = row.LclBad = true;
+            firstOrderError ??= row.Label + ": dapat UCL ay hindi bababa sa CL, at ang CL ay hindi bababa sa LCL.";
+        }
+        if (firstOrderError != null)
+        {
+            TrendList.BringIntoView();
+            return Fail(owner, firstOrderError);
+        }
+
+        limits = parsed;
+        return true;
+    }
+
+    /// <summary>Sinusuri ang apat na oras ng shift (HH:MM at ang tamang ayos). Pinupulahan ang box na mali.</summary>
+    private bool TryReadShift(Window? owner, out ShiftTimes shifts)
+    {
+        shifts = new ShiftTimes
+        {
+            DayStart   = DayStartBox.Text.Trim(),
+            DayEnd     = DayEndBox.Text.Trim(),
+            NightStart = NightStartBox.Text.Trim(),
+            NightEnd   = NightEndBox.Text.Trim(),
+        };
+        ClearShiftErrors();
+
+        if (SettingsRules.ValidateShift(shifts, out var error)) return true;
+
+        TextBox[] boxes = { DayStartBox, DayEndBox, NightStartBox, NightEndBox };
+        Border[] frames = { DayStartFrame, DayEndFrame, NightStartFrame, NightEndFrame };
+
+        // mali ang anyo -> ang mga box na iyon lang; tama ang anyo pero mali ang ayos -> lahat
+        var bad = Enumerable.Range(0, 4)
+            .Where(i => SettingsRules.ParseTime(boxes[i].Text.Trim()) is null)
+            .ToList();
+        if (bad.Count == 0) bad = new List<int> { 0, 1, 2, 3 };
+
+        var badBrush = (Brush)FindResource("BadBrush");
+        foreach (var i in bad) frames[i].BorderBrush = badBrush;
+
+        boxes[bad[0]].BringIntoView();
+        boxes[bad[0]].Focus();
+        return Fail(owner, error);
     }
 
     private void Browse_Click(object sender, RoutedEventArgs e)
@@ -56,7 +218,92 @@ public partial class SettingsView : UserControl
         if (Directory.Exists(item.Value)) dlg.InitialDirectory = item.Value;
 
         if (dlg.ShowDialog(Window.GetWindow(this)) == true)
+        {
             item.Value = dlg.FolderName;
+            if (item.IsSavingPath) CheckSavingPath();
+        }
+    }
+
+    // ---------- settings checker ----------
+
+    /// <summary>Pag na-type na ang Saving path at umalis na ang cursor: i-check kung may settings file doon.</summary>
+    private void Path_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is PathItem { IsSavingPath: true })
+            CheckSavingPath();
+    }
+
+    /// <summary>
+    /// Kung may naka-save nang settings sa Saving path -> i-load sa form.
+    /// Kung wala pa -> sabihin sa user na mag-setup at mag-Save para magawa ang settings json.
+    /// </summary>
+    private void CheckSavingPath()
+    {
+        var item = _items.FirstOrDefault(i => i.IsSavingPath);
+        if (item == null) return;
+
+        var dir = (item.Value ?? "").Trim();
+        if (dir.Length == 0)
+        {
+            _lastChecked = "";
+            CheckText.Visibility = Visibility.Collapsed;
+            return;
+        }
+        if (string.Equals(dir, _lastChecked, StringComparison.OrdinalIgnoreCase)) return;
+        _lastChecked = dir;
+
+        switch (SettingsService.CheckAt(dir, out var found, out var error))
+        {
+            case SettingsCheck.Found:
+                ApplyFound(found!);
+                break;
+
+            case SettingsCheck.NotFound:
+                ShowCheck("No settings file in this Saving path yet. Fill in the other folders, " +
+                          "then Save to create Slider_lapping_settings.json.", "WarnBrush");
+                break;
+
+            case SettingsCheck.Unreadable:
+                ShowCheck($"A settings file exists here but could not be read ({error}). " +
+                          "Saving will replace it.", "BadBrush");
+                break;
+        }
+    }
+
+    private void ApplyFound(AppSettings found)
+    {
+        // kung may tinype na ang user sa ibang fields, tanungin muna bago palitan
+        bool hasTyped = _items.Any(i => !i.IsSavingPath && !string.IsNullOrWhiteSpace(i.Value));
+        if (hasTyped)
+        {
+            var r = MessageBox.Show(Window.GetWindow(this),
+                "May naka-save nang settings sa Saving path na ito.\n\n" +
+                "Gamitin ba ito? (Papalitan nito ang mga nasa form ngayon.)",
+                "Settings", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (r != MessageBoxResult.Yes)
+            {
+                ShowCheck("Existing settings ignored. Saving will overwrite them.", "WarnBrush");
+                return;
+            }
+        }
+
+        // ang Saving path mismo ay hindi ginagalaw (iyon ang pinili ng user)
+        _items[0].Value = found.ServerPath ?? "";
+        _items[2].Value = found.SendToPath ?? "";
+        _items[3].Value = found.DataSource1 ?? "";
+        _items[4].Value = found.DataSource2 ?? "";
+        _items[5].Value = found.DataSource3 ?? "";
+        ApplyTrendAndShift(found);
+
+        ShowCheck("Existing settings found in this Saving path and loaded. Press Save changes to use them on this PC.", "OkBrush");
+    }
+
+    private void ShowCheck(string text, string brushKey)
+    {
+        CheckText.Text = text;
+        CheckText.Foreground = (Brush)FindResource(brushKey);
+        CheckText.Visibility = Visibility.Visible;
+        Motion.FadeIn(CheckText);
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => Cancelled?.Invoke(this, EventArgs.Empty);
@@ -75,6 +322,10 @@ public partial class SettingsView : UserControl
             }
             it.Value = it.Value.Trim();
         }
+
+        // 1b) trend limits at shift: dapat tama bago mag-save
+        if (!TryReadTrend(owner, out var trendLimits)) return;
+        if (!TryReadShift(owner, out var shiftTimes)) return;
 
         // 2) kung wala pang folder, tanungin kung gagawin
         foreach (var it in _items)
@@ -103,6 +354,8 @@ public partial class SettingsView : UserControl
             DataSource1 = _items[3].Value,
             DataSource2 = _items[4].Value,
             DataSource3 = _items[5].Value,
+            TrendLimits = trendLimits,
+            Shifts      = shiftTimes,
         };
         SettingsService.Save(s);
         Saved?.Invoke(this, EventArgs.Empty);

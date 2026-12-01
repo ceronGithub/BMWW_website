@@ -23,3 +23,10 @@ C:\Users\Ceron Calsena\OneDrive\Desktop\BM_ANALYZER_Files\trial\lapping_1\Slider
 C:\Users\Ceron Calsena\OneDrive\Desktop\BM_ANALYZER_Files\trial\lapping_1\Slider_lapping\obj\Debug\net8.0-windows\SettingsView.g.cs
 C:\Users\Ceron Calsena\OneDrive\Desktop\BM_ANALYZER_Files\trial\lapping_1\Slider_lapping\obj\Debug\net8.0-windows\GeneratedInternalTypeHelper.g.cs
 C:\Users\Ceron Calsena\OneDrive\Desktop\BM_ANALYZER_Files\trial\lapping_1\Slider_lapping\obj\Debug\net8.0-windows\Slider_lapping_MarkupCompile.lref
+C:\Users\Ceron Calsena\OneDrive\Desktop\BM_ANALYZER_Files\trial\lapping_1\Slider_lapping\obj\Debug\net8.0-windows\Slider_lapping.sourcelink.json
+C:\Users\Ceron Calsena\OneDrive\Desktop\BM_ANALYZER_Files\trial\lapping_1\Slider_lapping\obj\Debug\net8.0-windows\TrendShiftView.baml
+C:\Users\Ceron Calsena\OneDrive\Desktop\BM_ANALYZER_Files\trial\lapping_1\Slider_lapping\obj\Debug\net8.0-windows\SettingsDialog.g.cs
+C:\Users\Ceron Calsena\OneDrive\Desktop\BM_ANALYZER_Files\trial\lapping_1\Slider_lapping\obj\Debug\net8.0-windows\SettingsInfoView.g.cs
+C:\Users\Ceron Calsena\OneDrive\Desktop\BM_ANALYZER_Files\trial\lapping_1\Slider_lapping\obj\Debug\net8.0-windows\TrendShiftView.g.cs
+C:\Users\Ceron Calsena\OneDrive\Desktop\BM_ANALYZER_Files\trial\lapping_1\Slider_lapping\obj\Debug\net8.0-windows\SettingsDialog.baml
+C:\Users\Ceron Calsena\OneDrive\Desktop\BM_ANALYZER_Files\trial\lapping_1\Slider_lapping\obj\Debug\net8.0-windows\SettingsInfoView.baml

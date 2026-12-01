@@ -1,0 +1,67 @@
+<UserControl x:Class="Slider_lapping.TrendShiftView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Read-only na Trend limits at Shift. Ginagamit sa Overview at sa Settings page. -->
+    <UserControl.Resources>
+        <DataTemplate x:Key="TrendInfoRow">
+            <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="130"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Ucl, Mode=OneWay}" FontFamily="Consolas" HorizontalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Cl, Mode=OneWay}"  FontFamily="Consolas" HorizontalAlignment="Center"/>
+                    <TextBlock Grid.Column="3" Text="{Binding Lcl, Mode=OneWay}" FontFamily="Consolas" HorizontalAlignment="Center"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="ShiftInfoRow">
+            <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="230"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Value}" FontFamily="Consolas" VerticalAlignment="Center"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <TextBlock Text="Trend limits" Style="{StaticResource SectionTitle}"/>
+        <Border Style="{StaticResource Sheet}">
+            <StackPanel>
+                <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,9">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="130"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Value" FontWeight="Bold"/>
+                        <TextBlock Grid.Column="1" Text="UCL" FontWeight="Bold" HorizontalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="CL"  FontWeight="Bold" HorizontalAlignment="Center"/>
+                        <TextBlock Grid.Column="3" Text="LCL" FontWeight="Bold" HorizontalAlignment="Center"/>
+                    </Grid>
+                </Border>
+                <ItemsControl x:Name="TrendList" ItemTemplate="{StaticResource TrendInfoRow}"/>
+            </StackPanel>
+        </Border>
+
+        <TextBlock Text="Shift" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+        <Border Style="{StaticResource Sheet}">
+            <ItemsControl x:Name="ShiftList" ItemTemplate="{StaticResource ShiftInfoRow}"/>
+        </Border>
+    </StackPanel>
+</UserControl>
