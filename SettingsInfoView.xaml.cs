@@ -18,6 +18,22 @@ public partial class SettingsInfoView : UserControl
 
     private void Change_Click(object sender, RoutedEventArgs e) => ChangeRequested?.Invoke(this, EventArgs.Empty);
 
+    // Create desktop shortcut: i-check ang Desktop; gumawa kung wala pa, message kung meron na
+    private void Shortcut_Click(object sender, RoutedEventArgs e)
+    {
+        var r = DesktopShortcut.CreateOrCheck();
+        string text = r.State switch
+        {
+            ShortcutState.Created => "The TDK-TPC shortcut (exe) was created on your Desktop.",
+            ShortcutState.Updated => "The TDK-TPC shortcut on your Desktop already existed, so it was updated to point to this app.",
+            ShortcutState.AlreadyExists => "The TDK-TPC shortcut (exe) already exists on your Desktop. Nothing was created.",
+            ShortcutState.Failed => r.Message,
+            _ => "The shortcut was not created.",
+        };
+        MessageBox.Show(Window.GetWindow(this), text, "TDK-TPC", MessageBoxButton.OK,
+            r.State == ShortcutState.Failed ? MessageBoxImage.Warning : MessageBoxImage.Information);
+    }
+
     private static string Or(string? v) => string.IsNullOrWhiteSpace(v) ? "—" : v;
 
     private int _showVersion;

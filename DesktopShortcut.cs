@@ -34,11 +34,19 @@ public static class DesktopShortcut
         "Slider_lapping", "desktop_shortcut.txt");
 
     /// <summary>Hindi nag-ta-throw. Tingnan ang State ng resulta.</summary>
-    public static ShortcutResult Ensure(AppSettings settings, bool force)
+    public static ShortcutResult Ensure(AppSettings settings, bool force) => Run(settings, force, requireComplete: true);
+
+    /// <summary>
+    /// Para sa "Create desktop shortcut" button sa Settings: tingnan ang Desktop; gumawa kung wala pa, AlreadyExists kung meron na.
+    /// Hindi kailangang kumpleto ang paths.
+    /// </summary>
+    public static ShortcutResult CreateOrCheck() => Run(null, force: true, requireComplete: false);
+
+    private static ShortcutResult Run(AppSettings? settings, bool force, bool requireComplete)
     {
         try
         {
-            if (!settings.IsComplete) return new(ShortcutState.NotReady);
+            if (requireComplete && (settings == null || !settings.IsComplete)) return new(ShortcutState.NotReady);
 
             // exe lang ng TDK-TPC; hindi kasama kapag "dotnet run" (dotnet.exe ang process)
             var exe = Environment.ProcessPath;
