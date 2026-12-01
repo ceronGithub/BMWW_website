@@ -74,6 +74,14 @@ public class SearchItem : INotifyPropertyChanged
         set { _isChecked = value; Raise(nameof(IsChecked)); }
     }
 
+    private bool _isOpened;
+    /// <summary>True kapag na-click na ang Open ng row na ito (naka-green ang row).</summary>
+    public bool IsOpened
+    {
+        get => _isOpened;
+        set { _isOpened = value; Raise(nameof(IsOpened)); }
+    }
+
     public string Status
     {
         get => _status;

@@ -89,6 +89,21 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Row: laging nababasa ang text kahit naka-select; berde kapag na-open na ang file -->
+        <Style x:Key="ResultRow" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#DDE6EE"/>
+                    <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+                </Trigger>
+                <DataTrigger Binding="{Binding IsOpened}" Value="True">
+                    <Setter Property="Background" Value="#CDEBD6"/>
+                    <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
 
     <Grid>
@@ -183,7 +198,7 @@
                 <Run Text="PENDING = not sent yet | SENT = sent | REPLACED = same name was replaced | EXISTS = already at the destination (not replaced) | FAILED = could not be sent"/>
             </TextBlock>
 
-            <DataGrid x:Name="ResultGrid" Style="{StaticResource ResultGrid}" Height="340"
+            <DataGrid x:Name="ResultGrid" Style="{StaticResource ResultGrid}" RowStyle="{StaticResource ResultRow}" Height="340"
                       ColumnHeaderStyle="{StaticResource ResultHeader}"
                       CellStyle="{StaticResource ResultCell}"
                       PreviewMouseWheel="ResultGrid_PreviewMouseWheel">

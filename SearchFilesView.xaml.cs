@@ -367,11 +367,13 @@ public partial class SearchFilesView : UserControl
                 try
                 {
                     Process.Start(new ProcessStartInfo("excel.exe", $"/r \"{path}\"") { UseShellExecute = true });
+                    item.IsOpened = true;
                     return;
                 }
                 catch (System.ComponentModel.Win32Exception) { /* walang Excel: gamitin ang default na app */ }
             }
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            item.IsOpened = true;
         }
         catch (Exception)
         {
