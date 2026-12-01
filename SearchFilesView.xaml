@@ -97,7 +97,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="28,22,28,16">
 
                 <TextBlock x:Name="IntroText"
@@ -167,7 +167,7 @@
                            Visibility="Collapsed"/>
 
                         <!-- Result -->
-            <Grid Margin="0,24,0,8">
+            <Grid x:Name="ResultHeader" Margin="0,24,0,8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
@@ -213,10 +213,10 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Header="Preview" Width="90">
+                    <DataGridTemplateColumn Header="Open" Width="90">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
-                                <Button Content="Preview" Style="{StaticResource GhostButton}" Padding="10,3"
+                                <Button Content="Open" Style="{StaticResource GhostButton}" Padding="10,3" ToolTip="Open this file in Excel (read-only)"
                                         Click="Preview_Click" Visibility="{Binding PreviewVisibility}"/>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>

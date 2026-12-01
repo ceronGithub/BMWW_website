@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -265,6 +266,18 @@ public partial class SearchFilesView : UserControl
 
         if (_items.Count > 0) SetStatus($"Search done: {_items.Count} file(s) or folder(s) found.", "OkBrush");
         else SetStatus("Search done: nothing found.", "WarnBrush");
+
+        if (_items.Count > 0) FocusResult();
+    }
+
+    /// <summary>May resulta: i-scroll ang page papunta sa Result section at ilagay ang focus sa grid.</summary>
+    private void FocusResult()
+    {
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
+        {
+            ResultHeader.BringIntoView(new Rect(0, 0, ResultHeader.ActualWidth, ResultHeader.ActualHeight + ResultGrid.ActualHeight + 40));
+            ResultGrid.Focus();
+        }));
     }
 
     private void Stop_Click(object sender, RoutedEventArgs e) => _cts?.Cancel();
@@ -331,10 +344,40 @@ public partial class SearchFilesView : UserControl
         return null;
     }
 
+    /// <summary>Open ang mismong file ng napindot na row: sa Excel kung Excel/CSV (read-only), kung hindi ay sa default na app.</summary>
     private void Preview_Click(object sender, RoutedEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is SearchItem item)
-            FilePreview.Show(Window.GetWindow(this), item);
+        if (((FrameworkElement)sender).DataContext is not SearchItem item) return;
+
+        var path = item.FullPath;
+        if (!File.Exists(path))
+        {
+            MessageBox.Show(Window.GetWindow(this), "The file can no longer be found:\n" + path,
+                "Open file", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        bool excelType = ext is ".xls" or ".xlsx" or ".xlsm" or ".xlsb" or ".csv";
+
+        try
+        {
+            if (excelType)
+            {
+                try
+                {
+                    Process.Start(new ProcessStartInfo("excel.exe", $"/r \"{path}\"") { UseShellExecute = true });
+                    return;
+                }
+                catch (System.ComponentModel.Win32Exception) { /* walang Excel: gamitin ang default na app */ }
+            }
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception)
+        {
+            MessageBox.Show(Window.GetWindow(this), "Could not open the file:\n" + path,
+                "Open file", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     // ---------- send to ----------
