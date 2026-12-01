@@ -20,24 +20,61 @@ public partial class SettingsInfoView : UserControl
 
     private static string Or(string? v) => string.IsNullOrWhiteSpace(v) ? "—" : v;
 
+    private int _showVersion;
+
     public void Show(AppSettings s, double baseDelayMs = 0)
     {
-        var locations = new List<InfoRowVm>
+        var folder = s.SenderFolder;
+
+        var locations = new List<CheckedPathVm>
         {
-            new() { Label = "Server path",  Value = Or(s.ServerPath) },
-            new() { Label = "Saving path",  Value = Or(s.SavingPath) },
-            new() { Label = "Send to path", Value = Or(s.SendToPath) },
+            new() { Label = "Server path",   Value = Or(s.ServerPath),  CheckPath = s.ServerPath },
+            new() { Label = "Saving path",   Value = Or(s.SavingPath),  CheckPath = s.SavingPath },
+            new() { Label = "Send to path",  Value = Or(s.SendToPath),  CheckPath = s.SendToPath },
+            new() { Label = "Sender name",   Value = Or(s.SenderName), ShowStatus = false },
+            new() { Label = "Sender folder", Value = Or(folder),        CheckPath = folder },
         };
-        var sources = new List<InfoRowVm>
+        var sources = new List<CheckedPathVm>
         {
-            new() { Label = "Data source 1", Value = Or(s.DataSource1) },
-            new() { Label = "Data source 2", Value = Or(s.DataSource2) },
-            new() { Label = "Data source 3", Value = Or(s.DataSource3) },
+            new() { Label = "Data source 1", Value = Or(s.DataSource1), CheckPath = s.DataSource1 },
+            new() { Label = "Data source 2", Value = Or(s.DataSource2), CheckPath = s.DataSource2 },
+            new() { Label = "Data source 3", Value = Or(s.DataSource3), CheckPath = s.DataSource3 },
         };
 
         Motion.FadeIn(HeadText, baseDelayMs);
         Motion.Reload(LocationList, locations, baseDelayMs);
         Motion.Reload(SourceList, sources, baseDelayMs + 3 * 55);
         TrendShift.Show(s, baseDelayMs + 6 * 55);
+
+        _ = RunChecksAsync(locations.Concat(sources).Where(r => r.ShowStatus).ToList());
+    }
+
+    /// <summary>I-check ang lahat ng path (sabay-sabay, sa background) at ilagay ang buod sa taas.</summary>
+    private async Task RunChecksAsync(List<CheckedPathVm> rows)
+    {
+        var my = ++_showVersion;
+
+        await Task.WhenAll(rows.Select(r => r.RecheckAsync()));
+        if (my != _showVersion) return;      // may mas bagong Show na
+
+        int total = rows.Count;
+        int ok = rows.Count(r => r.State == PathState.Found);
+        bool anyProblem = rows.Any(r => PathChecker.IsProblem(r.State));
+
+        string brushKey;
+        if (ok == total)
+        {
+            SummaryText.Text = $"All {total} paths found.";
+            brushKey = "OkBrush";
+        }
+        else
+        {
+            SummaryText.Text = $"{total - ok} of {total} paths need attention. Press Change settings to fix them.";
+            brushKey = anyProblem ? "BadBrush" : "WarnBrush";
+        }
+
+        SummaryText.Foreground = (System.Windows.Media.Brush)FindResource(brushKey);
+        SummaryText.Visibility = Visibility.Visible;
+        Motion.FadeIn(SummaryText);
     }
 }

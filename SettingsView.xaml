@@ -10,6 +10,7 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="130"/>
                         <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto" MinWidth="120"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
@@ -18,7 +19,14 @@
                     <TextBox Grid.Column="1" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
                              LostFocus="Path_LostFocus"/>
 
-                    <Button Grid.Column="2" Content="Browse" Style="{StaticResource GhostButton}"
+                    <!-- Checker: Found / Not found / Cannot connect / Protected -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                        <Rectangle Width="9" Height="9" Fill="{Binding StatusBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding StatusText}" Foreground="{Binding StatusBrush}"
+                                   FontWeight="SemiBold" Margin="8,0,0,0"/>
+                    </StackPanel>
+
+                    <Button Grid.Column="3" Content="Browse" Style="{StaticResource GhostButton}"
                             Padding="14,6" Margin="10,0,0,0" Click="Browse_Click"/>
                 </Grid>
             </Border>
@@ -74,7 +82,7 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="28,22,28,16">
                 <TextBlock x:Name="IntroText"
-                           Text="Choose the 6 folders Slider_lapping uses. All are required. Start with Saving path: if settings were saved there before, they load automatically."
+                           Text="Choose the 6 folders Slider_lapping uses and enter the Sender name. All are required. Start with Saving path: if settings were saved there before, they load automatically."
                            FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,14"/>
 
                 <!-- Result ng settings checker (nakatago hangga't walang na-check na Saving path) -->
@@ -84,6 +92,38 @@
                 <TextBlock Text="Server and output" Style="{StaticResource SectionTitle}"/>
                 <Border Style="{StaticResource Sheet}">
                     <ItemsControl x:Name="LocationList" ItemTemplate="{StaticResource PathRow}"/>
+                </Border>
+
+                <TextBlock Text="Sender" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
+                <TextBlock Text="Saving creates this folder in the Server path:  sender\[PC machine name]\[Sender name]"
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <Border Style="{StaticResource Sheet}">
+                    <StackPanel>
+                        <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Sender name" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <Border x:Name="SenderNameFrame" Grid.Column="1" BorderThickness="2" BorderBrush="Transparent">
+                                    <TextBox x:Name="SenderNameBox" MaxLength="60" TextChanged="SenderName_TextChanged"/>
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Sender folder" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="SenderFolderText" Grid.Column="1" FontFamily="Consolas"
+                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                           Foreground="{StaticResource MutedBrush}"/>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
                 </Border>
 
                 <TextBlock Text="Data sources" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>

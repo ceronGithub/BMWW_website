@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO;
 using System.Text.RegularExpressions;
 
 namespace Slider_lapping;
@@ -67,5 +68,57 @@ public static class SettingsRules
         }
         error = "";
         return true;
+    }
+
+    // ---------- sender name ----------
+
+    public const int SenderNameMaxLength = 60;
+    public const string SenderFolderName = "sender";
+    /// <summary>Pangalan ng PC na ito (Windows computer name); ito ang gitnang folder.</summary>
+    public static string MachineFolderName => Environment.MachineName;
+
+    private static readonly string[] ReservedNames =
+    {
+        "CON", "PRN", "AUX", "NUL",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+    };
+
+    /// <summary>Ang Sender name ay magiging pangalan ng folder, kaya dapat valid na pangalan ng folder.</summary>
+    public static bool ValidateSenderName(string? name, out string error)
+    {
+        var t = (name ?? "").Trim();
+        error = "";
+
+        if (t.Length == 0) { error = "Sender name: ilagay ang pangalan."; return false; }
+        if (t.Length > SenderNameMaxLength)
+        {
+            error = $"Sender name: hanggang {SenderNameMaxLength} letra lang.";
+            return false;
+        }
+        if (t.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            error = "Sender name: bawal ang  \\ / : * ? \" < > |  dahil gagawing folder ang pangalan.";
+            return false;
+        }
+        if (t.EndsWith('.'))
+        {
+            error = "Sender name: hindi puwedeng nagtatapos sa tuldok.";
+            return false;
+        }
+        if (ReservedNames.Contains(t.Split('.')[0], StringComparer.OrdinalIgnoreCase))
+        {
+            error = "Sender name: nakareserba ang pangalang ito ng Windows. Pumili ng iba.";
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>[Server path]\sender\[PC machine name]\[Sender name]. Null kung kulang ang Server path o mali ang Sender name.</summary>
+    public static string? BuildSenderFolder(string? serverPath, string? senderName)
+    {
+        if (string.IsNullOrWhiteSpace(serverPath)) return null;
+        if (!ValidateSenderName(senderName, out _)) return null;
+        return Path.Combine(serverPath.Trim(), SenderFolderName, MachineFolderName, senderName!.Trim());
     }
 }

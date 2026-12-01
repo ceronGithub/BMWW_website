@@ -12,6 +12,13 @@ public class AppSettings
     public string DataSource2 { get; set; } = "";
     public string DataSource3 { get; set; } = "";
 
+    /// <summary>Pangalan ng sender. Dito ginagawa ang subfolder sa Server path: [ServerPath]\sender\[PC machine name]\[SenderName].</summary>
+    public string SenderName { get; set; } = "";
+
+    /// <summary>Folder ng sender sa Server path (null kung kulang ang Server path o Sender name).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? SenderFolder => SettingsRules.BuildSenderFolder(ServerPath, SenderName);
+
     /// <summary>UCL/CL/LCL ng bawat value ng Trend (key = TrendMetrics.List). Iisa para sa lahat ng cantilever.</summary>
     public Dictionary<string, TrendLimit> TrendLimits { get; set; } = TrendMetrics.Defaults();
 
@@ -46,7 +53,8 @@ public class AppSettings
         !string.IsNullOrWhiteSpace(SendToPath) &&
         !string.IsNullOrWhiteSpace(DataSource1) &&
         !string.IsNullOrWhiteSpace(DataSource2) &&
-        !string.IsNullOrWhiteSpace(DataSource3);
+        !string.IsNullOrWhiteSpace(DataSource3) &&
+        !string.IsNullOrWhiteSpace(SenderName);
 }
 
 /// <summary>

@@ -1,9 +1,9 @@
 {
   "Version": 1,
-  "WorkspaceRootPath": "C:\\Users\\Ceron Calsena\\OneDrive\\Desktop\\BM_ANALYZER_Files\\trial\\lapping_1\\Slider_lapping\\",
+  "WorkspaceRootPath": "C:\\Users\\Ceron Calsena\\OneDrive\\Desktop\\BM_ANALYZER_Files\\trial\\lapping_2\\slider_lapping\\",
   "Documents": [
     {
-      "AbsoluteMoniker": "D:0:0:{79ADDAD9-B690-A441-4591-1EE7FE23C588}|Slider_lapping.csproj|c:\\users\\ceron calsena\\onedrive\\desktop\\bm_analyzer_files\\trial\\lapping_1\\slider_lapping\\appsettings.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "AbsoluteMoniker": "D:0:0:{79ADDAD9-B690-A441-4591-1EE7FE23C588}|Slider_lapping.csproj|c:\\users\\ceron calsena\\onedrive\\desktop\\bm_analyzer_files\\trial\\lapping_2\\slider_lapping\\appsettings.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
       "RelativeMoniker": "D:0:0:{79ADDAD9-B690-A441-4591-1EE7FE23C588}|Slider_lapping.csproj|solutionrelative:appsettings.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     }
   ],
@@ -20,11 +20,11 @@
               "$type": "Document",
               "DocumentIndex": 0,
               "Title": "AppSettings.cs",
-              "DocumentMoniker": "C:\\Users\\Ceron Calsena\\OneDrive\\Desktop\\BM_ANALYZER_Files\\trial\\lapping_1\\Slider_lapping\\AppSettings.cs",
+              "DocumentMoniker": "C:\\Users\\Ceron Calsena\\OneDrive\\Desktop\\BM_ANALYZER_Files\\trial\\lapping_2\\slider_lapping\\AppSettings.cs",
               "RelativeDocumentMoniker": "AppSettings.cs",
-              "ToolTip": "C:\\Users\\Ceron Calsena\\OneDrive\\Desktop\\BM_ANALYZER_Files\\trial\\lapping_1\\Slider_lapping\\AppSettings.cs",
+              "ToolTip": "C:\\Users\\Ceron Calsena\\OneDrive\\Desktop\\BM_ANALYZER_Files\\trial\\lapping_2\\slider_lapping\\AppSettings.cs",
               "RelativeToolTip": "AppSettings.cs",
-              "ViewState": "AgIAAIMAAAAAAAAAAAAUwJAAAAANAAAAAAAAAA==",
+              "ViewState": "AgIAAIMAAAAAAAAAAAAUwIoAAAAfAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
               "WhenOpened": "2026-12-01T00:35:19.284Z",
               "EditorCaption": ""

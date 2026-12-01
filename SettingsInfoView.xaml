@@ -8,15 +8,24 @@
         <DataTemplate x:Key="PathInfoRow">
             <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,13">
                 <Grid>
-                    <Grid.ColumnDefinitions>
+                        <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="150"/>
                         <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto" MinWidth="120"/>
                     </Grid.ColumnDefinitions>
 
                     <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="1" Text="{Binding Value}" FontFamily="Consolas"
                                TextTrimming="CharacterEllipsis" ToolTip="{Binding Value}"
-                               VerticalAlignment="Center"/>
+                               VerticalAlignment="Center" Margin="0,0,16,0"/>
+
+                    <!-- Checker: Found / Not found / Cannot connect / Protected -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center"
+                                Visibility="{Binding StatusVisibility}">
+                        <Rectangle Width="9" Height="9" Fill="{Binding StatusBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding StatusText}" Foreground="{Binding StatusBrush}"
+                                   FontWeight="SemiBold" Margin="8,0,0,0"/>
+                    </StackPanel>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -30,9 +39,13 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <TextBlock x:Name="HeadText" Text="Current settings. Press Change settings to edit them."
-                           FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"
-                           VerticalAlignment="Center" Margin="0,0,16,0"/>
+                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock x:Name="HeadText" Text="Current settings. Press Change settings to edit them."
+                               FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <!-- Resulta ng path checker -->
+                    <TextBlock x:Name="SummaryText" FontWeight="SemiBold" TextWrapping="Wrap"
+                               Margin="0,6,0,0" Visibility="Collapsed"/>
+                </StackPanel>
 
                 <Button Grid.Column="1" Content="Change settings" Style="{StaticResource PrimaryButton}"
                         MinWidth="140" Click="Change_Click"/>

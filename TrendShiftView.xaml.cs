@@ -11,8 +11,7 @@ public class InfoRowVm
 }
 
 /// <summary>
-/// Read-only na Trend limits at Shift. Ginagamit sa Overview at sa Settings page,
-/// kaya iisa lang ang itsura at laman ng dalawa.
+/// Read-only na Trend limits at Shift. Ginagamit sa Settings page.
 /// </summary>
 public partial class TrendShiftView : UserControl
 {

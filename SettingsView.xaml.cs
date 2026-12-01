@@ -8,18 +8,10 @@ using Microsoft.Win32;
 
 namespace Slider_lapping;
 
-public class PathItem : INotifyPropertyChanged
+public class PathItem : CheckedPathVm
 {
-    private string _value = "";
-    public string Label { get; set; } = "";
     /// <summary>True lang sa "Saving path" row - ito ang chine-check para sa existing settings file.</summary>
     public bool IsSavingPath { get; set; }
-    public string Value
-    {
-        get => _value;
-        set { _value = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Value))); }
-    }
-    public event PropertyChangedEventHandler? PropertyChanged;
 }
 
 /// <summary>Isang row ng Trend limits sa form: UCL, CL, LCL bilang text, at flag kung mali ang cell.</summary>
@@ -75,6 +67,10 @@ public partial class SettingsView : UserControl
         _lastChecked = (s.SavingPath ?? "").Trim();
         CheckText.Visibility = Visibility.Collapsed;
 
+        SenderNameBox.Text = s.SenderName ?? "";
+        UpdateSenderFolderText();
+        RecheckAll();
+
         // Trend limits: isang row kada value; ang laman ay galing sa settings
         _trendRows = TrendMetrics.List
             .Select(m => new TrendRowVm { Key = m.Key, Label = m.Label })
@@ -116,6 +112,30 @@ public partial class SettingsView : UserControl
     {
         foreach (var frame in new[] { DayStartFrame, DayEndFrame, NightStartFrame, NightEndFrame })
             frame.BorderBrush = Brushes.Transparent;
+    }
+
+    // ---------- path checker (Found / Not found / Cannot connect / Protected) ----------
+
+    private void RecheckAll()
+    {
+        foreach (var it in _items) _ = it.RecheckAsync();
+    }
+
+    // ---------- sender name ----------
+
+    private void UpdateSenderFolderText()
+    {
+        var server = _items.Count > 0 ? _items[0].Value : "";
+        var folder = SettingsRules.BuildSenderFolder(server, SenderNameBox.Text);
+        SenderFolderText.Text = folder ?? "—";
+        SenderFolderText.ToolTip = folder;
+    }
+
+    private void SenderName_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        // pag may tinype ulit ang user, mawawala ang pulang frame
+        SenderNameFrame.BorderBrush = Brushes.Transparent;
+        UpdateSenderFolderText();
     }
 
     private void Shift_TextChanged(object sender, TextChangedEventArgs e)
@@ -220,6 +240,8 @@ public partial class SettingsView : UserControl
         if (dlg.ShowDialog(Window.GetWindow(this)) == true)
         {
             item.Value = dlg.FolderName;
+            _ = item.RecheckAsync();
+            UpdateSenderFolderText();
             if (item.IsSavingPath) CheckSavingPath();
         }
     }
@@ -229,8 +251,12 @@ public partial class SettingsView : UserControl
     /// <summary>Pag na-type na ang Saving path at umalis na ang cursor: i-check kung may settings file doon.</summary>
     private void Path_LostFocus(object sender, RoutedEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is PathItem { IsSavingPath: true })
-            CheckSavingPath();
+        if (((FrameworkElement)sender).DataContext is not PathItem item) return;
+
+        _ = item.RecheckAsync();       // checker ng bawat path
+        UpdateSenderFolderText();      // nagbago ang Server path -> nagbago ang Sender folder
+
+        if (item.IsSavingPath) CheckSavingPath();
     }
 
     /// <summary>
@@ -293,7 +319,9 @@ public partial class SettingsView : UserControl
         _items[3].Value = found.DataSource1 ?? "";
         _items[4].Value = found.DataSource2 ?? "";
         _items[5].Value = found.DataSource3 ?? "";
+        SenderNameBox.Text = found.SenderName ?? "";
         ApplyTrendAndShift(found);
+        RecheckAll();
 
         ShowCheck("Existing settings found in this Saving path and loaded. Press Save changes to use them on this PC.", "OkBrush");
     }
@@ -323,6 +351,17 @@ public partial class SettingsView : UserControl
             it.Value = it.Value.Trim();
         }
 
+        // 1a) sender name: dapat valid na pangalan ng folder
+        var senderName = SenderNameBox.Text.Trim();
+        if (!SettingsRules.ValidateSenderName(senderName, out var senderError))
+        {
+            SenderNameFrame.BorderBrush = (Brush)FindResource("BadBrush");
+            SenderNameBox.BringIntoView();
+            SenderNameBox.Focus();
+            MessageBox.Show(owner, senderError, "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
         // 1b) trend limits at shift: dapat tama bago mag-save
         if (!TryReadTrend(owner, out var trendLimits)) return;
         if (!TryReadShift(owner, out var shiftTimes)) return;
@@ -346,6 +385,20 @@ public partial class SettingsView : UserControl
             }
         }
 
+        // 3) gawin ang subfolder ng sender sa Server path: sender\machine\[Sender name]
+        var senderFolder = SettingsRules.BuildSenderFolder(_items[0].Value, senderName)!;
+        try { Directory.CreateDirectory(senderFolder); }
+        catch (Exception ex)
+        {
+            var reason = ex is UnauthorizedAccessException
+                ? "Protected: walang pahintulot na gumawa ng folder sa Server path."
+                : ex.Message;
+            MessageBox.Show(owner, $"Hindi magawa ang folder ng sender:\n{senderFolder}\n\n{reason}", "Settings",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            _ = _items[0].RecheckAsync();
+            return;
+        }
+
         var s = new AppSettings
         {
             ServerPath  = _items[0].Value,
@@ -354,6 +407,7 @@ public partial class SettingsView : UserControl
             DataSource1 = _items[3].Value,
             DataSource2 = _items[4].Value,
             DataSource3 = _items[5].Value,
+            SenderName  = senderName,
             TrendLimits = trendLimits,
             Shifts      = shiftTimes,
         };

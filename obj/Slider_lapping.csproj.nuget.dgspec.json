@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\Ceron Calsena\\OneDrive\\Desktop\\BM_ANALYZER_Files\\trial\\lapping_1\\Slider_lapping\\Slider_lapping.csproj": {}
+    "C:\\Users\\Ceron Calsena\\OneDrive\\Desktop\\BM_ANALYZER_Files\\trial\\lapping_2\\slider_lapping\\Slider_lapping.csproj": {}
   },
   "projects": {
-    "C:\\Users\\Ceron Calsena\\OneDrive\\Desktop\\BM_ANALYZER_Files\\trial\\lapping_1\\Slider_lapping\\Slider_lapping.csproj": {
+    "C:\\Users\\Ceron Calsena\\OneDrive\\Desktop\\BM_ANALYZER_Files\\trial\\lapping_2\\slider_lapping\\Slider_lapping.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\Ceron Calsena\\OneDrive\\Desktop\\BM_ANALYZER_Files\\trial\\lapping_1\\Slider_lapping\\Slider_lapping.csproj",
+        "projectUniqueName": "C:\\Users\\Ceron Calsena\\OneDrive\\Desktop\\BM_ANALYZER_Files\\trial\\lapping_2\\slider_lapping\\Slider_lapping.csproj",
         "projectName": "Slider_lapping",
-        "projectPath": "C:\\Users\\Ceron Calsena\\OneDrive\\Desktop\\BM_ANALYZER_Files\\trial\\lapping_1\\Slider_lapping\\Slider_lapping.csproj",
+        "projectPath": "C:\\Users\\Ceron Calsena\\OneDrive\\Desktop\\BM_ANALYZER_Files\\trial\\lapping_2\\slider_lapping\\Slider_lapping.csproj",
         "packagesPath": "C:\\Users\\Ceron Calsena\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\Ceron Calsena\\OneDrive\\Desktop\\BM_ANALYZER_Files\\trial\\lapping_1\\Slider_lapping\\obj\\",
+        "outputPath": "C:\\Users\\Ceron Calsena\\OneDrive\\Desktop\\BM_ANALYZER_Files\\trial\\lapping_2\\slider_lapping\\obj\\",
         "projectStyle": "PackageReference",
         "fallbackFolders": [
           "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"

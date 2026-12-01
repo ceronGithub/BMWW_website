@@ -6,56 +6,6 @@
         WindowStartupLocation="CenterScreen" Style="{StaticResource AppWindow}"
         Loaded="Window_Loaded">
 
-    <Window.Resources>
-        <!-- One folder row. Hover fades a soft highlight in. -->
-        <DataTemplate x:Key="FolderRow">
-            <Border x:Name="rowBd" BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,13">
-                <Border.Background>
-                    <SolidColorBrush x:Name="rowBg" Color="#00EEF1F3"/>
-                </Border.Background>
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="150"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto" MinWidth="120"/>
-                    </Grid.ColumnDefinitions>
-
-                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-
-                    <TextBlock Grid.Column="1" Text="{Binding FolderPath}" FontFamily="Consolas"
-                               TextTrimming="CharacterEllipsis" ToolTip="{Binding FolderPath}"
-                               VerticalAlignment="Center" Margin="0,0,16,0"/>
-
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Rectangle Width="9" Height="9" Fill="{Binding StatusBrush}" VerticalAlignment="Center"/>
-                        <TextBlock Text="{Binding StatusText}" Foreground="{Binding StatusBrush}"
-                                   FontWeight="SemiBold" Margin="8,0,0,0"/>
-                    </StackPanel>
-                </Grid>
-            </Border>
-            <DataTemplate.Triggers>
-                <Trigger SourceName="rowBd" Property="IsMouseOver" Value="True">
-                    <Trigger.EnterActions>
-                        <BeginStoryboard>
-                            <Storyboard>
-                                <ColorAnimation Storyboard.TargetName="rowBg" Storyboard.TargetProperty="Color"
-                                                To="#FFEEF1F3" Duration="0:0:0.18"/>
-                            </Storyboard>
-                        </BeginStoryboard>
-                    </Trigger.EnterActions>
-                    <Trigger.ExitActions>
-                        <BeginStoryboard>
-                            <Storyboard>
-                                <ColorAnimation Storyboard.TargetName="rowBg" Storyboard.TargetProperty="Color"
-                                                To="#00EEF1F3" Duration="0:0:0.28"/>
-                            </Storyboard>
-                        </BeginStoryboard>
-                    </Trigger.ExitActions>
-                </Trigger>
-            </DataTemplate.Triggers>
-        </DataTemplate>
-    </Window.Resources>
-
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -80,7 +30,7 @@
                         <ColumnDefinition Width="130"/>
                     </Grid.ColumnDefinitions>
 
-                    <Button x:Name="NavHome" Content="Overview" Style="{StaticResource NavButton}"
+                    <Button x:Name="NavHome" Content="Search Files" Style="{StaticResource NavButton}"
                             Opacity="1" Click="NavHome_Click"/>
                     <Button x:Name="NavSettings" Grid.Column="1" Content="Settings" Style="{StaticResource NavButton}"
                             Opacity="0.6" Click="NavSettings_Click"/>
@@ -102,24 +52,7 @@
                 <Grid.RenderTransform>
                     <TranslateTransform x:Name="HomeShift"/>
                 </Grid.RenderTransform>
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="28,22,28,16">
-                        <TextBlock x:Name="StatusText" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,22"/>
-
-                        <TextBlock Text="Server and output" Style="{StaticResource SectionTitle}"/>
-                        <Border Style="{StaticResource Sheet}">
-                            <ItemsControl x:Name="LocationList" ItemTemplate="{StaticResource FolderRow}"/>
-                        </Border>
-
-                        <TextBlock Text="Data sources" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
-                        <Border Style="{StaticResource Sheet}">
-                            <ItemsControl x:Name="SourceList" ItemTemplate="{StaticResource FolderRow}"/>
-                        </Border>
-
-                        <!-- Trend limits at Shift: kapareho ng nasa Settings page (read-only) -->
-                        <local:TrendShiftView x:Name="OverviewTrendShift" Margin="0,24,0,0"/>
-                    </StackPanel>
-                </ScrollViewer>
+                <local:SearchFilesView x:Name="Search"/>
             </Grid>
 
             <Grid x:Name="SettingsHost" Visibility="Collapsed">

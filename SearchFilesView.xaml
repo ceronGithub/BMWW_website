@@ -1,0 +1,258 @@
+<UserControl x:Class="Slider_lapping.SearchFilesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Slider_lapping">
+
+    <!-- Search Files: port ng Search Files ng BMWW_website (developerOne). Hanap sa CLO1A at CLO1A1 (Data source 2 at 3). -->
+    <UserControl.Resources>
+        <DataTemplate x:Key="SourceRow">
+            <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,11">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="150"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto" MinWidth="120"/>
+                    </Grid.ColumnDefinitions>
+
+                    <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                              IsEnabled="{Binding HasPath}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+
+                    <TextBlock Grid.Column="1" Text="{Binding DisplayPath}" FontFamily="Consolas"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding DisplayPath}"
+                               VerticalAlignment="Center" Margin="0,0,16,0"/>
+
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Rectangle Width="9" Height="9" Fill="{Binding StatusBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding StatusText}" Foreground="{Binding StatusBrush}"
+                                   FontWeight="SemiBold" Margin="8,0,0,0"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <Style x:Key="ResultGrid" TargetType="DataGrid">
+            <Setter Property="AutoGenerateColumns" Value="False"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+            <Setter Property="CanUserDeleteRows" Value="False"/>
+            <Setter Property="CanUserResizeRows" Value="False"/>
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="SelectionMode" Value="Single"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource RuleBrush}"/>
+            <Setter Property="Background" Value="{StaticResource PanelBrush}"/>
+            <Setter Property="RowBackground" Value="{StaticResource PanelBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource RuleBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="RowHeaderWidth" Value="0"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Visible"/>
+            <Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="EnableRowVirtualization" Value="True"/>
+        </Style>
+
+        <Style x:Key="ResultHeader" TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="{StaticResource PlateBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="BorderBrush" Value="{StaticResource RuleBrush}"/>
+            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+        </Style>
+
+        <Style x:Key="ResultCell" TargetType="DataGridCell">
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridCell">
+                        <Border Padding="{TemplateBinding Padding}" Background="Transparent">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,22,28,16">
+
+            <TextBlock x:Name="IntroText"
+                       Text="Search CLO1A and CLO1A1 by name, date range or latest. Searching is read-only; nothing in the folders is changed."
+                       FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,18"/>
+
+            <!-- Saan hahanapin -->
+            <TextBlock Text="Where to search" Style="{StaticResource SectionTitle}"/>
+            <Border Style="{StaticResource Sheet}">
+                <ItemsControl x:Name="SourceList" ItemTemplate="{StaticResource SourceRow}"/>
+            </Border>
+            <TextBlock Text="CLO1A and CLO1A1 are Data source 2 and 3 in Settings."
+                       Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0"/>
+
+            <!-- Search -->
+            <TextBlock Text="Search" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+            <Border Style="{StaticResource Sheet}" BorderThickness="1">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- by name -->
+                        <StackPanel Margin="16,14,16,14">
+                            <TextBlock Text="Search by name" FontWeight="Bold" Margin="0,0,0,8"/>
+                            <TextBlock Text="File name" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,3"/>
+                            <TextBox x:Name="NameBox" MaxLength="100" KeyDown="NameBox_KeyDown"/>
+                            <TextBlock Text="No * or ?: finds names that contain the text. With * or ?: wildcard on the whole name. Example: 4A055 or *.csv"
+                                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,10"/>
+                            <Button x:Name="NameButton" Content="SEARCH FILE NAME" Style="{StaticResource PrimaryButton}"
+                                    HorizontalAlignment="Left" Click="SearchName_Click"/>
+                        </StackPanel>
+
+                        <!-- by range date -->
+                        <Border Grid.Column="1" BorderBrush="{StaticResource RuleBrush}" BorderThickness="1,0,1,0">
+                            <StackPanel Margin="16,14,16,14">
+                                <TextBlock Text="Search by range date" FontWeight="Bold" Margin="0,0,0,8"/>
+                                <TextBlock Text="Start date" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,3"/>
+                                <DatePicker x:Name="RangeStart" Margin="0,0,0,8"/>
+                                <TextBlock Text="End date" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,3"/>
+                                <DatePicker x:Name="RangeEnd"/>
+                                <TextBlock Text="Uses the file's Date Modified."
+                                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,10"/>
+                                <Button x:Name="RangeButton" Content="SEARCH DATE" Style="{StaticResource PrimaryButton}"
+                                        HorizontalAlignment="Left" Click="SearchDate_Click"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- latest -->
+                        <StackPanel Grid.Column="2" Margin="16,14,16,14">
+                            <TextBlock Text="Search latest files" FontWeight="Bold" Margin="0,0,0,8"/>
+                            <TextBlock x:Name="LatestNote" Foreground="{StaticResource MutedBrush}"
+                                       TextWrapping="Wrap" Margin="0,0,0,10"/>
+                            <Button x:Name="LatestButton" Content="GET LATEST FILES" Style="{StaticResource PrimaryButton}"
+                                    HorizontalAlignment="Left" Click="Latest_Click"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,1,0,1" Padding="16,12">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="StopButton" Content="STOP" Style="{StaticResource GhostButton}"
+                                    MinWidth="90" IsEnabled="False" Click="Stop_Click"/>
+                            <Button x:Name="ClearButton" Content="CLEAR RESULT" Style="{StaticResource GhostButton}"
+                                    MinWidth="120" Margin="10,0,0,0" Click="Clear_Click"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+            <TextBlock x:Name="StatusText" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,8,0,0"
+                       Visibility="Collapsed"/>
+
+            <!-- Send to -->
+            <TextBlock Text="Send to" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
+            <TextBlock Text="Copies the selected files. If a file with the same name is already there, you are asked whether to replace it. A record is added to the Saving path (logs\send-log.txt)."
+                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <Border Style="{StaticResource Sheet}" BorderThickness="1">
+                <StackPanel>
+                    <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,12">
+                        <StackPanel>
+                            <RadioButton x:Name="ModePath" GroupName="SendMode" IsChecked="True"
+                                         Content="Path (Server path in Settings)" FontWeight="SemiBold"
+                                         Checked="SendMode_Changed"/>
+                            <StackPanel Orientation="Horizontal" Margin="22,6,0,0">
+                                <TextBlock x:Name="ServerPathText" FontFamily="Consolas" TextTrimming="CharacterEllipsis"
+                                           MaxWidth="480" VerticalAlignment="Center"/>
+                                <Rectangle x:Name="ServerDot" Width="9" Height="9" Margin="14,0,0,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="ServerStateText" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,12">
+                        <StackPanel>
+                            <RadioButton x:Name="ModeManual" GroupName="SendMode" Content="User manual input"
+                                         FontWeight="SemiBold" Checked="SendMode_Changed"/>
+                            <Grid x:Name="ManualRow" Margin="22,8,0,0" Visibility="Collapsed">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="ManualPath" MaxLength="260" TextChanged="ManualPath_TextChanged"/>
+                                <Button Grid.Column="1" Content="Browse" Style="{StaticResource GhostButton}"
+                                        Padding="14,6" Margin="10,0,0,0" Click="BrowseManual_Click"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                    <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,12">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="SendButton" Content="SEND" Style="{StaticResource PrimaryButton}"
+                                    MinWidth="110" Click="Send_Click"/>
+                            <TextBlock x:Name="SelectedText" Foreground="{StaticResource MutedBrush}"
+                                       VerticalAlignment="Center" Margin="14,0,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </Border>
+            <TextBlock x:Name="SendStatusText" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,8,0,0"
+                       Visibility="Collapsed"/>
+
+            <!-- Result -->
+            <Grid Margin="0,24,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Result" Style="{StaticResource SectionTitle}" Margin="0"/>
+                <TextBlock x:Name="FoundText" Grid.Column="1" Text="FILES FOUND : 0" FontWeight="Bold"
+                           VerticalAlignment="Center"/>
+            </Grid>
+            <TextBlock x:Name="ResultNote" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                       Margin="0,0,0,2" Visibility="Collapsed"/>
+            <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8">
+                <Run FontWeight="Bold" Text="Status:"/>
+                <Run Text="PENDING = not sent yet | SENT = sent | REPLACED = same name was replaced | EXISTS = already at the destination (not replaced) | FAILED = could not be sent"/>
+            </TextBlock>
+
+            <DataGrid x:Name="ResultGrid" Style="{StaticResource ResultGrid}" Height="340"
+                      ColumnHeaderStyle="{StaticResource ResultHeader}"
+                      CellStyle="{StaticResource ResultCell}"
+                      PreviewMouseWheel="ResultGrid_PreviewMouseWheel">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Width="44" CanUserSort="False" CanUserResize="False">
+                        <DataGridTemplateColumn.Header>
+                            <CheckBox x:Name="SelectAll" ToolTip="Select all" Click="SelectAll_Click"/>
+                        </DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged}"
+                                          IsEnabled="{Binding IsFile}" HorizontalAlignment="Center"
+                                          Checked="RowCheck_Changed" Unchecked="RowCheck_Changed"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="File Name" Binding="{Binding Name}" Width="220"/>
+                    <DataGridTextColumn Header="Type" Binding="{Binding Type}" Width="70"/>
+                    <DataGridTextColumn Header="Date Modified" Binding="{Binding ModifiedText}" Width="150"/>
+                    <DataGridTextColumn Header="Size" Binding="{Binding SizeText}" Width="80"/>
+                    <DataGridTextColumn Header="Source" Binding="{Binding SourceLabel}" Width="80"/>
+                    <DataGridTextColumn Header="Folder" Binding="{Binding FolderPath}" Width="320"/>
+                    <DataGridTemplateColumn Header="Status" Width="100">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontWeight="SemiBold"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="Preview" Width="90">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Button Content="Preview" Style="{StaticResource GhostButton}" Padding="10,3"
+                                        Click="Preview_Click" Visibility="{Binding PreviewVisibility}"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
