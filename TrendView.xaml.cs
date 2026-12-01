@@ -76,11 +76,21 @@ public partial class TrendView : UserControl
         else if (!Directory.Exists(path)) SetSource("Not found", "BadBrush");
         else SetSource("Found", "OkBrush");
 
+        UpdateChartTitles();
         LimitsNote.Visibility = TrendAnalysis.HasAnyLimit(s) ? Visibility.Collapsed : Visibility.Visible;
 
         // nagbago ang limits o shift: iguhit ulit ang huling resulta
         if (_run != null) Rebuild();
         UpdateButtons();
+    }
+
+    // pamagat ng mga chart: [machine name] trend chart / [machine name] master trend chart
+    private static string MachineName => SettingsRules.MachineFolderName;
+
+    private void UpdateChartTitles()
+    {
+        TrendChartsTitle.Text = $"{MachineName} trend chart";
+        MasterChartTitle.Text = $"{MachineName} master trend chart";
     }
 
     private void SetSource(string text, string brushKey)
@@ -282,7 +292,7 @@ public partial class TrendView : UserControl
         Dispatcher.Invoke(() =>
         {
             var changes = TrendAnalysis.FindCantileverChanges(points.ToList());
-            var all = TrendCharts.BuildAll(settings, points, changes);
+            var all = TrendCharts.BuildAll(settings, points, changes, $"{MachineName} master trend chart");
             all.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double width = Math.Max(1, all.DesiredSize.Width);
             double scale = Math.Min(width > 2000 ? 1 : 2, 15000 / width);      // may limit ang laki ng picture
@@ -304,6 +314,7 @@ public partial class TrendView : UserControl
         }
         MasterChartNote.Text = $"{points.Count} points ({points.First().ShiftDay} to {points.Last().ShiftDay}); " +
                                (changes.Count == 0 ? "no cantilever change." : $"{changes.Count} cantilever change(s) marked.");
+        UpdateChartTitles();
         MasterChartPanel.Visibility = Visibility.Visible;
     }
 
@@ -552,7 +563,7 @@ public partial class TrendView : UserControl
             string? pictureError = null;
             try
             {
-                var all = TrendCharts.BuildAll(_settings, _points, _changes);
+                var all = TrendCharts.BuildAll(_settings, _points, _changes, $"{MachineName} trend chart");
                 all.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 png = MasterCharts.ToPng(all, all.DesiredSize.Width > 2000 ? 1 : 2);
             }

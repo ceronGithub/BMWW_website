@@ -240,9 +240,11 @@ public static class TrendCharts
     }
 
     /// <summary>Lahat ng 6 chart, isang column (para sa picture / Excel). Hindi clickable.</summary>
-    public static FrameworkElement BuildAll(AppSettings s, IList<TrendPoint> points, IList<TrendChange> changes)
+    public static FrameworkElement BuildAll(AppSettings s, IList<TrendPoint> points, IList<TrendChange> changes, string? heading = null)
     {
         var stack = new StackPanel { Background = Brushes.White, HorizontalAlignment = HorizontalAlignment.Left };
+        if (heading != null)
+            stack.Children.Add(new TextBlock { Text = heading, FontSize = 22, FontWeight = FontWeights.Bold, Foreground = InkBrush, Margin = new Thickness(12, 10, 12, 2) });
         for (int m = 0; m < TrendMetrics.List.Count; m++)
         {
             var limit = s.TrendLimits.TryGetValue(TrendMetrics.List[m].Key, out var l) ? l : new TrendLimit();

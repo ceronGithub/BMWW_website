@@ -428,7 +428,7 @@ public static class TrendExport
                 if (changeAt.ContainsKey(i)) main.ChangeIndexes.Add(i);
             }
 
-            var spec = new ExcelChartSpec { Title = TrendMetrics.List[m].Label };
+            var spec = new ExcelChartSpec { Title = SettingsRules.MachineFolderName + " - " + TrendMetrics.List[m].Label + (fullDate ? " (master trend chart)" : " (trend chart)") };
             spec.Series.Add(main);
             void Limit(double? value, int kind, string name, string color)
             {

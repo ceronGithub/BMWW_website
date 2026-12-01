@@ -127,7 +127,7 @@
                         <!-- Trend charts -->
                         <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,14,0,0">
                         <StackPanel>
-                            <TextBlock Text="Trend charts" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="TrendChartsTitle" Text="Trend chart" FontWeight="SemiBold"/>
                             <TextBlock x:Name="ChangesText" TextWrapping="Wrap" Margin="0,6,0,0"/>
                             <TextBlock Text="Click a point or a date under a chart to open the records of that date below. Scroll sideways inside a chart if it is wider than the window."
                                        Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
@@ -156,7 +156,7 @@
                     <Border x:Name="MasterChartPanel" BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,1,0,0"
                             Margin="0,14,0,0" Padding="0,14,0,0" Visibility="Collapsed">
                         <StackPanel>
-                            <TextBlock Text="master_trend charts" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="MasterChartTitle" Text="Master trend chart" FontWeight="SemiBold"/>
                             <TextBlock x:Name="MasterChartNote" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                             <TextBlock Text="The same charts are saved as master_trend.png next to master_trend.xlsx; every update only replaces both files. Scroll sideways inside a chart if it is wider than the window."
                                        Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
