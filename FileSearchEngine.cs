@@ -52,6 +52,7 @@ public class SearchItem : INotifyPropertyChanged
     public string FullPath { get; set; } = "";
 
     public bool IsFile => Type == FileSearchConfig.TypeFile;
+    public bool IsFolder => Type == FileSearchConfig.TypeFolder;
     public Visibility PreviewVisibility => IsFile ? Visibility.Visible : Visibility.Collapsed;
     public string ModifiedText => Modified.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
 
@@ -338,10 +339,12 @@ public static class FileSearchEngine
 
     /// <summary>Ilan sa mga item ang may kapangalan na sa destination (file lang).</summary>
     public static int CountExisting(IEnumerable<SearchItem> items, string destination)
-        => items.Count(i => i.IsFile && File.Exists(System.IO.Path.Combine(destination, i.Name)));
+        => items.Count(i => i.IsFile ? File.Exists(System.IO.Path.Combine(destination, i.Name))
+                         : i.IsFolder && Directory.Exists(System.IO.Path.Combine(destination, i.Name)));
 
     private static string CopyOne(SearchItem item, string destination, bool overwrite)
     {
+        if (item.IsFolder) return CopyFolder(item, destination, overwrite);
         if (!item.IsFile) return FileSearchConfig.Failed;
 
         var target = System.IO.Path.Combine(destination, item.Name);
@@ -360,6 +363,65 @@ public static class FileSearchEngine
         {
             try { if (File.Exists(temp)) File.Delete(temp); } catch { /* walang magagawa */ }
             return FileSearchConfig.Failed;
+        }
+    }
+
+    /// <summary>Kopyahin ang buong folder (kasama ang laman) papunta sa [destination]\[pangalan ng folder].</summary>
+    private static string CopyFolder(SearchItem item, string destination, bool overwrite)
+    {
+        var sep = System.IO.Path.DirectorySeparatorChar.ToString();
+        var source = item.FullPath.TrimEnd('\\', '/');
+        var target = System.IO.Path.Combine(destination, item.Name);
+        bool hasExisting = Directory.Exists(target);
+        if (hasExisting && !overwrite) return FileSearchConfig.Exists;
+
+        // bawal kopyahin ang folder papunta sa loob ng sarili nito (walang katapusang kopya)
+        var dest = destination.TrimEnd('\\', '/') + sep;
+        if (dest.StartsWith(source + sep, StringComparison.OrdinalIgnoreCase)) return FileSearchConfig.Failed;
+
+        try
+        {
+            if (hasExisting)
+            {
+                CopyDirectory(new DirectoryInfo(source), target);      // pinapalitan ang kapangalang file
+                return FileSearchConfig.Replaced;
+            }
+
+            // bago: kopya muna sa pansamantalang folder, saka ililipat ang pangalan kapag tapos na
+            var temp = System.IO.Path.Combine(destination, "." + Guid.NewGuid().ToString("N") + ".sending");
+            try
+            {
+                CopyDirectory(new DirectoryInfo(source), temp);
+                Directory.Move(temp, target);
+                return FileSearchConfig.Sent;
+            }
+            catch
+            {
+                try { if (Directory.Exists(temp)) Directory.Delete(temp, true); } catch { /* walang magagawa */ }
+                throw;
+            }
+        }
+        catch (Exception)
+        {
+            return FileSearchConfig.Failed;
+        }
+    }
+
+    private static void CopyDirectory(DirectoryInfo from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (var entry in from.EnumerateFileSystemInfos())
+        {
+            var path = System.IO.Path.Combine(to, entry.Name);
+            if (entry is FileInfo f)
+            {
+                if (f.Name.StartsWith(FileSearchConfig.IgnoredPrefix, StringComparison.Ordinal)) continue;
+                f.CopyTo(path, overwrite: true);
+            }
+            else if (entry is DirectoryInfo d && !d.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                CopyDirectory(d, path);
+            }
         }
     }
 

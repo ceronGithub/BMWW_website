@@ -78,6 +78,7 @@
 
         <Style x:Key="ResultCell" TargetType="DataGridCell">
             <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
             <Setter Property="BorderThickness" Value="0"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -210,7 +211,7 @@
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <CheckBox IsChecked="{Binding IsChecked, UpdateSourceTrigger=PropertyChanged}"
-                                          IsEnabled="{Binding IsFile}" HorizontalAlignment="Center"
+                                          HorizontalAlignment="Center"
                                           Checked="RowCheck_Changed" Unchecked="RowCheck_Changed"/>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
@@ -274,7 +275,7 @@
                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                     <Button x:Name="SendButton" Content="SEND" Style="{StaticResource PrimaryButton}"
                             MinWidth="110" Click="Send_Click"
-                            ToolTip="Copies the selected files. If the same name is already there, you are asked whether to replace it. A record is added to the Saving path (logs\send-log.txt)."/>
+                            ToolTip="Copies the selected files and folders (a folder is copied with everything inside). If the same name is already there, you are asked whether to replace it. A record is added to the Saving path (logs\send-log.txt)."/>
                     <TextBlock x:Name="SelectedText" Foreground="{StaticResource MutedBrush}"
                                VerticalAlignment="Center" Margin="14,0,0,0"/>
                 </StackPanel>

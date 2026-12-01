@@ -300,19 +300,19 @@ public partial class SearchFilesView : UserControl
     {
         bool on = SelectAll.IsChecked == true;
         _suspendCount = true;
-        foreach (var it in _items) if (it.IsFile) it.IsChecked = on;
+        foreach (var it in _items) it.IsChecked = on;
         _suspendCount = false;
         UpdateSelectedCount();
     }
 
     private void RowCheck_Changed(object sender, RoutedEventArgs e) => UpdateSelectedCount();
 
-    private List<SearchItem> SelectedFiles() => _items.Where(i => i.IsFile && i.IsChecked).ToList();
+    private List<SearchItem> SelectedFiles() => _items.Where(i => i.IsChecked).ToList();
 
     private void UpdateSelectedCount()
     {
         if (_suspendCount) return;
-        int sendable = _items.Count(i => i.IsFile);
+        int sendable = _items.Count;
         int selected = SelectedFiles().Count;
         SelectedText.Text = "Selected: " + selected;
         if (sendable > 0 && SelectAll != null) SelectAll.IsChecked = selected == sendable ? true : (selected == 0 ? false : null);
@@ -472,7 +472,7 @@ public partial class SearchFilesView : UserControl
         if (_busy) return;
 
         var selected = SelectedFiles();
-        if (selected.Count == 0) { SetSendStatus("Select the files to send first.", "BadBrush"); return; }
+        if (selected.Count == 0) { SetSendStatus("Select the files or folders to send first.", "BadBrush"); return; }
 
         SetBusy(true);
         SendButton.Content = "SENDING...";
