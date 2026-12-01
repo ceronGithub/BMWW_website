@@ -261,7 +261,50 @@ public partial class TrendView : UserControl
         ChartHost.Children.Clear();
         var selected = SelectedDayKey;
         for (int m = 0; m < TrendMetrics.List.Count; m++)
-            ChartHost.Children.Add(TrendCharts.Build(_points, m, LimitOf(m), _changes, selected, PickDay));
+            ChartHost.Children.Add(Scrollable(TrendCharts.Build(_points, m, LimitOf(m), _changes, selected, PickDay)));
+    }
+
+    // ang chart ay may sarili nitong pahalang na scroll para hindi lumampas sa lalagyan (ang gulong ng mouse ay sa page pa rin)
+    private ScrollViewer Scrollable(FrameworkElement chart)
+    {
+        var sv = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = chart
+        };
+        sv.PreviewMouseWheel += Grid_PreviewMouseWheel;
+        return sv;
+    }
+
+    // picture ng 6 chart ng master_trend: tinatawag sa background thread, kaya ang pag-render ay sa UI thread
+    private byte[]? RenderMasterPicture(AppSettings settings, IList<TrendPoint> points) =>
+        Dispatcher.Invoke(() =>
+        {
+            var changes = TrendAnalysis.FindCantileverChanges(points.ToList());
+            var all = TrendCharts.BuildAll(settings, points, changes);
+            all.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            double width = Math.Max(1, all.DesiredSize.Width);
+            double scale = Math.Min(width > 2000 ? 1 : 2, 15000 / width);      // may limit ang laki ng picture
+            return MasterCharts.ToPng(all, scale);
+        });
+
+    // ipakita ang chart ng master_trend sa loob ng master_trend na lalagyan
+    private void ShowMasterCharts(MasterTrendResult res, AppSettings settings)
+    {
+        var points = res.Merged.Values.FirstOrDefault();
+        if (points == null || points.Count == 0) return;
+
+        var changes = TrendAnalysis.FindCantileverChanges(points.ToList());
+        MasterChartHost.Children.Clear();
+        for (int m = 0; m < TrendMetrics.List.Count; m++)
+        {
+            var limit = settings.TrendLimits.TryGetValue(TrendMetrics.List[m].Key, out var l) ? l : new TrendLimit();
+            MasterChartHost.Children.Add(Scrollable(TrendCharts.Build(points, m, limit, changes, null, null)));
+        }
+        MasterChartNote.Text = $"{points.Count} points ({points.First().ShiftDay} to {points.Last().ShiftDay}); " +
+                               (changes.Count == 0 ? "no cantilever change." : $"{changes.Count} cantilever change(s) marked.");
+        MasterChartPanel.Visibility = Visibility.Visible;
     }
 
     // =====================================================================
@@ -463,13 +506,15 @@ public partial class TrendView : UserControl
                 var all = ErrorTrap.Run("Trend", () => TrendAnalysis.ReadAll(folder, shifts, progress));
                 if (!all.Ok)
                 {
-                    var r = new ExportResult();
+                    var r = new MasterTrendResult();
                     r.Errors.Add("master_trend: " + all.Error);
                     return r;
                 }
-                return TrendExport.UpdateMasterTrend(settings, TrendAnalysis.PickAllPoints(all.Value!.Records, overrides));
+                return TrendExport.UpdateMasterTrend(settings, TrendAnalysis.PickAllPoints(all.Value!.Records, overrides),
+                    pts => RenderMasterPicture(settings, pts));
             });
             ShowExportResult(res, MasterStatus);
+            ShowMasterCharts(res, settings);
         }
         catch (Exception ex)
         {
@@ -522,7 +567,8 @@ public partial class TrendView : UserControl
             var shifts = Shifts;
             var progress = new Progress<string>(text => ShowStatus(ExportStatus, text));
 
-            // 1) Excel ng saklaw na pinili  2) master_trend: basahin LAHAT ng Data source 1 at i-update ang umiiral na file
+            // 1) Excel ng saklaw na pinili  2) master_trend: basahin LAHAT ng Data source 1 at i-update ang umiiral na file (at png)
+            MasterTrendResult? master = null;
             var res = await Task.Run(() =>
             {
                 var r = TrendExport.Export(settings, run, points, changes, png);
@@ -532,13 +578,16 @@ public partial class TrendView : UserControl
                     r.Errors.Add("master_trend: " + all.Error);
                     return r;
                 }
-                var m = TrendExport.UpdateMasterTrend(settings, TrendAnalysis.PickAllPoints(all.Value!.Records, overrides));
+                var m = TrendExport.UpdateMasterTrend(settings, TrendAnalysis.PickAllPoints(all.Value!.Records, overrides),
+                    pts => RenderMasterPicture(settings, pts));
+                master = m;
                 r.Files.AddRange(m.Files);
                 r.Errors.AddRange(m.Errors);
                 return r;
             });
 
             ShowExportResult(res);
+            if (master != null) ShowMasterCharts(master, settings);
             if (pictureError != null) ExportStatus.Text += "\nThe chart picture could not be saved: " + pictureError;
         }
         catch (Exception ex)

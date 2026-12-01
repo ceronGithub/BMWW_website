@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
+using System.Xml.Linq;
 using ClosedXML.Excel;
 
 namespace Slider_lapping;
@@ -9,14 +11,22 @@ namespace Slider_lapping;
 /// Export ng Trend. Ginagawa sa Saving path AT sa Server path (kung nakalagay ang dalawa):
 ///   [root]\trend\[Machine name]\[petsa ng export]\trend-[Machine]-[start]-[end].xlsx   (ang saklaw na pinili sa Run Trend)
 ///   [root]\trend\[Machine name]\master_trend.xlsx                                       (pang-lahatan: lahat ng nasa Data source 1; inuupdate lang)
+///   [root]\trend\[Machine name]\master_trend.png                                        (picture ng 6 chart ng master_trend; pinapalitan lang kada update)
 ///   [root]\trend\[Machine name]\trend_latest.png                                        (picture ng 6 chart)
 /// Ang mga chart sa loob ng Excel ay totoong Excel chart (hindi picture).
 /// </summary>
+/// <summary>Resulta ng UPDATE MASTER_TREND: kasama ang pinagsamang mga point bawat root (para maipakita ang chart).</summary>
+public class MasterTrendResult : ExportResult
+{
+    public Dictionary<string, List<TrendPoint>> Merged { get; } = new();
+}
+
 public static class TrendExport
 {
     public const string TopFolder = "trend";
     public const string PictureName = "trend_latest.png";
     public const string MasterTrendName = "master_trend.xlsx";
+    public const string MasterPictureName = "master_trend.png";
 
     // layout ng Data sheet (1-based na column)
     private const int ColPoint = 1, ColShiftDay = 2, ColShift = 3, ColTime = 4, ColCantilever = 5, ColChange = 6,
@@ -83,10 +93,12 @@ public static class TrendExport
     /// <summary>
     /// Isama ang lahat ng nabasa sa Data source 1 (allPoints) sa umiiral na master_trend.xlsx ng bawat root.
     /// Ang slot (petsa + shift) na nasa Data source ay napapalitan ng bago; ang mga slot na wala na sa Data source ay nananatili.
+    /// Ang master_trend.xlsx at master_trend.png ay inuupdate lang (iisang pangalan; pinapalitan ang laman, hindi nadadagdagan ng bagong file).
     /// </summary>
-    public static ExportResult UpdateMasterTrend(AppSettings s, IList<TrendPoint> allPoints)
+    /// <param name="renderPicture">gumagawa ng PNG ng 6 chart mula sa pinagsamang mga point (tinatawag sa UI thread ng tumatawag); null = walang PNG</param>
+    public static MasterTrendResult UpdateMasterTrend(AppSettings s, IList<TrendPoint> allPoints, Func<IList<TrendPoint>, byte[]?>? renderPicture = null)
     {
-        var result = new ExportResult();
+        var result = new MasterTrendResult();
         var roots = Roots(s);
         if (roots.Count == 0)
         {
@@ -117,6 +129,25 @@ public static class TrendExport
                 WriteWorkbook(temp, s, list, "master_trend (all data of Data source 1, updated on every export)", true);
                 File.Move(temp, path, true);
                 result.Files.Add($"{path}  ({list.Count} points)");
+                result.Merged[root] = list;
+
+                // picture ng mga chart (iisang file, pinapalitan lang)
+                if (renderPicture != null && list.Count > 0)
+                {
+                    try
+                    {
+                        var png = renderPicture(list);
+                        if (png != null)
+                        {
+                            var pngPath = Path.Combine(dir, MasterPictureName);
+                            var pngTemp = Path.Combine(dir, "~master_trend_tmp.png");
+                            File.WriteAllBytes(pngTemp, png);
+                            File.Move(pngTemp, pngPath, true);
+                            result.Files.Add(pngPath);
+                        }
+                    }
+                    catch (Exception ex) { result.Errors.Add($"{root}: master_trend.png: {ex.Message}"); }
+                }
             }
             catch (Exception ex) { result.Errors.Add($"{root}: master_trend: {ex.Message}"); }
         }
@@ -125,6 +156,36 @@ public static class TrendExport
 
     private static List<TrendPoint> ReadExisting(string path)
     {
+        try { return ReadExistingClosedXml(path); }
+        catch
+        {
+            // sirang file (hal. lumang master_trend na may sirang sheet Charts): basahin ang sheet Data nang direkta
+            return ReadExistingRaw(path);
+        }
+    }
+
+    private static TrendPoint? ToPoint(string day, string shiftText, string timeText, string cantilever, string file, bool isSet, double?[] values)
+    {
+        day = day.Trim(); shiftText = shiftText.Trim();
+        if (day.Length == 0 || shiftText.Length == 0) return null;
+
+        var shift = shiftText == "Day" ? "Morning" : shiftText;
+        if (!DateTime.TryParseExact(timeText.Trim(), TimeFormat, Inv, DateTimeStyles.None, out var time)) return null;
+
+        cantilever = cantilever.Trim();
+        return new TrendPoint
+        {
+            SlotKey = day + "|" + shift, Shift = shift, ShiftDay = day, IsOverride = isSet,
+            Record = new TrendRecord
+            {
+                Id = time.Ticks + "|" + cantilever, Time = time, FileName = file,
+                Cantilever = cantilever, Values = values, Shift = shift, ShiftDay = day
+            }
+        };
+    }
+
+    private static List<TrendPoint> ReadExistingClosedXml(string path)
+    {
         var list = new List<TrendPoint>();
         using var wb = new XLWorkbook(path);
         if (!wb.TryGetWorksheet(DataSheet, out var ws)) return list;
@@ -132,13 +193,6 @@ public static class TrendExport
         int last = ws.LastRowUsed()?.RowNumber() ?? 1;
         for (int r = 2; r <= last; r++)
         {
-            var day = ws.Cell(r, ColShiftDay).GetString().Trim();
-            var shiftText = ws.Cell(r, ColShift).GetString().Trim();
-            if (day.Length == 0 || shiftText.Length == 0) continue;
-
-            var shift = shiftText == "Day" ? "Morning" : shiftText;
-            if (!DateTime.TryParseExact(ws.Cell(r, ColTime).GetString().Trim(), TimeFormat, Inv, DateTimeStyles.None, out var time)) continue;
-
             var values = new double?[TrendMetrics.List.Count];
             for (int m = 0; m < values.Length; m++)
             {
@@ -146,17 +200,76 @@ public static class TrendExport
                 if (!cell.IsEmpty() && cell.TryGetValue<double>(out var d)) values[m] = d;
             }
 
-            var cantilever = ws.Cell(r, ColCantilever).GetString().Trim();
-            list.Add(new TrendPoint
+            var p = ToPoint(ws.Cell(r, ColShiftDay).GetString(), ws.Cell(r, ColShift).GetString(), ws.Cell(r, ColTime).GetString(),
+                ws.Cell(r, ColCantilever).GetString(), ws.Cell(r, ColFile).GetString(), ws.Cell(r, ColSet).GetString().Trim() == "Yes", values);
+            if (p != null) list.Add(p);
+        }
+        return list;
+    }
+
+    // ---- pambasa na hindi dumadaan sa ClosedXML (para sa file na may sirang ibang sheet) ----
+
+    private static readonly XNamespace SheetNs = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+
+    private static int ColumnOf(string cellRef)
+    {
+        int col = 0;
+        foreach (var ch in cellRef)
+        {
+            if (ch < 'A' || ch > 'Z') break;
+            col = col * 26 + (ch - 'A' + 1);
+        }
+        return col;
+    }
+
+    private static List<TrendPoint> ReadExistingRaw(string path)
+    {
+        var list = new List<TrendPoint>();
+        using var zip = ZipFile.OpenRead(path);
+
+        var shared = new List<string>();
+        var sst = zip.GetEntry("xl/sharedStrings.xml");
+        if (sst != null)
+        {
+            using var s = sst.Open();
+            var d = XDocument.Load(s);
+            foreach (var si in d.Root!.Elements(SheetNs + "si"))
+                shared.Add(string.Concat(si.Elements(SheetNs + "t").Concat(si.Elements(SheetNs + "r").Elements(SheetNs + "t")).Select(x => x.Value)));
+        }
+
+        var sheetPath = ExcelCharts.FindSheetPath(zip, DataSheet);
+        var entry = zip.GetEntry(sheetPath);
+        if (entry == null) return list;
+        XDocument doc;
+        using (var s = entry.Open()) doc = XDocument.Load(s);
+
+        foreach (var row in doc.Descendants(SheetNs + "row"))
+        {
+            if ((int?)row.Attribute("r") is int rn && rn < 2) continue;
+
+            var cells = new Dictionary<int, string>();
+            foreach (var c in row.Elements(SheetNs + "c"))
             {
-                SlotKey = day + "|" + shift, Shift = shift, ShiftDay = day,
-                IsOverride = ws.Cell(r, ColSet).GetString().Trim() == "Yes",
-                Record = new TrendRecord
+                var reference = (string?)c.Attribute("r");
+                if (reference == null) continue;
+                var type = (string?)c.Attribute("t") ?? "";
+                string v;
+                if (type == "inlineStr") v = string.Concat(c.Descendants(SheetNs + "t").Select(x => x.Value));
+                else
                 {
-                    Id = time.Ticks + "|" + cantilever, Time = time, FileName = ws.Cell(r, ColFile).GetString(),
-                    Cantilever = cantilever, Values = values, Shift = shift, ShiftDay = day
+                    v = c.Element(SheetNs + "v")?.Value ?? "";
+                    if (type == "s" && int.TryParse(v, out var idx) && idx >= 0 && idx < shared.Count) v = shared[idx];
                 }
-            });
+                cells[ColumnOf(reference)] = v;
+            }
+            string Get(int col) => cells.TryGetValue(col, out var x) ? x : "";
+
+            var values = new double?[TrendMetrics.List.Count];
+            for (int m = 0; m < values.Length; m++)
+                if (double.TryParse(Get(ColValue + m), NumberStyles.Float, Inv, out var d)) values[m] = d;
+
+            var p = ToPoint(Get(ColShiftDay), Get(ColShift), Get(ColTime), Get(ColCantilever), Get(ColFile), Get(ColSet).Trim() == "Yes", values);
+            if (p != null) list.Add(p);
         }
         return list;
     }
