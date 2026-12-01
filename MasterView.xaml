@@ -123,9 +123,13 @@
 
                     <StackPanel x:Name="CorrelPanel" Visibility="Collapsed">
                         <WrapPanel x:Name="CorrelStatPanel" Margin="0,14,0,0"/>
-                        <Button x:Name="CorrelExportButton" Content="EXPORT TO EXCEL" Style="{StaticResource PrimaryButton}"
-                                HorizontalAlignment="Left" MinWidth="150" Padding="12,9" Click="CorrelExport_Click"/>
-                        <TextBlock Text="Saves a CSV in the Saving path and the Server path. If you ran Compare sliders, it saves that too, as a separate -compare.csv file."
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                            <Button x:Name="CorrelExportButton" Content="EXPORT TO EXCEL" Style="{StaticResource PrimaryButton}"
+                                    MinWidth="150" Padding="12,9" Click="CorrelExport_Click"/>
+                            <Button x:Name="CorrelOpenButton" Content="OPEN FILE LOCATION" Style="{StaticResource GhostButton}"
+                                    MinWidth="170" Padding="12,9" Margin="10,0,0,0" Click="CorrelOpen_Click"/>
+                        </StackPanel>
+                        <TextBlock Text="Saves a CSV in the Saving path and the Server path. OPEN FILE LOCATION opens both folders. If you ran Compare sliders, it saves that too, as a separate -compare.csv file."
                                    Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                         <TextBlock x:Name="CorrelExportStatus" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" Margin="0,6,0,0" Visibility="Collapsed"/>
                         <DataGrid x:Name="CorrelGrid" Style="{StaticResource MGrid}" RowStyle="{StaticResource MRow}"
@@ -245,8 +249,12 @@
 
                     <StackPanel x:Name="RangePanel" Visibility="Collapsed">
                         <WrapPanel x:Name="RangeStatPanel" Margin="0,14,0,0"/>
-                        <Button x:Name="RangeExportButton" Content="EXPORT TO EXCEL" Style="{StaticResource PrimaryButton}"
-                                HorizontalAlignment="Left" MinWidth="150" Padding="12,9" Click="RangeExport_Click"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                            <Button x:Name="RangeExportButton" Content="EXPORT TO EXCEL" Style="{StaticResource PrimaryButton}"
+                                    MinWidth="150" Padding="12,9" Click="RangeExport_Click"/>
+                            <Button x:Name="RangeOpenButton" Content="OPEN FILE LOCATION" Style="{StaticResource GhostButton}"
+                                    MinWidth="170" Padding="12,9" Margin="10,0,0,0" Click="RangeOpen_Click"/>
+                        </StackPanel>
                         <TextBlock x:Name="RangeExportStatus" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" Margin="0,6,0,0" Visibility="Collapsed"/>
                         <TextBlock x:Name="RangeNote" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                         <DataGrid x:Name="RangeGrid" Style="{StaticResource MGrid}" RowStyle="{StaticResource MRow}"

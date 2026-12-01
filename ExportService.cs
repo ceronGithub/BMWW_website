@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
@@ -40,6 +41,49 @@ public static class ExportService
     public static ExportResult ExportRepeat(AppSettings s, string kind, DateTime endDate, string shiftName, RangeResult r)
     {
         return Write(s, RepeatFolder, kind, endDate, shiftName, BuildRepeatCsv(s, kind, r), null);
+    }
+
+    /// <summary>
+    /// Buksan sa Explorer ang file location sa Saving path AT Server path.
+    /// Kung nandoon na ang file na ie-export (parehong pangalan), naka-select ito; kung wala, ang folder lang.
+    /// Kung wala pang folder (wala pang export), sasabihin sa Errors.
+    /// </summary>
+    public static ExportResult OpenLocations(AppSettings s, bool repeatability, string kind, DateTime date, string shiftName)
+    {
+        var result = new ExportResult();
+        var roots = Roots(s);
+        if (roots.Count == 0)
+        {
+            result.Errors.Add("No Saving path or Server path is set in Settings.");
+            return result;
+        }
+
+        var top = repeatability ? RepeatFolder : CorrelFolder;
+        var file = BaseName(s, date, shiftName) + ".csv";
+
+        foreach (var root in roots)
+        {
+            var dir = Path.Combine(root, top, Clean(kind), Clean(SettingsRules.MachineFolderName));
+            try
+            {
+                var path = Path.Combine(dir, file);
+                if (File.Exists(path))
+                    Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+                else if (Directory.Exists(dir))
+                    Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+                else
+                {
+                    result.Errors.Add($"{dir}: nothing exported here yet. Press EXPORT TO EXCEL first.");
+                    continue;
+                }
+                result.Files.Add(dir);
+            }
+            catch (Exception ex)
+            {
+                result.Errors.Add($"{dir}: {ex.Message}");
+            }
+        }
+        return result;
     }
 
     /// <summary>Mga folder na paglalagyan: Saving path at Server path (walang doble, walang blangko).</summary>

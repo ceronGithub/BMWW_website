@@ -690,6 +690,40 @@ public partial class CalibrationView : UserControl
         }
     }
 
+    // buksan sa Explorer ang Saving path at Server path (naka-select ang file kung nandoon na)
+    private void CorrelOpen_Click(object sender, RoutedEventArgs e)
+    {
+        if (_latest == null) return;
+        try
+        {
+            var shiftName = MasterAnalysis.GetShiftOf(_latest.RecordDate, Shifts)?.Name ?? "Outside";
+            ShowOpenResult(CorrelExportStatus, ExportService.OpenLocations(_settings, false, "Calibration", _latestDate, shiftName));
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(CorrelExportStatus, ErrorText(ex), Res("BadBrush"));
+        }
+    }
+
+    private void RangeOpen_Click(object sender, RoutedEventArgs e)
+    {
+        if (_range == null) return;
+        try
+        {
+            ShowOpenResult(RangeExportStatus, ExportService.OpenLocations(_settings, true, "Calibration", _rangeEnd, ShiftLabel(_rangeShift)));
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(RangeExportStatus, ErrorText(ex), Res("BadBrush"));
+        }
+    }
+
+    private void ShowOpenResult(TextBlock target, ExportResult res)
+    {
+        if (res.Errors.Count == 0) { ShowStatus(target, "Opened:\n" + string.Join("\n", res.Files), Res("OkBrush")); return; }
+        ShowStatus(target, string.Join("\n", res.Errors), res.Files.Count > 0 ? Res("WarnBrush") : Res("BadBrush"));
+    }
+
     private void RangeExport_Click(object sender, RoutedEventArgs e)
     {
         if (_range == null) return;
