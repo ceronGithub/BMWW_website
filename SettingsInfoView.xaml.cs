@@ -16,6 +16,83 @@ public partial class SettingsInfoView : UserControl
     public SettingsInfoView()
     {
         InitializeComponent();
+
+        // Sender Sync checker: i-refresh habang nakikita ang Settings page
+        _syncTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _syncTimer.Tick += (_, _) => RefreshSyncStatus();
+        IsVisibleChanged += (_, _) =>
+        {
+            if (IsVisible) { RefreshSyncStatus(); _syncTimer.Start(); }
+            else _syncTimer.Stop();
+        };
+    }
+
+    // ---------- Sender Sync checker ----------
+
+    private readonly System.Windows.Threading.DispatcherTimer _syncTimer;
+
+    private static readonly string SyncDir = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Slider_lapping", "SenderSync");
+
+    private void SyncRefresh_Click(object sender, RoutedEventArgs e) => RefreshSyncStatus();
+
+    private void SetSyncStatus(string brushKey, string text)
+    {
+        SyncDot.Fill = (System.Windows.Media.Brush)FindResource(brushKey);
+        SyncStatusText.Text = text;
+    }
+
+    /// <summary>
+    /// Tinitingnan kung talagang tumatakbo ang Sender_Sync.bat. Ang BAT ay nag-a-update ng heartbeat.txt
+    /// sa %AppData%\Slider_lapping\SenderSync tuwing check; kapag sariwa pa ang file, tumatakbo ito.
+    /// </summary>
+    private void RefreshSyncStatus()
+    {
+        try
+        {
+            var cfg = Path.Combine(SyncDir, "installed.cfg");
+            var beat = Path.Combine(SyncDir, "heartbeat.txt");
+
+            if (!File.Exists(cfg))
+            {
+                SetSyncStatus("WarnBrush", "Not installed. Run Sender_Sync.bat and choose [1] Install.");
+                return;
+            }
+
+            int interval = 30;
+            foreach (var line in File.ReadAllLines(cfg))
+                if (line.StartsWith("INTERVAL=", StringComparison.OrdinalIgnoreCase) &&
+                    int.TryParse(line.AsSpan(9), out var n) && n > 0) interval = n;
+
+            if (!File.Exists(beat))
+            {
+                SetSyncStatus("BadBrush", "Not running. Run Sender_Sync.bat and choose [3] Start.");
+                return;
+            }
+
+            var last = File.GetLastWriteTime(beat);
+            var age = DateTime.Now - last;
+            if (age > TimeSpan.FromSeconds(interval * 2 + 60))
+            {
+                SetSyncStatus("BadBrush",
+                    $"Not running. The last check was at {last:HH:mm:ss} ({(int)age.TotalMinutes} min ago). Run Sender_Sync.bat and choose [3] Start.");
+                return;
+            }
+
+            string state;
+            using (var fs = new FileStream(beat, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+            using (var reader = new StreamReader(fs))
+                state = (reader.ReadLine() ?? "").Trim();
+
+            if (state.StartsWith("WAITING", StringComparison.OrdinalIgnoreCase))
+                SetSyncStatus("WarnBrush", $"Running, but waiting. {state.Substring(7).TrimStart(':', ' ')} Last check {last:HH:mm:ss}.");
+            else
+                SetSyncStatus("OkBrush", $"Running. Last check {last:HH:mm:ss}. Checks every {interval} seconds.");
+        }
+        catch (Exception ex)
+        {
+            SetSyncStatus("WarnBrush", $"Cannot read the Sender Sync status: {ex.Message}");
+        }
     }
 
     private void Change_Click(object sender, RoutedEventArgs e) => ChangeRequested?.Invoke(this, EventArgs.Empty);

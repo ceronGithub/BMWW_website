@@ -89,6 +89,28 @@
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="150"/>
                                 <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Status" Style="{StaticResource SyncLabel}" VerticalAlignment="Center"/>
+                            <Grid Grid.Column="1" Margin="0,0,16,0" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Rectangle x:Name="SyncDot" Width="9" Height="9" Fill="{StaticResource WarnBrush}"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock x:Name="SyncStatusText" Grid.Column="1" Text="Checking..." FontWeight="SemiBold"
+                                           TextWrapping="Wrap" Margin="8,0,0,0"/>
+                            </Grid>
+                            <Button Grid.Column="2" Content="Refresh" Style="{StaticResource GhostButton}"
+                                    Padding="14,6" Click="SyncRefresh_Click"/>
+                        </Grid>
+                    </Border>
+                    <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,13">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="150"/>
+                                <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="Purpose" Style="{StaticResource SyncLabel}"/>
                             <TextBlock Grid.Column="1" Style="{StaticResource SyncText}"

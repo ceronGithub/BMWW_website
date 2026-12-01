@@ -26,6 +26,7 @@ set "TMPLOG=%APPDIR%\last_copy.tmp"
 set "SS_BAT=%~f0"
 set "SS_LOG=%LOG%"
 set "VBS=%APPDIR%\SenderSyncHidden.vbs"
+set "BEAT=%APPDIR%\heartbeat.txt"
 set "SS_VBS=%VBS%"
 set "INTERVAL=30"
 set "MACHINE=%COMPUTERNAME%"
@@ -350,6 +351,7 @@ goto loop_next
 
 :loop_end
 del "%STOP%" >nul 2>nul
+del "%BEAT%" >nul 2>nul
 call :log "Sender Sync stopped."
 exit /b 0
 
@@ -359,11 +361,14 @@ call :load_settings
 if errorlevel 1 goto cycle_err
 call :sync_all
 if errorlevel 1 goto cycle_err
+> "%BEAT%" echo OK
 if defined LASTERR call :log "Back to normal."
 set "LASTERR="
 exit /b 0
 
+rem The Settings page reads this file to show if Sender Sync is really running.
 :cycle_err
+> "%BEAT%" echo WAITING: %ERR%
 if "%ERR%"=="%LASTERR%" exit /b 0
 set "LASTERR=%ERR%"
 call :log "Waiting: %ERR%"
