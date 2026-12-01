@@ -10,11 +10,13 @@ namespace Slider_lapping;
 public partial class SettingsDialog : Window
 {
     private readonly AppSettings _current;
+    private readonly string? _highlight;     // label ng row na iha-highlight (hal. "Send to path")
 
-    public SettingsDialog(AppSettings current)
+    public SettingsDialog(AppSettings current, string? highlightLabel = null)
     {
         InitializeComponent();
         _current = current;
+        _highlight = highlightLabel;
 
         Editor.Saved += (_, _) => DialogResult = true;
         Editor.Cancelled += (_, _) => DialogResult = false;
@@ -29,5 +31,5 @@ public partial class SettingsDialog : Window
         };
     }
 
-    private void Window_Loaded(object sender, RoutedEventArgs e) => Editor.Load(_current, 60);
+    private void Window_Loaded(object sender, RoutedEventArgs e) => Editor.Load(_current, 60, _highlight);
 }

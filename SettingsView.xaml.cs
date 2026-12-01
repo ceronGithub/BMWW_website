@@ -12,6 +12,9 @@ public class PathItem : CheckedPathVm
 {
     /// <summary>True lang sa "Saving path" row - ito ang chine-check para sa existing settings file.</summary>
     public bool IsSavingPath { get; set; }
+
+    /// <summary>True kung ito ang row na itinuro (hal. galing sa link sa Search Files).</summary>
+    public bool IsHighlighted { get; set; }
 }
 
 /// <summary>Isang row ng Trend limits sa form: UCL, CL, LCL bilang text, at flag kung mali ang cell.</summary>
@@ -51,7 +54,7 @@ public partial class SettingsView : UserControl
     }
 
     /// <summary>Ilagay ang kasalukuyang settings sa form (tinatawag tuwing bubuksan ang Settings page).</summary>
-    public void Load(AppSettings s, double baseDelayMs = 0)
+    public void Load(AppSettings s, double baseDelayMs = 0, string? highlightLabel = null)
     {
         _items = new List<PathItem>
         {
@@ -62,6 +65,9 @@ public partial class SettingsView : UserControl
             new() { Label = "Data source 2", Value = s.DataSource2 },
             new() { Label = "Data source 3", Value = s.DataSource3 },
         };
+
+        if (highlightLabel != null)
+            foreach (var it in _items) it.IsHighlighted = it.Label == highlightLabel;
 
         // ang laman ng form ay galing na sa settings, hindi na kailangang i-check ulit
         _lastChecked = (s.SavingPath ?? "").Trim();
@@ -82,6 +88,19 @@ public partial class SettingsView : UserControl
         Motion.Reload(SourceList, _items.Skip(3).ToList(), baseDelayMs + 3 * 55); // data source 1-3
         Motion.Reload(TrendList, _trendRows, baseDelayMs + 6 * 55);               // trend limits
         Motion.FadeIn(ShiftSheet, baseDelayMs + 12 * 55);                         // shift
+
+        if (highlightLabel != null) ScrollToHighlight();
+    }
+
+    /// <summary>Ipakita sa screen ang naka-highlight na row (pagkatapos mabuo ang list).</summary>
+    private void ScrollToHighlight()
+    {
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, new Action(() =>
+        {
+            int i = _items.FindIndex(x => x.IsHighlighted);
+            if (i is >= 0 and < 3 && LocationList.ItemContainerGenerator.ContainerFromIndex(i) is FrameworkElement row)
+                row.BringIntoView();
+        }));
     }
 
     // ---------- trend limits at shift ----------

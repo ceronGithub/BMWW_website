@@ -15,7 +15,7 @@
                     </Grid.ColumnDefinitions>
 
                     <CheckBox Content="{Binding Label}" IsChecked="{Binding IsChecked, Mode=TwoWay}"
-                              IsEnabled="{Binding HasPath}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                              IsHitTestVisible="False" Focusable="False" FontWeight="SemiBold" VerticalAlignment="Center"/>
 
                     <TextBlock Grid.Column="1" Text="{Binding DisplayPath}" FontFamily="Consolas"
                                TextTrimming="CharacterEllipsis" ToolTip="{Binding DisplayPath}"
@@ -158,7 +158,7 @@
                     <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,12">
                         <StackPanel>
                             <RadioButton x:Name="ModePath" GroupName="SendMode" IsChecked="True"
-                                         Content="Path (Server path in Settings)" FontWeight="SemiBold"
+                                         Content="Path (Send to path in Settings)" FontWeight="SemiBold"
                                          Checked="SendMode_Changed"/>
                             <StackPanel Orientation="Horizontal" Margin="22,6,0,0">
                                 <TextBlock x:Name="ServerPathText" FontFamily="Consolas" TextTrimming="CharacterEllipsis"
@@ -166,6 +166,9 @@
                                 <Rectangle x:Name="ServerDot" Width="9" Height="9" Margin="14,0,0,0" VerticalAlignment="Center"/>
                                 <TextBlock x:Name="ServerStateText" FontWeight="SemiBold" Margin="8,0,0,0"/>
                             </StackPanel>
+                            <TextBlock Margin="22,6,0,0">
+                                <Hyperlink Click="ChangeSendToPath_Click" Foreground="{StaticResource AccentBrush}">Change setting &gt; Send to path</Hyperlink>
+                            </TextBlock>
                         </StackPanel>
                     </Border>
                     <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,12">

@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         SettingsInfo.ChangeRequested += (_, _) => OpenChangeDialog();
+        Search.ChangeSendToPathRequested += (_, _) => OpenChangeDialog("Send to path");
     }
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
@@ -27,14 +28,14 @@ public partial class MainWindow : Window
 
         // first run / kulang ang settings: buksan agad ang popup para makapag-setup
         if (!_settings.IsComplete)
-            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(OpenChangeDialog));
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => OpenChangeDialog()));
     }
 
     // ---------- change settings (popup dialog) ----------
     // Ang Settings page ay read-only. Dito lang nag-e-edit: sa popup.
-    private void OpenChangeDialog()
+    private void OpenChangeDialog(string? highlightLabel = null)
     {
-        var dlg = new SettingsDialog(_settings) { Owner = this };
+        var dlg = new SettingsDialog(_settings, highlightLabel) { Owner = this };
         if (dlg.ShowDialog() != true) return;       // Cancel / Esc: walang pagbabago
 
         _settings = SettingsService.Load();         // na-save na: basahin ulit

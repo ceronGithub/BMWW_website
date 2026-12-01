@@ -34,7 +34,6 @@ public partial class SearchFilesView : UserControl
     private readonly ObservableCollection<SearchItem> _items = new();
     private CancellationTokenSource? _cts;
     private bool _busy;
-    private bool _refreshed;
     private bool _suspendCount;     // habang maramihang pagbabago ng checkbox (Select all, bagong resulta)
 
     private static readonly string AppDataDir =
@@ -67,24 +66,20 @@ public partial class SearchFilesView : UserControl
     {
         _settings = s;
 
-        // alalahanin kung naka-check pa ang bawat source habang nagre-refresh
-        var wasChecked = _sources.ToDictionary(x => x.Label, x => x.IsChecked);
-
         _sources = new List<SourceRowVm>
         {
             new() { Label = "CLO1A",  Value = s.DataSource2 ?? "" },
             new() { Label = "CLO1A1", Value = s.DataSource3 ?? "" },
         };
-        foreach (var r in _sources)
-            r.IsChecked = r.HasPath && (!_refreshed || !wasChecked.TryGetValue(r.Label, out var c) || c);
-        _refreshed = true;
+        // laging naka-select ang CLO1A at CLO1A1
+        foreach (var r in _sources) r.IsChecked = true;
 
         Motion.Reload(SourceList, _sources, baseDelayMs);
         foreach (var r in _sources) _ = r.RecheckAsync();
 
-        // Send to: Path (Server path)
-        var server = (s.ServerPath ?? "").Trim();
-        ServerPathText.Text = server.Length > 0 ? server : "No Server path set in Settings.";
+        // Send to: Path (Send to path sa Settings)
+        var server = (s.SendToPath ?? "").Trim();
+        ServerPathText.Text = server.Length > 0 ? server : "No Send to path set in Settings.";
         ServerPathText.ToolTip = server.Length > 0 ? server : null;
         _ = UpdateServerStateAsync(server);
     }
@@ -98,7 +93,7 @@ public partial class SearchFilesView : UserControl
         ServerStateText.Foreground = (Brush)FindResource("MutedBrush");
 
         var state = await PathChecker.CheckAsync(server);
-        if ((_settings.ServerPath ?? "").Trim() != server) return;   // nagbago na ang settings
+        if ((_settings.SendToPath ?? "").Trim() != server) return;   // nagbago na ang settings
 
         var brush = (Brush)FindResource(PathChecker.BrushKey(state));
         ServerDot.Fill = brush;
@@ -324,6 +319,12 @@ public partial class SearchFilesView : UserControl
 
     // ---------- send to ----------
 
+    /// <summary>Hiniling ng user na buksan ang Change settings na naka-highlight ang Send to path.</summary>
+    public event EventHandler? ChangeSendToPathRequested;
+
+    private void ChangeSendToPath_Click(object sender, RoutedEventArgs e)
+        => ChangeSendToPathRequested?.Invoke(this, EventArgs.Empty);
+
     private void SendMode_Changed(object sender, RoutedEventArgs e)
     {
         if (ManualRow == null) return;
@@ -344,11 +345,11 @@ public partial class SearchFilesView : UserControl
     private async Task<string?> ResolveDestinationAsync()
     {
         bool manual = ModeManual.IsChecked == true;
-        string dest = manual ? ManualPath.Text.Trim() : (_settings.ServerPath ?? "").Trim();
+        string dest = manual ? ManualPath.Text.Trim() : (_settings.SendToPath ?? "").Trim();
 
         if (dest.Length == 0)
         {
-            SetSendStatus(manual ? "Enter or choose the destination folder." : "No Server path set in Settings.", "BadBrush");
+            SetSendStatus(manual ? "Enter or choose the destination folder." : "No Send to path set in Settings.", "BadBrush");
             return null;
         }
         if (manual && !Path.IsPathFullyQualified(dest))
