@@ -19,6 +19,12 @@ public partial class CalibrationView : UserControl
     private DateTime _latestDate;
     private CompareResult? _compare;
     private bool _busy;
+    private string _latestShift = MasterAnalysis.ShiftAll;
+
+    // mga record na nakita sa napiling petsa, naghihintay mapili (kapag higit sa isa)
+    private RecordListResult? _pending;
+    private DateTime _pendingDate;
+    private string _pendingShift = MasterAnalysis.ShiftAll;
 
     // kulay ng cell ayon sa level (green / yellow / red)
     private static readonly Brush CellGreen = MasterCharts.Hex("#CDEBD6");
@@ -32,7 +38,12 @@ public partial class CalibrationView : UserControl
         var today = DateTime.Today;
         RangeStart.SelectedDate = today.AddDays(-MasterConfig.RangeDefaultDays);
         RangeEnd.SelectedDate = today;
-        CorrelDate.Text = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        CorrelDatePicker.SelectedDate = today;
+        CorrelDatePicker.DisplayDateEnd = today;
+
+        // kapag nagpalit ng petsa o shift, wala na ang lumang listahan ng mapipili
+        CorrelDatePicker.SelectedDateChanged += (_, _) => HidePicker();
+        CorrelShift.SelectionChanged += (_, _) => HidePicker();
     }
 
     // ---------- settings ----------
@@ -42,7 +53,8 @@ public partial class CalibrationView : UserControl
     {
         _settings = s;
         var path = (s.DataSource1 ?? "").Trim();
-        CorrelDate.Text = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        CorrelDatePicker.DisplayDateEnd = DateTime.Today;
+        if (CorrelDatePicker.SelectedDate == null) CorrelDatePicker.SelectedDate = DateTime.Today;
 
         SourcePath.Text = path.Length > 0 ? path : "Not set in Settings";
         SourcePath.ToolTip = path;
@@ -82,6 +94,13 @@ public partial class CalibrationView : UserControl
     // ---------- helpers ----------
 
     private static Brush Res(string key) => (Brush)Application.Current.FindResource(key);
+
+    private ShiftTimes Shifts => _settings.Shifts ?? new ShiftTimes();
+
+    // napiling shift sa ComboBox: All / Morning / Night
+    private static string ShiftOf(ComboBox box) => (box.SelectedItem as ComboBoxItem)?.Tag as string ?? MasterAnalysis.ShiftAll;
+
+    private static string ShiftLabel(string shift) => shift == MasterAnalysis.ShiftAll ? "All shifts" : shift;
 
     private static Brush StatusBrush(string status) =>
         status == "PASS" ? Res("OkBrush") : status == "FAIL" ? Res("BadBrush") : Res("WarnBrush");
@@ -142,10 +161,21 @@ public partial class CalibrationView : UserControl
     private async void Correl_Click(object sender, RoutedEventArgs e)
     {
         if (_busy || !SourceOk) return;
+
+        if (CorrelDatePicker.SelectedDate is not DateTime date)
+        {
+            ShowStatus(CorrelStatus, "Choose a valid date.", Res("BadBrush"));
+            return;
+        }
+
         SetBusy(true);
 
-        var date = DateTime.Today;
         var folder = SourceFolder;
+        var shift = ShiftOf(CorrelShift);
+        var shifts = Shifts;
+        HidePicker();
+        _latest = null;
+        ResetCompare();
         ShowStatus(CorrelStatus, "Reading Calibration files...", Res("MutedBrush"));
         CorrelPanel.Visibility = Visibility.Collapsed;
 
@@ -154,21 +184,89 @@ public partial class CalibrationView : UserControl
             var progress = new Progress<string>(m => ShowStatus(CorrelStatus, m, Res("MutedBrush")));
 
             // ang error ay tinatrap sa loob ng worker thread (hindi hihinto ang Visual Studio) at ibinabalik bilang mensahe
-            var run = await Task.Run(() => ErrorTrap.Run("Calibration Correl", () => CalibrationAnalysis.AnalyzeLatest(folder, date, null, progress)));
+            var run = await Task.Run(() => ErrorTrap.Run("Calibration Correl", () => CalibrationAnalysis.ListRecords(folder, date, date, shift, shifts, progress)));
             if (!run.Ok)
             {
-                _latest = null;
-                ResetCompare();
                 ShowStatus(CorrelStatus, run.Error!, Res("BadBrush"));
                 return;
             }
-            var result = run.Value!;
+            var list = run.Value!;
 
-            _latest = result;
-            _latestDate = date;
+            // higit sa isang record sa araw na ito = pipili ang user (nakapili na ang pinakabago)
+            if (list.Options.Count > 1)
+            {
+                ShowPicker(list, date, shift);
+                ShowStatus(CorrelStatus, "", null);
+                return;
+            }
+
+            await BuildAndShow(list.Options[0], list, date, shift);
+        }
+        catch (Exception ex)
+        {
+            _latest = null;
             ResetCompare();
-            ShowCorrel(result);
-            ShowStatus(CorrelStatus, "", null);
+            ShowStatus(CorrelStatus, ErrorText(ex), Res("BadBrush"));
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    // binabasa ang napiling record at ipinapakita ang Calibration Correl
+    private async Task BuildAndShow(RecordOption option, RecordListResult list, DateTime date, string shift)
+    {
+        ShowStatus(CorrelStatus, "Reading the selected record...", Res("MutedBrush"));
+        var run = await Task.Run(() => ErrorTrap.Run("Calibration Correl", () => CalibrationAnalysis.BuildLatest(option, list.CheckedFiles, list.UnreadableCount)));
+        if (!run.Ok)
+        {
+            _latest = null;
+            ResetCompare();
+            CorrelPanel.Visibility = Visibility.Collapsed;
+            ShowStatus(CorrelStatus, run.Error!, Res("BadBrush"));
+            return;
+        }
+
+        _latest = run.Value!;
+        _latestDate = date;
+        _latestShift = shift;
+        ResetCompare();
+        ShowCorrel(_latest);
+        ShowStatus(CorrelStatus, "", null);
+    }
+
+    // ---------- pagpili ng record (kapag higit sa isa sa napiling petsa) ----------
+
+    private void ShowPicker(RecordListResult list, DateTime date, string shift)
+    {
+        _pending = list;
+        _pendingDate = date;
+        _pendingShift = shift;
+
+        RecordPick.ItemsSource = list.Options.Select(o => new RecordChoice(o,
+            $"{MasterCsv.FormatDateTime(o.Date, true)}  |  {o.Shift ?? "Outside shift"}  |  {o.FileName}{CalibrationAnalysis.TypeSuffix(o.Source)}")).ToList();
+        RecordPick.SelectedIndex = 0;
+        RecordPickNote.Text = $"{list.Options.Count} Calibration records found on {date:yyyy-MM-dd} ({ShiftLabel(shift)}). Choose one; the latest is selected.";
+        RecordPickPanel.Visibility = Visibility.Visible;
+    }
+
+    private void HidePicker()
+    {
+        _pending = null;
+        RecordPickPanel.Visibility = Visibility.Collapsed;
+        RecordPick.ItemsSource = null;
+    }
+
+    private async void UseRecord_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || !SourceOk || _pending == null) return;
+        if (RecordPick.SelectedItem is not RecordChoice choice) return;
+
+        SetBusy(true);
+        try
+        {
+            await BuildAndShow(choice.Option, _pending, _pendingDate, _pendingShift);
         }
         catch (Exception ex)
         {
@@ -188,6 +286,7 @@ public partial class CalibrationView : UserControl
         AddStat(CorrelStatPanel, "Status", r.Status, StatusBrush(r.Status));
         AddStat(CorrelStatPanel, "R Square", r.Regression.RSquared.ToString("F4", CultureInfo.InvariantCulture));
         AddStat(CorrelStatPanel, "Record", MasterCsv.FormatDateTime(r.RecordDate, true));
+        AddStat(CorrelStatPanel, "Shift", MasterAnalysis.GetShiftOf(r.RecordDate, Shifts)?.Name ?? "Outside shift");
         AddStat(CorrelStatPanel, "File", r.FileName);
         AddStat(CorrelStatPanel, "Actual AVG", N(r.ActualAverage, 6));
         AddStat(CorrelStatPanel, "Master AVG", N(r.MasterAverage, 6));
@@ -242,6 +341,8 @@ public partial class CalibrationView : UserControl
         SetBusy(true);
         var current = _latest;
         var date = _latestDate;
+        var shift = _latestShift;
+        var shifts = Shifts;
         var folder = SourceFolder;
         ComparePanel.Visibility = Visibility.Collapsed;
 
@@ -261,7 +362,7 @@ public partial class CalibrationView : UserControl
             var progress = new Progress<string>(m => ShowStatus(CompareStatus, m, Res("MutedBrush")));
 
             // walang naunang record = hindi error: worst slider lang ang ipapakita. Ang ibang error = mensahe.
-            var prev = await Task.Run(() => ErrorTrap.Run("Calibration Compare", () => CalibrationAnalysis.FindPrevious(folder, date, progress)));
+            var prev = await Task.Run(() => ErrorTrap.Run("Calibration Compare", () => CalibrationAnalysis.FindPrevious(folder, date, shift, shifts, progress)));
             if (!prev.Ok && prev.Code != "noPreviousRecord")
             {
                 ShowStatus(CompareStatus, prev.Error!, Res("BadBrush"));
@@ -420,6 +521,7 @@ public partial class CalibrationView : UserControl
         SetBusy(true);
         var folder = SourceFolder;
         bool byShift = ModeShift.IsChecked == true;
+        var shiftFilter = ShiftOf(RangeShift);
         var shifts = _settings.Shifts ?? new ShiftTimes();
         RangePanel.Visibility = Visibility.Collapsed;
         ShowStatus(RangeStatus, "Reading Calibration files...", Res("MutedBrush"));
@@ -430,6 +532,7 @@ public partial class CalibrationView : UserControl
             var run = await Task.Run(() => ErrorTrap.Run("Calibration Repeatability", () =>
             {
                 var r = CalibrationAnalysis.AnalyzeRange(folder, start, end, progress);
+                CalibrationAnalysis.ApplyShiftFilter(r, shiftFilter, shifts);
                 return byShift ? CalibrationAnalysis.ApplyShiftMode(r, shifts) : r;
             }));
             if (!run.Ok)
@@ -439,6 +542,7 @@ public partial class CalibrationView : UserControl
             }
 
             ShowRange(run.Value!);
+            AddStat(RangeStatPanel, "Shift", ShiftLabel(shiftFilter));
             ShowStatus(RangeStatus, "", null);
         }
         catch (Exception ex)

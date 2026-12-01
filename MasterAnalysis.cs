@@ -122,6 +122,24 @@ public class CompareResult
     public CompareSummary Summary { get; set; } = new();
 }
 
+/// <summary>Isang record na nakita sa napiling petsa. Kapag higit sa isa, pipili ang user (Master at Calibration).</summary>
+public class RecordOption
+{
+    public string FileName { get; set; } = "";
+    public string FilePath { get; set; } = "";
+    public int Row { get; set; }
+    public DateTime Date { get; set; }
+    public string? Shift { get; set; }                 // "Morning" / "Night" / null kung labas sa dalawang shift
+    public ActualSource Source { get; set; }           // Calibration lang (After o Before = Daily Check)
+}
+
+public class RecordListResult
+{
+    public List<RecordOption> Options { get; set; } = new();   // pinakabago muna
+    public int CheckedFiles { get; set; }
+    public int UnreadableCount { get; set; }
+}
+
 // ---------- CSV reader (port ng csv-reader.js) ----------
 
 public static class MasterCsv
@@ -681,5 +699,140 @@ public static class MasterAnalysis
                 RSquaredChange = current.Regression.RSquared - previous.Regression.RSquared
             }
         };
+    }
+
+    // ---------- petsa + shift (Morning / Night) at pagpili ng record ----------
+
+    public const string ShiftAll = "All";
+    public const string ShiftMorning = "Morning";
+    public const string ShiftNight = "Night";
+
+    /// <summary>
+    /// Pasok ba ang record sa mga araw (startDay hanggang endDay) at shift na napili?
+    /// All = ayon sa kalendaryo. Morning / Night = ayon sa araw ng shift (ang Night na lampas hatinggabi ay sa naunang araw).
+    /// </summary>
+    public static bool MatchesShift(DateTime recordDate, DateTime startDay, DateTime endDay, string shift, ShiftTimes shifts)
+    {
+        if (shift == ShiftAll || string.IsNullOrEmpty(shift))
+            return recordDate >= startDay.Date && recordDate < endDay.Date.AddDays(1);
+
+        var s = GetShiftOf(recordDate, shifts);
+        if (s == null || s.Value.Name != shift) return false;
+        if (!DateTime.TryParseExact(s.Value.DayKey, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)) return false;
+        return day >= startDay.Date && day <= endDay.Date;
+    }
+
+    public static MasterError NoRecordError(string shift, bool previous = false) =>
+        shift == ShiftAll
+            ? new MasterError(previous ? "noPreviousRecord" : "noRecordToday")
+            : new MasterError(previous ? "noPreviousRecord" : "noRecordInShift",
+                previous
+                    ? $"No earlier {shift} shift record in the last {MasterConfig.CompareLookbackDays} days before the selected date."
+                    : $"No {shift} shift record for the selected date (check the shift times in Settings).");
+
+    /// <summary>
+    /// Lahat ng Master record sa pagitan ng startDay at endDay (kasama) na pasok sa shift, pinakabago muna.
+    /// Ang parehong oras sa dalawang file ay isa lang ang kinukuha (ang file na mas bagong na-modify).
+    /// </summary>
+    public static RecordListResult ListRecords(string folder, DateTime startDay, DateTime endDay, string shift, ShiftTimes shifts, IProgress<string>? progress)
+    {
+        var files = MasterCsv.ListCsv(folder, out int skipped);
+        if (files.Count == 0) throw new MasterError("emptyFolder");
+        files = files.OrderByDescending(f => f.Modified).Take(MasterConfig.LatestMaxFiles).ToList();
+
+        bool hasMasterFile = false;
+        int unreadable = skipped;
+        var seen = new HashSet<DateTime>();
+        var options = new List<RecordOption>();
+
+        for (int fi = 0; fi < files.Count; fi++)
+        {
+            var item = files[fi];
+
+            // ang file na huling na-modify bago ang startDay ay wala nang record na sakop (at alam na may Master file na): lampasan
+            if (hasMasterFile && item.Modified < startDay.Date) continue;
+
+            progress?.Report($"Reading {item.Name} ({fi + 1} of {files.Count})...");
+
+            List<string[]> rows;
+            try { rows = MasterCsv.ReadRows(item.Path); }
+            catch { unreadable++; continue; }
+
+            if (MasterCsv.CountHeaders(rows) != MasterConfig.HeaderCount) continue;
+            hasMasterFile = true;
+            if (item.Modified < startDay.Date) continue;
+
+            for (int r = MasterConfig.DataStartRow; r < rows.Count; r++)
+            {
+                var d = MasterCsv.ParseAnyDate(MasterCsv.Cell(rows, r, MasterConfig.DateColumn));
+                if (!d.HasValue || !MatchesShift(d.Value, startDay, endDay, shift, shifts)) continue;
+                if (!seen.Add(d.Value)) continue;
+                options.Add(new RecordOption
+                {
+                    FileName = item.Name, FilePath = item.Path, Row = r, Date = d.Value,
+                    Shift = GetShiftOf(d.Value, shifts)?.Name
+                });
+            }
+        }
+
+        if (options.Count == 0) throw hasMasterFile ? NoRecordError(shift) : new MasterError("noMasterFile");
+        return new RecordListResult
+        {
+            Options = options.OrderByDescending(o => o.Date).ToList(),
+            CheckedFiles = files.Count, UnreadableCount = unreadable
+        };
+    }
+
+    /// <summary>Binabasa ang napiling record (barcode check, Actual, Master, R squared). Pareho ng AnalyzeLatest.</summary>
+    public static LatestResult BuildLatest(RecordOption opt, int checkedFiles, int unreadable)
+    {
+        var rows = MasterCsv.ReadRows(opt.FilePath);
+        var at = MasterCsv.ParseAnyDate(MasterCsv.Cell(rows, opt.Row, MasterConfig.DateColumn));
+        if (!at.HasValue || at.Value != opt.Date)
+            throw new MasterError("fileChanged", $"{opt.FileName} changed while it was being read. Please press Master Correl again.");
+
+        var barcodes = ReadBarcodes(rows);
+        CheckBarcodes(barcodes, opt.FileName);
+
+        ReadPoints(rows, opt.Row, out var actual, out var master);
+        var reg = ComputeRegression(master, actual) ?? throw new MasterError("noRegression");
+
+        return new LatestResult
+        {
+            FileName = opt.FileName, RecordDate = opt.Date, Barcodes = barcodes,
+            Actual = actual, Master = master, Regression = reg, Status = ClassifyLatest(reg.RSquared),
+            ActualAverage = MasterCsv.ToNumber(MasterCsv.Cell(rows, opt.Row, MasterConfig.ActualAvgColumn)) ?? Average(actual),
+            MasterAverage = MasterCsv.ToNumber(MasterCsv.Cell(rows, opt.Row, MasterConfig.MasterAvgColumn)) ?? Average(master),
+            CheckedFiles = checkedFiles, UnreadableCount = unreadable
+        };
+    }
+
+    /// <summary>Compare vs previous na may shift: pinakabagong record ng parehong shift BAGO ang napiling petsa (hanggang 7 araw pabalik).</summary>
+    public static LatestResult FindPrevious(string folder, DateTime selected, string shift, ShiftTimes shifts, IProgress<string>? progress)
+    {
+        if (shift == ShiftAll || string.IsNullOrEmpty(shift)) return FindPrevious(folder, selected, progress);
+        try
+        {
+            var list = ListRecords(folder, selected.Date.AddDays(-MasterConfig.CompareLookbackDays), selected.Date.AddDays(-1), shift, shifts, progress);
+            return BuildLatest(list.Options[0], list.CheckedFiles, list.UnreadableCount);
+        }
+        catch (MasterError e) when (e.Code == "noRecordInShift" || e.Code == "noMasterFile")
+        {
+            throw NoRecordError(shift, previous: true);
+        }
+    }
+
+    /// <summary>Repeatability: Morning o Night lang ang itira (All = walang pagbabago). Kinakalkula ulit ang stats.</summary>
+    public static RangeResult ApplyShiftFilter(RangeResult result, string shift, ShiftTimes shifts)
+    {
+        if (shift == ShiftAll || string.IsNullOrEmpty(shift)) return result;
+        var columns = result.Columns.Where(c => GetShiftOf(c.Time, shifts)?.Name == shift).ToList();
+        if (columns.Count == 0)
+            throw new MasterError("noRecordInShift", $"No {shift} shift record in the selected dates (check the shift times in Settings).");
+
+        result.Columns = columns;
+        result.RecordCount = columns.Count;
+        result.Stats = ComputeRepeatability(columns, result.Master, result.Barcodes);
+        return result;
     }
 }

@@ -97,13 +97,27 @@
             <TextBlock Text="Master Correl" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
             <Border Style="{StaticResource Sheet}" BorderThickness="1" Padding="16,14">
                 <StackPanel>
-                    <TextBlock Text="Latest Master record of today. The date is always today and cannot be changed."
+                    <TextBlock Text="Latest Master record of the chosen date (today by default). Choose a Morning or Night shift if needed. If there are several records, you choose which one to use."
                                Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
                     <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                         <TextBlock Text="Date" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <TextBlock x:Name="CorrelDate" FontFamily="Consolas" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,24,0"/>
+                        <DatePicker x:Name="CorrelDatePicker" Width="150" VerticalAlignment="Center" Margin="0,0,18,0"/>
+                        <TextBlock Text="Shift" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <ComboBox x:Name="CorrelShift" Width="120" VerticalAlignment="Center" Margin="0,0,24,0" SelectedIndex="0">
+                            <ComboBoxItem Content="All shifts" Tag="All"/>
+                            <ComboBoxItem Content="Morning" Tag="Morning"/>
+                            <ComboBoxItem Content="Night" Tag="Night"/>
+                        </ComboBox>
                         <Button x:Name="CorrelButton" Content="MASTER CORREL" Style="{StaticResource PrimaryButton}"
                                 MinWidth="140" Padding="12,9" Click="Correl_Click"/>
+                    </StackPanel>
+                    <StackPanel x:Name="RecordPickPanel" Visibility="Collapsed" Margin="0,12,0,0">
+                        <TextBlock x:Name="RecordPickNote" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <ComboBox x:Name="RecordPick" MinWidth="420" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <Button x:Name="UseRecordButton" Content="USE THIS RECORD" Style="{StaticResource PrimaryButton}"
+                                    MinWidth="150" Padding="12,9" Click="UseRecord_Click"/>
+                        </StackPanel>
                     </StackPanel>
                     <TextBlock x:Name="CorrelStatus" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,10,0,0" Visibility="Collapsed"/>
 
@@ -130,7 +144,7 @@
             <TextBlock Text="Compare sliders" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
             <Border Style="{StaticResource Sheet}" BorderThickness="1" Padding="16,14">
                 <StackPanel>
-                    <TextBlock Text="Compare the sliders of the last Master Correl with the previous record. It does not run by itself; press Compare vs previous."
+                    <TextBlock Text="Compare the sliders of the last Master Correl with the previous record (the previous record of the same shift when Morning or Night is chosen). It does not run by itself; press Compare vs previous."
                                Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
                     <Button x:Name="CompareButton" Content="COMPARE VS PREVIOUS" Style="{StaticResource PrimaryButton}"
                             HorizontalAlignment="Left" MinWidth="180" Padding="12,9" Margin="0,10,0,0"
@@ -210,6 +224,15 @@
                     <TextBlock Text="Data points" FontWeight="SemiBold" Margin="0,12,0,4"/>
                     <RadioButton x:Name="ModeAll" GroupName="RangeMode" IsChecked="True" Content="All data points (flat)" Margin="0,0,0,3"/>
                     <RadioButton x:Name="ModeShift" GroupName="RangeMode" Content="Latest per shift (Morning / Night times come from Settings)"/>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <TextBlock Text="Shift" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <ComboBox x:Name="RangeShift" Width="120" VerticalAlignment="Center" SelectedIndex="0">
+                            <ComboBoxItem Content="All shifts" Tag="All"/>
+                            <ComboBoxItem Content="Morning" Tag="Morning"/>
+                            <ComboBoxItem Content="Night" Tag="Night"/>
+                        </ComboBox>
+                    </StackPanel>
 
                     <Button x:Name="RangeButton" Content="MASTER REPEATABILITY" Style="{StaticResource PrimaryButton}"
                             HorizontalAlignment="Left" MinWidth="190" Padding="12,9" Margin="0,12,0,0" Click="Range_Click"/>

@@ -516,4 +516,112 @@ public static class CalibrationAnalysis
         result.Stats = ComputeOwnMasterStats(columns, result.Master, result.Barcodes);
         return result;
     }
+
+    // ---------- petsa + shift (Morning / Night) at pagpili ng record ----------
+
+    public static CalibrationError NoRecordError(string shift, bool previous = false) =>
+        shift == MasterAnalysis.ShiftAll
+            ? new CalibrationError(previous ? "noPreviousRecord" : "noRecordToday")
+            : new CalibrationError(previous ? "noPreviousRecord" : "noRecordInShift",
+                previous
+                    ? $"No earlier {shift} shift Calibration record in the last {MasterConfig.CompareLookbackDays} days before the selected date."
+                    : $"No {shift} shift Calibration record for the selected date (check the shift times in Settings).");
+
+    /// <summary>
+    /// Lahat ng Calibration record (After o Before/Daily Check) sa pagitan ng startDay at endDay (kasama) na pasok sa shift, pinakabago muna.
+    /// Ang parehong oras at uri sa dalawang file ay isa lang ang kinukuha (ang file na mas bagong na-modify).
+    /// </summary>
+    public static RecordListResult ListRecords(string folder, DateTime startDay, DateTime endDay, string shift, ShiftTimes shifts, IProgress<string>? progress)
+    {
+        var files = MasterCsv.ListCsv(folder, out int skipped);
+        if (files.Count == 0) throw new CalibrationError("emptyFolder");
+        files = files.OrderByDescending(f => f.Modified).Take(CalibrationConfig.LatestMaxFiles).ToList();
+
+        bool hasCalibrationFile = false;
+        int unreadable = skipped;
+        var seen = new HashSet<(DateTime, ActualSource)>();
+        var options = new List<RecordOption>();
+
+        for (int fi = 0; fi < files.Count; fi++)
+        {
+            var item = files[fi];
+
+            // ang file na huling na-modify bago ang startDay ay wala nang record na sakop (at alam na may Calibration file na): lampasan
+            if (hasCalibrationFile && item.Modified < startDay.Date) continue;
+
+            progress?.Report($"Reading {item.Name} ({fi + 1} of {files.Count})...");
+
+            List<string[]> rows;
+            try { rows = MasterCsv.ReadRows(item.Path); }
+            catch { unreadable++; continue; }
+
+            var layout = LocateLayout(rows);
+            if (layout == null) continue;
+            hasCalibrationFile = true;
+            if (item.Modified < startDay.Date) continue;
+
+            for (int r = CalibrationConfig.DataStartRow; r < rows.Count; r++)
+            {
+                var d = MasterCsv.ParseAnyDate(MasterCsv.Cell(rows, r, CalibrationConfig.DateColumn));
+                if (!d.HasValue || !MasterAnalysis.MatchesShift(d.Value, startDay, endDay, shift, shifts)) continue;
+                var source = GetActualSource(rows, r, layout);
+                if (source == ActualSource.None) continue;
+                if (!seen.Add((d.Value, source))) continue;
+                options.Add(new RecordOption
+                {
+                    FileName = item.Name, FilePath = item.Path, Row = r, Date = d.Value, Source = source,
+                    Shift = MasterAnalysis.GetShiftOf(d.Value, shifts)?.Name
+                });
+            }
+        }
+
+        if (options.Count == 0) throw hasCalibrationFile ? NoRecordError(shift) : new CalibrationError("noCalibrationFile");
+        return new RecordListResult
+        {
+            Options = options.OrderByDescending(o => o.Date).ToList(),
+            CheckedFiles = files.Count, UnreadableCount = unreadable
+        };
+    }
+
+    /// <summary>Binabasa ang napiling record. Pareho ng AnalyzeLatest (barcode check, After o Before, R squared).</summary>
+    public static LatestResult BuildLatest(RecordOption opt, int checkedFiles, int unreadable)
+    {
+        var rows = MasterCsv.ReadRows(opt.FilePath);
+        var layout = LocateLayout(rows) ?? throw new CalibrationError("noCalibrationFile");
+        var at = MasterCsv.ParseAnyDate(MasterCsv.Cell(rows, opt.Row, CalibrationConfig.DateColumn));
+        if (!at.HasValue || at.Value != opt.Date)
+            throw new CalibrationError("fileChanged", $"{opt.FileName} changed while it was being read. Please press Calibration Correl again.");
+
+        if (!layout.Check.Ok) throw BarcodeError(layout.Check, opt.FileName);
+        return BuildResult(rows, opt.Row, opt.Date, opt.FileName, opt.Source, layout, checkedFiles, unreadable);
+    }
+
+    /// <summary>Compare vs previous na may shift: pinakabagong record ng parehong shift BAGO ang napiling petsa (hanggang 7 araw pabalik).</summary>
+    public static LatestResult FindPrevious(string folder, DateTime selected, string shift, ShiftTimes shifts, IProgress<string>? progress)
+    {
+        if (shift == MasterAnalysis.ShiftAll || string.IsNullOrEmpty(shift)) return FindPrevious(folder, selected, progress);
+        try
+        {
+            var list = ListRecords(folder, selected.Date.AddDays(-MasterConfig.CompareLookbackDays), selected.Date.AddDays(-1), shift, shifts, progress);
+            return BuildLatest(list.Options[0], list.CheckedFiles, list.UnreadableCount);
+        }
+        catch (CalibrationError e) when (e.Code == "noRecordInShift" || e.Code == "noCalibrationFile")
+        {
+            throw NoRecordError(shift, previous: true);
+        }
+    }
+
+    /// <summary>Repeatability: Morning o Night lang ang itira (All = walang pagbabago). Kinakalkula ulit ang stats (kasama ang sariling Master ng record).</summary>
+    public static RangeResult ApplyShiftFilter(RangeResult result, string shift, ShiftTimes shifts)
+    {
+        if (shift == MasterAnalysis.ShiftAll || string.IsNullOrEmpty(shift)) return result;
+        var columns = result.Columns.Where(c => MasterAnalysis.GetShiftOf(c.Time, shifts)?.Name == shift).ToList();
+        if (columns.Count == 0)
+            throw new CalibrationError("noRecordInShift", $"No {shift} shift Calibration record in the selected dates (check the shift times in Settings).");
+
+        result.Columns = columns;
+        result.RecordCount = columns.Count;
+        result.Stats = ComputeOwnMasterStats(columns, result.Master, result.Barcodes);
+        return result;
+    }
 }
