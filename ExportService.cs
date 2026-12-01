@@ -13,10 +13,16 @@ public class ExportResult
     public bool Ok => Files.Count > 0 && Errors.Count == 0;
 }
 
+/// <summary>Isang paglalagyan ng export. Base = Saving path, o ang sender folder ng Server path.</summary>
+public record ExportTarget(string Base, bool IsServer);
+
 /// <summary>
 /// Export to Excel (.xlsx). Ginagawa sa Saving path AT sa Server path (kung nakalagay ang dalawa):
-///   [root]\Correlation\[Master o Calibration]\[Machine name]\[yyyy-MM-dd]-[Shift]-[Sender name].xlsx
-///   [root]\Repeatability\[Master o Calibration]\[Machine name]\[yyyy-MM-dd]-[Shift]-[Sender name].xlsx
+///   Saving path: [Saving path]\Correlation\[Master o Calibration]\[Machine name]\[yyyy-MM-dd]-[Shift]-[Sender name].xlsx
+///                [Saving path]\Repeatability\[Master o Calibration]\[Machine name]\[yyyy-MM-dd]-[Shift]-[Sender name].xlsx
+///   Server path: ang lahat (Master, Calibration at Trend) ay nasa iisang sender folder:
+///                [Server path]\sender\[PC name]\[Sender name]\Correlation\[Master o Calibration]\[yyyy-MM-dd]-[Shift]-[Sender name].xlsx
+///                [Server path]\sender\[PC name]\[Sender name]\Repeatability\...   at   ...\trend\
 /// Ang chart ay nasa LOOB mismo ng .xlsx (larawan ng chart na kapareho ng nasa screen), nasa pagitan ng
 /// summary at ng table. Kapag may Compare sliders, may hiwalay na sheet na "Compare sliders" sa parehong file
 /// (may sarili ring chart).
@@ -86,19 +92,19 @@ public static class ExportService
     public static ExportResult OpenLocations(AppSettings s, bool repeatability, string kind, DateTime date, string shiftName)
     {
         var result = new ExportResult();
-        var roots = Roots(s);
-        if (roots.Count == 0)
+        var targets = Targets(s, result);
+        if (targets.Count == 0)
         {
-            result.Errors.Add("No Saving path or Server path is set in Settings.");
+            if (result.Errors.Count == 0) result.Errors.Add("No Saving path or Server path is set in Settings.");
             return result;
         }
 
         var top = repeatability ? RepeatFolder : CorrelFolder;
         var file = BaseName(s, date, shiftName) + FileExtension;
 
-        foreach (var root in roots)
+        foreach (var target in targets)
         {
-            var dir = Path.Combine(root, top, Clean(kind), Clean(SettingsRules.MachineFolderName));
+            var dir = KindFolder(target, top, kind);
             try
             {
                 var path = Path.Combine(dir, file);
@@ -133,6 +139,33 @@ public static class ExportService
         return roots;
     }
 
+    /// <summary>
+    /// Mga paglalagyan ng export: ang Saving path (kapareho ng dati) at ang sender folder ng Server path:
+    /// [Server path]\sender\[PC name]\[Sender name]. Kapag kulang ang Sender name o mali, hindi mase-save sa server at
+    /// may error na idinadagdag sa result (para hindi mapunta sa maling folder).
+    /// </summary>
+    public static List<ExportTarget> Targets(AppSettings s, ExportResult result)
+    {
+        var list = new List<ExportTarget>();
+        var saving = (s.SavingPath ?? "").Trim();
+        var server = (s.ServerPath ?? "").Trim();
+
+        if (saving.Length > 0) list.Add(new ExportTarget(saving, false));
+        if (server.Length > 0 && !string.Equals(saving, server, StringComparison.OrdinalIgnoreCase))
+        {
+            var sender = s.SenderFolder;
+            if (sender != null) list.Add(new ExportTarget(sender, true));
+            else result.Errors.Add("Server path: set a valid Sender name in Settings. The files are saved in [Server path]\\sender\\[PC name]\\[Sender name].");
+        }
+        return list;
+    }
+
+    /// <summary>Folder ng Master/Calibration: sa Saving path may [Machine name]; sa sender folder wala na (nasa path na ang PC name).</summary>
+    public static string KindFolder(ExportTarget t, string topFolder, string kind) =>
+        t.IsServer
+            ? Path.Combine(t.Base, topFolder, Clean(kind))
+            : Path.Combine(t.Base, topFolder, Clean(kind), Clean(SettingsRules.MachineFolderName));
+
     /// <summary>[yyyy-MM-dd]-[Shift]-[Sender name] (walang extension).</summary>
     public static string BaseName(AppSettings s, DateTime date, string shiftName)
     {
@@ -153,20 +186,21 @@ public static class ExportService
         XLWorkbook workbook, byte[]? mainPng, byte[]? comparePng)
     {
         var result = new ExportResult();
-        var roots = Roots(s);
-        if (roots.Count == 0)
+        var targets = Targets(s, result);
+        if (targets.Count == 0)
         {
-            result.Errors.Add("No Saving path or Server path is set in Settings.");
+            if (result.Errors.Count == 0) result.Errors.Add("No Saving path or Server path is set in Settings.");
             return result;
         }
 
         var baseName = BaseName(s, date, shiftName);
 
-        foreach (var root in roots)
+        foreach (var target in targets)
         {
+            var root = target.Base;
             try
             {
-                var dir = Path.Combine(root, topFolder, Clean(kind), Clean(SettingsRules.MachineFolderName));
+                var dir = KindFolder(target, topFolder, kind);
                 Directory.CreateDirectory(dir);
 
                 var path = Path.Combine(dir, baseName + FileExtension);

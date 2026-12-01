@@ -9,10 +9,11 @@ namespace Slider_lapping;
 
 /// <summary>
 /// Export ng Trend. Ginagawa sa Saving path AT sa Server path (kung nakalagay ang dalawa):
-///   [root]\trend\[Machine name]\[petsa ng export]\trend-[Machine]-[start]-[end].xlsx   (ang saklaw na pinili sa Run Trend)
-///   [root]\trend\[Machine name]\master_trend.xlsx                                       (pang-lahatan: lahat ng nasa Data source 1; inuupdate lang)
-///   [root]\trend\[Machine name]\master_trend.png                                        (picture ng 6 chart ng master_trend; pinapalitan lang kada update)
-///   [root]\trend\[Machine name]\trend_latest.png                                        (picture ng 6 chart)
+/// Saving path:  [Saving path]\trend\[Machine name]\[petsa ng export]\trend-[Machine]-[start]-[end].xlsx   (ang saklaw na pinili sa Run Trend; sa Saving path lang)
+///               [Saving path]\trend\[Machine name]\master_trend.xlsx, master_trend.png, trend_latest.png
+/// Server path:  [Server path]\sender\[PC name]\[Sender name]\trend\master_trend.xlsx   (pang-lahatan: lahat ng nasa Data source 1; inuupdate lang)
+///               [Server path]\sender\[PC name]\[Sender name]\trend\master_trend.png    (picture ng 6 chart ng master_trend; pinapalitan lang kada update)
+///               [Server path]\sender\[PC name]\[Sender name]\trend\trend_latest.png    (picture ng 6 chart)
 /// Ang mga chart sa loob ng Excel ay totoong Excel chart (hindi picture).
 /// </summary>
 /// <summary>Resulta ng UPDATE MASTER_TREND: kasama ang pinagsamang mga point bawat root (para maipakita ang chart).</summary>
@@ -45,9 +46,9 @@ public static class TrendExport
         return t.Length == 0 ? "_" : t;
     }
 
-    public static List<string> Roots(AppSettings s) => ExportService.Roots(s);
-
-    public static string MachineFolder(string root) => Path.Combine(root, TopFolder, Clean(SettingsRules.MachineFolderName));
+    /// <summary>Folder ng trend: sa Saving path may [Machine name]; sa sender folder ng server wala na (nasa path na ang PC name).</summary>
+    public static string MachineFolder(ExportTarget t) =>
+        t.IsServer ? Path.Combine(t.Base, TopFolder) : Path.Combine(t.Base, TopFolder, Clean(SettingsRules.MachineFolderName));
 
     // =====================================================================
     //  EXPORT (saklaw ng Run Trend)
@@ -56,32 +57,38 @@ public static class TrendExport
     public static ExportResult Export(AppSettings s, TrendRun run, IList<TrendPoint> points, IList<TrendChange> changes, byte[]? chartsPng)
     {
         var result = new ExportResult();
-        var roots = Roots(s);
-        if (roots.Count == 0)
+        var targets = ExportService.Targets(s, result);
+        if (targets.Count == 0)
         {
-            result.Errors.Add("No Saving path or Server path is set in Settings.");
+            if (result.Errors.Count == 0) result.Errors.Add("No Saving path or Server path is set in Settings.");
             return result;
         }
 
         var name = $"trend-{Clean(SettingsRules.MachineFolderName)}-{run.Start:yyyyMMdd}-{run.End:yyyyMMdd}.xlsx";
-        foreach (var root in roots)
+        foreach (var target in targets)
         {
             try
             {
-                var dir = Path.Combine(MachineFolder(root), DateTime.Today.ToString("yyyy-MM-dd"));
-                Directory.CreateDirectory(dir);
-                var path = Path.Combine(dir, name);
-                WriteWorkbook(path, s, points.ToList(), $"Trend {run.Start:yyyy-MM-dd} to {run.End:yyyy-MM-dd}", false);
-                result.Files.Add(path);
+                // ang Excel ng saklaw (may bagong folder kada petsa) ay sa Saving path lang; sa server, ang picture lang
+                if (!target.IsServer)
+                {
+                    var dir = Path.Combine(MachineFolder(target), DateTime.Today.ToString("yyyy-MM-dd"));
+                    Directory.CreateDirectory(dir);
+                    var path = Path.Combine(dir, name);
+                    WriteWorkbook(path, s, points.ToList(), $"Trend {run.Start:yyyy-MM-dd} to {run.End:yyyy-MM-dd}", false);
+                    result.Files.Add(path);
+                }
 
                 if (chartsPng != null)
                 {
-                    var p = Path.Combine(MachineFolder(root), PictureName);
+                    var folder = MachineFolder(target);
+                    Directory.CreateDirectory(folder);
+                    var p = Path.Combine(folder, PictureName);
                     File.WriteAllBytes(p, chartsPng);
                     result.Files.Add(p);
                 }
             }
-            catch (Exception ex) { result.Errors.Add($"{root}: {ex.Message}"); }
+            catch (Exception ex) { result.Errors.Add($"{target.Base}: {ex.Message}"); }
         }
         return result;
     }
@@ -99,18 +106,19 @@ public static class TrendExport
     public static MasterTrendResult UpdateMasterTrend(AppSettings s, IList<TrendPoint> allPoints, Func<IList<TrendPoint>, byte[]?>? renderPicture = null)
     {
         var result = new MasterTrendResult();
-        var roots = Roots(s);
-        if (roots.Count == 0)
+        var targets = ExportService.Targets(s, result);
+        if (targets.Count == 0)
         {
-            result.Errors.Add("No Saving path or Server path is set in Settings.");
+            if (result.Errors.Count == 0) result.Errors.Add("No Saving path or Server path is set in Settings.");
             return result;
         }
 
-        foreach (var root in roots)
+        foreach (var target in targets)
         {
+            var root = target.Base;
             try
             {
-                var dir = MachineFolder(root);
+                var dir = MachineFolder(target);
                 Directory.CreateDirectory(dir);
                 var path = Path.Combine(dir, MasterTrendName);
 
@@ -282,16 +290,16 @@ public static class TrendExport
     public static ExportResult OpenLocations(AppSettings s)
     {
         var result = new ExportResult();
-        var roots = Roots(s);
-        if (roots.Count == 0)
+        var targets = ExportService.Targets(s, result);
+        if (targets.Count == 0)
         {
-            result.Errors.Add("No Saving path or Server path is set in Settings.");
+            if (result.Errors.Count == 0) result.Errors.Add("No Saving path or Server path is set in Settings.");
             return result;
         }
 
-        foreach (var root in roots)
+        foreach (var target in targets)
         {
-            var dir = MachineFolder(root);
+            var dir = MachineFolder(target);
             try
             {
                 var master = Path.Combine(dir, MasterTrendName);

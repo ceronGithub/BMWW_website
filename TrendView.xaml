@@ -118,7 +118,7 @@
                             <Button x:Name="OpenButton" Content="OPEN FILE LOCATION" Style="{StaticResource GhostButton}"
                                     MinWidth="170" Padding="12,9" Margin="10,0,0,0" Click="Open_Click"/>
                         </StackPanel>
-                        <TextBlock Text="Saves, in the Saving path AND the Server path (trend\machine name): (1) an Excel file of the chosen date range (sheet Data, sheet Charts with real Excel charts) and (2) master_trend.xlsx, the file for ALL data in Data source 1 (all dates, with the cantilever changes marked). master_trend.xlsx is not recreated: each export only updates it. Also saves trend_latest.png (and master_trend.png for master_trend). OPEN FILE LOCATION opens both folders."
+                        <TextBlock Text="Saves (1) an Excel file of the chosen date range (sheet Data, sheet Charts with real Excel charts) in the Saving path only (trend\machine name), and (2) master_trend.xlsx, the file for ALL data in Data source 1 (all dates, with the cantilever changes marked), in the Saving path AND in the Server path sender folder (sender\PC name\Sender name\trend). master_trend.xlsx is not recreated: each export only updates it. Also saves trend_latest.png and master_trend.png in both. OPEN FILE LOCATION opens both folders."
                                    Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                         <TextBlock x:Name="ExportStatus" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" Margin="0,6,0,0" Visibility="Collapsed"/>
                         </StackPanel>
@@ -142,7 +142,7 @@
             <TextBlock Text="master_trend" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
             <Border Style="{StaticResource Sheet}" BorderThickness="1" Padding="16,14">
                 <StackPanel>
-                    <TextBlock Text="The file for ALL data in Data source 1 (all dates, with the cantilever changes marked). It does not need Run Trend or a date range. The file is not recreated: each update only adds or replaces the dates and shifts found in Data source 1 and keeps the older ones. Your Set records are used. It is saved in the Saving path and the Server path (trend\machine name\master_trend.xlsx). EXPORT TO EXCEL also updates it. master_trend.png (the charts) is saved beside it."
+                    <TextBlock Text="The file for ALL data in Data source 1 (all dates, with the cantilever changes marked). It does not need Run Trend or a date range. The file is not recreated: each update only adds or replaces the dates and shifts found in Data source 1 and keeps the older ones. Your Set records are used. It is saved in the Saving path (trend\machine name\master_trend.xlsx) and in the Server path sender folder (sender\PC name\Sender name\trend\master_trend.xlsx). EXPORT TO EXCEL also updates it. master_trend.png (the charts) is saved beside it."
                                Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
                     <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                         <Button x:Name="MasterButton" Content="UPDATE MASTER_TREND" Style="{StaticResource PrimaryButton}"
