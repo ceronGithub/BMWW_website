@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -32,6 +34,36 @@ public partial class SettingsInfoView : UserControl
         };
         MessageBox.Show(Window.GetWindow(this), text, "TDK-TPC", MessageBoxButton.OK,
             r.State == ShortcutState.Failed ? MessageBoxImage.Warning : MessageBoxImage.Information);
+    }
+
+    // Open Path Directory: buksan sa Explorer ang folder ng row na pinindot
+    private void OpenPath_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not CheckedPathVm row) return;
+
+        var path = (row.CheckPath ?? row.Value ?? "").Trim();
+        if (path.Length == 0 || path == "\u2014")
+        {
+            MessageBox.Show(Window.GetWindow(this), $"{row.Label} is not set. Press Change settings to set it.", "TDK-TPC",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            if (!Directory.Exists(path))
+            {
+                MessageBox.Show(Window.GetWindow(this), $"The folder cannot be found:\n{path}", "TDK-TPC",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(Window.GetWindow(this), $"Cannot open the folder:\n{path}\n\n{ex.Message}", "TDK-TPC",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private static string Or(string? v) => string.IsNullOrWhiteSpace(v) ? "—" : v;

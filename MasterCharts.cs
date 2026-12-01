@@ -1,8 +1,10 @@
 using System.Globalization;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 
 namespace Slider_lapping;
@@ -275,6 +277,36 @@ public static class MasterCharts
             legend.Children.Add(new TextBlock { Text = $"+{series.Count - LegendMax} more", FontSize = 11, Foreground = AxisBrush });
 
         return Wrap(c, legend);
+    }
+
+    // ---------- larawan (PNG) ng chart para sa export ----------
+
+    /// <summary>Gawing PNG ang chart (kahit wala sa screen). scale 2 = mas malinaw.</summary>
+    public static byte[] ToPng(FrameworkElement chart, double scale = 2)
+    {
+        var margin = chart.Margin;
+        chart.Margin = new Thickness(0);
+        try
+        {
+            chart.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            chart.Arrange(new Rect(chart.DesiredSize));
+            chart.UpdateLayout();
+
+            int w = Math.Max(1, (int)Math.Ceiling(chart.DesiredSize.Width * scale));
+            int h = Math.Max(1, (int)Math.Ceiling(chart.DesiredSize.Height * scale));
+            var bmp = new RenderTargetBitmap(w, h, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+            bmp.Render(chart);
+
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bmp));
+            using var ms = new MemoryStream();
+            encoder.Save(ms);
+            return ms.ToArray();
+        }
+        finally
+        {
+            chart.Margin = margin;
+        }
     }
 
     // ---------- barcodes sa ilalim ng chart (clickable) ----------

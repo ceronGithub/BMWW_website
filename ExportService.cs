@@ -19,6 +19,8 @@ public class ExportResult
 ///   [root]\Repeatability\[Master o Calibration]\[Machine name]\[yyyy-MM-dd]-[Shift]-[Sender name].csv
 /// Kapag may Compare sliders, gagawa ng kasamang file na [parehong pangalan]-compare.csv sa parehong folder
 /// (ang CSV ay iisang sheet lang, kaya hiwalay na file ang Compare).
+/// Ang chart ay sine-save bilang larawan (PNG) na kapareho ng pangalan ng CSV (walang chart sa loob ng CSV):
+/// [pangalan].png at [pangalan]-compare.png.
 /// Ang CSV ay may UTF-8 BOM para tama ang buksan sa Excel.
 /// </summary>
 public static class ExportService
@@ -31,16 +33,16 @@ public static class ExportService
     // ---------- public ----------
 
     public static ExportResult ExportCorrel(AppSettings s, string kind, DateTime date, string shiftName,
-        LatestResult current, CompareResult? compare)
+        LatestResult current, CompareResult? compare, byte[]? chartPng = null, byte[]? comparePng = null)
     {
         var main = BuildCorrelCsv(s, kind, current);
         var cmp = compare == null ? null : BuildCompareCsv(s, kind, compare);
-        return Write(s, CorrelFolder, kind, date, shiftName, main, cmp);
+        return Write(s, CorrelFolder, kind, date, shiftName, main, cmp, chartPng, comparePng);
     }
 
-    public static ExportResult ExportRepeat(AppSettings s, string kind, DateTime endDate, string shiftName, RangeResult r)
+    public static ExportResult ExportRepeat(AppSettings s, string kind, DateTime endDate, string shiftName, RangeResult r, byte[]? chartPng = null)
     {
-        return Write(s, RepeatFolder, kind, endDate, shiftName, BuildRepeatCsv(s, kind, r), null);
+        return Write(s, RepeatFolder, kind, endDate, shiftName, BuildRepeatCsv(s, kind, r), null, chartPng, null);
     }
 
     /// <summary>
@@ -108,7 +110,7 @@ public static class ExportService
     // ---------- writing ----------
 
     private static ExportResult Write(AppSettings s, string topFolder, string kind, DateTime date, string shiftName,
-        string mainCsv, string? compareCsv)
+        string mainCsv, string? compareCsv, byte[]? mainPng, byte[]? comparePng)
     {
         var result = new ExportResult();
         var roots = Roots(s);
@@ -137,6 +139,20 @@ public static class ExportService
                     var cpath = Path.Combine(dir, baseName + "-compare.csv");
                     File.WriteAllText(cpath, compareCsv, utf8);
                     result.Files.Add(cpath);
+                }
+
+                // larawan ng chart katabi ng CSV
+                if (mainPng != null)
+                {
+                    var ipath = Path.Combine(dir, baseName + ".png");
+                    File.WriteAllBytes(ipath, mainPng);
+                    result.Files.Add(ipath);
+                }
+                if (comparePng != null && compareCsv != null)
+                {
+                    var icpath = Path.Combine(dir, baseName + "-compare.png");
+                    File.WriteAllBytes(icpath, comparePng);
+                    result.Files.Add(icpath);
                 }
             }
             catch (Exception ex)

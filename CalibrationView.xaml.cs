@@ -323,15 +323,18 @@ public partial class CalibrationView : UserControl
     {
         if (_latest == null) return;
         var r = _latest;
-        var chart = MasterCharts.Scatter(
-            (string.IsNullOrWhiteSpace(_settings.SenderName) ? "" : _settings.SenderName + " ") + "Calibration Correl",
-            r.Barcodes, r.Master, r.Actual, r.Regression, highlight);
+        var chart = BuildCorrelChart(r, highlight);
 
         // barcodes sa ilalim ng chart: pindutin = lalaki ang point nito (sabay sa table sa itaas); pindutin ulit = alisin
         var tints = r.Barcodes.Select((_, i) => TintOf(MasterAnalysis.ClassifyDeviation(r.Actual[i], r.Master[i]))).ToList();
         CorrelChart.Content = MasterCharts.WithBarcodes(chart, r.Barcodes, tints, highlight,
             i => CorrelGrid.SelectedIndex = CorrelGrid.SelectedIndex == i ? -1 : i);
     }
+
+    private FrameworkElement BuildCorrelChart(LatestResult r, int highlight) =>
+        MasterCharts.Scatter(
+            (string.IsNullOrWhiteSpace(_settings.SenderName) ? "" : _settings.SenderName + " ") + "Calibration Correl",
+            r.Barcodes, r.Master, r.Actual, r.Regression, highlight);
 
     // kulay ng chip ng barcode (walang kulay kung walang pares na Actual / Master)
     private static Brush? TintOf(DeviationLevel level) => level == DeviationLevel.None ? null : CellBrush(level);
@@ -505,6 +508,21 @@ public partial class CalibrationView : UserControl
 
     private void ShowAll_Click(object sender, RoutedEventArgs e) => BindCompareGrid();
 
+    private FrameworkElement? BuildCompareChart(int hi, Action<int>? pick)
+    {
+        if (_compare == null) return null;
+        var sliders = _compare.Sliders;
+        return MasterCharts.Lines(
+            "Diff vs Master: Previous and Today",
+            sliders.Select(s => s.Barcode).ToList(),
+            new List<ChartSeries>
+            {
+                new() { Name = "Previous", Color = MasterCharts.Hex("#D97706"), Values = sliders.Select(s => s.PreviousDifference).ToList() },
+                new() { Name = "Today", Color = MasterCharts.Hex("#2563EB"), Values = sliders.Select(s => s.CurrentDifference).ToList() },
+            },
+            "|Actual - Master|", hi, pick);
+    }
+
     private void DrawCompareChart()
     {
         if (_compare == null) return;
@@ -512,15 +530,7 @@ public partial class CalibrationView : UserControl
         var barcodes = sliders.Select(s => s.Barcode).ToList();
         Action<int> pick = i => { _compareHi = _compareHi == i ? -1 : i; DrawCompareChart(); };
 
-        var chart = MasterCharts.Lines(
-            "Diff vs Master: Previous and Today",
-            barcodes,
-            new List<ChartSeries>
-            {
-                new() { Name = "Previous", Color = MasterCharts.Hex("#D97706"), Values = sliders.Select(s => s.PreviousDifference).ToList() },
-                new() { Name = "Today", Color = MasterCharts.Hex("#2563EB"), Values = sliders.Select(s => s.CurrentDifference).ToList() },
-            },
-            "|Actual - Master|", _compareHi, pick);
+        var chart = BuildCompareChart(_compareHi, pick)!;
         CompareChart.Content = MasterCharts.WithBarcodes(chart, barcodes, sliders.Select(s => TintOf(s.CurrentLevel)).ToList(), _compareHi, pick);
     }
 
@@ -630,11 +640,8 @@ public partial class CalibrationView : UserControl
         RangePanel.Visibility = Visibility.Visible;
     }
 
-    private void DrawRangeChart()
+    private FrameworkElement BuildRangeChart(RangeResult r, int hi, Action<int>? pick)
     {
-        if (_range == null) return;
-        var r = _range;
-
         // line chart: isang linya kada record + MASTER (pinakahuling MAX_LINES lang)
         var shown = r.Columns.Skip(Math.Max(0, r.Columns.Count - MasterConfig.RangeMaxLines)).ToList();
         var series = shown.Select((col, i) => new ChartSeries
@@ -645,10 +652,17 @@ public partial class CalibrationView : UserControl
         }).ToList();
         series.Add(new ChartSeries { Name = "MASTER", Color = MasterCharts.Hex("#1B2229"), Values = r.Master, Dashed = true, Thickness = 2.4 });
 
-        Action<int> pick = i => { _rangeHi = _rangeHi == i ? -1 : i; DrawRangeChart(); };
-        var chart = MasterCharts.Lines(
+        return MasterCharts.Lines(
             (string.IsNullOrWhiteSpace(_settings.SenderName) ? "" : _settings.SenderName + " ") + "Calibration Repeatability",
-            r.Barcodes, series, "Reading", _rangeHi, pick);
+            r.Barcodes, series, "Reading", hi, pick);
+    }
+
+    private void DrawRangeChart()
+    {
+        if (_range == null) return;
+        var r = _range;
+        Action<int> pick = i => { _rangeHi = _rangeHi == i ? -1 : i; DrawRangeChart(); };
+        var chart = BuildRangeChart(r, _rangeHi, pick);
 
         // barcodes sa ilalim ng chart (kulay ayon sa Actual Avg vs Master)
         var tints = r.Barcodes.Select(b =>
@@ -682,7 +696,17 @@ public partial class CalibrationView : UserControl
         try
         {
             var shiftName = MasterAnalysis.GetShiftOf(_latest.RecordDate, Shifts)?.Name ?? "Outside";
-            ShowExportResult(CorrelExportStatus, ExportService.ExportCorrel(_settings, "Calibration", _latestDate, shiftName, _latest, _compare));
+            byte[]? png = null, comparePng = null;
+            string? pictureError = null;
+            try
+            {
+                png = MasterCharts.ToPng(BuildCorrelChart(_latest, -1));
+                if (_compare != null) comparePng = MasterCharts.ToPng(BuildCompareChart(-1, null)!);
+            }
+            catch (Exception ex) { pictureError = ex.Message; }
+
+            ShowExportResult(CorrelExportStatus, ExportService.ExportCorrel(_settings, "Calibration", _latestDate, shiftName, _latest, _compare, png, comparePng));
+            if (pictureError != null) CorrelExportStatus.Text += "\nThe chart picture could not be saved: " + pictureError;
         }
         catch (Exception ex)
         {
@@ -729,7 +753,13 @@ public partial class CalibrationView : UserControl
         if (_range == null) return;
         try
         {
-            ShowExportResult(RangeExportStatus, ExportService.ExportRepeat(_settings, "Calibration", _rangeEnd, ShiftLabel(_rangeShift), _range));
+            byte[]? png = null;
+            string? pictureError = null;
+            try { png = MasterCharts.ToPng(BuildRangeChart(_range, -1, null)); }
+            catch (Exception ex) { pictureError = ex.Message; }
+
+            ShowExportResult(RangeExportStatus, ExportService.ExportRepeat(_settings, "Calibration", _rangeEnd, ShiftLabel(_rangeShift), _range, png));
+            if (pictureError != null) RangeExportStatus.Text += "\nThe chart picture could not be saved: " + pictureError;
         }
         catch (Exception ex)
         {

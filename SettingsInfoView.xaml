@@ -12,6 +12,7 @@
                         <ColumnDefinition Width="150"/>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto" MinWidth="120"/>
+                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
 
                     <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -26,6 +27,11 @@
                         <TextBlock Text="{Binding StatusText}" Foreground="{Binding StatusBrush}"
                                    FontWeight="SemiBold" Margin="8,0,0,0"/>
                     </StackPanel>
+
+                    <!-- Buksan sa Explorer ang folder ng path na ito (wala sa Sender name dahil hindi ito path) -->
+                    <Button Grid.Column="3" Content="Open Path Directory" Style="{StaticResource GhostButton}"
+                            Padding="14,6" Margin="10,0,0,0" Visibility="{Binding StatusVisibility}"
+                            Click="OpenPath_Click"/>
                 </Grid>
             </Border>
         </DataTemplate>
