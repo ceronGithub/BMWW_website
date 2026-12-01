@@ -25,6 +25,7 @@ public partial class MainWindow : Window
         _settings = SettingsService.Load();
         RefreshHome(250);
         SettingsInfo.Show(_settings);
+        DesktopShortcut.EnsureCreated(_settings);   // kumpleto na ang paths -> shortcut sa Desktop
 
         // first run / kulang ang settings: buksan agad ang popup para makapag-setup
         if (!_settings.IsComplete)
@@ -41,6 +42,7 @@ public partial class MainWindow : Window
         _settings = SettingsService.Load();         // na-save na: basahin ulit
         RefreshHome(0);                             // Search Files tab
         SettingsInfo.Show(_settings);               // Settings page
+        DesktopShortcut.EnsureCreated(_settings);   // kakatapos lang mag-setup -> gawin ang shortcut
     }
 
     private void NavHome_Click(object sender, RoutedEventArgs e) => Navigate(false);

@@ -7,7 +7,13 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Slider_lapping</RootNamespace>
-    <AssemblyName>Slider_lapping</AssemblyName>
+    <AssemblyName>TDK-TPC</AssemblyName>
+    <Product>TDK-TPC</Product>
+    <ApplicationIcon>TDK-TPC.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="TDK-TPC.ico" />
+  </ItemGroup>
 
 </Project>

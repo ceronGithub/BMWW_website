@@ -37,6 +37,6 @@ if errorlevel 1 (
     exit /b 1
 )
 echo.
-echo Tapos na: %~dp0publish\Slider_lapping.exe
+echo Tapos na: %~dp0publish\TDK-TPC.exe
 pause
 exit /b 0

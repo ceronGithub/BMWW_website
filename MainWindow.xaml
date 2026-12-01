@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Slider_lapping"
-        Title="Slider_lapping" Width="960" Height="680" MinWidth="760" MinHeight="560"
+        Title="TDK-TPC" Icon="TDK-TPC.ico" Width="960" Height="680" MinWidth="760" MinHeight="560"
         WindowStartupLocation="CenterScreen" Style="{StaticResource AppWindow}"
         Loaded="Window_Loaded">
 
@@ -21,7 +21,7 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <TextBlock Text="Slider_lapping" FontSize="22" FontWeight="SemiBold" Foreground="White"
+                <TextBlock Text="TDK-TPC" FontSize="22" FontWeight="SemiBold" Foreground="White"
                            VerticalAlignment="Center" Margin="28,0,0,0"/>
 
                 <Grid Grid.Column="1" Width="260">
