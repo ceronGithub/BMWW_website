@@ -500,8 +500,20 @@ public partial class SearchFilesView : UserControl
             if (ModeManual.IsChecked == true) RememberManual(dest);
 
             var total = selected.Count;
+
+            // progress bar: gumagalaw habang nagpapadala (isang item lang = walang tigil na animation)
+            SendProgress.Maximum = total;
+            SendProgress.Value = 0;
+            SendProgress.IsIndeterminate = total == 1;
+            SendProgress.Visibility = Visibility.Visible;
+            SetSendStatus($"Sending: 0/{total}", "AccentBrush");
+
             var summary = await Task.Run(() => FileSearchEngine.Send(selected, dest, overwrite, token,
-                (_, done) => Dispatcher.BeginInvoke(() => SetSendStatus($"Sending: {done}/{total}", "AccentBrush"))));
+                (_, done) => Dispatcher.BeginInvoke(() =>
+                {
+                    SendProgress.Value = done;
+                    SetSendStatus($"Sending: {done}/{total}", "AccentBrush");
+                })));
 
             var processed = selected.Where(i => i.Status != FileSearchConfig.Pending).ToList();
             var logMessage = WriteLog(processed, dest);
@@ -519,6 +531,7 @@ public partial class SearchFilesView : UserControl
             _cts?.Dispose();
             _cts = null;
             SendButton.Content = "SEND";
+            SendProgress.Visibility = Visibility.Collapsed;
             SetBusy(false);
         }
     }
