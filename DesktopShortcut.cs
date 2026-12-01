@@ -2,10 +2,28 @@ using System.IO;
 
 namespace Slider_lapping;
 
+/// <summary>Resulta ng pag-check / paggawa ng TDK-TPC shortcut sa Desktop.</summary>
+public enum ShortcutState
+{
+    /// <summary>Hindi pa kumpleto ang paths; wala pang gagawin.</summary>
+    NotReady,
+    /// <summary>Bagong ginawa ang shortcut.</summary>
+    Created,
+    /// <summary>May shortcut na pero ibang exe ang tinuturo; in-update ito.</summary>
+    Updated,
+    /// <summary>May shortcut na sa Desktop at tama ang tinuturo.</summary>
+    AlreadyExists,
+    /// <summary>Hindi nagawa (Message ang dahilan).</summary>
+    Failed
+}
+
+public record ShortcutResult(ShortcutState State, string Message = "");
+
 /// <summary>
 /// Kapag kumpleto na ang mga path sa Settings, gumagawa ng TDK-TPC shortcut (may TDK logo) sa Desktop.
-/// Isang beses lang gagawin; kung nilipat ang exe sa ibang folder, ia-update ang shortcut.
-/// Kung na-delete ng user ang shortcut, hindi na ito uulitin (maliban kung nilipat ang exe).
+/// - Pagkatapos ng setup (force = true): laging may resulta (Created / Updated / AlreadyExists / Failed) para may message.
+/// - Pagbukas ng app (force = false): tahimik; gagawa lang kung wala pa at hindi pa kailanman nagawa para sa exe na ito.
+///   Kung na-delete ng user ang shortcut, hindi na ito uulitin sa pagbukas (pero uulitin kapag nag-setup ulit).
 /// </summary>
 public static class DesktopShortcut
 {
@@ -15,31 +33,49 @@ public static class DesktopShortcut
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "Slider_lapping", "desktop_shortcut.txt");
 
-    /// <summary>Tawagin pagkatapos mag-load o mag-save ng settings. Hindi nag-ta-throw. True kung kakagawa lang ng shortcut.</summary>
-    public static bool EnsureCreated(AppSettings settings)
+    /// <summary>Hindi nag-ta-throw. Tingnan ang State ng resulta.</summary>
+    public static ShortcutResult Ensure(AppSettings settings, bool force)
     {
         try
         {
-            if (!settings.IsComplete) return false;
+            if (!settings.IsComplete) return new(ShortcutState.NotReady);
 
             // exe lang ng TDK-TPC; hindi kasama kapag "dotnet run" (dotnet.exe ang process)
             var exe = Environment.ProcessPath;
             if (string.IsNullOrEmpty(exe) ||
                 !string.Equals(Path.GetFileName(exe), "TDK-TPC.exe", StringComparison.OrdinalIgnoreCase))
-                return false;
+                return new(ShortcutState.Failed,
+                    "The shortcut was not created because the app is not running from TDK-TPC.exe (for example, it was started with dotnet run).");
 
             var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-            if (string.IsNullOrEmpty(desktop) || !Directory.Exists(desktop)) return false;
+            if (string.IsNullOrEmpty(desktop) || !Directory.Exists(desktop))
+                return new(ShortcutState.Failed, "The shortcut was not created because the Desktop folder cannot be found.");
 
             var lnk = Path.Combine(desktop, ShortcutName);
-
+            bool lnkExists = File.Exists(lnk);
             var done = File.Exists(MarkerFile) ? File.ReadAllText(MarkerFile).Trim() : "";
-            if (string.Equals(done, exe, StringComparison.OrdinalIgnoreCase)) return false;
+            bool markedDone = string.Equals(done, exe, StringComparison.OrdinalIgnoreCase);
+
+            // pagbukas lang ng app: huwag ulitin kung nagawa na dati (baka sadyang na-delete ng user)
+            if (!force && markedDone) return new(ShortcutState.AlreadyExists);
 
             var shellType = Type.GetTypeFromProgID("WScript.Shell");
-            if (shellType == null) return false;
-
+            if (shellType == null)
+                return new(ShortcutState.Failed, "The shortcut was not created because Windows Script Host is not available on this PC.");
             dynamic shell = Activator.CreateInstance(shellType)!;
+
+            // may shortcut na: tama ba ang tinuturo?
+            if (lnkExists)
+            {
+                string target = "";
+                try { target = (string)shell.CreateShortcut(lnk).TargetPath; } catch { /* sira ang .lnk: gagawing ulit */ }
+                if (string.Equals(target, exe, StringComparison.OrdinalIgnoreCase))
+                {
+                    WriteMarker(exe);
+                    return new(ShortcutState.AlreadyExists);
+                }
+            }
+
             dynamic link = shell.CreateShortcut(lnk);
             link.TargetPath = exe;
             link.WorkingDirectory = Path.GetDirectoryName(exe) ?? "";
@@ -47,11 +83,23 @@ public static class DesktopShortcut
             link.Description = "TDK-TPC";
             link.Save();
 
+            WriteMarker(exe);
+            return new(lnkExists ? ShortcutState.Updated : ShortcutState.Created);
+        }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Desktop shortcut", ex);
+            return new(ShortcutState.Failed, "The shortcut could not be created on the Desktop: " + ex.Message);
+        }
+    }
+
+    private static void WriteMarker(string exe)
+    {
+        try
+        {
             Directory.CreateDirectory(Path.GetDirectoryName(MarkerFile)!);
             File.WriteAllText(MarkerFile, exe);
-            return true;
         }
-        catch { /* ok lang kung hindi magawa; hindi dapat makasira sa app */ }
-        return false;
+        catch { /* ok lang kung hindi ma-save ang marker */ }
     }
 }

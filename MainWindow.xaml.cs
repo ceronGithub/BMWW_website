@@ -50,15 +50,27 @@ public partial class MainWindow : Window
         SettingsInfo.Show(_settings);               // Settings page
         Master.Refresh(_settings);                  // Master tab
         Calibration.Refresh(_settings);             // Calibration tab
-        NotifyShortcut();                           // kakatapos lang mag-setup -> gawin ang shortcut
+        NotifyShortcut(afterSetup: true);           // kakatapos lang mag-setup -> gawin ang shortcut at laging may message
     }
 
-    // gumawa ng TDK-TPC shortcut sa Desktop (kung kailangan) at mag-prompt kapag nagawa na
-    private void NotifyShortcut()
+    // TDK-TPC shortcut sa Desktop.
+    // afterSetup = true: kakatapos lang mag-setup ng paths -> laging may message (nagawa / existing na / hindi nagawa).
+    // afterSetup = false: pagbukas ng app -> tahimik, mag-message lang kapag bagong nagawa.
+    private void NotifyShortcut(bool afterSetup = false)
     {
-        if (!DesktopShortcut.EnsureCreated(_settings)) return;
-        MessageBox.Show(this, "The TDK-TPC shortcut was created on your Desktop.",
-            "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Information);
+        var r = DesktopShortcut.Ensure(_settings, afterSetup);
+        string? text = r.State switch
+        {
+            ShortcutState.Created => "The TDK-TPC shortcut (exe) was created on your Desktop.",
+            ShortcutState.Updated => "The TDK-TPC shortcut on your Desktop already existed, so it was updated to point to this app.",
+            ShortcutState.AlreadyExists when afterSetup => "The TDK-TPC shortcut (exe) already exists on your Desktop. Nothing was created.",
+            ShortcutState.Failed when afterSetup => r.Message,
+            _ => null,
+        };
+        if (text == null) return;
+
+        MessageBox.Show(this, text, "TDK-TPC", MessageBoxButton.OK,
+            r.State == ShortcutState.Failed ? MessageBoxImage.Warning : MessageBoxImage.Information);
     }
 
     private void NavHome_Click(object sender, RoutedEventArgs e) => Navigate(0);
