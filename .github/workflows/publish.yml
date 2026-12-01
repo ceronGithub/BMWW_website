@@ -1,1 +1,40 @@
+name: Publish self-contained EXE
 
+on:
+  workflow_dispatch:
+  push:
+    branches: [ slider_lapping ]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish
+        run: dotnet publish Slider_lapping.csproj -c Release -o publish
+
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path publish\* -DestinationPath TDK-TPC-win-x64.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TDK-TPC-win-x64
+          path: publish/
+          if-no-files-found: error
+
+      - name: Update latest-build release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete latest-build --cleanup-tag -y || true
+          gh release create latest-build TDK-TPC-win-x64.zip --target "$GITHUB_SHA" --title "Latest build (self-contained)" --notes "Self-contained TDK-TPC.exe + Sender_Sync.bat. Walang kailangang .NET sa PC."
