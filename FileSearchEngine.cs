@@ -242,9 +242,20 @@ public static class FileSearchEngine
                     long subNewest = Walk(sub, subSegments, depth + 1, c);
                     if (subNewest > newest) newest = subNewest;
 
-                    // Folder ay kasama sa Latest at Search Date; ang petsa nito ay ang pinakabagong file sa loob
-                    if (c.Opt.IncludeFolders && subNewest >= c.Opt.FromTicks && subNewest <= c.Opt.ToTicks && subNewest > 0)
-                        Add(c, sub.Name, FileSearchConfig.TypeFolder, new DateTime(subNewest), null, segments, sub.FullName);
+                    // Folder ay kasama sa Latest at Search Date: kung ang pinakabagong file sa loob ay nasa range,
+                    // o kung ang Date Modified mismo ng folder ay nasa range (kasama ang walang laman na folder)
+                    if (c.Opt.IncludeFolders)
+                    {
+                        long folderTicks = 0;
+                        if (subNewest > 0 && subNewest >= c.Opt.FromTicks && subNewest <= c.Opt.ToTicks) folderTicks = subNewest;
+                        else
+                        {
+                            long own = sub.LastWriteTime.Ticks;
+                            if (own >= c.Opt.FromTicks && own <= c.Opt.ToTicks) folderTicks = own;
+                        }
+                        if (folderTicks > 0)
+                            Add(c, sub.Name, FileSearchConfig.TypeFolder, new DateTime(folderTicks), null, segments, sub.FullName);
+                    }
 
                     // By name: ang folder na tugma ang pangalan ay kasama rin (anuman ang petsa)
                     if (c.Opt.MatchFolderNames && c.Opt.NameMatcher != null && c.Opt.NameMatcher(sub.Name))

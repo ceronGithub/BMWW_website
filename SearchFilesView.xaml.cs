@@ -362,18 +362,31 @@ public partial class SearchFilesView : UserControl
 
         try
         {
+            Process? proc = null;
             if (excelType)
             {
                 try
                 {
-                    Process.Start(new ProcessStartInfo("excel.exe", $"/r \"{path}\"") { UseShellExecute = true });
-                    item.IsOpened = true;
-                    return;
+                    // /x = hiwalay na Excel window para malaman kung kailan ito isinara; /r = read-only
+                    proc = Process.Start(new ProcessStartInfo("excel.exe", $"/x /r \"{path}\"") { UseShellExecute = true });
                 }
                 catch (System.ComponentModel.Win32Exception) { /* walang Excel: gamitin ang default na app */ }
             }
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            proc ??= Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+
             item.IsOpened = true;
+
+            // kapag naisara na ang app, ibalik sa puti ang row
+            if (proc != null)
+            {
+                try
+                {
+                    proc.EnableRaisingEvents = true;
+                    proc.Exited += (_, _) => Dispatcher.BeginInvoke(() => item.IsOpened = false);
+                    if (proc.HasExited) item.IsOpened = false;
+                }
+                catch (Exception) { /* hindi ma-detect ang pagsara: mananatiling berde */ }
+            }
         }
         catch (Exception)
         {
