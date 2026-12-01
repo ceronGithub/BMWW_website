@@ -56,6 +56,7 @@ public partial class SearchFilesView : UserControl
         }
         catch { /* ok lang kung hindi mabasa */ }
 
+        SearchMode_Changed(this, new RoutedEventArgs());
         UpdateSelectedCount();
     }
 
@@ -116,15 +117,34 @@ public partial class SearchFilesView : UserControl
     private void SetBusy(bool busy)
     {
         _busy = busy;
-        NameButton.IsEnabled = !busy;
-        RangeButton.IsEnabled = !busy;
-        LatestButton.IsEnabled = !busy;
+        SearchButton.IsEnabled = !busy;
         SendButton.IsEnabled = !busy;
         ClearButton.IsEnabled = !busy;
         StopButton.IsEnabled = busy;
     }
 
     // ---------- search ----------
+
+    /// <summary>Palitan ang input ayon sa napiling mode: Name / Date range / Latest.</summary>
+    private void SearchMode_Changed(object sender, RoutedEventArgs e)
+    {
+        if (ModeHint == null) return;     // tinatawag habang binubuo pa ang view
+        bool name = ModeName.IsChecked == true, date = ModeDate.IsChecked == true;
+        NameBox.Visibility = name ? Visibility.Visible : Visibility.Collapsed;
+        DatePanel.Visibility = date ? Visibility.Visible : Visibility.Collapsed;
+        LatestNote.Visibility = !name && !date ? Visibility.Visible : Visibility.Collapsed;
+        ModeHint.Text = name
+            ? "File name. No * or ?: finds names that contain the text. With * or ?: wildcard on the whole name. Example: 4A055 or *.csv"
+            : date ? "Uses the file's Date Modified." : "";
+        ModeHint.Visibility = ModeHint.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void Search_Click(object sender, RoutedEventArgs e)
+    {
+        if (ModeDate.IsChecked == true) SearchDate_Click(sender, e);
+        else if (ModeLatest.IsChecked == true) Latest_Click(sender, e);
+        else SearchName_Click(sender, e);
+    }
 
     private void NameBox_KeyDown(object sender, KeyEventArgs e)
     {
@@ -143,7 +163,7 @@ public partial class SearchFilesView : UserControl
         var matcher = FileSearchEngine.BuildNameMatcher(text);
         _ = RunSearchAsync(
             new SearchOptions { NameMatcher = matcher, FromTicks = 0, ToTicks = long.MaxValue, IncludeFolders = false, MatchFolderNames = true },
-            "Search by name: " + text, NameButton, "SEARCH FILE NAME");
+            "Search by name: " + text, SearchButton, "SEARCH");
     }
 
     private void SearchDate_Click(object sender, RoutedEventArgs e)
@@ -156,7 +176,7 @@ public partial class SearchFilesView : UserControl
         var (from, to) = FileSearchEngine.GetRange(start, end);
         _ = RunSearchAsync(
             new SearchOptions { FromTicks = from, ToTicks = to, IncludeFolders = true },
-            $"Search by date: {start:yyyy-MM-dd} to {end:yyyy-MM-dd}", RangeButton, "SEARCH DATE");
+            $"Search by date: {start:yyyy-MM-dd} to {end:yyyy-MM-dd}", SearchButton, "SEARCH");
     }
 
     private void Latest_Click(object sender, RoutedEventArgs e)
@@ -165,7 +185,7 @@ public partial class SearchFilesView : UserControl
         var from = FileSearchEngine.GetLatestStart(DateTime.Now).Ticks;
         _ = RunSearchAsync(
             new SearchOptions { FromTicks = from, ToTicks = long.MaxValue, IncludeFolders = true },
-            "Latest: today and yesterday", LatestButton, "GET LATEST FILES");
+            "Latest: today and yesterday", SearchButton, "SEARCH");
     }
 
     private async Task RunSearchAsync(SearchOptions options, string modeText, Button used, string usedText)
