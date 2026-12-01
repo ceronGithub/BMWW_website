@@ -74,6 +74,7 @@ public class MasterError : Exception
         "noRecordInShift"  => "No record in the Morning or Night shift in the selected dates (check the shift times in Settings).",
         "noPreviousRecord" => $"No earlier Master record in the last {MasterConfig.CompareLookbackDays} days before the selected date.",
         "noCurrent"        => "Run Master Correl first before comparing.",
+        "fileTooLarge"     => "A CSV file is too large to read (over 50 MB).",
         _                  => "Something went wrong while reading the Master files.",
     };
 }

@@ -31,6 +31,9 @@ public class RangeColumn
     public string FileName { get; set; } = "";
     public string? Shift { get; set; }
     public string? ShiftDay { get; set; }
+
+    /// <summary>Sariling Master ng record (Calibration lang). Null = gamitin ang Master ng pinakabagong record.</summary>
+    public List<double?>? MasterValues { get; set; }
 }
 
 public class BarcodeStat

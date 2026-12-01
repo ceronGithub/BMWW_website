@@ -24,8 +24,9 @@
                 <TextBlock Text="TDK-TPC" FontSize="22" FontWeight="SemiBold" Foreground="White"
                            VerticalAlignment="Center" Margin="28,0,0,0"/>
 
-                <Grid Grid.Column="1" Width="390">
+                <Grid Grid.Column="1" Width="520">
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="130"/>
                         <ColumnDefinition Width="130"/>
                         <ColumnDefinition Width="130"/>
                         <ColumnDefinition Width="130"/>
@@ -35,10 +36,12 @@
                             Opacity="1" Click="NavHome_Click"/>
                     <Button x:Name="NavMaster" Grid.Column="1" Content="Master" Style="{StaticResource NavButton}"
                             Opacity="0.6" Click="NavMaster_Click"/>
-                    <Button x:Name="NavSettings" Grid.Column="2" Content="Settings" Style="{StaticResource NavButton}"
+                    <Button x:Name="NavCalibration" Grid.Column="2" Content="Calibration" Style="{StaticResource NavButton}"
+                            Opacity="0.6" Click="NavCalibration_Click"/>
+                    <Button x:Name="NavSettings" Grid.Column="3" Content="Settings" Style="{StaticResource NavButton}"
                             Opacity="0.6" Click="NavSettings_Click"/>
 
-                    <Border Grid.ColumnSpan="3" Width="130" Height="3" HorizontalAlignment="Left"
+                    <Border Grid.ColumnSpan="4" Width="130" Height="3" HorizontalAlignment="Left"
                             VerticalAlignment="Bottom" Background="{StaticResource AccentBrush}"
                             IsHitTestVisible="False">
                         <Border.RenderTransform>
@@ -63,6 +66,13 @@
                     <TranslateTransform x:Name="MasterShift"/>
                 </Grid.RenderTransform>
                 <local:MasterView x:Name="Master"/>
+            </Grid>
+
+            <Grid x:Name="CalibrationHost" Visibility="Collapsed">
+                <Grid.RenderTransform>
+                    <TranslateTransform x:Name="CalibrationShift"/>
+                </Grid.RenderTransform>
+                <local:CalibrationView x:Name="Calibration"/>
             </Grid>
 
             <Grid x:Name="SettingsHost" Visibility="Collapsed">

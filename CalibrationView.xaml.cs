@@ -1,0 +1,510 @@
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace Slider_lapping;
+
+/// <summary>
+/// Calibration tab. Port ng Calibration page ng BMWW_website (developerOne):
+/// Calibration Correl (R Square, table, scatter), Compare sliders (vs previous record) at Calibration Repeatability (range, All / Latest per shift).
+/// Read-only: binabasa lang ang CSV sa Data source 1. Ang row classes (CorrelRow, CompareRow, RangeRow) ay galing sa MasterView.xaml.cs.
+/// </summary>
+public partial class CalibrationView : UserControl
+{
+    private AppSettings _settings = new();
+    private LatestResult? _latest;
+    private DateTime _latestDate;
+    private CompareResult? _compare;
+    private bool _busy;
+
+    // kulay ng cell ayon sa level (green / yellow / red)
+    private static readonly Brush CellGreen = MasterCharts.Hex("#CDEBD6");
+    private static readonly Brush CellYellow = MasterCharts.Hex("#FBE9B7");
+    private static readonly Brush CellRed = MasterCharts.Hex("#F5C6C0");
+
+    public CalibrationView()
+    {
+        InitializeComponent();
+
+        var today = DateTime.Today;
+        RangeStart.SelectedDate = today.AddDays(-MasterConfig.RangeDefaultDays);
+        RangeEnd.SelectedDate = today;
+        CorrelDate.Text = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    }
+
+    // ---------- settings ----------
+
+    /// <summary>Tinatawag tuwing bubuksan ang tab at pagkatapos mag-save ng settings.</summary>
+    public void Refresh(AppSettings s)
+    {
+        _settings = s;
+        var path = (s.DataSource1 ?? "").Trim();
+        CorrelDate.Text = DateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+        SourcePath.Text = path.Length > 0 ? path : "Not set in Settings";
+        SourcePath.ToolTip = path;
+
+        if (path.Length == 0) SetSource("Not set", "BadBrush");
+        else if (!Directory.Exists(path)) SetSource("Not found", "BadBrush");
+        else SetSource("Found", "OkBrush");
+
+        UpdateButtons();
+    }
+
+    private void SetSource(string text, string brushKey)
+    {
+        var brush = (Brush)Application.Current.FindResource(brushKey);
+        SourceStatus.Text = text;
+        SourceStatus.Foreground = brush;
+        SourceDot.Fill = brush;
+    }
+
+    private string SourceFolder => (_settings.DataSource1 ?? "").Trim();
+
+    private bool SourceOk => SourceFolder.Length > 0 && Directory.Exists(SourceFolder);
+
+    private void UpdateButtons()
+    {
+        CorrelButton.IsEnabled = !_busy && SourceOk;
+        RangeButton.IsEnabled = !_busy && SourceOk;
+        CompareButton.IsEnabled = !_busy && SourceOk && _latest != null;
+    }
+
+    private void SetBusy(bool busy)
+    {
+        _busy = busy;
+        UpdateButtons();
+    }
+
+    // ---------- helpers ----------
+
+    private static Brush Res(string key) => (Brush)Application.Current.FindResource(key);
+
+    private static Brush StatusBrush(string status) =>
+        status == "PASS" ? Res("OkBrush") : status == "FAIL" ? Res("BadBrush") : Res("WarnBrush");
+
+    private static Brush CellBrush(DeviationLevel level) => level switch
+    {
+        DeviationLevel.Green => CellGreen,
+        DeviationLevel.Yellow => CellYellow,
+        DeviationLevel.Red => CellRed,
+        _ => Brushes.Transparent,
+    };
+
+    private static string N(double? v, int digits = 3) =>
+        v.HasValue ? v.Value.ToString("F" + digits, CultureInfo.InvariantCulture) : "-";
+
+    private static string Signed(double? v, int digits = 3) =>
+        !v.HasValue ? "-" : (v.Value > 0 ? "+" : "") + v.Value.ToString("F" + digits, CultureInfo.InvariantCulture);
+
+    private static void ShowStatus(TextBlock tb, string text, Brush? brush = null)
+    {
+        tb.Text = text;
+        tb.Foreground = brush ?? Res("InkBrush");
+        tb.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // mensahe ng error na nangyari sa UI mismo (ang error sa pagbasa ay tinatrap na ng ErrorTrap)
+    private static string ErrorText(Exception e) => ErrorTrap.Describe("Calibration", e);
+
+    private static void AddStat(Panel host, string label, string value, Brush? valueBrush = null)
+    {
+        var box = new Border
+        {
+            BorderBrush = Res("RuleBrush"), BorderThickness = new Thickness(1), Padding = new Thickness(12, 8, 12, 8),
+            Margin = new Thickness(0, 0, 10, 10), MinWidth = 120, Background = Brushes.White
+        };
+        var stack = new StackPanel();
+        stack.Children.Add(new TextBlock { Text = label, FontSize = 11, Foreground = Res("MutedBrush") });
+        stack.Children.Add(new TextBlock
+        {
+            Text = value, FontWeight = FontWeights.Bold, FontSize = 14, Margin = new Thickness(0, 2, 0, 0),
+            Foreground = valueBrush ?? Res("InkBrush"), TextWrapping = TextWrapping.Wrap, MaxWidth = 300
+        });
+        box.Child = stack;
+        host.Children.Add(box);
+    }
+
+    // DataGrid sa loob ng ScrollViewer: ipasa ang wheel sa page
+    private void Grid_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        e.Handled = true;
+        PageScroll.ScrollToVerticalOffset(PageScroll.VerticalOffset - e.Delta);
+    }
+
+    // =====================================================================
+    //  MASTER CORREL
+    // =====================================================================
+
+    private async void Correl_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || !SourceOk) return;
+        SetBusy(true);
+
+        var date = DateTime.Today;
+        var folder = SourceFolder;
+        ShowStatus(CorrelStatus, "Reading Calibration files...", Res("MutedBrush"));
+        CorrelPanel.Visibility = Visibility.Collapsed;
+
+        try
+        {
+            var progress = new Progress<string>(m => ShowStatus(CorrelStatus, m, Res("MutedBrush")));
+
+            // ang error ay tinatrap sa loob ng worker thread (hindi hihinto ang Visual Studio) at ibinabalik bilang mensahe
+            var run = await Task.Run(() => ErrorTrap.Run("Calibration Correl", () => CalibrationAnalysis.AnalyzeLatest(folder, date, null, progress)));
+            if (!run.Ok)
+            {
+                _latest = null;
+                ResetCompare();
+                ShowStatus(CorrelStatus, run.Error!, Res("BadBrush"));
+                return;
+            }
+            var result = run.Value!;
+
+            _latest = result;
+            _latestDate = date;
+            ResetCompare();
+            ShowCorrel(result);
+            ShowStatus(CorrelStatus, "", null);
+        }
+        catch (Exception ex)
+        {
+            _latest = null;
+            ResetCompare();
+            ShowStatus(CorrelStatus, ErrorText(ex), Res("BadBrush"));
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private void ShowCorrel(LatestResult r)
+    {
+        CorrelStatPanel.Children.Clear();
+        AddStat(CorrelStatPanel, "Status", r.Status, StatusBrush(r.Status));
+        AddStat(CorrelStatPanel, "R Square", r.Regression.RSquared.ToString("F4", CultureInfo.InvariantCulture));
+        AddStat(CorrelStatPanel, "Record", MasterCsv.FormatDateTime(r.RecordDate, true));
+        AddStat(CorrelStatPanel, "File", r.FileName);
+        AddStat(CorrelStatPanel, "Actual AVG", N(r.ActualAverage, 6));
+        AddStat(CorrelStatPanel, "Master AVG", N(r.MasterAverage, 6));
+        var worst = MasterAnalysis.FindWorstSlider(r.Barcodes, r.Actual, r.Master);
+        AddStat(CorrelStatPanel, "Worst slider", worst == null ? "-" : $"{worst.Value.Barcode} ({N(worst.Value.Difference)})");
+        if (r.UnreadableCount > 0) AddStat(CorrelStatPanel, "Unreadable files", r.UnreadableCount.ToString(), Res("WarnBrush"));
+
+        var rows = new List<CorrelRow>();
+        for (int i = 0; i < r.Barcodes.Count; i++)
+        {
+            var diff = r.Actual[i].HasValue && r.Master[i].HasValue ? Math.Abs(r.Actual[i]!.Value - r.Master[i]!.Value) : (double?)null;
+            rows.Add(new CorrelRow
+            {
+                Barcode = r.Barcodes[i], Actual = N(r.Actual[i]), Master = N(r.Master[i]), Diff = N(diff),
+                DiffBrush = CellBrush(MasterAnalysis.ClassifyDeviation(r.Actual[i], r.Master[i]))
+            });
+        }
+        CorrelGrid.ItemsSource = rows;
+        DrawCorrelChart(-1);
+        CorrelPanel.Visibility = Visibility.Visible;
+    }
+
+    private void DrawCorrelChart(int highlight)
+    {
+        if (_latest == null) return;
+        CorrelChart.Content = MasterCharts.Scatter(
+            (string.IsNullOrWhiteSpace(_settings.SenderName) ? "" : _settings.SenderName + " ") + "Calibration Correl",
+            _latest.Barcodes, _latest.Master, _latest.Actual, _latest.Regression, highlight);
+    }
+
+    // pindutin ang barcode sa table = lalaki ang point nito sa chart
+    private void CorrelGrid_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
+        DrawCorrelChart(CorrelGrid.SelectedIndex);
+
+    // =====================================================================
+    //  COMPARE SLIDERS
+    // =====================================================================
+
+    private void ResetCompare()
+    {
+        _compare = null;
+        ComparePanel.Visibility = Visibility.Collapsed;
+        ShowStatus(CompareStatus, "", null);
+        UpdateButtons();
+    }
+
+    private async void Compare_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || !SourceOk) return;
+        if (_latest == null) { ShowStatus(CompareStatus, new CalibrationError("noCurrent").Message, Res("BadBrush")); return; }
+
+        SetBusy(true);
+        var current = _latest;
+        var date = _latestDate;
+        var folder = SourceFolder;
+        ComparePanel.Visibility = Visibility.Collapsed;
+
+        try
+        {
+            // walang worst slider (green lahat) = walang compare
+            var worst = MasterAnalysis.DetectWorst(current);
+            if (worst == null)
+            {
+                ShowStatus(CompareStatus,
+                    $"No worst slider detected. All sliders are green (diff {MasterConfig.GreenMax.ToString("0.##", CultureInfo.InvariantCulture)} or lower), so there is no Compare vs previous.",
+                    Res("OkBrush"));
+                return;
+            }
+
+            ShowStatus(CompareStatus, "Looking for the previous record...", Res("MutedBrush"));
+            var progress = new Progress<string>(m => ShowStatus(CompareStatus, m, Res("MutedBrush")));
+
+            // walang naunang record = hindi error: worst slider lang ang ipapakita. Ang ibang error = mensahe.
+            var prev = await Task.Run(() => ErrorTrap.Run("Calibration Compare", () => CalibrationAnalysis.FindPrevious(folder, date, progress)));
+            if (!prev.Ok && prev.Code != "noPreviousRecord")
+            {
+                ShowStatus(CompareStatus, prev.Error!, Res("BadBrush"));
+                return;
+            }
+            LatestResult? previous = prev.Ok ? prev.Value : null;
+
+            if (previous == null)
+            {
+                ShowBanner(worst, null);
+                CompareStatPanel.Children.Clear();
+                CompareGrid.ItemsSource = null;
+                CompareChart.Content = null;
+                CompareNote.Text = "There is no earlier record to compare with, so only today's worst slider is shown.";
+                CompareMasterNote.Text = "";
+                ShowAll.Visibility = Visibility.Collapsed;
+                ComparePanel.Visibility = Visibility.Visible;
+                ShowStatus(CompareStatus, "", null);
+                return;
+            }
+
+            _compare = MasterAnalysis.CompareRecords(current, previous);
+            ShowAll.Visibility = Visibility.Visible;
+            ShowAll.IsChecked = false;
+            ShowCompare(worst);
+            ShowStatus(CompareStatus, "", null);
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(CompareStatus, ErrorText(ex), Res("BadBrush"));
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private static string TrendText(SliderTrend t) => t switch
+    {
+        SliderTrend.Worse => "\u25B2 Getting worse",
+        SliderTrend.Better => "\u25BC Getting better",
+        SliderTrend.Same => "= Same",
+        _ => "- No previous",
+    };
+
+    private static Brush TrendBrush(SliderTrend t) => t switch
+    {
+        SliderTrend.Worse => Res("BadBrush"),
+        SliderTrend.Better => Res("OkBrush"),
+        _ => Res("MutedBrush"),
+    };
+
+    private void ShowBanner(WorstSlider worst, SliderCompare? slider)
+    {
+        var level = worst.Level == DeviationLevel.Red ? "RED" : "YELLOW";
+        CompareBanner.Background = CellBrush(worst.Level);
+        CompareBanner.BorderBrush = worst.Level == DeviationLevel.Red ? Res("BadBrush") : Res("WarnBrush");
+        BannerTitle.Text = $"WORST SLIDER: {worst.Barcode}";
+
+        if (slider == null || !slider.PreviousDifference.HasValue)
+        {
+            BannerLine.Text = $"Diff today {N(worst.Difference)} ({level}). No previous record to compare with.";
+        }
+        else
+        {
+            var change = slider.Change.HasValue ? $" ({Signed(slider.Change)})" : "";
+            BannerLine.Text = $"Diff today {N(worst.Difference)} ({level}). Previous: {N(slider.PreviousDifference)}{change}. {TrendText(slider.Trend)}";
+        }
+    }
+
+    private void ShowCompare(WorstSlider worst)
+    {
+        if (_compare == null) return;
+        var c = _compare;
+        var worstSlider = c.Sliders.FirstOrDefault(s => s.Barcode == worst.Barcode);
+        ShowBanner(worst, worstSlider);
+
+        CompareStatPanel.Children.Clear();
+        AddStat(CompareStatPanel, "R Square", $"{c.Previous.Regression.RSquared.ToString("F4", CultureInfo.InvariantCulture)} \u2192 {c.Current.Regression.RSquared.ToString("F4", CultureInfo.InvariantCulture)} ({Signed(c.Summary.RSquaredChange, 4)})");
+        AddStat(CompareStatPanel, "Status", $"{c.Previous.Status} \u2192 {c.Current.Status}", StatusBrush(c.Current.Status));
+        AddStat(CompareStatPanel, "Worse / Better / Same", $"{c.Summary.WorseCount} / {c.Summary.BetterCount} / {c.Summary.SameCount}");
+        AddStat(CompareStatPanel, "Previous record", $"{MasterCsv.FormatDateTime(c.Previous.RecordDate, true)}  ({c.Previous.FileName})");
+        AddStat(CompareStatPanel, "Biggest increase",
+            c.Summary.BiggestIncrease == null ? "-" : $"{c.Summary.BiggestIncrease.Barcode} ({Signed(c.Summary.BiggestIncrease.Change)})");
+        AddStat(CompareStatPanel, "Verdict",
+            c.Summary.WorseCount > 0 ? $"{c.Summary.WorseCount} slider(s) getting worse" : "No slider getting worse",
+            c.Summary.WorseCount > 0 ? Res("BadBrush") : Res("OkBrush"));
+
+        BindCompareGrid();
+        DrawCompareChart();
+        ComparePanel.Visibility = Visibility.Visible;
+    }
+
+    private void BindCompareGrid()
+    {
+        if (_compare == null) return;
+        bool all = ShowAll.IsChecked == true;
+        var list = _compare.Sliders.Where(s => all || s.IsAttention).ToList();
+        var worstBarcode = MasterAnalysis.DetectWorst(_compare.Current)?.Barcode;
+
+        CompareGrid.ItemsSource = list.Select(s => new CompareRow
+        {
+            Barcode = s.MasterChanged ? s.Barcode + " *" : s.Barcode,
+            PrevActual = N(s.PreviousActual), PrevMaster = N(s.PreviousMaster),
+            PrevDiff = N(s.PreviousDifference), PrevBrush = CellBrush(s.PreviousLevel),
+            TodayActual = N(s.CurrentActual), TodayMaster = N(s.CurrentMaster),
+            TodayDiff = N(s.CurrentDifference), TodayBrush = CellBrush(s.CurrentLevel),
+            Change = Signed(s.Change), Trend = TrendText(s.Trend), TrendBrush = TrendBrush(s.Trend),
+            IsBold = s.Barcode == worstBarcode
+        }).ToList();
+
+        CompareNote.Text = all
+            ? $"Showing all {_compare.Sliders.Count} sliders."
+            : $"Showing {list.Count} of {_compare.Sliders.Count} sliders: not green or getting worse.";
+        CompareMasterNote.Text = _compare.Sliders.Any(s => s.MasterChanged)
+            ? "* The Master changed from the previous record, so the Diff is against its own Master."
+            : "";
+    }
+
+    private void ShowAll_Click(object sender, RoutedEventArgs e) => BindCompareGrid();
+
+    private void DrawCompareChart()
+    {
+        if (_compare == null) return;
+        var sliders = _compare.Sliders;
+        CompareChart.Content = MasterCharts.Lines(
+            "Diff vs Master: Previous and Today",
+            sliders.Select(s => s.Barcode).ToList(),
+            new List<ChartSeries>
+            {
+                new() { Name = "Previous", Color = MasterCharts.Hex("#D97706"), Values = sliders.Select(s => s.PreviousDifference).ToList() },
+                new() { Name = "Today", Color = MasterCharts.Hex("#2563EB"), Values = sliders.Select(s => s.CurrentDifference).ToList() },
+            },
+            "|Actual - Master|");
+    }
+
+    // =====================================================================
+    //  MASTER REPEATABILITY
+    // =====================================================================
+
+    private async void Range_Click(object sender, RoutedEventArgs e)
+    {
+        if (_busy || !SourceOk) return;
+
+        if (RangeStart.SelectedDate is not DateTime start || RangeEnd.SelectedDate is not DateTime end)
+        {
+            ShowStatus(RangeStatus, "Choose a valid Start date and End date.", Res("BadBrush"));
+            return;
+        }
+        if (start > end)
+        {
+            ShowStatus(RangeStatus, "The Start date must not be later than the End date.", Res("BadBrush"));
+            return;
+        }
+
+        SetBusy(true);
+        var folder = SourceFolder;
+        bool byShift = ModeShift.IsChecked == true;
+        var shifts = _settings.Shifts ?? new ShiftTimes();
+        RangePanel.Visibility = Visibility.Collapsed;
+        ShowStatus(RangeStatus, "Reading Calibration files...", Res("MutedBrush"));
+
+        try
+        {
+            var progress = new Progress<string>(m => ShowStatus(RangeStatus, m, Res("MutedBrush")));
+            var run = await Task.Run(() => ErrorTrap.Run("Calibration Repeatability", () =>
+            {
+                var r = CalibrationAnalysis.AnalyzeRange(folder, start, end, progress);
+                return byShift ? CalibrationAnalysis.ApplyShiftMode(r, shifts) : r;
+            }));
+            if (!run.Ok)
+            {
+                ShowStatus(RangeStatus, run.Error!, Res("BadBrush"));
+                return;
+            }
+
+            ShowRange(run.Value!);
+            ShowStatus(RangeStatus, "", null);
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(RangeStatus, ErrorText(ex), Res("BadBrush"));
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private void ShowRange(RangeResult r)
+    {
+        var st = r.Stats;
+        RangeStatPanel.Children.Clear();
+        AddStat(RangeStatPanel, "Status", st.Status, StatusBrush(st.Status));
+        AddStat(RangeStatPanel, "Repeatability", st.Score.ToString("F2", CultureInfo.InvariantCulture) + "%");
+        AddStat(RangeStatPanel, "Avg diff", N(st.AverageDifference));
+        AddStat(RangeStatPanel, "Worst slider", string.IsNullOrEmpty(st.WorstBarcode) ? "-" : st.WorstBarcode);
+        AddStat(RangeStatPanel, "Max diff", N(st.MaxDifference));
+        AddStat(RangeStatPanel, "Actual AVG", N(st.ActualAverage));
+        AddStat(RangeStatPanel, "Master AVG", N(st.MasterAverage));
+        AddStat(RangeStatPanel, "Difference", N(st.Difference));
+        AddStat(RangeStatPanel, "Records", r.RecordCount.ToString());
+        AddStat(RangeStatPanel, "Range", $"{r.StartDate:yyyy-MM-dd} to {r.EndDate:yyyy-MM-dd}");
+        AddStat(RangeStatPanel, "Mode", r.ByShift ? "Latest per shift" : "All data points");
+
+        var note = $"{r.MasterFileCount} Calibration file(s) of {r.FileCount} CSV file(s) in the range" +
+                   (r.UnreadableCount > 0 ? $"; {r.UnreadableCount} unreadable." : ".") +
+                   (r.MasterDate.HasValue ? $" Master shown: latest record ({MasterCsv.FormatDateTime(r.MasterDate.Value, true)}); each record is compared with its own Master." : "");
+
+        // mga file na nilaktawan (hindi tugma ang barcode, o mali ang barcode)
+        if (r is CalibrationRangeResult cr)
+        {
+            if (cr.SkippedFiles.Count > 0)
+                note += $"\n{cr.SkippedFiles.Count} file(s) skipped because the barcodes do not match the others: " +
+                        string.Join(" | ", cr.SkippedFiles.Select(f => $"{f.Name} ({f.BarcodeCount} barcodes, {f.Overlap:P0} match)"));
+            if (cr.BarcodeRejected.Count > 0)
+                note += $"\n{cr.BarcodeRejected.Count} file(s) skipped because of a wrong barcode: " +
+                        string.Join(" | ", cr.BarcodeRejected.Select(f => $"{f.Name} ({f.Reason})"));
+        }
+        RangeNote.Text = note;
+
+        RangeGrid.ItemsSource = st.PerBarcode.Select(b => new RangeRow
+        {
+            Barcode = b.Barcode, Master = N(b.Master),
+            ActualAvg = N(b.ActualAverage), ActualBrush = CellBrush(MasterAnalysis.ClassifyDeviation(b.ActualAverage, b.Master)),
+            AvgDiff = N(b.AverageDifference),
+            MaxDiff = N(b.MaxDifference),
+            MaxBrush = CellBrush(b.MaxDifference.HasValue ? MasterAnalysis.ClassifyDeviation(b.MaxDifference, 0) : DeviationLevel.None)
+        }).ToList();
+
+        // line chart: isang linya kada record + MASTER (pinakahuling MAX_LINES lang)
+        var shown = r.Columns.Skip(Math.Max(0, r.Columns.Count - MasterConfig.RangeMaxLines)).ToList();
+        var series = shown.Select((col, i) => new ChartSeries
+        {
+            Name = col.Shift != null ? $"{col.ShiftDay} {col.Shift}" : col.Key,
+            Color = MasterCharts.Palette[i % MasterCharts.Palette.Length],
+            Values = col.Values, Thickness = 1.6
+        }).ToList();
+        series.Add(new ChartSeries { Name = "MASTER", Color = MasterCharts.Hex("#1B2229"), Values = r.Master, Dashed = true, Thickness = 2.4 });
+
+        RangeChart.Content = MasterCharts.Lines(
+            (string.IsNullOrWhiteSpace(_settings.SenderName) ? "" : _settings.SenderName + " ") + "Calibration Repeatability",
+            r.Barcodes, series, "Reading");
+        RangePanel.Visibility = Visibility.Visible;
+    }
+}

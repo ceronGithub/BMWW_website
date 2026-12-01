@@ -150,8 +150,8 @@ public partial class MasterView : UserControl
         tb.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private static string ErrorText(Exception e) =>
-        e is MasterError me ? me.Message : "Something went wrong: " + e.Message;
+    // mensahe ng error na nangyari sa UI mismo (ang error sa pagbasa ay tinatrap na ng ErrorTrap)
+    private static string ErrorText(Exception e) => ErrorTrap.Describe("Master", e);
 
     private static void AddStat(Panel host, string label, string value, Brush? valueBrush = null)
     {
@@ -195,7 +195,17 @@ public partial class MasterView : UserControl
         try
         {
             var progress = new Progress<string>(m => ShowStatus(CorrelStatus, m, Res("MutedBrush")));
-            var result = await Task.Run(() => MasterAnalysis.AnalyzeLatest(folder, date, null, progress));
+
+            // ang error ay tinatrap sa loob ng worker thread (hindi hihinto ang Visual Studio) at ibinabalik bilang mensahe
+            var run = await Task.Run(() => ErrorTrap.Run("Master Correl", () => MasterAnalysis.AnalyzeLatest(folder, date, null, progress)));
+            if (!run.Ok)
+            {
+                _latest = null;
+                ResetCompare();
+                ShowStatus(CorrelStatus, run.Error!, Res("BadBrush"));
+                return;
+            }
+            var result = run.Value!;
 
             _latest = result;
             _latestDate = date;
@@ -293,9 +303,14 @@ public partial class MasterView : UserControl
             ShowStatus(CompareStatus, "Looking for the previous record...", Res("MutedBrush"));
             var progress = new Progress<string>(m => ShowStatus(CompareStatus, m, Res("MutedBrush")));
 
-            LatestResult? previous = null;
-            try { previous = await Task.Run(() => MasterAnalysis.FindPrevious(folder, date, progress)); }
-            catch (MasterError me) when (me.Code == "noPreviousRecord") { /* worst slider lang ang ipapakita */ }
+            // walang naunang record = hindi error: worst slider lang ang ipapakita. Ang ibang error = mensahe.
+            var prev = await Task.Run(() => ErrorTrap.Run("Master Compare", () => MasterAnalysis.FindPrevious(folder, date, progress)));
+            if (!prev.Ok && prev.Code != "noPreviousRecord")
+            {
+                ShowStatus(CompareStatus, prev.Error!, Res("BadBrush"));
+                return;
+            }
+            LatestResult? previous = prev.Ok ? prev.Value : null;
 
             if (previous == null)
             {
@@ -455,13 +470,18 @@ public partial class MasterView : UserControl
         try
         {
             var progress = new Progress<string>(m => ShowStatus(RangeStatus, m, Res("MutedBrush")));
-            var result = await Task.Run(() =>
+            var run = await Task.Run(() => ErrorTrap.Run("Master Repeatability", () =>
             {
                 var r = MasterAnalysis.AnalyzeRange(folder, start, end, progress);
                 return byShift ? MasterAnalysis.ApplyShiftMode(r, shifts) : r;
-            });
+            }));
+            if (!run.Ok)
+            {
+                ShowStatus(RangeStatus, run.Error!, Res("BadBrush"));
+                return;
+            }
 
-            ShowRange(result);
+            ShowRange(run.Value!);
             ShowStatus(RangeStatus, "", null);
         }
         catch (Exception ex)

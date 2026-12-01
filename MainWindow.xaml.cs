@@ -11,15 +11,15 @@ public partial class MainWindow : Window
     private const double SlideDistance = 40;
 
     private AppSettings _settings = new();
-    private int _page;                      // 0 = Search Files, 1 = Master, 2 = Settings
+    private int _page;                      // 0 = Search Files, 1 = Master, 2 = Calibration, 3 = Settings
     private readonly FrameworkElement[] _views;
     private readonly TranslateTransform[] _shifts;
 
     public MainWindow()
     {
         InitializeComponent();
-        _views = new FrameworkElement[] { HomeView, MasterHost, SettingsHost };
-        _shifts = new[] { HomeShift, MasterShift, SettingsShift };
+        _views = new FrameworkElement[] { HomeView, MasterHost, CalibrationHost, SettingsHost };
+        _shifts = new[] { HomeShift, MasterShift, CalibrationShift, SettingsShift };
         SettingsInfo.ChangeRequested += (_, _) => OpenChangeDialog();
         Search.ChangeSendToPathRequested += (_, _) => OpenChangeDialog("Send to path");
     }
@@ -30,6 +30,7 @@ public partial class MainWindow : Window
         RefreshHome(250);
         SettingsInfo.Show(_settings);
         Master.Refresh(_settings);
+        Calibration.Refresh(_settings);
         NotifyShortcut();                           // kumpleto na ang paths -> shortcut sa Desktop
 
         // first run / kulang ang settings: buksan agad ang popup para makapag-setup
@@ -48,6 +49,7 @@ public partial class MainWindow : Window
         RefreshHome(0);                             // Search Files tab
         SettingsInfo.Show(_settings);               // Settings page
         Master.Refresh(_settings);                  // Master tab
+        Calibration.Refresh(_settings);             // Calibration tab
         NotifyShortcut();                           // kakatapos lang mag-setup -> gawin ang shortcut
     }
 
@@ -61,7 +63,8 @@ public partial class MainWindow : Window
 
     private void NavHome_Click(object sender, RoutedEventArgs e) => Navigate(0);
     private void NavMaster_Click(object sender, RoutedEventArgs e) => Navigate(1);
-    private void NavSettings_Click(object sender, RoutedEventArgs e) => Navigate(2);
+    private void NavCalibration_Click(object sender, RoutedEventArgs e) => Navigate(2);
+    private void NavSettings_Click(object sender, RoutedEventArgs e) => Navigate(3);
 
     // ---------- page transition ----------
     private void Navigate(int to)
@@ -85,7 +88,8 @@ public partial class MainWindow : Window
         });
         Motion.SwapIn(inView, inShift, dir * SlideDistance, 140);
 
-        if (to == 2) SettingsInfo.Show(_settings, 220);
+        if (to == 3) SettingsInfo.Show(_settings, 220);
+        else if (to == 2) Calibration.Refresh(_settings);
         else if (to == 1) Master.Refresh(_settings);
         else RefreshHome(240);
     }
@@ -99,8 +103,10 @@ public partial class MainWindow : Window
             new DoubleAnimation(index == 0 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
         NavMaster.BeginAnimation(OpacityProperty,
             new DoubleAnimation(index == 1 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
-        NavSettings.BeginAnimation(OpacityProperty,
+        NavCalibration.BeginAnimation(OpacityProperty,
             new DoubleAnimation(index == 2 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
+        NavSettings.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(index == 3 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
     }
 
     // ---------- Search Files tab at footer ----------
