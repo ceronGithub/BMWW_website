@@ -1,0 +1,7 @@
+# Visual Studio / build output - hindi dapat nasa git (lagi itong nagbabago at nilo-lock ng Visual Studio)
+.vs/
+bin/
+obj/
+publish/
+*.user
+*.suo
