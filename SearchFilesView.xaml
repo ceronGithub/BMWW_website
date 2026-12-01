@@ -29,7 +29,7 @@
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
                         <Border x:Name="bd" Background="Transparent" BorderBrush="#9AA5AF" BorderThickness="1"
-                                Padding="16,7" SnapsToDevicePixels="True">
+                                Padding="12,7" SnapsToDevicePixels="True">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -134,24 +134,29 @@
                                              Style="{StaticResource SegButton}" Margin="-1,0,0,0" Checked="SearchMode_Changed"/>
                             </StackPanel>
 
-                            <Grid Grid.Column="1" Margin="14,0" VerticalAlignment="Center">
+                            <Grid Grid.Column="1" Margin="10,0" VerticalAlignment="Center">
                                 <TextBox x:Name="NameBox" MaxLength="100" KeyDown="NameBox_KeyDown" FontSize="14" Padding="8,8"/>
-                                <StackPanel x:Name="DatePanel" Orientation="Horizontal" Visibility="Collapsed">
-                                    <DatePicker x:Name="RangeStart" MinWidth="140"/>
-                                    <TextBlock Text="to" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="10,0"/>
-                                    <DatePicker x:Name="RangeEnd" MinWidth="140"/>
-                                </StackPanel>
+                                <Grid x:Name="DatePanel" Visibility="Collapsed">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <DatePicker x:Name="RangeStart" HorizontalAlignment="Stretch"/>
+                                    <TextBlock Grid.Column="1" Text="to" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="8,0"/>
+                                    <DatePicker x:Name="RangeEnd" Grid.Column="2" HorizontalAlignment="Stretch"/>
+                                </Grid>
                                 <TextBlock x:Name="LatestNote" Foreground="{StaticResource MutedBrush}"
                                            TextWrapping="Wrap" VerticalAlignment="Center" Visibility="Collapsed"/>
                             </Grid>
 
                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                 <Button x:Name="SearchButton" Content="SEARCH" Style="{StaticResource PrimaryButton}"
-                                        MinWidth="110" Padding="16,9" Click="Search_Click"/>
+                                        MinWidth="90" Padding="12,9" Click="Search_Click"/>
                                 <Button x:Name="StopButton" Content="STOP" Style="{StaticResource GhostButton}"
-                                        MinWidth="70" Margin="10,0,0,0" Padding="16,9" IsEnabled="False" Click="Stop_Click"/>
+                                        MinWidth="64" Margin="8,0,0,0" Padding="12,9" IsEnabled="False" Click="Stop_Click"/>
                                 <Button x:Name="ClearButton" Content="CLEAR" Style="{StaticResource GhostButton}"
-                                        MinWidth="80" Margin="10,0,0,0" Padding="16,9" Click="Clear_Click"/>
+                                        MinWidth="70" Margin="8,0,0,0" Padding="12,9" Click="Clear_Click"/>
                             </StackPanel>
                         </Grid>
 
@@ -227,8 +232,9 @@
             <StackPanel>
                 <WrapPanel VerticalAlignment="Center">
                     <TextBlock Text="Send to" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,0"/>
-                    <RadioButton x:Name="ModePath" GroupName="SendMode" IsChecked="True" VerticalAlignment="Center"
-                                 Content="Path (Send to path in Settings)" FontWeight="SemiBold" Checked="SendMode_Changed"/>
+                    <RadioButton x:Name="ModePath" GroupName="SendMode" IsChecked="True" Visibility="Collapsed"
+                                 Content="Path (Send to path in Settings)" Checked="SendMode_Changed"/>
+                    <TextBlock Text="Send to path (Settings)" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     <TextBlock x:Name="ServerPathText" FontFamily="Consolas" TextTrimming="CharacterEllipsis"
                                MaxWidth="360" VerticalAlignment="Center" Margin="10,0,0,0"/>
                     <Rectangle x:Name="ServerDot" Width="9" Height="9" Margin="12,0,0,0" VerticalAlignment="Center"/>
@@ -237,7 +243,7 @@
                         <Hyperlink Click="ChangeSendToPath_Click" Foreground="{StaticResource AccentBrush}">Change setting &gt; Send to path</Hyperlink>
                     </TextBlock>
                     <RadioButton x:Name="ModeManual" GroupName="SendMode" Content="User manual input" FontWeight="SemiBold"
-                                 VerticalAlignment="Center" Margin="22,0,0,0" Checked="SendMode_Changed"/>
+                                 Visibility="Collapsed" Checked="SendMode_Changed"/>
                 </WrapPanel>
 
                 <Grid x:Name="ManualRow" Margin="0,8,0,0" Visibility="Collapsed">
