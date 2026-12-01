@@ -10,6 +10,11 @@
     <AssemblyName>TDK-TPC</AssemblyName>
     <Product>TDK-TPC</Product>
     <ApplicationIcon>TDK-TPC.ico</ApplicationIcon>
+    <!-- self-contained: kasama na ang .NET runtime sa EXE, hindi na kailangan mag-install ng .NET sa company PC -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
   <ItemGroup>
