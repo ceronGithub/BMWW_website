@@ -211,9 +211,12 @@ public static class FileSearchEngine
         };
     }
 
+    /// <summary>
+    /// Ang laman lang ng mismong CLO1A / CLO1A1 ang tinitingnan (parang Explorer): mga file at folder doon.
+    /// Hindi na pinapasok ang loob ng mga folder. Ang petsa ng folder ay ang Date Modified mismo nito.
+    /// </summary>
     private static long Walk(DirectoryInfo dir, List<string> segments, int depth, Ctx c)
     {
-        long newest = 0;
         try
         {
             foreach (var entry in dir.EnumerateFileSystemInfos())
@@ -226,53 +229,28 @@ public static class FileSearchEngine
                 if (entry is FileInfo file)
                 {
                     if (file.Name.StartsWith(FileSearchConfig.IgnoredPrefix, StringComparison.Ordinal)) continue;
-                    // By name: salain muna ang pangalan bago basahin ang petsa (mas mabilis)
                     if (c.Opt.NameMatcher != null && !c.Opt.NameMatcher(file.Name)) continue;
 
                     long ticks = file.LastWriteTime.Ticks;
-                    if (ticks > newest) newest = ticks;
                     if (ticks < c.Opt.FromTicks || ticks > c.Opt.ToTicks) continue;
                     Add(c, file.Name, FileSearchConfig.TypeFile, file.LastWriteTime, file.Length, segments, file.FullName);
                 }
-                else if (entry is DirectoryInfo sub && depth < FileSearchConfig.MaxDepth)
+                else if (entry is DirectoryInfo sub)
                 {
-                    // huwag sundan ang shortcut/junction papunta sa ibang lugar (iwas paulit-ulit na loop)
-                    if (sub.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
+                    if (c.Opt.NameMatcher != null && !c.Opt.NameMatcher(sub.Name)) continue;
 
-                    var subSegments = new List<string>(segments) { sub.Name };
-                    long subNewest = Walk(sub, subSegments, depth + 1, c);
-                    if (subNewest > newest) newest = subNewest;
-
-                    // Folder ay kasama sa Latest at Search Date: kung ang pinakabagong file sa loob ay nasa range,
-                    // o kung ang Date Modified mismo ng folder ay nasa range (kasama ang walang laman na folder)
-                    if (c.Opt.IncludeFolders)
-                    {
-                        long folderTicks = 0;
-                        if (subNewest > 0 && subNewest >= c.Opt.FromTicks && subNewest <= c.Opt.ToTicks) folderTicks = subNewest;
-                        else
-                        {
-                            long own = sub.LastWriteTime.Ticks;
-                            if (own >= c.Opt.FromTicks && own <= c.Opt.ToTicks) folderTicks = own;
-                        }
-                        if (folderTicks > 0)
-                            Add(c, sub.Name, FileSearchConfig.TypeFolder, new DateTime(folderTicks), null, segments, sub.FullName);
-                    }
-
-                    // By name: ang folder na tugma ang pangalan ay kasama rin (anuman ang petsa)
-                    if (c.Opt.MatchFolderNames && c.Opt.NameMatcher != null && c.Opt.NameMatcher(sub.Name))
-                    {
-                        long matched = FindNewest(sub, depth + 1, c);
-                        Add(c, sub.Name, FileSearchConfig.TypeFolder, matched > 0 ? new DateTime(matched) : sub.LastWriteTime, null, segments, sub.FullName);
-                    }
+                    long ticks = sub.LastWriteTime.Ticks;
+                    if (ticks < c.Opt.FromTicks || ticks > c.Opt.ToTicks) continue;
+                    Add(c, sub.Name, FileSearchConfig.TypeFolder, sub.LastWriteTime, null, segments, sub.FullName);
                 }
             }
         }
         catch (Exception)
         {
-            // Hindi mabasa ang folder (walang access o naputol ang network): laktawan, tuloy ang iba
+            // Hindi mabasa ang folder (walang access o naputol ang network): laktawan
             c.Skipped++;
         }
-        return newest;
+        return 0;
     }
 
     private static long FindNewest(DirectoryInfo dir, int depth, Ctx c)
