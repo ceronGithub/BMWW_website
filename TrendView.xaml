@@ -1,0 +1,177 @@
+<UserControl x:Class="Slider_lapping.TrendView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Trend tab: port ng Trend page ng BMWW_website (developerOne). Binabasa ang master CSV ng Data source 1 (read-only). -->
+    <UserControl.Resources>
+        <Style x:Key="TGrid" TargetType="DataGrid">
+            <Setter Property="AutoGenerateColumns" Value="False"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+            <Setter Property="CanUserDeleteRows" Value="False"/>
+            <Setter Property="CanUserResizeRows" Value="False"/>
+            <Setter Property="CanUserSortColumns" Value="False"/>
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="SelectionMode" Value="Single"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource RuleBrush}"/>
+            <Setter Property="Background" Value="{StaticResource PanelBrush}"/>
+            <Setter Property="RowBackground" Value="{StaticResource PanelBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource RuleBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="RowHeaderWidth" Value="0"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="Margin" Value="0,12,0,0"/>
+        </Style>
+
+        <Style x:Key="THeader" TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="{StaticResource PlateBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="BorderBrush" Value="{StaticResource RuleBrush}"/>
+            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+        </Style>
+
+        <Style x:Key="TCell" TargetType="DataGridCell">
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridCell">
+                        <Border Background="Transparent" Padding="10,6">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="TRow" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#DDE6EE"/>
+                    <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+                </Trigger>
+                <DataTrigger Binding="{Binding IsBold}" Value="True">
+                    <Setter Property="FontWeight" Value="Bold"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </UserControl.Resources>
+
+    <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,22,28,16">
+
+            <TextBlock Text="Trend of the Master from Data source 1: Day shift and Night shift per date. Read-only; nothing in the folder is changed."
+                       FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,14"/>
+
+            <!-- Data source 1 -->
+            <Border Style="{StaticResource Sheet}" BorderThickness="1" Padding="16,13">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="150"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto" MinWidth="120"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Data source 1" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="SourcePath" Grid.Column="1" FontFamily="Consolas" TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" Margin="0,0,16,0"/>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Rectangle x:Name="SourceDot" Width="9" Height="9" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="SourceStatus" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- ================= Trend ================= -->
+            <TextBlock Text="Trend" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+            <Border Style="{StaticResource Sheet}" BorderThickness="1" Padding="16,14">
+                <StackPanel>
+                    <TextBlock Text="Choose the Start date and End date. For each date, the latest Master record of the Day shift and of the Night shift is used. Mean Offset, Stdev, CV, Slope, Intercept and R2 come from the Master file. UCL, CL and LCL are set in Settings (Trend limits)."
+                               Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <TextBlock Text="Start date" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <DatePicker x:Name="TrendStart" Width="150" VerticalAlignment="Center" Margin="0,0,18,0"/>
+                        <TextBlock Text="End date" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <DatePicker x:Name="TrendEnd" Width="150" VerticalAlignment="Center" Margin="0,0,24,0"/>
+                        <Button x:Name="RunButton" Content="RUN TREND" Style="{StaticResource PrimaryButton}"
+                                MinWidth="140" Padding="12,9" Click="Run_Click"/>
+                        <Button x:Name="ResetAllButton" Content="RESET ALL SET" Style="{StaticResource GhostButton}"
+                                MinWidth="140" Padding="12,9" Margin="10,0,0,0" IsEnabled="False" Click="ResetAll_Click"/>
+                    </StackPanel>
+                    <TextBlock x:Name="TrendStatus" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,10,0,0" Visibility="Collapsed"/>
+                    <TextBlock x:Name="LimitsNote" Text="No UCL, CL or LCL is set yet. Set them in Settings (Trend limits)."
+                               Foreground="{StaticResource WarnBrush}" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed"/>
+
+                    <StackPanel x:Name="TrendPanel" Visibility="Collapsed">
+                        <WrapPanel x:Name="TrendStatPanel" Margin="0,14,0,0"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                            <Button x:Name="ExportButton" Content="EXPORT TO EXCEL" Style="{StaticResource PrimaryButton}"
+                                    MinWidth="150" Padding="12,9" Click="Export_Click"/>
+                            <Button x:Name="OpenButton" Content="OPEN FILE LOCATION" Style="{StaticResource GhostButton}"
+                                    MinWidth="170" Padding="12,9" Margin="10,0,0,0" Click="Open_Click"/>
+                        </StackPanel>
+                        <TextBlock Text="Saves an Excel file (sheet Data and sheet Charts) in the Saving path (trend\date), and a picture of the 6 charts (trend_latest.png) in the Saving path and in the Server path (trend\machine name). OPEN FILE LOCATION opens those folders."
+                                   Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        <TextBlock x:Name="ExportStatus" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" Margin="0,6,0,0" Visibility="Collapsed"/>
+
+                        <TextBlock x:Name="ChangesText" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                        <TextBlock Text="Click a point or a date under a chart to open the records of that date below."
+                                   Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"/>
+                        <StackPanel x:Name="ChartHost"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- ================= Records of the day ================= -->
+            <TextBlock Text="Records of the day" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+            <Border x:Name="DayCard" Style="{StaticResource Sheet}" BorderThickness="1" Padding="16,14">
+                <StackPanel>
+                    <TextBlock x:Name="DayNote"
+                               Text="Choose a date to see the Master records of that day. Set replaces the point of that shift in the chart with the chosen record."
+                               Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <TextBlock Text="Date" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <DatePicker x:Name="DayDate" Width="150" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock x:Name="DayStatus" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,10,0,0" Visibility="Collapsed"/>
+
+                    <DataGrid x:Name="DayGrid" Style="{StaticResource TGrid}" RowStyle="{StaticResource TRow}"
+                              ColumnHeaderStyle="{StaticResource THeader}" CellStyle="{StaticResource TCell}"
+                              PreviewMouseWheel="Grid_PreviewMouseWheel" Visibility="Collapsed">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Time" Binding="{Binding Time}" Width="70"/>
+                            <DataGridTextColumn Header="Shift" Binding="{Binding Shift}" Width="70"/>
+                            <DataGridTextColumn Header="Cantilever" Binding="{Binding Cantilever}" Width="100"/>
+                            <DataGridTextColumn Header="File" Binding="{Binding File}" Width="190"/>
+                            <DataGridTextColumn Header="Mean Offset" Binding="{Binding MeanOffset}" Width="95"/>
+                            <DataGridTextColumn Header="Stdev" Binding="{Binding Stdev}" Width="80"/>
+                            <DataGridTextColumn Header="CV" Binding="{Binding Cv}" Width="80"/>
+                            <DataGridTextColumn Header="Slope" Binding="{Binding Slope}" Width="80"/>
+                            <DataGridTextColumn Header="Intercept" Binding="{Binding Intercept}" Width="90"/>
+                            <DataGridTextColumn Header="R2" Binding="{Binding R2}" Width="80"/>
+                            <DataGridTextColumn Header="On chart" Binding="{Binding OnChart}" Width="130"/>
+                            <DataGridTemplateColumn Header="" Width="140">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Content="Set" Tag="{Binding}" Padding="12,3" Margin="0,0,6,0"
+                                                    Visibility="{Binding SetVisibility}" Click="SetRecord_Click"/>
+                                            <Button Content="Reset" Tag="{Binding}" Padding="12,3"
+                                                    Visibility="{Binding ResetVisibility}" Click="ResetRecord_Click"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </StackPanel>
+            </Border>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
