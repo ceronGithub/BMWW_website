@@ -1,13 +1,20 @@
+using System.Diagnostics;
 using System.Windows;
 
 namespace Slider_lapping;
 
 public partial class App : Application
 {
+    /// <summary>Gaano katagal maghihintay (ms) sa normal na paglabas bago patayin ang process.</summary>
+    private const int ForceKillAfterMs = 3000;
+
     private bool _showing;
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // kapag isinara ang main window, titigil ang buong app (kahit may ibang bukas na window / dialog)
+        ShutdownMode = ShutdownMode.OnMainWindowClose;
+
         // safety net: kapag may error na hindi na-trap, mensahe ang lalabas (hindi biglang magsasara ang app)
         DispatcherUnhandledException += (_, args) =>
         {
@@ -24,6 +31,26 @@ public partial class App : Application
             ErrorTrap.Log("Unhandled", args.ExceptionObject as Exception);
 
         base.OnStartup(e);
+    }
+
+    /// <summary>
+    /// Pagsara ng app: siguraduhing tuluyang mawawala ang TDK-TPC.exe sa Task Manager.
+    /// Ang mga background task (pagbabasa ng CSV / network path) ay hindi dapat makapigil sa paglabas.
+    /// Ang mga program na binuksan ng app (halimbawa Excel) ay hindi isinasara.
+    /// </summary>
+    protected override void OnExit(ExitEventArgs e)
+    {
+        base.OnExit(e);
+
+        // bantay: kung hindi pa tapos ang normal na paglabas pagkatapos ng ilang segundo, patayin ang process
+        var watchdog = new Thread(() =>
+        {
+            Thread.Sleep(ForceKillAfterMs);
+            Process.GetCurrentProcess().Kill();
+        }) { IsBackground = true };
+        watchdog.Start();
+
+        Environment.Exit(e.ApplicationExitCode);
     }
 
     private void ShowError(Exception ex)

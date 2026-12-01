@@ -129,7 +129,7 @@
                             <Button x:Name="CorrelOpenButton" Content="OPEN FILE LOCATION" Style="{StaticResource GhostButton}"
                                     MinWidth="170" Padding="12,9" Margin="10,0,0,0" Click="CorrelOpen_Click"/>
                         </StackPanel>
-                        <TextBlock Text="Saves a CSV and a PNG picture of the chart in the Saving path and the Server path. If you ran Compare sliders, it saves that too, as a separate -compare.csv and -compare.png. OPEN FILE LOCATION opens both folders."
+                        <TextBlock Text="Saves an Excel file (.xlsx) with the chart inside it, plus a PNG picture of the chart, in the Saving path and the Server path. If you ran Compare sliders, it is added as a separate sheet in the same file (and as a -compare.png). OPEN FILE LOCATION opens both folders."
                                    Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                         <TextBlock x:Name="CorrelExportStatus" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" Margin="0,6,0,0" Visibility="Collapsed"/>
                         <DataGrid x:Name="CorrelGrid" Style="{StaticResource MGrid}" RowStyle="{StaticResource MRow}"

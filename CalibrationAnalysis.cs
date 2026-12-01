@@ -122,7 +122,18 @@ public static class CalibrationAnalysis
     private static CalibrationError BarcodeError(BarcodeCheckResult check, string fileName) =>
         new("barcodeCheck", $"Reading of {fileName} was stopped: {check.Message}. Check the file to avoid reading wrong data.");
 
-    /// <summary>Ayos ng calibration file. Null kung hindi ito calibration file o hindi tugma ang After at Master.</summary>
+    /// <summary>
+    /// Master file ba ito? Ang Master at Calibration ay nasa iisang Data source 1 at iisa ang anyo ng file ("Calibration Status List"),
+    /// pero ang Master ay 15 barcode at ang Calibration ay 27 hanggang 30.
+    /// </summary>
+    private static bool IsMasterFile(int barcodeCount) =>
+        barcodeCount >= MasterConfig.BarcodeMin && barcodeCount <= MasterConfig.BarcodeMax;
+
+    /// <summary>
+    /// Ayos ng calibration file. Null kung hindi ito calibration file, hindi tugma ang After at Master,
+    /// o Master file ito (15 barcode): nilalaktawan ito at hindi error. Ang ibang maling bilang ng barcode
+    /// (halimbawa 20) ay nahuhuli pa rin ng barcode checker.
+    /// </summary>
     public static CalibrationLayout? LocateLayout(List<string[]> rows)
     {
         if (!IsCalibrationFile(rows)) return null;
@@ -133,6 +144,7 @@ public static class CalibrationAnalysis
         int afterStart = afterGroup + 1, masterStart = masterGroup + 1;
         var barcodes = ReadBarcodes(rows, afterStart);
         if (barcodes.Count == 0 || ReadBarcodes(rows, masterStart).Count != barcodes.Count) return null;
+        if (IsMasterFile(barcodes.Count)) return null;
 
         // Before (para sa Daily Check record na blangko ang After); -1 kung wala o hindi tugma ang barcode
         int beforeGroup = FindGroupColumn(rows, CalibrationConfig.GroupBefore);

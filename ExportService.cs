@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Text;
+using ClosedXML.Excel;
 
 namespace Slider_lapping;
 
@@ -14,19 +14,25 @@ public class ExportResult
 }
 
 /// <summary>
-/// Export to Excel (CSV). Ginagawa sa Saving path AT sa Server path (kung nakalagay ang dalawa):
-///   [root]\Correlation\[Master o Calibration]\[Machine name]\[yyyy-MM-dd]-[Shift]-[Sender name].csv
-///   [root]\Repeatability\[Master o Calibration]\[Machine name]\[yyyy-MM-dd]-[Shift]-[Sender name].csv
-/// Kapag may Compare sliders, gagawa ng kasamang file na [parehong pangalan]-compare.csv sa parehong folder
-/// (ang CSV ay iisang sheet lang, kaya hiwalay na file ang Compare).
-/// Ang chart ay sine-save bilang larawan (PNG) na kapareho ng pangalan ng CSV (walang chart sa loob ng CSV):
+/// Export to Excel (.xlsx). Ginagawa sa Saving path AT sa Server path (kung nakalagay ang dalawa):
+///   [root]\Correlation\[Master o Calibration]\[Machine name]\[yyyy-MM-dd]-[Shift]-[Sender name].xlsx
+///   [root]\Repeatability\[Master o Calibration]\[Machine name]\[yyyy-MM-dd]-[Shift]-[Sender name].xlsx
+/// Ang chart ay nasa LOOB mismo ng .xlsx (larawan ng chart na kapareho ng nasa screen), nasa pagitan ng
+/// summary at ng table. Kapag may Compare sliders, may hiwalay na sheet na "Compare sliders" sa parehong file
+/// (may sarili ring chart).
+/// Bukod doon, sine-save pa rin ang chart bilang larawan katabi ng file:
 /// [pangalan].png at [pangalan]-compare.png.
-/// Ang CSV ay may UTF-8 BOM para tama ang buksan sa Excel.
 /// </summary>
 public static class ExportService
 {
     public const string CorrelFolder = "Correlation";
     public const string RepeatFolder = "Repeatability";
+
+    private const string FileExtension = ".xlsx";
+    private const double ChartWidthPixels = 700;   // lapad ng chart sa loob ng sheet
+    private const double RowPixels = 20;           // taas ng default na row (15 pt)
+    private const int MaxColumnWidth = 40;
+    private const int MinColumnWidth = 10;
 
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -35,14 +41,41 @@ public static class ExportService
     public static ExportResult ExportCorrel(AppSettings s, string kind, DateTime date, string shiftName,
         LatestResult current, CompareResult? compare, byte[]? chartPng = null, byte[]? comparePng = null)
     {
-        var main = BuildCorrelCsv(s, kind, current);
-        var cmp = compare == null ? null : BuildCompareCsv(s, kind, compare);
-        return Write(s, CorrelFolder, kind, date, shiftName, main, cmp, chartPng, comparePng);
+        XLWorkbook workbook;
+        try
+        {
+            workbook = new XLWorkbook();
+            BuildCorrelSheet(workbook, s, kind, current, chartPng);
+            if (compare != null) BuildCompareSheet(workbook, s, kind, compare, comparePng);
+        }
+        catch (Exception ex)
+        {
+            return Failed("Could not build the Excel file: " + ex.Message);
+        }
+
+        using (workbook)
+        {
+            return Write(s, CorrelFolder, kind, date, shiftName, workbook, chartPng, compare != null ? comparePng : null);
+        }
     }
 
     public static ExportResult ExportRepeat(AppSettings s, string kind, DateTime endDate, string shiftName, RangeResult r, byte[]? chartPng = null)
     {
-        return Write(s, RepeatFolder, kind, endDate, shiftName, BuildRepeatCsv(s, kind, r), null, chartPng, null);
+        XLWorkbook workbook;
+        try
+        {
+            workbook = new XLWorkbook();
+            BuildRepeatSheet(workbook, s, kind, r, chartPng);
+        }
+        catch (Exception ex)
+        {
+            return Failed("Could not build the Excel file: " + ex.Message);
+        }
+
+        using (workbook)
+        {
+            return Write(s, RepeatFolder, kind, endDate, shiftName, workbook, chartPng, null);
+        }
     }
 
     /// <summary>
@@ -61,7 +94,7 @@ public static class ExportService
         }
 
         var top = repeatability ? RepeatFolder : CorrelFolder;
-        var file = BaseName(s, date, shiftName) + ".csv";
+        var file = BaseName(s, date, shiftName) + FileExtension;
 
         foreach (var root in roots)
         {
@@ -109,8 +142,15 @@ public static class ExportService
 
     // ---------- writing ----------
 
+    private static ExportResult Failed(string message)
+    {
+        var result = new ExportResult();
+        result.Errors.Add(message);
+        return result;
+    }
+
     private static ExportResult Write(AppSettings s, string topFolder, string kind, DateTime date, string shiftName,
-        string mainCsv, string? compareCsv, byte[]? mainPng, byte[]? comparePng)
+        XLWorkbook workbook, byte[]? mainPng, byte[]? comparePng)
     {
         var result = new ExportResult();
         var roots = Roots(s);
@@ -121,7 +161,6 @@ public static class ExportService
         }
 
         var baseName = BaseName(s, date, shiftName);
-        var utf8 = new UTF8Encoding(true);
 
         foreach (var root in roots)
         {
@@ -130,25 +169,18 @@ public static class ExportService
                 var dir = Path.Combine(root, topFolder, Clean(kind), Clean(SettingsRules.MachineFolderName));
                 Directory.CreateDirectory(dir);
 
-                var path = Path.Combine(dir, baseName + ".csv");
-                File.WriteAllText(path, mainCsv, utf8);
+                var path = Path.Combine(dir, baseName + FileExtension);
+                workbook.SaveAs(path);
                 result.Files.Add(path);
 
-                if (compareCsv != null)
-                {
-                    var cpath = Path.Combine(dir, baseName + "-compare.csv");
-                    File.WriteAllText(cpath, compareCsv, utf8);
-                    result.Files.Add(cpath);
-                }
-
-                // larawan ng chart katabi ng CSV
+                // larawan ng chart katabi ng file
                 if (mainPng != null)
                 {
                     var ipath = Path.Combine(dir, baseName + ".png");
                     File.WriteAllBytes(ipath, mainPng);
                     result.Files.Add(ipath);
                 }
-                if (comparePng != null && compareCsv != null)
+                if (comparePng != null)
                 {
                     var icpath = Path.Combine(dir, baseName + "-compare.png");
                     File.WriteAllBytes(icpath, comparePng);
@@ -164,119 +196,226 @@ public static class ExportService
         return result;
     }
 
-    // ---------- CSV builders ----------
+    // ---------- sheet builders ----------
 
-    private static string BuildCorrelCsv(AppSettings s, string kind, LatestResult r)
+    private static void BuildCorrelSheet(XLWorkbook workbook, AppSettings s, string kind, LatestResult r, byte[]? chartPng)
     {
-        var sb = new StringBuilder();
-        Line(sb, $"{kind} Correl");
-        Line(sb, "Machine", SettingsRules.MachineFolderName);
-        Line(sb, "Sender", s.SenderName ?? "");
-        Line(sb, "Record", MasterCsv.FormatDateTime(r.RecordDate, true));
-        Line(sb, "Shift", MasterAnalysis.GetShiftOf(r.RecordDate, s.Shifts ?? new ShiftTimes())?.Name ?? "Outside shift");
-        Line(sb, "File", r.FileName);
-        Line(sb, "Status", r.Status);
-        Line(sb, "R Square", Num(r.Regression.RSquared, 6));
-        Line(sb, "Slope", Num(r.Regression.Slope, 6));
-        Line(sb, "Intercept", Num(r.Regression.Intercept, 6));
-        Line(sb, "Actual AVG", Num(r.ActualAverage, 6));
-        Line(sb, "Master AVG", Num(r.MasterAverage, 6));
-        Line(sb);
-        Line(sb, "Barcode", "Actual", "Master", "Diff", "Level");
+        var sheet = new Sheet(workbook, "Correlation");
+        sheet.Title($"{kind} Correl");
+        sheet.Line("Machine", SettingsRules.MachineFolderName);
+        sheet.Line("Sender", s.SenderName ?? "");
+        sheet.Line("Record", MasterCsv.FormatDateTime(r.RecordDate, true));
+        sheet.Line("Shift", MasterAnalysis.GetShiftOf(r.RecordDate, s.Shifts ?? new ShiftTimes())?.Name ?? "Outside shift");
+        sheet.Line("File", r.FileName);
+        sheet.Line("Status", r.Status);
+        sheet.Line("R Square", Num(r.Regression.RSquared, 6));
+        sheet.Line("Slope", Num(r.Regression.Slope, 6));
+        sheet.Line("Intercept", Num(r.Regression.Intercept, 6));
+        sheet.Line("Actual AVG", Num(r.ActualAverage, 6));
+        sheet.Line("Master AVG", Num(r.MasterAverage, 6));
+        sheet.Blank();
+
+        sheet.Chart(chartPng);
+
+        sheet.Header("Barcode", "Actual", "Master", "Diff", "Level");
         for (int i = 0; i < r.Barcodes.Count; i++)
         {
             double? diff = r.Actual[i].HasValue && r.Master[i].HasValue ? Math.Abs(r.Actual[i]!.Value - r.Master[i]!.Value) : null;
-            Line(sb, r.Barcodes[i], Num(r.Actual[i]), Num(r.Master[i]), Num(diff),
+            sheet.Line(r.Barcodes[i], Num(r.Actual[i]), Num(r.Master[i]), Num(diff),
                 MasterAnalysis.ClassifyDeviation(r.Actual[i], r.Master[i]).ToString());
         }
-        return sb.ToString();
+        sheet.Finish();
     }
 
-    private static string BuildCompareCsv(AppSettings s, string kind, CompareResult c)
+    private static void BuildCompareSheet(XLWorkbook workbook, AppSettings s, string kind, CompareResult c, byte[]? comparePng)
     {
-        var sb = new StringBuilder();
-        Line(sb, $"{kind} Compare sliders");
-        Line(sb, "Machine", SettingsRules.MachineFolderName);
-        Line(sb, "Sender", s.SenderName ?? "");
-        Line(sb, "Previous record", MasterCsv.FormatDateTime(c.Previous.RecordDate, true), c.Previous.FileName);
-        Line(sb, "Today record", MasterCsv.FormatDateTime(c.Current.RecordDate, true), c.Current.FileName);
-        Line(sb, "R Square", $"{Num(c.Previous.Regression.RSquared, 4)} -> {Num(c.Current.Regression.RSquared, 4)}");
-        Line(sb, "Status", $"{c.Previous.Status} -> {c.Current.Status}");
-        Line(sb, "Worse / Better / Same", $"{c.Summary.WorseCount} / {c.Summary.BetterCount} / {c.Summary.SameCount}");
-        Line(sb);
-        Line(sb, "Barcode", "Prev Actual", "Prev Master", "Prev Diff", "Today Actual", "Today Master", "Today Diff", "Change", "Trend");
+        var sheet = new Sheet(workbook, "Compare sliders");
+        sheet.Title($"{kind} Compare sliders");
+        sheet.Line("Machine", SettingsRules.MachineFolderName);
+        sheet.Line("Sender", s.SenderName ?? "");
+        sheet.Line("Previous record", MasterCsv.FormatDateTime(c.Previous.RecordDate, true), c.Previous.FileName);
+        sheet.Line("Today record", MasterCsv.FormatDateTime(c.Current.RecordDate, true), c.Current.FileName);
+        sheet.Line("R Square", $"{Text(c.Previous.Regression.RSquared, 4)} -> {Text(c.Current.Regression.RSquared, 4)}");
+        sheet.Line("Status", $"{c.Previous.Status} -> {c.Current.Status}");
+        sheet.Line("Worse / Better / Same", $"{c.Summary.WorseCount} / {c.Summary.BetterCount} / {c.Summary.SameCount}");
+        sheet.Blank();
+
+        sheet.Chart(comparePng);
+
+        sheet.Header("Barcode", "Prev Actual", "Prev Master", "Prev Diff", "Today Actual", "Today Master", "Today Diff", "Change", "Trend");
         foreach (var x in c.Sliders)
         {
-            Line(sb, x.MasterChanged ? x.Barcode + " *" : x.Barcode,
+            sheet.Line(x.MasterChanged ? x.Barcode + " *" : x.Barcode,
                 Num(x.PreviousActual), Num(x.PreviousMaster), Num(x.PreviousDifference),
                 Num(x.CurrentActual), Num(x.CurrentMaster), Num(x.CurrentDifference),
                 Num(x.Change), x.Trend.ToString());
         }
         if (c.Sliders.Any(x => x.MasterChanged))
         {
-            Line(sb);
-            Line(sb, "* The Master changed from the previous record, so the Diff is against its own Master.");
+            sheet.Blank();
+            sheet.Note("* The Master changed from the previous record, so the Diff is against its own Master.");
         }
-        return sb.ToString();
+        sheet.Finish();
     }
 
-    private static string BuildRepeatCsv(AppSettings s, string kind, RangeResult r)
+    private static void BuildRepeatSheet(XLWorkbook workbook, AppSettings s, string kind, RangeResult r, byte[]? chartPng)
     {
         var st = r.Stats;
-        var sb = new StringBuilder();
-        Line(sb, $"{kind} Repeatability");
-        Line(sb, "Machine", SettingsRules.MachineFolderName);
-        Line(sb, "Sender", s.SenderName ?? "");
-        Line(sb, "Range", $"{r.StartDate:yyyy-MM-dd} to {r.EndDate:yyyy-MM-dd}");
-        Line(sb, "Mode", r.ByShift ? "Latest per shift" : "All data points");
-        Line(sb, "Records", r.RecordCount.ToString(Inv));
-        Line(sb, "Status", st.Status);
-        Line(sb, "Repeatability %", Num(st.Score, 2));
-        Line(sb, "Avg diff", Num(st.AverageDifference, 6));
-        Line(sb, "Max diff", Num(st.MaxDifference, 6));
-        Line(sb, "Worst slider", st.WorstBarcode);
-        Line(sb, "Actual AVG", Num(st.ActualAverage, 6));
-        Line(sb, "Master AVG", Num(st.MasterAverage, 6));
-        Line(sb, "Difference", Num(st.Difference, 6));
-        Line(sb);
+        var sheet = new Sheet(workbook, "Repeatability");
+        sheet.Title($"{kind} Repeatability");
+        sheet.Line("Machine", SettingsRules.MachineFolderName);
+        sheet.Line("Sender", s.SenderName ?? "");
+        sheet.Line("Range", $"{r.StartDate:yyyy-MM-dd} to {r.EndDate:yyyy-MM-dd}");
+        sheet.Line("Mode", r.ByShift ? "Latest per shift" : "All data points");
+        sheet.Line("Records", r.RecordCount);
+        sheet.Line("Status", st.Status);
+        sheet.Line("Repeatability %", Num(st.Score, 2));
+        sheet.Line("Avg diff", Num(st.AverageDifference, 6));
+        sheet.Line("Max diff", Num(st.MaxDifference, 6));
+        sheet.Line("Worst slider", st.WorstBarcode);
+        sheet.Line("Actual AVG", Num(st.ActualAverage, 6));
+        sheet.Line("Master AVG", Num(st.MasterAverage, 6));
+        sheet.Line("Difference", Num(st.Difference, 6));
+        sheet.Blank();
+
+        sheet.Chart(chartPng);
 
         // isang column kada record, para makita lahat ng data sa Excel
-        var header = new List<string> { "Barcode", "Master" };
-        header.AddRange(r.Columns.Select(c => c.Shift != null
+        var header = new List<object?> { "Barcode", "Master" };
+        header.AddRange(r.Columns.Select(c => (object?)(c.Shift != null
             ? $"{c.Time:yyyy-MM-dd HH:mm} {c.Shift}"
-            : $"{c.Time:yyyy-MM-dd HH:mm}"));
-        header.AddRange(new[] { "Actual Avg", "Avg Diff", "Max Diff" });
-        Line(sb, header.ToArray());
+            : $"{c.Time:yyyy-MM-dd HH:mm}")));
+        header.AddRange(new object?[] { "Actual Avg", "Avg Diff", "Max Diff" });
+        sheet.Header(header.ToArray());
 
         var stats = st.PerBarcode.GroupBy(b => b.Barcode).ToDictionary(g => g.Key, g => g.First());
         for (int i = 0; i < r.Barcodes.Count; i++)
         {
-            var row = new List<string> { r.Barcodes[i], Num(i < r.Master.Count ? r.Master[i] : null) };
+            var row = new List<object?> { r.Barcodes[i], Num(i < r.Master.Count ? r.Master[i] : null) };
             row.AddRange(r.Columns.Select(c => Num(i < c.Values.Count ? c.Values[i] : null)));
             stats.TryGetValue(r.Barcodes[i], out var b);
             row.Add(Num(b?.ActualAverage));
             row.Add(Num(b?.AverageDifference));
             row.Add(Num(b?.MaxDifference));
-            Line(sb, row.ToArray());
+            sheet.Line(row.ToArray());
         }
-        return sb.ToString();
+        sheet.Finish();
     }
 
     // ---------- helpers ----------
 
-    private static string Num(double? v, int digits = 6) =>
-        v.HasValue ? v.Value.ToString("0." + new string('#', digits), Inv) : "";
+    /// <summary>Numero na may bilang ng decimal (blangko kung walang halaga).</summary>
+    private sealed record NumCell(double Value, int Digits);
 
-    private static void Line(StringBuilder sb, params string[] cells)
-    {
-        sb.Append(string.Join(",", cells.Select(Escape)));
-        sb.Append("\r\n");
-    }
+    private static object? Num(double? v, int digits = 6) => v.HasValue ? new NumCell(v.Value, digits) : null;
 
-    private static string Escape(string? value)
+    private static string Text(double v, int digits) => v.ToString("0." + new string('#', digits), Inv);
+
+    /// <summary>
+    /// Isang worksheet na sinusulatan nang pababa (row counter). Sinusubaybayan ang haba ng text
+    /// para ma-set ang lapad ng column pagkatapos (Finish).
+    /// </summary>
+    private sealed class Sheet
     {
-        var t = value ?? "";
-        return t.IndexOfAny(new[] { ',', '"', '\r', '\n' }) >= 0 ? "\"" + t.Replace("\"", "\"\"") + "\"" : t;
+        private readonly IXLWorksheet _ws;
+        private readonly List<int> _widths = new();
+        private int _row = 1;
+
+        public Sheet(XLWorkbook workbook, string name)
+        {
+            _ws = workbook.Worksheets.Add(name);
+        }
+
+        public void Title(string text)
+        {
+            var cell = _ws.Cell(_row, 1);
+            cell.Value = text;
+            cell.Style.Font.Bold = true;
+            cell.Style.Font.FontSize = 14;
+            _row++;
+        }
+
+        public void Line(params object?[] cells) => WriteRow(cells, false);
+
+        public void Header(params object?[] cells) => WriteRow(cells, true);
+
+        public void Blank() => _row++;
+
+        /// <summary>Mahabang paalala sa isang cell (hindi isinasama sa lapad ng column).</summary>
+        public void Note(string text)
+        {
+            _ws.Cell(_row, 1).Value = text;
+            _row++;
+        }
+
+        /// <summary>
+        /// Ilagay ang larawan ng chart sa kasalukuyang row at laktawan ang mga row na sakop nito.
+        /// Walang gagawin kung walang larawan.
+        /// </summary>
+        public void Chart(byte[]? png)
+        {
+            if (png == null) return;
+            var (pixelWidth, pixelHeight) = PngSize(png);
+            if (pixelWidth <= 0 || pixelHeight <= 0) return;
+
+            int width = (int)ChartWidthPixels;
+            int height = (int)Math.Round(pixelHeight * ChartWidthPixels / pixelWidth);
+            _ws.AddPicture(new MemoryStream(png)).MoveTo(_ws.Cell(_row, 1)).WithSize(width, height);
+            _row += (int)Math.Ceiling(height / RowPixels) + 1;
+        }
+
+        /// <summary>Itakda ang lapad ng mga column ayon sa laman.</summary>
+        public void Finish()
+        {
+            for (int i = 0; i < _widths.Count; i++)
+                _ws.Column(i + 1).Width = Math.Min(Math.Max(_widths[i] + 2, MinColumnWidth), MaxColumnWidth);
+        }
+
+        private void WriteRow(object?[] cells, bool header)
+        {
+            for (int i = 0; i < cells.Length; i++)
+            {
+                var text = SetCell(_ws.Cell(_row, i + 1), cells[i]);
+                while (_widths.Count <= i) _widths.Add(0);
+                if (text.Length > _widths[i]) _widths[i] = text.Length;
+            }
+            if (header && cells.Length > 0)
+            {
+                var range = _ws.Range(_row, 1, _row, cells.Length);
+                range.Style.Font.Bold = true;
+                range.Style.Fill.BackgroundColor = XLColor.FromHtml("#EEF2F5");
+            }
+            _row++;
+        }
+
+        /// <summary>Isulat ang halaga sa cell (numero bilang totoong numero, hindi text). Ibinabalik ang text na nakikita.</summary>
+        private static string SetCell(IXLCell cell, object? value)
+        {
+            switch (value)
+            {
+                case null:
+                    return "";
+                case NumCell number:
+                    cell.Value = Math.Round(number.Value, number.Digits);
+                    return Text(number.Value, number.Digits);
+                case int whole:
+                    cell.Value = (double)whole;
+                    return whole.ToString(Inv);
+                default:
+                    var text = value.ToString() ?? "";
+                    cell.Value = text;
+                    return text;
+            }
+        }
+
+        /// <summary>Lapad at taas (pixel) ng PNG, galing sa IHDR. (0, 0) kung hindi PNG.</summary>
+        private static (int Width, int Height) PngSize(byte[] png)
+        {
+            if (png.Length < 24 || png[0] != 0x89 || png[1] != 0x50 || png[2] != 0x4E || png[3] != 0x47) return (0, 0);
+            int width = (png[16] << 24) | (png[17] << 16) | (png[18] << 8) | png[19];
+            int height = (png[20] << 24) | (png[21] << 16) | (png[22] << 8) | png[23];
+            return (width, height);
+        }
     }
 
     /// <summary>Gawing ligtas na pangalan ng folder / file.</summary>

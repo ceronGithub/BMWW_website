@@ -674,7 +674,7 @@ public partial class CalibrationView : UserControl
     }
 
     // =====================================================================
-    //  EXPORT TO EXCEL (CSV sa Saving path at Server path)
+    //  EXPORT TO EXCEL (XLSX sa Saving path at Server path)
     // =====================================================================
 
     private void ShowExportResult(TextBlock target, ExportResult res)
@@ -689,7 +689,7 @@ public partial class CalibrationView : UserControl
         ShowStatus(target, text, res.Files.Count > 0 ? Res("WarnBrush") : Res("BadBrush"));
     }
 
-    // Master Correl na nasa screen (kasama ang Compare sliders kung napindot na) -> CSV
+    // Master Correl na nasa screen (kasama ang Compare sliders kung napindot na) -> XLSX
     private void CorrelExport_Click(object sender, RoutedEventArgs e)
     {
         if (_latest == null) return;

@@ -16,4 +16,9 @@
     <Resource Include="TDK-TPC.ico" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- gumagawa ng .xlsx (may chart sa loob) para sa EXPORT TO EXCEL -->
+    <PackageReference Include="ClosedXML" Version="0.104.2" />
+  </ItemGroup>
+
 </Project>
