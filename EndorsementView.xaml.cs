@@ -16,14 +16,40 @@ public class EndorsementCard
     public Brush StatusBrush { get; set; } = Brushes.Gray;
     public string StatusDetail { get; set; } = "";
     public string MasterText { get; set; } = "";
-    public string MasterTable { get; set; } = "";
-    public bool HasMasterTable => MasterTable.Length > 0;
+    public bool HasMasterText => MasterText.Length > 0;
+    public string MasterRecord { get; set; } = "";
+    public bool HasMasterRecord => MasterRecord.Length > 0;
+    public List<MasterLine> MasterLines { get; set; } = new();
+    public bool HasMasterLines => MasterLines.Count > 0;
+    public bool NoMaster => !HasMasterText && !HasMasterLines;
     public ImageSource? MasterImage { get; set; }
     public bool HasMasterImage => MasterImage != null;
     public string TrendText { get; set; } = "";
     public ImageSource? TrendImage { get; set; }
     public bool HasTrendImage => TrendImage != null;
     public string LotText { get; set; } = "";
+    public bool HasLots { get; set; }
+    public bool NoLots => !HasLots;
+    public int LotOngoing { get; set; }
+    public int LotDone { get; set; }
+    public int LotUnknown { get; set; }
+    public string LotTags { get; set; } = "";
+    public bool HasLotTags => LotTags.Length > 0;
+    public string LotNow { get; set; } = "";
+    public bool HasLotNow => LotNow.Length > 0;
+    public string LotUpdated { get; set; } = "";
+}
+
+/// <summary>Isang linya sa Master table ng card (may kulay ang Level).</summary>
+public class MasterLine
+{
+    public string Barcode { get; set; } = "";
+    public string ActualText { get; set; } = "";
+    public string MasterText { get; set; } = "";
+    public string DiffText { get; set; } = "";
+    public string Level { get; set; } = "";
+    public Brush LevelBack { get; set; } = Brushes.Transparent;
+    public Brush LevelFore { get; set; } = Brushes.Gray;
 }
 
 /// <summary>
@@ -148,17 +174,24 @@ public partial class EndorsementView : UserControl
 
     private static string Num(double? v) => v.HasValue ? v.Value.ToString("0.0000", CultureInfo.InvariantCulture) : "-";
 
-    /// <summary>Text table ng huling Master: Barcode, Actual, Master, Diff at Level (blangko kung walang nabasa).</summary>
-    private static string BuildMasterTable(EndorsementMachine m)
+    /// <summary>Mga linya ng huling Master table: Barcode, Actual, Master, Diff at Level (blangko kung walang nabasa).</summary>
+    private List<MasterLine> BuildMasterLines(EndorsementMachine m)
     {
-        if (m.MasterRows.Count == 0) return "";
-        int w = Math.Max(7, m.MasterRows.Max(r => r.Barcode.Length));
-        var lines = new List<string>();
-        if (!string.IsNullOrWhiteSpace(m.MasterRecord)) lines.Add("Record: " + m.MasterRecord);
-        lines.Add($"{"Barcode".PadRight(w)}  {"Actual",10}  {"Master",10}  {"Diff",10}  Level");
+        var list = new List<MasterLine>();
         foreach (var r in m.MasterRows)
-            lines.Add($"{r.Barcode.PadRight(w)}  {Num(r.Actual),10}  {Num(r.Master),10}  {Num(r.Diff),10}  {r.Level}");
-        return string.Join(Environment.NewLine, lines);
+        {
+            var lvl = (r.Level ?? "").Trim();
+            Brush back = Res("SubtleBrush"), fore = Res("MutedBrush");
+            if (lvl.Equals("Green", StringComparison.OrdinalIgnoreCase)) { back = Res("OkSoftBrush"); fore = Res("OkBrush"); }
+            else if (lvl.Equals("Yellow", StringComparison.OrdinalIgnoreCase)) { back = Res("WarnSoftBrush"); fore = Res("WarnBrush"); }
+            else if (lvl.Equals("Red", StringComparison.OrdinalIgnoreCase)) { back = Res("BadSoftBrush"); fore = Res("BadBrush"); }
+            list.Add(new MasterLine
+            {
+                Barcode = r.Barcode, ActualText = Num(r.Actual), MasterText = Num(r.Master), DiffText = Num(r.Diff),
+                Level = lvl, LevelBack = back, LevelFore = fore
+            });
+        }
+        return list;
     }
 
     private EndorsementCard BuildCard(EndorsementMachine m, Dictionary<string, ImageSource?> images)
@@ -190,8 +223,9 @@ public partial class EndorsementView : UserControl
             master.Add($"Last Master: {m.Status.LastMasterStatus} on {Time(m.Status.LastMasterDate)}");
         if (m.StandardReading.HasValue)
             master.Add("Master unit standard reading: " + m.StandardReading.Value.ToString("0.0000", CultureInfo.InvariantCulture));
-        card.MasterText = master.Count > 0 ? string.Join("   |   ", master) : "No data";
-        card.MasterTable = BuildMasterTable(m);
+        card.MasterText = string.Join("   |   ", master);
+        card.MasterLines = BuildMasterLines(m);
+        card.MasterRecord = string.IsNullOrWhiteSpace(m.MasterRecord) ? "" : "Record: " + m.MasterRecord;
         if (m.MasterImage != null && images.TryGetValue(m.MasterImage, out var mi)) card.MasterImage = mi;
 
         // 11.3 trend
@@ -206,17 +240,15 @@ public partial class EndorsementView : UserControl
         else
         {
             var rows = m.Lots.Rows;
-            int ongoing = rows.Count(r => r.Status == LotConfig.Ongoing);
-            int done = rows.Count(r => r.Status == LotConfig.Done);
-            var tags = rows.Where(r => !string.IsNullOrEmpty(r.Tag)).GroupBy(r => r.Tag)
-                .Select(g => $"{g.Key}: {g.Count()}").ToList();
-            var lines = new List<string> { $"{ongoing} ongoing   |   {done} done   |   {rows.Count(r => r.Unknown)} without barcode" };
-            if (tags.Count > 0) lines.Add("Tags - " + string.Join(", ", tags));
-            var current = rows.Where(r => r.Status == LotConfig.Ongoing).OrderByDescending(r => r.Start)
-                .Select(r => $"{r.Barcode} ({r.Source})").ToList();
-            if (current.Count > 0) lines.Add("Ongoing now - " + string.Join(", ", current));
-            lines.Add("Updated " + Time(m.Lots.UpdatedAt));
-            card.LotText = string.Join(Environment.NewLine, lines);
+            card.HasLots = true;
+            card.LotOngoing = rows.Count(r => r.Status == LotConfig.Ongoing);
+            card.LotDone = rows.Count(r => r.Status == LotConfig.Done);
+            card.LotUnknown = rows.Count(r => r.Unknown);
+            card.LotTags = string.Join(",  ", rows.Where(r => !string.IsNullOrEmpty(r.Tag)).GroupBy(r => r.Tag)
+                .Select(g => $"{g.Key}: {g.Count()}"));
+            card.LotNow = string.Join(",  ", rows.Where(r => r.Status == LotConfig.Ongoing).OrderByDescending(r => r.Start)
+                .Select(r => $"{r.Barcode} ({r.Source})"));
+            card.LotUpdated = "Updated " + Time(m.Lots.UpdatedAt);
         }
         return card;
     }
