@@ -44,6 +44,12 @@
 
         <TextBlock Text="Games" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
         <CheckBox x:Name="ShowGamesBox" Content="Show the Games button (Dama, Tic-Tac-Toe, Connect 4, Memory Match, Minesweeper, Snake)"/>
+        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+            <TextBlock x:Name="PasswordText" VerticalAlignment="Center" Margin="0,0,12,0"/>
+            <Button x:Name="PasswordBtn" Style="{StaticResource GhostButton}" Click="ChangePassword_Click"/>
+        </StackPanel>
+        <TextBlock Text="Games asks for this password every time it is opened. Each game starts only after you click START."
+                   Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
 
         <TextBlock x:Name="ErrorText" Foreground="{StaticResource BadBrush}" FontWeight="SemiBold"
                    TextWrapping="Wrap" Margin="0,16,0,0" Visibility="Collapsed"/>

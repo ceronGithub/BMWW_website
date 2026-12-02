@@ -63,20 +63,56 @@ public abstract class GameBase : UserControl
     protected readonly TextBlock Status = new() { FontSize = 17, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
     protected readonly TextBlock Info = new() { Margin = new Thickness(0, 10, 0, 0), TextWrapping = TextWrapping.Wrap };
 
-    protected void EndGame(string title, string detail, Action newGame) => GameOver.Announce(this, title, detail, newGame);
+    private readonly StartOverlay _start = new();
+    private Button? _newBtn;
+    private UIElement? _board;
 
-    protected void Build(string title, UIElement board, string howTo, Action newGame, string buttonText = "NEW GAME")
+    /// <summary>True kapag na-click na ang START (o NEW GAME) at tumatakbo na ang laro.</summary>
+    protected bool Started { get; private set; }
+
+    /// <summary>Tinatawag kapag na-click ang START. Dito sisimulan ang timer ng laro (halimbawa ang Snake).</summary>
+    protected virtual void OnStart() { }
+
+    private void BeginPlay()
+    {
+        _start.Visibility = Visibility.Collapsed;
+        if (_board != null) _board.IsHitTestVisible = true;
+        Started = true;
+        if (_newBtn != null) _newBtn.Content = "NEW GAME";
+        OnStart();
+    }
+
+    /// <summary>Ibalik sa START: walang galaw sa board hangga't hindi ini-click ang START.</summary>
+    protected void LockToStart()
+    {
+        Started = false;
+        _start.Lock();
+        if (_board != null) _board.IsHitTestVisible = false;
+        if (_newBtn != null) _newBtn.Content = "START";
+    }
+
+    /// <summary>Pagkatapos ng game over (PLAY AGAIN): bagong laro pero naka-lock ulit hanggang i-click ang START.</summary>
+    protected void EndGame(string title, string detail, Action newGame) =>
+        GameOver.Announce(this, title, detail, () => { LockToStart(); newGame(); });
+
+    protected void Build(string title, UIElement board, string howTo, Action newGame)
     {
         Info.Style = Res<Style>("Caption");
 
-        var boardCard = new Border { Style = Res<Style>("Card"), Padding = new Thickness(14), VerticalAlignment = VerticalAlignment.Top, Child = board };
+        _board = board;
+        board.IsHitTestVisible = false;                       // naka-lock hanggang i-click ang START
+        _start.StartClicked += BeginPlay;
+        var boardHost = new Grid { Children = { board, _start } };
+        var boardCard = new Border { Style = Res<Style>("Card"), Padding = new Thickness(14), VerticalAlignment = VerticalAlignment.Top, Child = boardHost };
 
         var btn = new Button
         {
-            Content = buttonText, Style = Res<Style>("PrimaryButton"), HorizontalAlignment = HorizontalAlignment.Left,
+            Content = "START", Style = Res<Style>("PrimaryButton"), HorizontalAlignment = HorizontalAlignment.Left,
             MinWidth = 140, Height = 34, Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(0, 16, 0, 0), Focusable = false
         };
-        btn.Click += (_, _) => newGame();
+        _newBtn = btn;
+        // Ang button na ito ay deliberate na click din: START kapag naka-lock, NEW GAME kapag naglalaro na.
+        btn.Click += (_, _) => { newGame(); if (Started) OnStart(); else BeginPlay(); };
 
         var head = new Border
         {
@@ -575,7 +611,7 @@ public sealed class SnakeView : GameBase
         _tick.Tick += (_, _) => Step();
         Unloaded += (_, _) => Pause();
         IsVisibleChanged += (_, _) => { if (!IsVisible) Pause(); };
-        Build("Snake", _canvas, "Press NEW GAME (or Space), then steer with the arrow keys or W A S D.\n\nEat the red food to grow and score. You lose if you hit the wall or yourself. Space pauses and resumes.", NewGame, "NEW GAME");
+        Build("Snake", _canvas, "Click START, then steer with the arrow keys or W A S D.\n\nEat the red food to grow and score. You lose if you hit the wall or yourself. Space pauses and resumes.", NewGame);
         NewGame();
     }
 
@@ -587,14 +623,28 @@ public sealed class SnakeView : GameBase
         _dir = _next = (1, 0);
         _score = 0;
         _over = false;
-        _running = true;
+        _running = false;                                     // hindi tatakbo hangga't walang START
         PlaceFood();
+        Draw();
+    }
+
+    protected override void OnStart()
+    {
+        _running = true;
         _tick.Start();
         Focus();
         Draw();
     }
 
     private void Pause() { _tick.Stop(); _running = false; }
+
+    /// <summary>Ihinto kung tumatakbo (halimbawa kapag umalis ang user sa window). Space para ituloy.</summary>
+    public void PauseIfRunning()
+    {
+        if (!Started || _over || !_running) return;
+        Pause();
+        Draw();
+    }
 
     private void PlaceFood()
     {
@@ -620,7 +670,7 @@ public sealed class SnakeView : GameBase
         }
         else if (e.Key == Key.Space)
         {
-            if (_over) NewGame();
+            if (!Started || _over) { }                       // START lang ang magsisimula ng laro
             else if (_running) { Pause(); Status.Text = "Paused. Press Space to continue."; }
             else { _running = true; _tick.Start(); Draw(); }
             e.Handled = true;
@@ -673,7 +723,7 @@ public sealed class SnakeView : GameBase
             first = false;
         }
 
-        Status.Text = _over ? "Game over!" : _running ? "Playing" : "Paused. Press Space to continue.";
+        Status.Text = _over ? "Game over!" : !Started ? "Click START to play." : _running ? "Playing" : "Paused. Press Space to continue.";
         Info.Text = $"Score: {_score}   |   Best: {_best}";
     }
 }

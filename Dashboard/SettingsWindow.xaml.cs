@@ -31,7 +31,23 @@ public partial class SettingsWindow : Window
             LookbackDays = current.LookbackDays,
             AutoRefresh = current.AutoRefresh,
             ShowGames = current.ShowGames,
+            GamesPasswordSalt = current.GamesPasswordSalt,
+            GamesPasswordHash = current.GamesPasswordHash,
         };
+        UpdatePasswordText();
+    }
+
+    private void UpdatePasswordText()
+    {
+        PasswordText.Text = Result.HasGamesPassword ? "Games password: set" : "Games password: not set yet";
+        PasswordBtn.Content = Result.HasGamesPassword ? "Change password..." : "Create password...";
+    }
+
+    /// <summary>Palitan (hinihingi ang kasalukuyan) o gumawa ng password. Nasa Result lang ito; mase-save kapag pinindot ang Save.</summary>
+    private void ChangePassword_Click(object sender, RoutedEventArgs e)
+    {
+        var mode = Result.HasGamesPassword ? GamesPasswordWindow.Mode.Change : GamesPasswordWindow.Mode.Create;
+        if (new GamesPasswordWindow(Result, mode) { Owner = this }.ShowDialog() == true) UpdatePasswordText();
     }
 
     private void BrowseServer_Click(object sender, RoutedEventArgs e) => Browse(ServerBox, "Choose the Server path");

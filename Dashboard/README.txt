@@ -17,6 +17,8 @@ Settings : Settings... button. Server path, Data source, reader interval, lookba
 Reader   : dashboard_reader.bat (menu: Install / Uninstall / Start / Stop / Status / Watch live) + dashboard_reader.ps1, katabi ng exe.
            Tuloy-tuloy na binabasa ang Data source at isinusulat ang %APPDATA%\Dashboard\Reader\feed.json (+ heartbeat.txt, reader.log).
            Binabasa lang nito ang Data source; hindi nagsusulat o nagbubura doon. Ang "Open reader" button sa tab ay nagbubukas ng menu.
+Games    : may password (Settings > Games > Create/Change password; hash lang ang sine-save, sa dashboard_settings.json ng PC). Hinihingi tuwing bubuksan ang Games.
+           Walang laro na kusang tumatakbo: kailangan i-click ang START sa bawat laro (pati pagkatapos ng game over). Humihinto ang Snake kapag umalis ang user sa window.
 Log      : %APPDATA%\Dashboard\dashboard.log
 Design   : ginagamit ang ..\Theme.xaml ng TDK-TPC (naka-link, hindi kinopya).
 Run      : dotnet run --project Dashboard\Dashboard.csproj   (o buksan ang Slider_lapping.sln sa Visual Studio, startup project = Dashboard)

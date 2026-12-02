@@ -53,10 +53,36 @@ public partial class DamaView : UserControl
     {
         InitializeComponent();
         BoardCanvas.MouseLeftButtonDown += Board_Click;
+        Gate.StartClicked += BeginPlay;
+        BoardCanvas.IsHitTestVisible = false;               // naka-lock hanggang i-click ang START
         NewGame();
     }
 
-    private void NewGame_Click(object sender, RoutedEventArgs e) => NewGame();
+    private bool _started;
+
+    private void BeginPlay()
+    {
+        Gate.Visibility = Visibility.Collapsed;
+        BoardCanvas.IsHitTestVisible = true;
+        _started = true;
+        NewGameBtn.Content = "NEW GAME";
+    }
+
+    /// <summary>Ibalik sa START (pagkatapos ng game over): kailangan ulit i-click ang START.</summary>
+    private void LockToStart()
+    {
+        _started = false;
+        Gate.Lock();
+        BoardCanvas.IsHitTestVisible = false;
+        NewGameBtn.Content = "START";
+    }
+
+    // Deliberate na click din ito: START kapag naka-lock, NEW GAME kapag naglalaro na.
+    private void NewGame_Click(object sender, RoutedEventArgs e)
+    {
+        NewGame();
+        if (!_started) BeginPlay();
+    }
 
     private void NewGame()
     {
@@ -198,7 +224,7 @@ public partial class DamaView : UserControl
             _overText = $"{Name(mover)} wins!";
         }
         Draw();
-        if (_over) GameOver.Announce(this, _overText, "The other player has no piece or no move left.", NewGame);
+        if (_over) GameOver.Announce(this, _overText, "The other player has no piece or no move left.", () => { NewGame(); LockToStart(); });
     }
 
     // ---------- click ----------
@@ -215,7 +241,7 @@ public partial class DamaView : UserControl
 
     private void Board_Click(object sender, MouseButtonEventArgs e)
     {
-        if (_over) return;
+        if (!_started || _over) return;
         var pos = e.GetPosition(BoardCanvas);
         int c = (int)(pos.X / Cell), r = (int)(pos.Y / Cell);
         if (!In(r, c)) return;

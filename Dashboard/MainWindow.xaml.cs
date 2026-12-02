@@ -64,6 +64,7 @@ public partial class MainWindow : Window
     /// <summary>Games: bagong dialog (hindi tab).</summary>
     private void Games_Click(object sender, RoutedEventArgs e)
     {
+        if (!GamesPasswordWindow.Unlock(this, _settings)) return;      // may password ang Games
         new GamesWindow { Owner = this }.ShowDialog();
     }
 
@@ -95,6 +96,8 @@ public partial class MainWindow : Window
         _settings.ReaderIntervalSeconds = r.ReaderIntervalSeconds;
         _settings.LookbackDays = r.LookbackDays;
         _settings.ShowGames = r.ShowGames;
+        _settings.GamesPasswordSalt = r.GamesPasswordSalt;
+        _settings.GamesPasswordHash = r.GamesPasswordHash;
         ApplyGamesButton();
 
         if (_settings.Save()) Toast("Settings saved.", ToastKind.Ok);

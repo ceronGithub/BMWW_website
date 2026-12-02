@@ -1,5 +1,7 @@
 using System.IO;
+using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Dashboard;
 
@@ -25,6 +27,36 @@ public class DashSettings
     /// <summary>Ipakita ang Games button (Dama). Naka-on bilang default; puwedeng patayin sa Settings.</summary>
     public bool ShowGames { get; set; } = true;
 
+    /// <summary>Password ng Games: hash (PBKDF2) at salt lang ang sine-save, hindi ang mismong password.</summary>
+    public string GamesPasswordSalt { get; set; } = "";
+
+    public string GamesPasswordHash { get; set; } = "";
+
+    [JsonIgnore]
+    public bool HasGamesPassword => !string.IsNullOrEmpty(GamesPasswordSalt) && !string.IsNullOrEmpty(GamesPasswordHash);
+
+    private const int HashBytes = 32, HashRounds = 100_000;
+
+    public void SetGamesPassword(string password)
+    {
+        var salt = RandomNumberGenerator.GetBytes(16);
+        var hash = Rfc2898DeriveBytes.Pbkdf2(password ?? "", salt, HashRounds, HashAlgorithmName.SHA256, HashBytes);
+        GamesPasswordSalt = Convert.ToBase64String(salt);
+        GamesPasswordHash = Convert.ToBase64String(hash);
+    }
+
+    public bool CheckGamesPassword(string password)
+    {
+        if (!HasGamesPassword) return false;
+        try
+        {
+            var expected = Convert.FromBase64String(GamesPasswordHash);
+            var actual = Rfc2898DeriveBytes.Pbkdf2(password ?? "", Convert.FromBase64String(GamesPasswordSalt), HashRounds, HashAlgorithmName.SHA256, expected.Length);
+            return CryptographicOperations.FixedTimeEquals(actual, expected);
+        }
+        catch { return false; }
+    }
+
     public const int MinInterval = 5, MaxInterval = 120, MinLookback = 1, MaxLookback = 90;
 
     /// <summary>Ayusin ang mga value na wala sa saklaw (lumang file, o sinira ng kamay).</summary>
@@ -32,6 +64,8 @@ public class DashSettings
     {
         ServerPath = (ServerPath ?? "").Trim();
         DataSource = (DataSource ?? "").Trim();
+        GamesPasswordSalt ??= "";
+        GamesPasswordHash ??= "";
         if (ReaderIntervalSeconds < MinInterval || ReaderIntervalSeconds > MaxInterval) ReaderIntervalSeconds = 15;
         if (LookbackDays < MinLookback || LookbackDays > MaxLookback) LookbackDays = 7;
     }
