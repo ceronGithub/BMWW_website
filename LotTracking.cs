@@ -1,0 +1,363 @@
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+
+namespace Slider_lapping;
+
+/// <summary>
+/// Sec 9 - Lot Tracking (Data source 2 at Data source 3).
+///   9.2 walang barcode sa pangalan  -> UNKNOWN-n + flag (puwedeng itama ng user: scan / manual input)
+///   9.4 Method A: bagong file / folder = ONGOING ang pinakabago, DONE ang mga nauna
+///       Method B: _Time file na may END TIME = DONE (kumpirmasyon, lalo na sa pinakahuling row)
+///   9.5 tags (dropdown) + note + optional larawan
+///   9.6 lot unit average = average ng L18, L19, L20 ng DATA file; grouping sa pamamagitan ng drag and drop
+///   Saving: [Saving path]\lot_tracking\[PC]\lot_tracking.json/.csv at kapareho sa Server path (golden rule).
+/// </summary>
+public static class LotConfig
+{
+    public const string Folder = "lot_tracking";
+    public const string JsonFile = "lot_tracking.json";
+    public const string CsvFile = "lot_tracking.csv";
+    public const string Ungrouped = "Ungrouped";
+    public const string Ongoing = "ONGOING";
+    public const string Done = "DONE";
+    public const string Ds2 = "DS2";
+    public const string Ds3 = "DS3";
+    public const int LookbackDays = 30;       // [ASSUMED] mga file na mas luma rito ay hindi na bagong row
+    public const int MaxAverageTries = 3;
+
+    /// <summary>Mga tag sa dropdown. Blangko = walang tag.</summary>
+    public static readonly string[] Tags =
+    {
+        "", "Incomplete", "Re-measure", "Rework", "On hold", "Passed with remark",
+    };
+}
+
+public class LotRow
+{
+    public string Id { get; set; } = "";               // [DS2|DS3]|[key]
+    public string Source { get; set; } = "";
+    public string Barcode { get; set; } = "";
+    public bool Unknown { get; set; }                  // UNKNOWN-n: walang barcode (naka-flag)
+    public DateTime Start { get; set; }
+    public DateTime? End { get; set; }
+    public string Status { get; set; } = LotConfig.Ongoing;
+    public string Tag { get; set; } = "";
+    public string Note { get; set; } = "";
+    public string? ImagePath { get; set; }
+    public string Group { get; set; } = LotConfig.Ungrouped;
+    public double? Average { get; set; }
+    public int AverageTries { get; set; }
+    public string DataPath { get; set; } = "";
+    public string? TimePath { get; set; }
+
+    [JsonIgnore] public string BarcodeText => Unknown ? Barcode + "  (no barcode)" : Barcode;
+    [JsonIgnore] public string StartText => LotFormat.Time(Start);
+    [JsonIgnore] public string EndText => End.HasValue ? LotFormat.Time(End.Value) : "";
+    [JsonIgnore] public string AverageText => Average.HasValue ? Average.Value.ToString("0.0000", CultureInfo.InvariantCulture) : "";
+    [JsonIgnore] public bool IsOngoing => Status == LotConfig.Ongoing;
+}
+
+public class LotState
+{
+    public DateTime UpdatedAt { get; set; }
+    public int NextUnknown { get; set; }
+    public List<string> Groups { get; set; } = new();
+    public List<LotRow> Rows { get; set; } = new();
+}
+
+/// <summary>Isang file o folder na nakita sa Data source 2 / 3.</summary>
+public class LotEntry
+{
+    public string Source { get; set; } = "";
+    public string Key { get; set; } = "";
+    public string? Barcode { get; set; }
+    public DateTime Start { get; set; }
+    public string DataPath { get; set; } = "";
+    public string? TimePath { get; set; }
+}
+
+public static class LotFormat
+{
+    public static string Time(DateTime t) => t.ToString("yyyy-MM-dd hh:mm:ss tt", CultureInfo.InvariantCulture);
+}
+
+public static class LotScanner
+{
+    private static readonly Regex FolderName = new(
+        @"^(?<bc>.+?)_(?<ts>\d{12})", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    /// <summary>Basahin ang listahan ng files/folders ng isang Data source (hindi binabago ang anumang nasa folder).</summary>
+    public static List<LotEntry> Scan(string folder, string source, out bool reachable)
+    {
+        var list = new List<LotEntry>();
+        reachable = false;
+        if (string.IsNullOrWhiteSpace(folder)) return list;
+
+        try
+        {
+            if (!Directory.Exists(folder)) return list;
+            reachable = true;
+            var cutoff = DateTime.Now.AddDays(-LotConfig.LookbackDays);
+            var map = new Dictionary<string, LotEntry>(StringComparer.OrdinalIgnoreCase);
+
+            // --- mga file: [BARCODE]_[yyMMddHHmmss].csv at ..._Time.csv ---
+            foreach (var path in Directory.EnumerateFiles(folder, "*.csv"))
+            {
+                var name = Path.GetFileName(path);
+                string key;
+                string? barcode = null;
+                string stamp = "";
+                bool isTime;
+
+                if (MasterUnitProcessor.TryParseName(name, out var bc, out var ts, out var t))
+                {
+                    barcode = bc; stamp = ts; isTime = t; key = bc + "_" + ts;
+                }
+                else
+                {
+                    key = Path.GetFileNameWithoutExtension(name);
+                    isTime = key.EndsWith("_Time", StringComparison.OrdinalIgnoreCase);
+                    if (isTime) key = key[..^5];
+                }
+
+                if (!map.TryGetValue(key, out var e))
+                {
+                    e = new LotEntry
+                    {
+                        Source = source, Key = key, Barcode = barcode,
+                        Start = MasterUnitProcessor.ParseStamp(stamp) ?? SafeWriteTime(path),
+                    };
+                    map[key] = e;
+                }
+                if (isTime) e.TimePath = path; else e.DataPath = path;
+            }
+            foreach (var e in map.Values)
+                if (e.DataPath.Length > 0 && e.Start >= cutoff) list.Add(e);
+
+            // --- mga folder: bagong folder = bagong lot ---
+            foreach (var dir in Directory.EnumerateDirectories(folder))
+            {
+                try
+                {
+                    var name = Path.GetFileName(dir);
+                    var m = FolderName.Match(name);
+                    var start = m.Success ? MasterUnitProcessor.ParseStamp(m.Groups["ts"].Value) : null;
+                    start ??= Directory.GetCreationTime(dir);
+                    if (start.Value < cutoff) continue;
+
+                    string? data = null, time = null;
+                    foreach (var f in Directory.EnumerateFiles(dir, "*.csv"))
+                    {
+                        if (Path.GetFileNameWithoutExtension(f).EndsWith("_Time", StringComparison.OrdinalIgnoreCase)) time ??= f;
+                        else data ??= f;
+                    }
+
+                    list.Add(new LotEntry
+                    {
+                        Source = source, Key = name,
+                        Barcode = m.Success ? m.Groups["bc"].Value : null,
+                        Start = start.Value,
+                        DataPath = data ?? dir,
+                        TimePath = time,
+                    });
+                }
+                catch { /* isang folder na hindi mabasa; laktawan */ }
+            }
+        }
+        catch (Exception ex)
+        {
+            reachable = false;
+            ErrorTrap.Log("Lot tracking scan " + source, ex);
+        }
+        return list;
+    }
+
+    private static DateTime SafeWriteTime(string path)
+    {
+        try { return File.GetLastWriteTime(path); } catch { return DateTime.Now; }
+    }
+
+    /// <summary>
+    /// Method B: END TIME mula sa _Time file = pinakabagong petsa/oras na nakasulat dito, kung mas huli sa simula.
+    /// Null kung wala pa (o naka-lock ang file; susubukan ulit sa susunod na refresh).
+    /// </summary>
+    public static DateTime? ReadEnd(string? timePath, DateTime start)
+    {
+        if (string.IsNullOrWhiteSpace(timePath) || !File.Exists(timePath)) return null;
+        string text;
+        try
+        {
+            using var fs = new FileStream(timePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var sr = new StreamReader(fs);
+            text = sr.ReadToEnd();
+        }
+        catch { return null; }
+
+        DateTime? max = null;
+        foreach (var token in text.Split(new[] { ',', ';', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var t = token.Trim().Trim('"');
+            if (DateTime.TryParse(t, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) && d.Year >= 2000)
+                if (max == null || d > max) max = d;
+        }
+        return max.HasValue && max.Value > start ? max : null;
+    }
+
+    /// <summary>Lot unit average = average ng L18, L19, L20 ng DATA file. Null kung hindi mabasa.</summary>
+    public static double? ReadAverage(string dataPath)
+    {
+        if (string.IsNullOrWhiteSpace(dataPath) || !File.Exists(dataPath)) return null;
+        try
+        {
+            var rows = MasterCsv.ReadRows(dataPath);
+            var values = new List<double>();
+            for (int i = 0; i < MasterUnitConfig.ValueRows; i++)
+            {
+                var v = MasterCsv.ToNumber(MasterCsv.Cell(rows, MasterUnitConfig.ValueRow1 + i, MasterUnitConfig.ValueColumn));
+                if (v.HasValue) values.Add(v.Value);
+            }
+            return values.Count == 0 ? null : values.Average();
+        }
+        catch { return null; }
+    }
+}
+
+public static class LotTracker
+{
+    private static readonly JsonSerializerOptions Opt = new() { WriteIndented = true };
+
+    /// <summary>
+    /// ends = END TIME ng bawat row (id -> oras) na nabasa na sa background, para hindi mag-IO sa UI thread.
+    /// Pagsamahin ang nakita sa DS2/DS3 at ang naka-save na rows (hindi nawawala ang tag, note, group, barcode ng user).
+    /// Ibabalik kung may nagbago (para i-save at i-refresh ang screen).
+    /// </summary>
+    public static bool Merge(LotState st, List<LotEntry> entries, bool ds2Reachable, bool ds3Reachable,
+                             IReadOnlyDictionary<string, DateTime> ends)
+    {
+        bool changed = false;
+        var byId = new Dictionary<string, LotRow>(StringComparer.OrdinalIgnoreCase);
+        foreach (var r in st.Rows) byId[r.Id] = r;
+
+        foreach (var e in entries)
+        {
+            var id = e.Source + "|" + e.Key;
+            if (!byId.TryGetValue(id, out var row))
+            {
+                row = new LotRow { Id = id, Source = e.Source, Start = e.Start };
+                if (string.IsNullOrWhiteSpace(e.Barcode))
+                {
+                    st.NextUnknown++;
+                    row.Barcode = "UNKNOWN-" + st.NextUnknown;
+                    row.Unknown = true;
+                }
+                else row.Barcode = e.Barcode!;
+                st.Rows.Add(row);
+                byId[id] = row;
+                changed = true;
+            }
+            if (row.DataPath != e.DataPath) { row.DataPath = e.DataPath; changed = true; }
+            if (e.TimePath != null && row.TimePath != e.TimePath) { row.TimePath = e.TimePath; changed = true; }
+        }
+
+        if (ds2Reachable) changed |= UpdateStatus(st, LotConfig.Ds2, ends);
+        if (ds3Reachable) changed |= UpdateStatus(st, LotConfig.Ds3, ends);
+        if (changed) st.UpdatedAt = DateTime.Now;
+        return changed;
+    }
+
+    private static bool UpdateStatus(LotState st, string source, IReadOnlyDictionary<string, DateTime> ends)
+    {
+        bool changed = false;
+        var rows = st.Rows.Where(r => r.Source == source).OrderBy(r => r.Start).ThenBy(r => r.Id).ToList();
+        for (int i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            if (row.Status == LotConfig.Done) continue;           // nananatiling DONE
+
+            DateTime? end = ends.TryGetValue(row.Id, out var found) ? found : null;   // nabasa na sa background
+            bool isLast = i == rows.Count - 1;
+
+            if (!isLast)                                           // Method A: may mas bago na, tapos na ito
+            {
+                row.Status = LotConfig.Done;
+                row.End = end ?? rows[i + 1].Start;
+                changed = true;
+            }
+            else if (end.HasValue)                                 // Method B: may END TIME na ang pinakahuli
+            {
+                row.Status = LotConfig.Done;
+                row.End = end;
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    /// <summary>Mga row na kailangan pang basahin ang average (DONE, may data file, hindi pa umabot sa max na subok).</summary>
+    public static List<LotRow> NeedAverage(LotState st) =>
+        st.Rows.Where(r => r.Status == LotConfig.Done && r.Average == null && r.DataPath.Length > 0
+                           && File.Exists(r.DataPath) && r.AverageTries < LotConfig.MaxAverageTries).ToList();
+
+    // ---------- save / load ----------
+
+    private static string? SavingFile(AppSettings s)
+    {
+        var dir = Mirror.SavingDir(s, LotConfig.Folder);
+        return dir == null ? null : Path.Combine(dir, LotConfig.JsonFile);
+    }
+
+    private static string? ServerFile(AppSettings s)
+    {
+        var dir = Mirror.ServerDir(s, LotConfig.Folder);
+        return dir == null ? null : Path.Combine(dir, LotConfig.JsonFile);
+    }
+
+    /// <summary>Basahin ang naka-save na rows, tags at groups (Saving path muna, saka Server path). Walang file = bago.</summary>
+    public static LotState Load(AppSettings s)
+    {
+        foreach (var path in new[] { SavingFile(s), ServerFile(s) })
+        {
+            try
+            {
+                if (path == null || !File.Exists(path)) continue;
+                var st = JsonSerializer.Deserialize<LotState>(File.ReadAllText(path, Encoding.UTF8), Opt);
+                if (st == null) continue;
+                st.Rows ??= new();
+                st.Groups ??= new();
+                return st;
+            }
+            catch (Exception ex) { ErrorTrap.Log("Lot tracking load", ex); }
+        }
+        return new LotState();
+    }
+
+    public static string ToJson(LotState st) => JsonSerializer.Serialize(st, Opt);
+
+    public static string ToCsv(LotState st)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("Source,Barcode,NoBarcode,Start,End,Status,Tag,Group,Average,Note");
+        foreach (var r in st.Rows.OrderByDescending(x => x.Start))
+        {
+            sb.AppendLine(string.Join(",",
+                Csv(r.Source), Csv(r.Barcode), r.Unknown ? "YES" : "", Csv(r.StartText), Csv(r.EndText),
+                Csv(r.Status), Csv(r.Tag), Csv(r.Group), Csv(r.AverageText), Csv(r.Note)));
+        }
+        return sb.ToString();
+    }
+
+    private static string Csv(string v) =>
+        v.Contains(',') || v.Contains('"') || v.Contains('\n') ? "\"" + v.Replace("\"", "\"\"") + "\"" : v;
+
+    /// <summary>Isulat sa saving at server (golden rule). Tinatawag sa background thread.</summary>
+    public static MirrorResult Save(AppSettings s, string json, string csv)
+    {
+        var a = Mirror.Write(s, LotConfig.Folder, LotConfig.JsonFile, json);
+        var b = Mirror.Write(s, LotConfig.Folder, LotConfig.CsvFile, csv);
+        return new MirrorResult(a.SavingOk && b.SavingOk, a.ServerOk && b.ServerOk, a.Error ?? b.Error);
+    }
+}

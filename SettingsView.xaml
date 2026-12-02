@@ -233,6 +233,30 @@
                         <CheckBox x:Name="ManualMaintBox" Content="Set this machine to under-maint (manual)" VerticalAlignment="Center"/>
                     </Border>
                 </Border>
+
+                <!-- Cleanup -->
+                <TextBlock Text="Cleanup" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
+                <TextBlock Text="Deletes old export files (Correlation, Repeatability and dated Trend exports) older than the days below. It never touches the Data sources, the settings, machine status, lot tracking, master unit, master_trend or trend_latest. Off until you turn it on. The Saving path and the Server path are cleaned separately and every deleted file is logged in the cleanup folder."
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <Border Style="{StaticResource Sheet}">
+                    <StackPanel Margin="16,12">
+                        <CheckBox x:Name="CleanupOnBox" Content="Turn cleanup on" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <TextBlock Text="Keep in Saving path (days)" Width="210" VerticalAlignment="Center"/>
+                            <TextBox x:Name="CleanupSavingBox" Width="90" MaxLength="4"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Keep in Server path (days)" Width="210" VerticalAlignment="Center"/>
+                            <TextBox x:Name="CleanupServerBox" Width="90" MaxLength="4"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Run every (hours)" Width="210" VerticalAlignment="Center"/>
+                            <TextBox x:Name="CleanupHoursBox" Width="90" MaxLength="3"/>
+                        </StackPanel>
+                        <TextBlock Text="Minimum 35 days (the Trend needs 1 month + today). Hours: 1 to 168."
+                                   Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
 

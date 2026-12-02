@@ -11,19 +11,21 @@ public partial class MainWindow : Window
     private const double SlideDistance = 40;
 
     private AppSettings _settings = new();
-    private int _page;                      // 0 = Search Files, 1 = Master, 2 = Calibration, 3 = Trend, 4 = Settings
+    private int _page;                      // 0 = Search Files, 1 = Master, 2 = Calibration, 3 = Trend, 4 = Lot Tracking, 5 = Settings, 6 = Endorsement (huling tab)
     private readonly FrameworkElement[] _views;
     private readonly TranslateTransform[] _shifts;
 
     private readonly MachineStatusDetector _detector = new();   // Sec 4: bantay sa Data source 1 at 4
+    private DispatcherTimer? _cleanupTimer;     // Sec 10: scheduled cleanup (kapag naka-on sa Settings)
+    private int _cleanupRunning;
     private DispatcherTimer? _shiftTimer;   // nagche-check kada segundo kung bagong shift na
     private string _shiftKey = "";
 
     public MainWindow()
     {
         InitializeComponent();
-        _views = new FrameworkElement[] { HomeView, MasterHost, CalibrationHost, TrendHost, SettingsHost };
-        _shifts = new[] { HomeShift, MasterShift, CalibrationShift, TrendShift, SettingsShift };
+        _views = new FrameworkElement[] { HomeView, MasterHost, CalibrationHost, TrendHost, LotHost, SettingsHost, EndorsementHost };
+        _shifts = new[] { HomeShift, MasterShift, CalibrationShift, TrendShift, LotShift, SettingsShift, EndorsementShift };
         SettingsInfo.ChangeRequested += (_, _) => OpenChangeDialog();
         Search.ChangeSendToPathRequested += (_, _) => OpenChangeDialog("Send to path");
         Master.CorrelExported += async (_, _) =>      // Sec 6.4: master correl export -> auto trend at master trend
@@ -44,6 +46,9 @@ public partial class MainWindow : Window
         NotifyShortcut();                           // kumpleto na ang paths -> shortcut sa Desktop
         StartPersistence();                         // ibalik ang result ng shift na ito + bantay sa bagong shift
         StartDetector();                            // machine status + auto focus + auto correl (Sec 4)
+        Lot.Start(_settings);                       // Sec 9: lot tracking (DS2 at DS3), tuloy-tuloy ang bantay
+        Endorsement.Start(_settings);               // Sec 11: read-only mula sa Server path
+        StartCleanup();                             // Sec 10: scheduled cleanup ng lumang export files
 
         // first run / kulang ang settings: buksan agad ang popup para makapag-setup
         if (!_settings.IsComplete)
@@ -71,6 +76,35 @@ public partial class MainWindow : Window
         {
             ErrorTrap.Log("Restore results", ex);
         }
+    }
+
+    // ---------- scheduled cleanup (Sec 10) ----------
+
+    private void StartCleanup()
+    {
+        _cleanupTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(10) };
+        _cleanupTimer.Tick += async (_, _) => await RunCleanupIfDueAsync();
+        _cleanupTimer.Start();
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(async () =>
+        {
+            await Task.Delay(TimeSpan.FromMinutes(1));      // huwag sabayan ang pagbukas ng app
+            await RunCleanupIfDueAsync();
+        }));
+    }
+
+    private async Task RunCleanupIfDueAsync()
+    {
+        if (Interlocked.Exchange(ref _cleanupRunning, 1) == 1) return;
+        try
+        {
+            var s = _settings;
+            if (!CleanupService.IsDue(s, DateTime.Now)) return;
+            if (Master.IsBusy || Calibration.IsBusy || Trend.IsBusy) return;       // subukan ulit mamaya
+            var result = await Task.Run(() => CleanupService.Run(s, DateTime.Now));
+            foreach (var err in result.Errors) ErrorTrap.Log("Cleanup", new Exception(err));
+        }
+        catch (Exception ex) { ErrorTrap.Log("Cleanup", ex); }
+        finally { Interlocked.Exchange(ref _cleanupRunning, 0); }
     }
 
     // ---------- machine status detector + auto focus (Sec 4) ----------
@@ -128,6 +162,8 @@ public partial class MainWindow : Window
         Master.Refresh(_settings);                  // Master tab
         Calibration.Refresh(_settings);             // Calibration tab
         Trend.Refresh(_settings);                   // Trend tab
+        Lot.UpdateSettings(_settings);              // Lot Tracking tab
+        Endorsement.UpdateSettings(_settings);      // Endorsement tab
         NotifyShortcut(afterSetup: true);           // kakatapos lang mag-setup -> gawin ang shortcut at laging may message
     }
 
@@ -155,7 +191,9 @@ public partial class MainWindow : Window
     private void NavMaster_Click(object sender, RoutedEventArgs e) => Navigate(1);
     private void NavCalibration_Click(object sender, RoutedEventArgs e) => Navigate(2);
     private void NavTrend_Click(object sender, RoutedEventArgs e) => Navigate(3);
-    private void NavSettings_Click(object sender, RoutedEventArgs e) => Navigate(4);
+    private void NavLot_Click(object sender, RoutedEventArgs e) => Navigate(4);
+    private void NavSettings_Click(object sender, RoutedEventArgs e) => Navigate(5);
+    private void NavEndorsement_Click(object sender, RoutedEventArgs e) => Navigate(6);
 
     // ---------- page transition ----------
     private void Navigate(int to)
@@ -179,7 +217,9 @@ public partial class MainWindow : Window
         });
         Motion.SwapIn(inView, inShift, dir * SlideDistance, 140);
 
-        if (to == 4) SettingsInfo.Show(_settings, 220);
+        if (to == 6) Endorsement.ShowTab();
+        else if (to == 5) SettingsInfo.Show(_settings, 220);
+        else if (to == 4) Lot.ShowTab();
         else if (to == 3) Trend.Refresh(_settings);
         else if (to == 2) Calibration.Refresh(_settings);
         else if (to == 1) Master.Refresh(_settings);
@@ -199,8 +239,12 @@ public partial class MainWindow : Window
             new DoubleAnimation(index == 2 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
         NavTrend.BeginAnimation(OpacityProperty,
             new DoubleAnimation(index == 3 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
-        NavSettings.BeginAnimation(OpacityProperty,
+        NavLot.BeginAnimation(OpacityProperty,
             new DoubleAnimation(index == 4 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
+        NavSettings.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(index == 5 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
+        NavEndorsement.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(index == 6 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
     }
 
     // ---------- Search Files tab at footer ----------

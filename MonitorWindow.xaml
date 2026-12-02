@@ -1,0 +1,32 @@
+<Window x:Class="Slider_lapping.MonitorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Slider_lapping"
+        Title="TDK-TPC Monitor" Icon="TDK-TPC.ico" Width="1100" Height="720" MinWidth="760" MinHeight="520"
+        WindowStartupLocation="CenterScreen" Style="{StaticResource AppWindow}"
+        Loaded="Window_Loaded">
+
+    <!-- Sec 12: hiwalay na project monitoring sa loob ng slider_lapping. Sariling settings (Server path lang), read-only. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Border Background="{StaticResource BarBrush}" Height="64">
+            <Grid Margin="28,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="TDK-TPC Monitor" FontSize="20" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center"/>
+                <TextBlock x:Name="PathText" Grid.Column="1" Foreground="{StaticResource BarMutedBrush}" FontFamily="Consolas"
+                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="24,0"/>
+                <Button Grid.Column="2" Content="Server path..." Style="{StaticResource PrimaryButton}" Padding="14,7" Click="Change_Click"/>
+            </Grid>
+        </Border>
+
+        <local:EndorsementView x:Name="Board" Grid.Row="1"/>
+    </Grid>
+</Window>

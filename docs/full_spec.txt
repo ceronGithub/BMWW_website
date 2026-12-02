@@ -343,8 +343,8 @@ Rule [DECIDED]: lahat ng data ay galing sa SERVER PATH lang.
                              persistence sa compare slider/repeatability
   Phase 2 : Sec 4, 8, 7, 5 - [DONE v3] nai-code na (tingnan ang IMPLEMENTATION NOTES sa dulo)
   Phase 3 : Sec 6          - [DONE v4] auto trend at master trend pagkatapos ng master export; checker ng existing master_trend
-  Phase 4 : Sec 9          - hintay sa sagot sa [OPEN]
-  Phase 5 : Sec 10, 11, 12 - hintay sa retention at laman ng Sec 12
+  Phase 4 : Sec 9          - [DONE v5] Lot Tracking tab (gamit ang mga rekomendasyon sa mga [OPEN]; tingnan ang Sec 16)
+  Phase 5 : Sec 10, 11, 12 - Sec 10 (Cleanup) at Sec 12 (Monitor) [DONE v7, Sec 18]; Sec 11 [DONE v6, Sec 17]
 
   Sa dulo ng bawat phase: git commit (message = prompt) tapos ZIP.
 
@@ -409,3 +409,73 @@ Rule [DECIDED]: lahat ng data ay galing sa SERVER PATH lang.
   ang nagbabasa ng umiiral na master_trend (saving muna, saka server) at
   ipinapakita ito. Kapag walang master data, lumalabas ang error ng Run Trend
   (hindi pa eksaktong "Walang master data pa" na text).
+
+
+================================================================
+16. IMPLEMENTATION NOTES  (Phase 4 - Lot Tracking, Sec 9)
+================================================================
+
+  Bagong files: LotTracking.cs (scanner, merge, save/load), LotView.xaml/.xaml.cs (bagong tab "Lot Tracking",
+  nasa pagitan ng Trend at Settings). Binago: MainWindow (6 tabs; Settings ay index 5), machine_status_detector.ps1
+  (binabantayan na rin ang Data source 2 at 3, kasama ang mga subfolder, para magbukas ng app kapag naka-close).
+
+  Mga desisyon (rekomendasyon ang ginamit sa mga [OPEN]):
+    9.2  Walang barcode sa pangalan -> UNKNOWN-n + flag (kulay dilaw sa listahan). Itama sa pamamagitan ng
+         "Barcode" box (scan o type, Enter) + SET BARCODE sa napiling row.
+    9.4  Method A ang pangunahin: bagong file/folder = ONGOING ang pinakabago sa bawat Data source, DONE ang mga nauna.
+         Method B ang kumpirmasyon: _Time file na may petsa/oras na mas huli sa simula = END TIME = DONE.
+         Ang DONE ay hindi na bumabalik sa ONGOING. Naka-lock na file = subukan ulit sa susunod (kada 5 segundo).
+    9.5  Tags (dropdown): Incomplete, Re-measure, Rework, On hold, Passed with remark. May Note at optional na
+         ATTACH IMAGE (path lang ang sine-save). Mababago ang listahan ng tags sa LotConfig.Tags.
+    9.6  Lot unit average = average ng L18, L19, L20 ng DATA file (kapareho ng posisyon sa master unit). Average ng group
+         o tag = average ng mga lot average. Groups ay gawa ng user (ADD GROUP), drag and drop ang napiling rows papunta sa
+         group; right-click sa group para i-delete (babalik ang lots sa Ungrouped).
+    9.7  "Per tag" view: bilang, listahan ng barcode at average.
+    9.8  Sinusulat sa [Saving]\lot_tracking\[PC]\lot_tracking.json/.csv at sa
+         [Server]\sender\[PC]\[Sender]\lot_tracking\ (golden rule; may auto-retry kapag hindi umabot ang server).
+    Lookback: mga file/folder na mas bago sa 30 araw lang ang bagong row (LotConfig.LookbackDays). Hindi binubura ng app
+    ang anumang nasa Data source; hindi nire-reset ang lot rows kapag bagong shift (Sec 2 persistence).
+
+  Hindi pa nagagawa / [OPEN] pa rin: retention at cleanup ng lot_tracking (Sec 10); kung iba ang format ng _Time file
+  ng DS2/DS3, sabihin para maayos ang pagbasa ng END TIME.
+
+
+================================================================
+17. IMPLEMENTATION NOTES  (Phase 5a - Endorsement, Sec 11)
+================================================================
+
+  Bagong files: Endorsement.cs (pagbasa sa server), EndorsementView.xaml/.xaml.cs. Binago: MainWindow (bagong HULING
+  tab na "Endorsement", index 6; 7 tabs na kaya mas malapad ang header at MinWidth).
+  Read-only. Lahat galing sa [Server path]\sender\[PC]\[Sender]\ ng bawat machine (isang card kada PC + Sender):
+    11.1 status          : machine_status\machine_status.json (OPERATIONAL / UNDER-MAINT, dahilan, oras)
+    11.2 master          : huling Master chart (Correlation\Master\*.png, hindi -compare), huling Master status at petsa
+                           (galing sa status file), at standard reading ng master unit (master_unit\master_unit.json)
+    11.3 trend chart     : trend\master_trend.png (kung wala, trend_latest.png)
+    11.4 lot monitoring  : lot_tracking\lot_tracking.json (ongoing, done, tags, ongoing ngayon)
+  Walang file = "No data" sa bahaging iyon. Kada 10 segundo tinitingnan ang server sa background; kapag may nabago lang
+  (pangalan + oras ng mga file) ang muling iginuguhit. Hindi maabot ang server = may mensahe at susubukan ulit.
+  Limitasyon: ang barcode, actual reading at master reading ng huling Master ay nasa loob ng .xlsx at nasa chart na;
+  hindi pa binabasa nang hiwalay. [OPEN] sabihin kung kailangan itong isulat bilang text sa card.
+
+
+================================================================
+18. IMPLEMENTATION NOTES  (Phase 5b - Cleanup Sec 10, Monitor Sec 12)
+================================================================
+
+  Cleanup (Sec 3.3 + 10). Bagong: Cleanup.cs; AppSettings.Cleanup (Enabled, SavingDays, ServerDays, EveryHours);
+  seksyong "Cleanup" sa Settings form; MainWindow ang nag-iiskedyul (check kada 10 minuto, unang check 1 minuto pagkabukas).
+    - NAKA-OFF hanggang buksan ng user. Recommended default kapag binuksan: 90 araw (Saving at Server), kada 24 oras.
+    - Minimum 35 araw (Trend = 1 month + today), may proteksyon sa Settings at sa code.
+    - Binubura lang ang mga file na mas luma sa retention sa [root]\Correlation, [root]\Repeatability at [root]\trend
+      (mga dated na folder). Exempt: master_trend.xlsx/.png, trend_latest.png, ~temp files. Hindi ginagalaw ang Data sources,
+      settings, machine_status, lot_tracking, master_unit, state at lahat ng mas bago sa retention.
+    - Hiwalay ang Saving at Server (root = Saving path / sender folder). Log ng bawat binura: [root]\cleanup\cleanup_log.csv.
+    - Hindi tumatakbo habang busy ang Master / Calibration / Trend; huling takbo ay nasa [Saving]\state\[PC]\cleanup_state.json.
+
+  Monitor (Sec 12). Bagong: MonitorWindow.xaml/.xaml.cs, slider_monitor.bat; binago ang App.xaml.cs (--monitor).
+    - "TDK-TPC.exe --monitor" (o slider_monitor.bat) ay nagbubukas ng hiwalay na window na may parehong laman ng Endorsement
+      (Sec 11), galing sa Server path lang, read-only; kusang nag-a-update kapag may nabago sa server.
+    - Sariling settings: %APPDATA%\Slider_lapping\monitor_settings.json (Server path lang; "Server path..." button).
+    - Sariling single instance (hiwalay sa main app), kaya puwedeng sabay na tumakbo ang main app at ang Monitor.
+  [OPEN] Kung iba ang gustong laman ng Monitor kaysa sa Endorsement, sabihin; kung gusto ng auto-start sa Windows login
+  gaya ng Sender_Sync, idadagdag.

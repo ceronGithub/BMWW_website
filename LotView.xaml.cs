@@ -1,0 +1,478 @@
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Microsoft.Win32;
+
+namespace Slider_lapping;
+
+/// <summary>Isang group o tag card sa screen.</summary>
+public class LotCard
+{
+    public string Name { get; set; } = "";
+    public string Header { get; set; } = "";
+    public string Members { get; set; } = "";
+}
+
+/// <summary>
+/// Lot Tracking tab (Sec 9). Tuloy-tuloy na binabantayan ang Data source 2 at 3 (kada 5 segundo, kahit nasa ibang tab);
+/// ang rows, tags, notes at groups ay naka-save sa saving at server kaya nandoon pa rin pagbukas ulit ng app.
+/// </summary>
+public partial class LotView : UserControl
+{
+    private const string DragFormat = "LotIds";
+    private const int MaxMembersShown = 40;
+
+    private AppSettings _settings = new();
+    private LotState _state = new();
+    private bool _started;
+    private int _busy;                              // 1 = may tumatakbong refresh
+    private bool _serverPending;                    // hindi umabot sa server ang huling save
+    private readonly SemaphoreSlim _saveGate = new(1, 1);
+    private DispatcherTimer? _timer;
+    private Point _dragStart;
+
+    public bool IsBusy => _busy == 1;
+
+    public LotView()
+    {
+        InitializeComponent();
+        TagBox.ItemsSource = LotConfig.Tags.Select(t => t.Length == 0 ? "(no tag)" : t).ToList();
+        TagBox.SelectedIndex = 0;
+    }
+
+    // ---------- simula / settings ----------
+
+    /// <summary>Pagbukas ng app: basahin ang naka-save, ipakita, at simulan ang pagbabantay.</summary>
+    public void Start(AppSettings s)
+    {
+        _settings = s;
+        _state = LotTracker.Load(s);
+        _started = true;
+        Render();
+
+        _timer?.Stop();
+        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _timer.Tick += async (_, _) => await TickAsync();
+        _timer.Start();
+        _ = TickAsync();
+    }
+
+    /// <summary>Pagkatapos mag-save ng Settings (maaaring nagbago ang path).</summary>
+    public void UpdateSettings(AppSettings s)
+    {
+        if (!_started) { Start(s); return; }
+        _settings = s;
+        _state = LotTracker.Load(s);
+        Render();
+        _ = TickAsync();
+    }
+
+    /// <summary>Pagbukas ng tab.</summary>
+    public void ShowTab()
+    {
+        if (_started) _ = TickAsync();
+    }
+
+    private async Task TickAsync()
+    {
+        try
+        {
+            if (_serverPending) await SaveAsync();
+            await RefreshAsync();
+        }
+        catch (Exception ex) { ErrorTrap.Log("Lot tracking", ex); }
+    }
+
+    // ---------- pagbabantay sa Data source 2 at 3 ----------
+
+    private async Task RefreshAsync()
+    {
+        if (!_started || Interlocked.Exchange(ref _busy, 1) == 1) return;
+        try
+        {
+            var s = _settings;
+            var ds2 = (s.DataSource2 ?? "").Trim();
+            var ds3 = (s.DataSource3 ?? "").Trim();
+
+            // mga row na hindi pa DONE at may _Time file: kailangan ding basahin ang END TIME
+            var pending = _state.Rows
+                .Where(r => r.Status != LotConfig.Done && !string.IsNullOrEmpty(r.TimePath))
+                .Select(r => (r.Id, r.TimePath, r.Start)).ToList();
+
+            var scan = await Task.Run(() =>
+            {
+                var list = LotScanner.Scan(ds2, LotConfig.Ds2, out var ok2);
+                list.AddRange(LotScanner.Scan(ds3, LotConfig.Ds3, out var ok3));
+
+                var ends = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+                foreach (var e in list)
+                {
+                    var end = LotScanner.ReadEnd(e.TimePath, e.Start);
+                    if (end.HasValue) ends[e.Source + "|" + e.Key] = end.Value;
+                }
+                foreach (var p in pending)
+                {
+                    if (ends.ContainsKey(p.Id)) continue;
+                    var end = LotScanner.ReadEnd(p.TimePath, p.Start);
+                    if (end.HasValue) ends[p.Id] = end.Value;
+                }
+                return (list, ok2, ok3, ends);
+            });
+
+            if (!ReferenceEquals(s, _settings)) return;         // nagbago ang settings habang nagbabasa
+
+            bool changed = LotTracker.Merge(_state, scan.list, scan.ok2, scan.ok3, scan.ends);
+
+            // average ng mga DONE na wala pang average
+            var need = LotTracker.NeedAverage(_state).Select(r => (r.Id, r.DataPath)).ToList();
+            if (need.Count > 0)
+            {
+                var averages = await Task.Run(() =>
+                    need.Select(n => (n.Id, Avg: LotScanner.ReadAverage(n.DataPath))).ToList());
+
+                if (!ReferenceEquals(s, _settings)) return;
+                var byId = _state.Rows.ToDictionary(r => r.Id, StringComparer.OrdinalIgnoreCase);
+                foreach (var (id, avg) in averages)
+                {
+                    if (!byId.TryGetValue(id, out var row)) continue;
+                    if (avg.HasValue) row.Average = avg;
+                    else row.AverageTries++;
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                Render();
+                await SaveAsync();
+            }
+            else
+            {
+                UpdateInfo();
+            }
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _busy, 0);
+        }
+    }
+
+    // ---------- save ----------
+
+    private async Task SaveAsync()
+    {
+        await _saveGate.WaitAsync();
+        try
+        {
+            var s = _settings;
+            var json = LotTracker.ToJson(_state);
+            var csv = LotTracker.ToCsv(_state);
+            var res = await Task.Run(() => LotTracker.Save(s, json, csv));
+            _serverPending = !res.ServerOk;
+
+            var time = DateTime.Now.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture);
+            SaveStatus.Text = res.AllOk
+                ? $"Saved to Saving path and Server path at {time}."
+                : $"Saved at {time}, but not everywhere: {res.Error}. It will be retried automatically.";
+        }
+        catch (Exception ex)
+        {
+            _serverPending = true;
+            ErrorTrap.Log("Lot tracking save", ex);
+        }
+        finally
+        {
+            _saveGate.Release();
+        }
+    }
+
+    // ---------- display ----------
+
+    private void Render()
+    {
+        if (!_started) return;
+
+        // isalang ulit ang napiling rows pagkatapos mag-refresh
+        var selected = LotGrid.SelectedItems.Cast<LotRow>().Select(r => r.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var source = (SourceFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "All";
+        var status = (StatusFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "All";
+        var rows = _state.Rows
+            .Where(r => source == "All" || r.Source == source)
+            .Where(r => status == "All" || r.Status == status)
+            .OrderByDescending(r => r.Start).ThenBy(r => r.Id).ToList();
+
+        LotGrid.ItemsSource = rows;
+        foreach (var r in rows)
+            if (selected.Contains(r.Id)) LotGrid.SelectedItems.Add(r);
+
+        RenderGroups();
+        RenderTags();
+        UpdateInfo();
+    }
+
+    private void UpdateInfo()
+    {
+        var s = _settings;
+        if (string.IsNullOrWhiteSpace(s.DataSource2) || string.IsNullOrWhiteSpace(s.DataSource3))
+        {
+            InfoText.Text = "Data source 2 and Data source 3 are not both set yet. Set them in Settings (Change) so lots can be tracked.";
+            return;
+        }
+
+        int n2 = _state.Rows.Count(r => r.Source == LotConfig.Ds2);
+        int n3 = _state.Rows.Count(r => r.Source == LotConfig.Ds3);
+        int ongoing = _state.Rows.Count(r => r.Status == LotConfig.Ongoing);
+        int unknown = _state.Rows.Count(r => r.Unknown);
+        var text = $"Data source 2: {n2} lots   |   Data source 3: {n3} lots   |   {ongoing} ongoing"
+                 + (unknown > 0 ? $"   |   {unknown} without a barcode (set it below)" : "")
+                 + "   |   checks for new files every 5 seconds.";
+        InfoText.Text = text;
+    }
+
+    private static string AverageOf(IEnumerable<LotRow> rows)
+    {
+        var values = rows.Where(r => r.Average.HasValue).Select(r => r.Average!.Value).ToList();
+        return values.Count == 0 ? "-" : values.Average().ToString("0.0000", CultureInfo.InvariantCulture);
+    }
+
+    private static string Barcodes(List<LotRow> rows)
+    {
+        if (rows.Count == 0) return "(empty)";
+        var shown = rows.OrderByDescending(r => r.Start).Take(MaxMembersShown).Select(r => r.Barcode);
+        var text = string.Join(", ", shown);
+        return rows.Count > MaxMembersShown ? text + $" ... (+{rows.Count - MaxMembersShown})" : text;
+    }
+
+    private void RenderGroups()
+    {
+        var names = new List<string> { LotConfig.Ungrouped };
+        names.AddRange(_state.Groups.Where(g => !string.Equals(g, LotConfig.Ungrouped, StringComparison.OrdinalIgnoreCase)));
+
+        var cards = new List<LotCard>();
+        foreach (var name in names)
+        {
+            var members = _state.Rows
+                .Where(r => string.Equals(string.IsNullOrWhiteSpace(r.Group) ? LotConfig.Ungrouped : r.Group,
+                                          name, StringComparison.OrdinalIgnoreCase)).ToList();
+            cards.Add(new LotCard
+            {
+                Name = name,
+                Header = $"{name}  -  {members.Count} lot(s)  -  average {AverageOf(members)}",
+                Members = Barcodes(members),
+            });
+        }
+        GroupList.ItemsSource = cards;
+    }
+
+    private void RenderTags()
+    {
+        var cards = new List<LotCard>();
+        foreach (var tag in LotConfig.Tags.Where(t => t.Length > 0))
+        {
+            var members = _state.Rows.Where(r => r.Tag == tag).ToList();
+            if (members.Count == 0) continue;
+            cards.Add(new LotCard
+            {
+                Name = tag,
+                Header = $"{tag}  -  {members.Count} lot(s)  -  average {AverageOf(members)}",
+                Members = Barcodes(members),
+            });
+        }
+        if (cards.Count == 0)
+            cards.Add(new LotCard { Header = "No tagged lots yet", Members = "" });
+        TagList.ItemsSource = cards;
+    }
+
+    // ---------- filter / refresh ----------
+
+    private void Filter_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_started || e.OriginalSource != sender) return;
+        Render();
+    }
+
+    private void Refresh_Click(object sender, RoutedEventArgs e) => _ = TickAsync();
+
+    // ---------- pag-edit ng napiling rows ----------
+
+    private List<LotRow> SelectedRows() => LotGrid.SelectedItems.Cast<LotRow>().ToList();
+
+    private void ShowEdit(string text, bool ok)
+    {
+        EditStatus.Text = text;
+        EditStatus.Foreground = (Brush)FindResource(ok ? "OkBrush" : "BadBrush");
+        EditStatus.Visibility = Visibility.Visible;
+    }
+
+    private async Task AfterEditAsync()
+    {
+        Render();
+        await SaveAsync();
+    }
+
+    private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var one = LotGrid.SelectedItems.Count == 1 ? LotGrid.SelectedItem as LotRow : null;
+        if (one == null) return;
+        if (!NoteBox.IsKeyboardFocusWithin) NoteBox.Text = one.Note;      // huwag burahin ang tina-type
+        var idx = Array.IndexOf(LotConfig.Tags, one.Tag);
+        TagBox.SelectedIndex = idx < 0 ? 0 : idx;
+    }
+
+    private void BarcodeBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        SetBarcode_Click(sender, e);        // scanner: karaniwang may Enter sa dulo
+    }
+
+    private async void SetBarcode_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = SelectedRows();
+        var code = BarcodeBox.Text.Trim();
+        if (rows.Count != 1) { ShowEdit("Select exactly one row to set its barcode.", false); return; }
+        if (code.Length == 0) { ShowEdit("Scan or type the barcode first.", false); return; }
+
+        rows[0].Barcode = code;
+        rows[0].Unknown = false;
+        BarcodeBox.Clear();
+        ShowEdit($"Barcode set to {code}.", true);
+        await AfterEditAsync();
+    }
+
+    private async void SetTag_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = SelectedRows();
+        if (rows.Count == 0) { ShowEdit("Select at least one row first.", false); return; }
+
+        var tag = TagBox.SelectedIndex >= 0 ? LotConfig.Tags[TagBox.SelectedIndex] : "";
+        foreach (var r in rows) r.Tag = tag;
+        ShowEdit(tag.Length == 0 ? $"Tag cleared on {rows.Count} row(s)." : $"Tag \"{tag}\" set on {rows.Count} row(s).", true);
+        await AfterEditAsync();
+    }
+
+    private async void SetNote_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = SelectedRows();
+        if (rows.Count == 0) { ShowEdit("Select at least one row first.", false); return; }
+
+        var note = NoteBox.Text.Trim();
+        foreach (var r in rows) r.Note = note;
+        ShowEdit($"Note saved on {rows.Count} row(s).", true);
+        await AfterEditAsync();
+    }
+
+    private async void AttachImage_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = SelectedRows();
+        if (rows.Count != 1) { ShowEdit("Select exactly one row to attach an image.", false); return; }
+
+        var dlg = new OpenFileDialog
+        {
+            Title = "Attach an image to this lot",
+            Filter = "Images|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*",
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        rows[0].ImagePath = dlg.FileName;
+        ShowEdit($"Image attached: {Path.GetFileName(dlg.FileName)}", true);
+        await AfterEditAsync();
+    }
+
+    // ---------- groups (drag and drop) ----------
+
+    private void GroupBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        AddGroup_Click(sender, e);
+    }
+
+    private async void AddGroup_Click(object sender, RoutedEventArgs e)
+    {
+        var name = GroupNameBox.Text.Trim();
+        if (name.Length == 0) return;
+        if (string.Equals(name, LotConfig.Ungrouped, StringComparison.OrdinalIgnoreCase)
+            || _state.Groups.Any(g => string.Equals(g, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            ShowEdit($"The group \"{name}\" already exists.", false);
+            return;
+        }
+
+        _state.Groups.Add(name);
+        GroupNameBox.Clear();
+        await AfterEditAsync();
+    }
+
+    private async void DeleteGroup_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Parent: ContextMenu { PlacementTarget: FrameworkElement target } }) return;
+        var name = target.Tag as string;
+        if (string.IsNullOrEmpty(name) || name == LotConfig.Ungrouped) return;
+
+        foreach (var r in _state.Rows.Where(r => string.Equals(r.Group, name, StringComparison.OrdinalIgnoreCase)))
+            r.Group = LotConfig.Ungrouped;
+        _state.Groups.RemoveAll(g => string.Equals(g, name, StringComparison.OrdinalIgnoreCase));
+        await AfterEditAsync();
+    }
+
+    private void Grid_MouseDown(object sender, MouseButtonEventArgs e) => _dragStart = e.GetPosition(null);
+
+    private void Grid_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (e.LeftButton != MouseButtonState.Pressed) return;
+        var diff = e.GetPosition(null) - _dragStart;
+        if (Math.Abs(diff.X) < SystemParameters.MinimumHorizontalDragDistance
+            && Math.Abs(diff.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+
+        // magsisimula lang ang drag kapag nasa napiling row ang mouse
+        var row = FindParent<DataGridRow>(e.OriginalSource as DependencyObject);
+        if (row == null || !row.IsSelected) return;
+
+        var ids = SelectedRows().Select(r => r.Id).ToArray();
+        if (ids.Length == 0) return;
+        DragDrop.DoDragDrop(LotGrid, new DataObject(DragFormat, ids), DragDropEffects.Move);
+    }
+
+    private void Group_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DragFormat) ? DragDropEffects.Move : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private async void Group_Drop(object sender, DragEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string name }) return;
+        if (e.Data.GetData(DragFormat) is not string[] ids) return;
+        e.Handled = true;
+
+        var set = new HashSet<string>(ids, StringComparer.OrdinalIgnoreCase);
+        int n = 0;
+        foreach (var r in _state.Rows.Where(r => set.Contains(r.Id)))
+        {
+            r.Group = name;
+            n++;
+        }
+        if (n == 0) return;
+
+        ShowEdit($"{n} lot(s) moved to {name}.", true);
+        await AfterEditAsync();
+    }
+
+    private static T? FindParent<T>(DependencyObject? child) where T : DependencyObject
+    {
+        while (child != null)
+        {
+            if (child is T found) return found;
+            child = child is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(child)
+                : LogicalTreeHelper.GetParent(child);
+        }
+        return null;
+    }
+}

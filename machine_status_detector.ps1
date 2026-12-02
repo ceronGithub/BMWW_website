@@ -1,5 +1,5 @@
 # machine_status_detector.ps1  (launched by machine_status_detector.bat)
-# Purpose: keep watching Data source 1 and Data source 4 of the TDK-TPC Settings.
+# Purpose: keep watching Data source 1, 2, 3 and 4 of the TDK-TPC Settings.
 # When a new or changed CSV appears and TDK-TPC is NOT running, open it (TDK-TPC.exe --auto).
 # When TDK-TPC is already running, its built-in detector does the work (status, auto focus, auto correl),
 # so this script does nothing in that case. It only reads files; it never writes to the data sources.
@@ -34,12 +34,13 @@ function Get-Sources {
         if (Test-Path -LiteralPath $f) { $json = Get-Content -LiteralPath $f -Raw | ConvertFrom-Json }
     }
     if ($null -eq $json) { return @() }
-    return @($json.DataSource1, $json.DataSource4) | Where-Object { $_ -and $_.Trim().Length -gt 0 }
+    return @($json.DataSource1, $json.DataSource2, $json.DataSource3, $json.DataSource4) | Where-Object { $_ -and $_.Trim().Length -gt 0 }
 }
 
 function Get-Fingerprint([string]$path) {
     if (-not (Test-Path -LiteralPath $path)) { return '' }
-    $files = @(Get-ChildItem -LiteralPath $path -Filter '*.csv' -File)
+    # csv files, plus subfolders (Data source 2 / 3 may use a new folder per lot)
+    $files = @(Get-ChildItem -LiteralPath $path | Where-Object { $_.PSIsContainer -or $_.Extension -ieq '.csv' })
     if ($files.Count -eq 0) { return '0|0' }
     $newest = ($files | Measure-Object -Property LastWriteTimeUtc -Maximum).Maximum
     return '{0}|{1}' -f $files.Count, $newest.Ticks

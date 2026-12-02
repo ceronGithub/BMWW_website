@@ -1,0 +1,186 @@
+<UserControl x:Class="Slider_lapping.LotView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Lot Tracking tab (Sec 9): Data source 2 at 3. Read-only sa mga folder; ang tags, groups at notes ay sa saving + server lang sinusulat. -->
+    <UserControl.Resources>
+        <Style x:Key="LGrid" TargetType="DataGrid">
+            <Setter Property="AutoGenerateColumns" Value="False"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+            <Setter Property="CanUserDeleteRows" Value="False"/>
+            <Setter Property="CanUserResizeRows" Value="False"/>
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="SelectionMode" Value="Extended"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="{StaticResource RuleBrush}"/>
+            <Setter Property="Background" Value="{StaticResource PanelBrush}"/>
+            <Setter Property="RowBackground" Value="{StaticResource PanelBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource RuleBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="RowHeaderWidth" Value="0"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
+        </Style>
+
+        <Style x:Key="LHeader" TargetType="DataGridColumnHeader">
+            <Setter Property="Background" Value="{StaticResource PlateBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Padding" Value="10,8"/>
+            <Setter Property="BorderBrush" Value="{StaticResource RuleBrush}"/>
+            <Setter Property="BorderThickness" Value="0,0,1,1"/>
+        </Style>
+
+        <Style x:Key="LCell" TargetType="DataGridCell">
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="DataGridCell">
+                        <Border Background="Transparent" Padding="10,6">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="LRow" TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#DDE6EE"/>
+                    <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+                </Trigger>
+                <DataTrigger Binding="{Binding IsOngoing}" Value="True">
+                    <Setter Property="FontWeight" Value="Bold"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Unknown}" Value="True">
+                    <Setter Property="Foreground" Value="{StaticResource WarnBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Group: ito ang drop target ng drag and drop -->
+        <DataTemplate x:Key="GroupCard">
+            <Border AllowDrop="True" Drop="Group_Drop" DragOver="Group_DragOver" Tag="{Binding Name}"
+                    Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource RuleBrush}"
+                    BorderThickness="1" Padding="12,9" Margin="0,0,0,8">
+                <Border.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="Delete group (its lots go back to Ungrouped)" Click="DeleteGroup_Click"/>
+                    </ContextMenu>
+                </Border.ContextMenu>
+                <StackPanel>
+                    <TextBlock Text="{Binding Header}" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding Members}" Foreground="{StaticResource MutedBrush}"
+                               FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <DataTemplate x:Key="TagRow">
+            <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="12,8">
+                <StackPanel>
+                    <TextBlock Text="{Binding Header}" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding Members}" Foreground="{StaticResource MutedBrush}"
+                               FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="28,22,28,16">
+
+            <TextBlock Text="Lot Tracking from Data source 2 and Data source 3. The newest file or folder is ONGOING; the ones before it are DONE."
+                       FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,6"/>
+            <TextBlock x:Name="InfoText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+            <!-- Filter -->
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Show" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <ComboBox x:Name="SourceFilter" Width="130" SelectedIndex="0" Margin="0,0,18,0" SelectionChanged="Filter_Changed">
+                    <ComboBoxItem Content="All sources" Tag="All"/>
+                    <ComboBoxItem Content="Data source 2" Tag="DS2"/>
+                    <ComboBoxItem Content="Data source 3" Tag="DS3"/>
+                </ComboBox>
+                <ComboBox x:Name="StatusFilter" Width="130" SelectedIndex="0" Margin="0,0,18,0" SelectionChanged="Filter_Changed">
+                    <ComboBoxItem Content="All status" Tag="All"/>
+                    <ComboBoxItem Content="ONGOING" Tag="ONGOING"/>
+                    <ComboBoxItem Content="DONE" Tag="DONE"/>
+                </ComboBox>
+                <Button Content="REFRESH" Style="{StaticResource GhostButton}" MinWidth="110" Padding="12,9" Click="Refresh_Click"/>
+            </StackPanel>
+
+            <!-- Rows -->
+            <DataGrid x:Name="LotGrid" Style="{StaticResource LGrid}" RowStyle="{StaticResource LRow}"
+                      ColumnHeaderStyle="{StaticResource LHeader}" CellStyle="{StaticResource LCell}"
+                      Height="300" Margin="0,12,0,0"
+                      PreviewMouseLeftButtonDown="Grid_MouseDown" PreviewMouseMove="Grid_MouseMove"
+                      SelectionChanged="Grid_SelectionChanged">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="70"/>
+                    <DataGridTextColumn Header="Barcode" Binding="{Binding BarcodeText}" Width="190"/>
+                    <DataGridTextColumn Header="Start" Binding="{Binding StartText}" Width="190"/>
+                    <DataGridTextColumn Header="End" Binding="{Binding EndText}" Width="190"/>
+                    <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="100"/>
+                    <DataGridTextColumn Header="Tag" Binding="{Binding Tag}" Width="150"/>
+                    <DataGridTextColumn Header="Group" Binding="{Binding Group}" Width="130"/>
+                    <DataGridTextColumn Header="Average" Binding="{Binding AverageText}" Width="100"/>
+                    <DataGridTextColumn Header="Note" Binding="{Binding Note}" Width="220"/>
+                </DataGrid.Columns>
+            </DataGrid>
+            <TextBlock Text="Select one or more rows, then use the boxes below. You can also drag the selected rows onto a group."
+                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+
+            <!-- Edit the selected rows -->
+            <TextBlock Text="Selected rows" Style="{StaticResource SectionTitle}" Margin="0,18,0,8"/>
+            <Border Style="{StaticResource Sheet}" BorderThickness="1" Padding="16,14">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Barcode" Width="70" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                        <TextBox x:Name="BarcodeBox" Width="240" Margin="0,0,10,0"
+                                 ToolTip="Scan the barcode here or type it, then press Enter or SET BARCODE."
+                                 KeyDown="BarcodeBox_KeyDown"/>
+                        <Button x:Name="BarcodeButton" Content="SET BARCODE" Style="{StaticResource PrimaryButton}"
+                                MinWidth="130" Padding="12,9" Click="SetBarcode_Click"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <TextBlock Text="Tag" Width="70" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                        <ComboBox x:Name="TagBox" Width="240" Margin="0,0,10,0"/>
+                        <Button x:Name="TagButton" Content="SET TAG" Style="{StaticResource PrimaryButton}"
+                                MinWidth="130" Padding="12,9" Click="SetTag_Click"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <TextBlock Text="Note" Width="70" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                        <TextBox x:Name="NoteBox" Width="240" Margin="0,0,10,0"/>
+                        <Button x:Name="NoteButton" Content="SET NOTE" Style="{StaticResource PrimaryButton}"
+                                MinWidth="130" Padding="12,9" Click="SetNote_Click"/>
+                        <Button x:Name="ImageButton" Content="ATTACH IMAGE" Style="{StaticResource GhostButton}"
+                                MinWidth="140" Padding="12,9" Margin="10,0,0,0" Click="AttachImage_Click"/>
+                    </StackPanel>
+                    <TextBlock x:Name="EditStatus" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,10,0,0" Visibility="Collapsed"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Groups -->
+            <TextBlock Text="Groups" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                <TextBox x:Name="GroupNameBox" Width="240" Margin="0,0,10,0" KeyDown="GroupBox_KeyDown"/>
+                <Button Content="ADD GROUP" Style="{StaticResource PrimaryButton}" MinWidth="130" Padding="12,9" Click="AddGroup_Click"/>
+            </StackPanel>
+            <ItemsControl x:Name="GroupList" ItemTemplate="{StaticResource GroupCard}"/>
+
+            <!-- Per tag -->
+            <TextBlock Text="Per tag" Style="{StaticResource SectionTitle}" Margin="0,16,0,8"/>
+            <Border Style="{StaticResource Sheet}">
+                <ItemsControl x:Name="TagList" ItemTemplate="{StaticResource TagRow}"/>
+            </Border>
+
+            <TextBlock x:Name="SaveStatus" Foreground="{StaticResource MutedBrush}" FontFamily="Consolas" FontSize="12"
+                       TextWrapping="Wrap" Margin="0,14,0,0"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

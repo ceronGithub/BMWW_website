@@ -1,0 +1,164 @@
+using System.IO;
+using System.Text.Json;
+
+namespace Slider_lapping;
+
+/// <summary>Resulta ng isang cleanup.</summary>
+public class CleanupResult
+{
+    public int SavingDeleted { get; set; }
+    public int ServerDeleted { get; set; }
+    public long Bytes { get; set; }
+    public List<string> Errors { get; } = new();
+    public int Total => SavingDeleted + ServerDeleted;
+}
+
+/// <summary>
+/// Sec 10 - Cleanup (built-in sa app, walang bat). Binubura lang ang LUMANG export files:
+///   [root]\Correlation\..., [root]\Repeatability\..., [root]\trend\[petsa na folder]\...
+/// kung mas luma sa retention ng Settings (Saving at Server ay hiwalay). root = Saving path o ang sender folder sa Server path.
+/// HINDI ginagalaw: Data sources, settings, machine_status, lot_tracking, master_unit, state, master_trend.*, trend_latest.png,
+/// at anumang file na mas bago sa retention (hindi bababa sa 35 araw, kaya laging buo ang 1 month + today ng Trend).
+/// Bawat binura ay nakalog sa [root]\cleanup\cleanup_log.csv ng kaukulang root.
+/// </summary>
+public static class CleanupService
+{
+    public const string LogFolder = "cleanup";
+    public const string LogFile = "cleanup_log.csv";
+    private const string StateFolder = "state";
+    private const string StateFile = "cleanup_state.json";
+
+    private static readonly string[] TopFolders = { ExportService.CorrelFolder, ExportService.RepeatFolder, "trend" };
+    private static readonly HashSet<string> Exempt = new(StringComparer.OrdinalIgnoreCase)
+    {
+        TrendExport.MasterTrendName, TrendExport.MasterPictureName, TrendExport.PictureName,
+    };
+
+    private class State { public DateTime LastRun { get; set; } }
+
+    private static string? StatePath(AppSettings s)
+    {
+        var dir = Mirror.SavingDir(s, StateFolder);
+        return dir == null ? null : Path.Combine(dir, StateFile);
+    }
+
+    /// <summary>True kung naka-on, may Saving path, at lumipas na ang "run every" mula sa huling takbo.</summary>
+    public static bool IsDue(AppSettings s, DateTime now)
+    {
+        var c = s.Cleanup;
+        if (c == null || !c.Enabled || string.IsNullOrWhiteSpace(s.SavingPath)) return false;
+        try
+        {
+            var p = StatePath(s);
+            if (p != null && File.Exists(p))
+            {
+                var st = JsonSerializer.Deserialize<State>(File.ReadAllText(p));
+                if (st != null && now - st.LastRun < TimeSpan.FromHours(c.EveryHours)) return false;
+            }
+        }
+        catch { /* sira ang state: ituring na due */ }
+        return true;
+    }
+
+    private static void MarkRun(AppSettings s, DateTime now)
+    {
+        try
+        {
+            var p = StatePath(s);
+            if (p == null) return;
+            Directory.CreateDirectory(Path.GetDirectoryName(p)!);
+            File.WriteAllText(p, JsonSerializer.Serialize(new State { LastRun = now }));
+        }
+        catch { /* susubukan ulit sa susunod */ }
+    }
+
+    /// <summary>Patakbuhin ang cleanup (sa background thread). Hiwalay ang Saving at Server.</summary>
+    public static CleanupResult Run(AppSettings s, DateTime now)
+    {
+        var result = new CleanupResult();
+        var c = s.Cleanup ?? new CleanupSettings();
+
+        var saving = (s.SavingPath ?? "").Trim();
+        if (saving.Length > 0)
+            result.SavingDeleted = CleanRoot(saving, "Saving", c.SavingDays, now, result);
+
+        var sender = s.SenderFolder;
+        if (!string.IsNullOrWhiteSpace(sender) && !string.Equals(saving, (s.ServerPath ?? "").Trim(), StringComparison.OrdinalIgnoreCase))
+            result.ServerDeleted = CleanRoot(sender, "Server", c.ServerDays, now, result);
+
+        MarkRun(s, now);
+        return result;
+    }
+
+    private static int CleanRoot(string root, string label, int days, DateTime now, CleanupResult result)
+    {
+        if (days < CleanupSettings.MinDays) days = CleanupSettings.MinDays;     // proteksyon
+        var cutoff = now.AddDays(-days);
+        int deleted = 0;
+
+        try
+        {
+            if (!Directory.Exists(root)) return 0;
+            foreach (var top in TopFolders)
+            {
+                var dir = Path.Combine(root, top);
+                if (!Directory.Exists(dir)) continue;
+
+                foreach (var file in Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories))
+                {
+                    try
+                    {
+                        var name = Path.GetFileName(file);
+                        if (Exempt.Contains(name) || name.StartsWith('~')) continue;
+
+                        var info = new FileInfo(file);
+                        if (info.LastWriteTime >= cutoff) continue;
+
+                        var size = info.Length;
+                        info.Delete();
+                        deleted++;
+                        result.Bytes += size;
+                        Log(root, now, label, file, (int)(now - info.LastWriteTime).TotalDays);
+                    }
+                    catch (Exception ex) { result.Errors.Add($"{label}: {file}: {ex.Message}"); }
+                }
+
+                RemoveEmptyFolders(dir);
+            }
+        }
+        catch (Exception ex)
+        {
+            result.Errors.Add($"{label}: {ex.Message}");
+            ErrorTrap.Log("Cleanup " + label, ex);
+        }
+        return deleted;
+    }
+
+    /// <summary>Alisin ang mga walang laman na subfolder (hindi ang top folder mismo).</summary>
+    private static void RemoveEmptyFolders(string top)
+    {
+        try
+        {
+            foreach (var d in Directory.EnumerateDirectories(top, "*", SearchOption.AllDirectories)
+                         .OrderByDescending(x => x.Length).ToList())
+            {
+                if (!Directory.EnumerateFileSystemEntries(d).Any()) Directory.Delete(d);
+            }
+        }
+        catch { /* ok lang; susunod na takbo */ }
+    }
+
+    private static void Log(string root, DateTime now, string label, string file, int ageDays)
+    {
+        try
+        {
+            var dir = Path.Combine(root, LogFolder);
+            Directory.CreateDirectory(dir);
+            var path = Path.Combine(dir, LogFile);
+            var line = $"{now:yyyy-MM-dd hh:mm:ss tt},{label},\"{file.Replace("\"", "\"\"")}\",{ageDays}";
+            if (!File.Exists(path)) File.AppendAllText(path, "Time,Root,File,AgeDays" + Environment.NewLine);
+            File.AppendAllText(path, line + Environment.NewLine);
+        }
+        catch { /* hindi mapipigilan ang cleanup ng log */ }
+    }
+}

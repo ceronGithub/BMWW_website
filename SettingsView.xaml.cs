@@ -131,6 +131,12 @@ public partial class SettingsView : UserControl
         ClearShiftErrors();
 
         ManualMaintBox.IsChecked = s.ManualUnderMaint;
+
+        var cl = s.Cleanup ?? new CleanupSettings();
+        CleanupOnBox.IsChecked = cl.Enabled;
+        CleanupSavingBox.Text = cl.SavingDays.ToString(CultureInfo.InvariantCulture);
+        CleanupServerBox.Text = cl.ServerDays.ToString(CultureInfo.InvariantCulture);
+        CleanupHoursBox.Text = cl.EveryHours.ToString(CultureInfo.InvariantCulture);
     }
 
     private void ClearShiftErrors()
@@ -362,6 +368,35 @@ public partial class SettingsView : UserControl
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => Cancelled?.Invoke(this, EventArgs.Empty);
 
+    /// <summary>Sec 10: retention at frequency ng cleanup. Mali = mensahe at hindi ise-save.</summary>
+    private bool TryReadCleanup(Window? owner, out CleanupSettings cleanup)
+    {
+        cleanup = new CleanupSettings { Enabled = CleanupOnBox.IsChecked == true };
+        string? error = null;
+        TextBox? bad = null;
+        int sd, vd, hr;
+
+        if (!int.TryParse(CleanupSavingBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out sd) || sd < CleanupSettings.MinDays)
+        { error = $"Keep in Saving path: enter a whole number of days, at least {CleanupSettings.MinDays}."; bad = CleanupSavingBox; }
+        else if (!int.TryParse(CleanupServerBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out vd) || vd < CleanupSettings.MinDays)
+        { error = $"Keep in Server path: enter a whole number of days, at least {CleanupSettings.MinDays}."; bad = CleanupServerBox; }
+        else if (!int.TryParse(CleanupHoursBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out hr) || hr < 1 || hr > 168)
+        { error = "Run every: enter whole hours from 1 to 168."; bad = CleanupHoursBox; }
+
+        if (error != null)
+        {
+            bad!.BringIntoView();
+            bad.Focus();
+            MessageBox.Show(owner, error, "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
+
+        cleanup.SavingDays = sd;
+        cleanup.ServerDays = vd;
+        cleanup.EveryHours = hr;
+        return true;
+    }
+
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         var owner = Window.GetWindow(this);
@@ -392,6 +427,7 @@ public partial class SettingsView : UserControl
         // 1b) trend limits at shift: dapat tama bago mag-save
         if (!TryReadTrend(owner, out var trendLimits)) return;
         if (!TryReadShift(owner, out var shiftTimes)) return;
+        if (!TryReadCleanup(owner, out var cleanup)) return;
 
         // 2) kung wala pang folder, tanungin kung gagawin
         foreach (var it in _items)
@@ -439,6 +475,7 @@ public partial class SettingsView : UserControl
             TrendLimits = trendLimits,
             Shifts      = shiftTimes,
             ManualUnderMaint = ManualMaintBox.IsChecked == true,
+            Cleanup     = cleanup,
         };
         SettingsService.Save(s);
         Saved?.Invoke(this, EventArgs.Empty);

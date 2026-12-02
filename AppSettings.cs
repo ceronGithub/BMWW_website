@@ -34,6 +34,9 @@ public class AppSettings
     /// <summary>Global na oras ng shift (Day start/end, Night start/end).</summary>
     public ShiftTimes Shifts { get; set; } = new();
 
+    /// <summary>Sec 10 - cleanup ng lumang export files. Naka-off hanggang buksan ng user sa Settings.</summary>
+    public CleanupSettings Cleanup { get; set; } = new();
+
     /// <summary>
     /// Kinukumpleto ang trend/shift pagkatapos basahin ang file (lumang file na wala pa nito, o may null/mali):
     /// kulang na value -> blangko; walang kahit isang limit na naka-set -> default; maling shift -> default.
@@ -53,6 +56,8 @@ public class AppSettings
             : TrendMetrics.Defaults();
 
         Shifts ??= new ShiftTimes();
+        Cleanup ??= new CleanupSettings();
+        Cleanup.Normalize();
 
         // lumang default na hindi pa binago (07:30 / 18:30 / 19:30 / 06:30, may gap): gamitin ang bagong default
         if (Shifts.DayStart == "07:30" && Shifts.DayEnd == "18:30" && Shifts.NightStart == "19:30" && Shifts.NightEnd == "06:30")
@@ -104,6 +109,28 @@ public class TrendLimit
     public double? Ucl { get; set; }
     public double? Cl { get; set; }
     public double? Lcl { get; set; }
+}
+
+/// <summary>
+/// Sec 3.3 / 10: retention at frequency ng cleanup. Hiwalay ang araw para sa Saving path at Server path.
+/// Hindi bababa sa MinDays (mas mahaba sa 1 month na kailangan ng Trend + today).
+/// </summary>
+public class CleanupSettings
+{
+    public const int MinDays = 35;
+    public const int DefaultDays = 90;
+
+    public bool Enabled { get; set; }
+    public int SavingDays { get; set; } = DefaultDays;
+    public int ServerDays { get; set; } = DefaultDays;
+    public int EveryHours { get; set; } = 24;
+
+    public void Normalize()
+    {
+        if (SavingDays < MinDays) SavingDays = DefaultDays;
+        if (ServerDays < MinDays) ServerDays = DefaultDays;
+        if (EveryHours < 1 || EveryHours > 168) EveryHours = 24;
+    }
 }
 
 /// <summary>Oras ng shift sa anyong "HH:MM" (ginagamit ng SettingsRules.ValidateShift).</summary>
