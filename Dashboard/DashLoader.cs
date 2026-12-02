@@ -62,8 +62,17 @@ public class DashLoader
         var calFile = Newest(Path.Combine(senderDir, "Correlation", "Calibration"));
         var lotFile = new FileInfo(Path.Combine(senderDir, "lot_tracking", "lot_tracking.json"));
 
+        // mga larawan: huling png ng Master at Calibration, at ang dalawang trend png
+        var imageFiles = new List<(string Caption, FileInfo? File)>
+        {
+            ("Master chart", NewestPng(Path.Combine(senderDir, "Correlation", "Master"))),
+            ("Calibration chart", NewestPng(Path.Combine(senderDir, "Correlation", "Calibration"))),
+            ("Trend - master_trend.png (all Data source 1)", new FileInfo(Path.Combine(senderDir, "trend", "master_trend.png"))),
+            ("Trend - trend_latest.png (latest run)", new FileInfo(Path.Combine(senderDir, "trend", "trend_latest.png"))),
+        };
+
         var sig = new StringBuilder(Path.GetFileName(pcDir) + "/" + Path.GetFileName(senderDir) + "=");
-        foreach (var f in new[] { statusFile, masterFile, calFile, lotFile })
+        foreach (var f in new[] { statusFile, masterFile, calFile, lotFile }.Concat(imageFiles.Select(i => i.File)))
             if (f != null && f.Exists) sig.Append(f.FullName).Append('|').Append(f.LastWriteTimeUtc.Ticks).Append(';');
         var signature = sig.ToString();
 
@@ -79,8 +88,19 @@ public class DashLoader
             Calibration = calFile == null ? null : ReadResult(calFile, "Calibration"),
             Lots = ReadJson<LotStateJson>(lotFile),
         };
+        foreach (var (caption, file) in imageFiles)
+            if (file != null && file.Exists) m.Images.Add(DashImageLoader.Read(caption, file.FullName));
         _cache[senderDir] = m;
         return m;
+    }
+
+    private static FileInfo? NewestPng(string dir)
+    {
+        if (!Directory.Exists(dir)) return null;
+        return new DirectoryInfo(dir).EnumerateFiles("*.png")
+            .Where(f => !f.Name.EndsWith("-compare.png", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(f => f.LastWriteTimeUtc)
+            .FirstOrDefault();
     }
 
     private static FileInfo? Newest(string dir)

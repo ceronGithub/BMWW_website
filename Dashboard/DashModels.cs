@@ -78,6 +78,7 @@ public class DashMachine
     public DashResult? Master { get; set; }
     public DashResult? Calibration { get; set; }
     public LotStateJson? Lots { get; set; }
+    public List<DashImage> Images { get; set; } = new();     // Master, Calibration at Trend na larawan
 
     /// <summary>Pangalan + oras ng mga file; kapag nagbago, nagbago ang laman sa server.</summary>
     public string Signature { get; set; } = "";

@@ -128,13 +128,13 @@ public partial class EndorsementView : UserControl
                 var machines = EndorsementLoader.Load(s, out var reachable);
                 var sig = string.Join("\n", machines.Select(m => m.Signature));
                 // ihanda na ang mga larawan sa background (naka-freeze, hindi nakakandado ang file)
-                var images = new Dictionary<string, ImageSource?>(StringComparer.OrdinalIgnoreCase);
+                var images = new Dictionary<string, (byte[]? Data, string Error)>(StringComparer.OrdinalIgnoreCase);
                 if (sig != _signature)
                     foreach (var m in machines)
                     {
-                        if (m.MasterImage != null) images[m.MasterImage] = LoadImage(m.MasterImage);
-                        if (m.TrendImage != null) images[m.TrendImage] = LoadImage(m.TrendImage);
-                        if (m.TrendLatestImage != null) images[m.TrendLatestImage] = LoadImage(m.TrendLatestImage);
+                        if (m.MasterImage != null) images[m.MasterImage] = ImageLoader.ReadBytes(m.MasterImage);
+                        if (m.TrendImage != null) images[m.TrendImage] = ImageLoader.ReadBytes(m.TrendImage);
+                        if (m.TrendLatestImage != null) images[m.TrendLatestImage] = ImageLoader.ReadBytes(m.TrendLatestImage);
                     }
                 return (machines, reachable, sig, images);
             });
@@ -154,7 +154,17 @@ public partial class EndorsementView : UserControl
 
             if (result.sig == _signature) return;
             _signature = result.sig;
-            Motion.Reload(MachineList, result.machines.Select(m => BuildCard(m, result.images)).ToList());   // pumapasok isa-isa (fade + slide)
+            // i-decode ang mga larawan dito sa UI thread; kung pumalpak, itatabi ang dahilan
+            var imgs = new Dictionary<string, ImageSource?>(StringComparer.OrdinalIgnoreCase);
+            var errs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var kv in result.images)
+            {
+                if (kv.Value.Data == null) { imgs[kv.Key] = null; errs[kv.Key] = kv.Value.Error; continue; }
+                var src = ImageLoader.Decode(kv.Value.Data, out var decodeError);
+                imgs[kv.Key] = src;
+                if (src == null) errs[kv.Key] = decodeError;
+            }
+            Motion.Reload(MachineList, result.machines.Select(m => BuildCard(m, imgs, errs)).ToList());   // pumapasok isa-isa (fade + slide)
         }
         catch (Exception ex)
         {
@@ -163,27 +173,6 @@ public partial class EndorsementView : UserControl
         finally
         {
             Interlocked.Exchange(ref _busy, 0);
-        }
-    }
-
-    private static ImageSource? LoadImage(string path)
-    {
-        try
-        {
-            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var bmp = new BitmapImage();
-            bmp.BeginInit();
-            bmp.CacheOption = BitmapCacheOption.OnLoad;
-            bmp.CreateOptions = BitmapCreateOptions.IgnoreImageCache;
-            bmp.StreamSource = fs;
-            bmp.EndInit();
-            bmp.Freeze();
-            return bmp;
-        }
-        catch (Exception ex)
-        {
-            ErrorTrap.Log("Endorsement image " + path, ex);
-            return null;
         }
     }
 
@@ -211,6 +200,9 @@ public partial class EndorsementView : UserControl
     private static string Time(DateTime? t) =>
         t.HasValue ? t.Value.ToString("yyyy-MM-dd hh:mm:ss tt", CultureInfo.InvariantCulture) : "-";
 
+    private static string Why(Dictionary<string, string> errors, string path) =>
+        errors.TryGetValue(path, out var e) && e.Length > 0 ? e : "unknown reason";
+
     private Brush Res(string key) => (Brush)FindResource(key);
 
     private static string Num(double? v) => v.HasValue ? v.Value.ToString("0.0000", CultureInfo.InvariantCulture) : "-";
@@ -235,7 +227,7 @@ public partial class EndorsementView : UserControl
         return list;
     }
 
-    private EndorsementCard BuildCard(EndorsementMachine m, Dictionary<string, ImageSource?> images)
+    private EndorsementCard BuildCard(EndorsementMachine m, Dictionary<string, ImageSource?> images, Dictionary<string, string> errors)
     {
         var card = new EndorsementCard { Title = $"{m.Pc}  -  {m.Sender}" };
 
@@ -270,7 +262,7 @@ public partial class EndorsementView : UserControl
         if (m.MasterImage != null && images.TryGetValue(m.MasterImage, out var mi))
         {
             card.MasterImage = mi;
-            if (mi == null) card.MasterImageNote = "The Master chart image cannot be loaded: " + m.MasterImage;
+            if (mi == null) card.MasterImageNote = $"The Master chart image cannot be loaded ({Why(errors, m.MasterImage)}): {m.MasterImage}";
         }
         if (m.MasterFile != null) { card.MasterFile = m.MasterFile; card.MasterFileName = Path.GetFileName(m.MasterFile) + "   (updated " + Time(File.GetLastWriteTime(m.MasterFile)) + ")"; }
 
@@ -286,8 +278,10 @@ public partial class EndorsementView : UserControl
             card.TrendLatestCaption = "trend_latest.png  -  latest run, updated " + Time(m.TrendLatestTime);
             if (images.TryGetValue(m.TrendLatestImage, out var tl)) card.TrendLatestImage = tl;
         }
-        if ((m.TrendImage != null && card.TrendImage == null) || (m.TrendLatestImage != null && card.TrendLatestImage == null))
-            card.TrendImageNote = "A trend image cannot be loaded. Check the files in the trend folder on the server.";
+        var trendNotes = new List<string>();
+        if (m.TrendImage != null && card.TrendImage == null) trendNotes.Add($"master_trend.png cannot be loaded ({Why(errors, m.TrendImage)}).");
+        if (m.TrendLatestImage != null && card.TrendLatestImage == null) trendNotes.Add($"trend_latest.png cannot be loaded ({Why(errors, m.TrendLatestImage)}).");
+        card.TrendImageNote = string.Join("  ", trendNotes);
         if (m.TrendFile != null) { card.TrendFile = m.TrendFile; card.TrendFileName = Path.GetFileName(m.TrendFile) + "   (updated " + Time(File.GetLastWriteTime(m.TrendFile)) + ")"; }
 
         // 11.4 lots

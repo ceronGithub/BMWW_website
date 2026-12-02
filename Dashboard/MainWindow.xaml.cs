@@ -215,6 +215,26 @@ public partial class MainWindow : Window
         lots = lots.OrderByDescending(l => l.StartTime).ToList();
         _allLots = lots;
 
+        // mga larawan (Images tab): i-decode dito sa UI thread
+        var imageCards = new List<MachineImagesVm>();
+        foreach (var m in snap.Machines)
+        {
+            var vm = new MachineImagesVm { Title = m.Name };
+            foreach (var img in m.Images)
+            {
+                var item = new ImageItemVm { Caption = img.Caption };
+                if (img.Data == null) item.Note = $"Cannot be loaded ({img.Error}): {img.Path}";
+                else
+                {
+                    item.Source = DashImageLoader.Decode(img.Data, out var decodeError);
+                    if (item.Source == null) item.Note = $"Cannot be loaded ({decodeError}): {img.Path}";
+                }
+                vm.Items.Add(item);
+            }
+            imageCards.Add(vm);
+        }
+        ImagesList.ItemsSource = imageCards;
+
         // KPI
         KpiMachines.Text = machines.Count.ToString(Inv);
         KpiOperational.Text = machines.Count(x => x.State == "OPERATIONAL").ToString(Inv);
