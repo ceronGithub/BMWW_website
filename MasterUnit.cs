@@ -1,0 +1,320 @@
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace Slider_lapping;
+
+/// <summary>
+/// Sec 5 - Master unit monitoring (Data source 4).
+/// Bawat run ay gumagawa ng 2 file: [BARCODE]_[yyMMddHHmmss].csv (data) at [BARCODE]_[yyMMddHHmmss]_Time.csv (may end time).
+/// Kapag 5 kumpletong run (10 files) ng isang master_slider (barcode): buksan ang 5 DATA file (walang _Time), kunin ang
+/// L18, L19, L20 ng bawat isa = 15 values; trimmed average = (sum - max - min) / (N - 2) = / 13; ang standard reading ay ang
+/// average ng lahat ng average ng bawat master_slider. Ina-update ang master_unit monitoring sa saving at server.
+/// </summary>
+public static class MasterUnitConfig
+{
+    public const int RunsNeeded = 5;
+    public const int ValueRow1 = 17;          // L18 (0-based row)
+    public const int ValueRows = 3;           // L18, L19, L20
+    public const int ValueColumn = 11;        // column L (0-based)
+    public const string Folder = "master_unit";
+    public const string JsonFile = "master_unit.json";
+    public const string CsvFile = "master_unit.csv";
+    public const int ReadRetries = 3;
+}
+
+/// <summary>Isang run sa Data source 4 (data file + ang kapares nitong _Time file).</summary>
+public class MasterUnitRun
+{
+    public string Barcode { get; set; } = "";
+    public string Stamp { get; set; } = "";
+    public DateTime Time { get; set; }
+    public string DataPath { get; set; } = "";
+    public string? TimePath { get; set; }
+    public bool Complete => TimePath != null;
+    public string Key => Barcode + "_" + Stamp;
+}
+
+public class MasterUnitItem
+{
+    public string Barcode { get; set; } = "";
+    public double Average { get; set; }
+    public int ValueCount { get; set; }
+    public List<string> Files { get; set; } = new();
+    public DateTime ComputedAt { get; set; }
+}
+
+public class MasterUnitData
+{
+    public DateTime UpdatedAt { get; set; }
+    public double? StandardReading { get; set; }
+    public List<MasterUnitItem> Items { get; set; } = new();
+}
+
+/// <summary>Mga run na nagamit na (para hindi ma-compute ulit). Local lang sa PC.</summary>
+public class MasterUnitState
+{
+    public List<string> UsedRuns { get; set; } = new();
+}
+
+public class MasterUnitOutcome
+{
+    public bool Computed { get; set; }
+    public List<string> Barcodes { get; set; } = new();
+    public double? StandardReading { get; set; }
+    public string Message { get; set; } = "";
+}
+
+public static class MasterUnitProcessor
+{
+    private static readonly Regex NamePattern = new(
+        @"^(?<bc>.+)_(?<ts>\d{12})(?<time>_Time)?\.csv$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly JsonSerializerOptions Opt = new() { WriteIndented = true };
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    // ---------- pagbasa ng mga file ----------
+
+    public static bool TryParseName(string fileName, out string barcode, out string stamp, out bool isTime)
+    {
+        barcode = stamp = "";
+        isTime = false;
+        var m = NamePattern.Match(fileName);
+        if (!m.Success) return false;
+        barcode = m.Groups["bc"].Value;
+        stamp = m.Groups["ts"].Value;
+        isTime = m.Groups["time"].Success;
+        return true;
+    }
+
+    /// <summary>yyMMddHHmmss -> petsa. Kapag hindi tumugma, ang oras ng file ang gagamitin ng tumatawag.</summary>
+    public static DateTime? ParseStamp(string stamp) =>
+        DateTime.TryParseExact(stamp, "yyMMddHHmmss", Inv, DateTimeStyles.None, out var d) ? d : null;
+
+    /// <summary>Lahat ng run sa folder (kumpleto o hindi), pinakaluma muna.</summary>
+    public static List<MasterUnitRun> Scan(string folder)
+    {
+        var runs = new Dictionary<string, MasterUnitRun>(StringComparer.OrdinalIgnoreCase);
+        if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) return new();
+
+        foreach (var path in Directory.EnumerateFiles(folder, "*.csv"))
+        {
+            if (!TryParseName(Path.GetFileName(path), out var bc, out var stamp, out var isTime)) continue;
+            var key = bc + "_" + stamp;
+            if (!runs.TryGetValue(key, out var run))
+            {
+                run = new MasterUnitRun
+                {
+                    Barcode = bc, Stamp = stamp,
+                    Time = ParseStamp(stamp) ?? File.GetLastWriteTime(path)
+                };
+                runs[key] = run;
+            }
+            if (isTime) run.TimePath = path; else run.DataPath = path;
+        }
+
+        // may data file lang ang binibilang (ang _Time lang na walang data ay hindi run)
+        return runs.Values.Where(r => r.DataPath.Length > 0).OrderBy(r => r.Time).ThenBy(r => r.Stamp).ToList();
+    }
+
+    /// <summary>Ilang bagong kumpletong run ang naghihintay (para malaman kung may 5 na).</summary>
+    public static int PendingCompleteRuns(string folder, MasterUnitState state)
+    {
+        var used = new HashSet<string>(state.UsedRuns, StringComparer.OrdinalIgnoreCase);
+        return Scan(folder).Count(r => r.Complete && !used.Contains(r.Key));
+    }
+
+    // ---------- kuwenta ----------
+
+    /// <summary>(sum - max - min) / (N - 2). Kailangan ng hindi bababa sa 3 value; null kung kulang.</summary>
+    public static double? TrimmedAverage(IList<double> values)
+    {
+        if (values.Count < 3) return null;
+        double sum = 0, max = double.MinValue, min = double.MaxValue;
+        foreach (var v in values)
+        {
+            sum += v;
+            if (v > max) max = v;
+            if (v < min) min = v;
+        }
+        return (sum - max - min) / (values.Count - 2);
+    }
+
+    /// <summary>Standard reading = average ng lahat ng average ng bawat master_slider.</summary>
+    public static double? StandardReading(IEnumerable<MasterUnitItem> items)
+    {
+        var list = items.ToList();
+        return list.Count == 0 ? null : list.Average(i => i.Average);
+    }
+
+    /// <summary>L18, L19, L20 ng isang data file. Null kung hindi mabasa pagkatapos ng ilang retry.</summary>
+    private static List<double>? ReadValues(string path)
+    {
+        for (int attempt = 0; attempt < MasterUnitConfig.ReadRetries; attempt++)
+        {
+            try
+            {
+                var rows = MasterCsv.ReadRows(path);
+                var values = new List<double>();
+                for (int i = 0; i < MasterUnitConfig.ValueRows; i++)
+                {
+                    var v = MasterCsv.ToNumber(MasterCsv.Cell(rows, MasterUnitConfig.ValueRow1 + i, MasterUnitConfig.ValueColumn));
+                    if (v.HasValue) values.Add(v.Value);
+                }
+                return values;
+            }
+            catch { Thread.Sleep(300); }       // naka-open o ginagamit pa: subukan ulit
+        }
+        return null;
+    }
+
+    // ---------- proseso ----------
+
+    private static string? StatePath(AppSettings s)
+    {
+        var root = (s.SavingPath ?? "").Trim();
+        return root.Length == 0 ? null : Path.Combine(root, "state", SettingsRules.MachineFolderName, "master_unit_state.json");
+    }
+
+    public static MasterUnitState LoadState(AppSettings s)
+    {
+        try
+        {
+            var p = StatePath(s);
+            if (p != null && File.Exists(p)) return JsonSerializer.Deserialize<MasterUnitState>(File.ReadAllText(p)) ?? new();
+        }
+        catch { /* sira ang file -> parang bago */ }
+        return new MasterUnitState();
+    }
+
+    private static void SaveState(AppSettings s, MasterUnitState st)
+    {
+        try
+        {
+            var p = StatePath(s);
+            if (p == null) return;
+            Directory.CreateDirectory(Path.GetDirectoryName(p)!);
+            File.WriteAllText(p, JsonSerializer.Serialize(st, Opt));
+        }
+        catch { /* hindi kritikal */ }
+    }
+
+    public static MasterUnitData LoadData(AppSettings s)
+    {
+        try
+        {
+            var dir = Mirror.SavingDir(s, MasterUnitConfig.Folder);
+            var p = dir == null ? null : Path.Combine(dir, MasterUnitConfig.JsonFile);
+            if (p != null && File.Exists(p)) return JsonSerializer.Deserialize<MasterUnitData>(File.ReadAllText(p)) ?? new();
+        }
+        catch { }
+        return new MasterUnitData();
+    }
+
+    /// <summary>
+    /// I-compute ang lahat ng master_slider na may 5 bagong kumpletong run at i-update ang monitoring.
+    /// calibrationPassed = kondisyon 5.1/5.2 (may calibration correl na PASS); kung false, walang gagawin.
+    /// </summary>
+    public static MasterUnitOutcome Process(AppSettings s, bool calibrationPassed)
+    {
+        var outcome = new MasterUnitOutcome();
+        var folder = (s.DataSource4 ?? "").Trim();
+        if (folder.Length == 0 || !Directory.Exists(folder))
+        {
+            outcome.Message = "Data source 4 is not set or cannot be found.";
+            return outcome;
+        }
+        if (!calibrationPassed)
+        {
+            outcome.Message = "Waiting for a PASS Calibration.";
+            return outcome;
+        }
+
+        var state = LoadState(s);
+        var used = new HashSet<string>(state.UsedRuns, StringComparer.OrdinalIgnoreCase);
+        var data = LoadData(s);
+        var changed = false;
+
+        var byBarcode = Scan(folder).Where(r => r.Complete && !used.Contains(r.Key))
+            .GroupBy(r => r.Barcode, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var group in byBarcode)
+        {
+            var pending = group.OrderBy(r => r.Time).ThenBy(r => r.Stamp).ToList();
+            while (pending.Count >= MasterUnitConfig.RunsNeeded)
+            {
+                var set = pending.Take(MasterUnitConfig.RunsNeeded).ToList();
+
+                var values = new List<double>();
+                bool unreadable = false;
+                foreach (var run in set)
+                {
+                    var v = ReadValues(run.DataPath);
+                    if (v == null) { unreadable = true; break; }
+                    values.AddRange(v);
+                }
+                if (unreadable)
+                {
+                    outcome.Message = $"A file of {group.Key} could not be read; will retry.";
+                    break;                  // hindi minarkahan na nagamit: susubukan ulit
+                }
+
+                var avg = TrimmedAverage(values);
+                if (avg == null)
+                {
+                    outcome.Message = $"{group.Key}: not enough values to compute.";
+                    foreach (var run in set) used.Add(run.Key);     // hindi na uulitin ang sirang set
+                    pending.RemoveRange(0, MasterUnitConfig.RunsNeeded);
+                    continue;
+                }
+
+                var item = data.Items.FirstOrDefault(i => string.Equals(i.Barcode, group.Key, StringComparison.OrdinalIgnoreCase));
+                if (item == null) { item = new MasterUnitItem { Barcode = group.Key }; data.Items.Add(item); }
+                item.Average = avg.Value;
+                item.ValueCount = values.Count;
+                item.Files = set.Select(r => Path.GetFileName(r.DataPath)).ToList();
+                item.ComputedAt = DateTime.Now;
+
+                foreach (var run in set) used.Add(run.Key);
+                pending.RemoveRange(0, MasterUnitConfig.RunsNeeded);
+                if (!outcome.Barcodes.Contains(group.Key)) outcome.Barcodes.Add(group.Key);
+                changed = true;
+            }
+        }
+
+        if (!changed) return outcome;
+
+        data.StandardReading = StandardReading(data.Items);
+        data.UpdatedAt = DateTime.Now;
+
+        var res = Write(s, data);
+        state.UsedRuns = used.ToList();
+        SaveState(s, state);
+
+        outcome.Computed = true;
+        outcome.StandardReading = data.StandardReading;
+        outcome.Message = res.AllOk ? "Master unit updated." : "Master unit updated (" + res.Error + ")";
+        return outcome;
+    }
+
+    /// <summary>Isulat ang master_unit monitoring (json at csv) sa saving at server.</summary>
+    public static MirrorResult Write(AppSettings s, MasterUnitData data)
+    {
+        var json = Mirror.Write(s, MasterUnitConfig.Folder, MasterUnitConfig.JsonFile, JsonSerializer.Serialize(data, Opt));
+
+        var sb = new StringBuilder();
+        sb.AppendLine("Barcode,Average,Values,Computed at,Files");
+        foreach (var i in data.Items.OrderBy(i => i.Barcode, StringComparer.OrdinalIgnoreCase))
+            sb.AppendLine(string.Join(",", Csv(i.Barcode), i.Average.ToString("0.######", Inv), i.ValueCount,
+                i.ComputedAt.ToString("yyyy-MM-dd hh:mm:ss tt", Inv), Csv(string.Join(" | ", i.Files))));
+        sb.AppendLine(string.Join(",", "STANDARD READING",
+            data.StandardReading?.ToString("0.######", Inv) ?? "", "", "Last update: " + data.UpdatedAt.ToString("yyyy-MM-dd hh:mm:ss tt", Inv), ""));
+        var csv = Mirror.Write(s, MasterUnitConfig.Folder, MasterUnitConfig.CsvFile, sb.ToString());
+
+        return new MirrorResult(json.SavingOk && csv.SavingOk, json.ServerOk && csv.ServerOk, json.Error ?? csv.Error);
+    }
+
+    private static string Csv(string v) => v.Contains(',') || v.Contains('"') ? "\"" + v.Replace("\"", "\"\"") + "\"" : v;
+}

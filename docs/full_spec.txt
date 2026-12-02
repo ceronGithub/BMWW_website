@@ -1,0 +1,411 @@
+FULL SPECIFICATION  (v2)
+Slider Lapping Monitoring App - Improvements
+Source: improvements.txt + mga sagot ni user
+================================================================
+
+LEGEND
+  [DECIDED]  = galing sa improvements.txt o direktang sagot ni user
+  [ASSUMED]  = assumption ko; paki-confirm o itama
+  [OPEN]     = tanong na kailangan pang sagutin bago i-code
+  [v2]       = bago o binago sa bersyong ito (galing sa sagot ni user)
+  [DONE]     = meron na sa repo (branch slider_lapping)
+
+GENERAL RULES
+  - Huwag baguhin ang existing design at code maliban kung kinakailangan.
+  - Delivery: ZIP na may buong project-relative folder structure.
+  - Bawat delivery ay may git commit (message = prompt) bago ang final output.
+
+
+================================================================
+0. GLOSSARY AT CONVENTIONS
+================================================================
+
+0.1 Paths
+  - Saving path = local folder ng machine PC.
+  - Server path = shared folder na nababasa ng lahat ng machines at ng
+                  Endorsement tab / slider_lapping monitoring.
+  - GOLDEN RULE [DECIDED]: kung anong meron sa saving path, meron din sa
+    server path (parehong files at folder structure).
+  - Ang 2 machines ay nag-uusap sa server path lang. [DECIDED]
+  - [v2] Si USER ang nagtatakda ng lahat ng path sa Settings. Walang
+    hardcoded path sa code. [DECIDED]
+
+0.2 Data sources
+  - Data source 1 : existing measurement source (calibration at master).
+  - Data source 2 : lot tracking source A (binabantayan ng bat).
+  - Data source 3 : lot tracking source B (binabantayan ng bat).
+  - Data source 4 : NEW; master unit measurement files. [v2]
+  - [v2] Path ng bawat data source = galing sa Settings (user ang nagtatakda).
+  - [v2] Filename pattern ng Data source 4 (sample):
+        4A25C20A_261020134704.csv        <- DATA file (walang _Time)
+        4A25C20A_261020134704_Time.csv   <- TIME file (may end time)
+      Hati ng pangalan:  <BARCODE>_<TIMESTAMP>[_Time].csv
+        BARCODE   = 4A25C20A
+        TIMESTAMP = 261020134704  [ASSUMED: yyMMddHHmmss = 2026-10-20 13:47:04]
+      Bawat run ay gumagawa ng 2 files (data + _Time).
+      [OPEN] Kumpirmahin ang timestamp format (yyMMddHHmmss?) at kung ganito
+             rin ang pattern ng data sources 1, 2, 3.
+
+0.3 Shift
+  - Lahat ng "current shift" logic ay base sa shift schedule sa Settings.
+  - [DONE] Meron nang ShiftTimes sa Settings (default Morning 07:30:02-19:30:01,
+    Night 19:30:02-07:30:01) at ShiftClock.KeyNow.
+  - Outside shift: tingnan ang Section 8.
+
+0.4 Time format [DECIDED] [DONE]
+  - 12-hour hh:mm:ss AM/PM sa UI at Settings.
+  - Internal storage at filenames ay hindi binabago. [ASSUMED]
+
+
+================================================================
+1. SELF-CONTAINED DESKTOP APPLICATION   (improvements #1)
+================================================================
+
+  [DONE] Self-contained single-file exe (TDK-TPC.exe), publish.yml.
+  Natitira:
+  1.3 Golden rule: bawat file/folder na ginagawa sa saving path ay
+      ginagawa rin sa server path sa parehong relative structure.
+  1.4 Kung hindi maabot ang server path: i-save sa saving path, i-queue
+      ang sync, at i-retry; huwag mag-lose ng data. [ASSUMED]
+  1.5 Single instance lang ang app (kailangan para sa auto-focus, Sec 4.3).
+      [ASSUMED]
+
+Acceptance
+  - Pagkatapos ng isang save, magkapareho ang file/folder ng saving at server.
+  - Fresh PC + exe + Settings lang = gumagana ang app.
+
+
+================================================================
+2. PERSISTENCE AT SHIFT RESET   (improvements #4, bullets 1-2)
+================================================================
+
+Applies to: master correl, calibration correl, compare slider,
+            repeatability, trend.
+  [DONE sa Master, Calibration, Trend via ViewState.cs; i-verify ang
+  compare slider at repeatability.]
+
+  2.1 Pagka-open ng app, i-check ang saving path ng CURRENT SHIFT.
+      Kung may result files: i-load at ipakita. Kung wala: blangko.
+  2.2 Pagpasok ng NEW SHIFT: auto-clear ang result view. Hindi binubura
+      ang lumang files (nasa saving at server pa rin).
+  2.3 Built-in sa app ang shift-change check (timer kada minuto); walang bat.
+  2.4 Reopen sa gitna ng shift = parehong result tulad bago i-close.
+
+Acceptance
+  - Close/reopen sa parehong shift = parehong result.
+  - Bagong shift = malinis ang result view.
+
+
+================================================================
+3. SETTINGS   (improvements #8, #4, #5)
+================================================================
+
+3.1 Time format: 12-hour hh:mm:ss. [DONE]
+3.2 Manual under-maint toggle per machine. [DECIDED]
+    - Flag meron na (AppSettings.ManualUnderMaint) [DONE]; ang detector
+      (Sec 4) ang gagamit.
+    - Kapag naka-manual under-maint, hindi ito ibabalik ng auto-detector
+      sa operational hanggang i-off ng user. [ASSUMED]
+3.3 Cleanup settings: retention period, frequency, hiwalay para sa saving
+    at server. [OPEN] ilang araw ang retention, at exempt folders.
+3.4 Trend limits UCL/CL/LCL. [DONE]
+3.5 Shift schedule. [DONE]
+3.6 Paths: saving, server, send-to, data sources 1-3 [DONE];
+    DATA SOURCE 4 = bago, idagdag. [v2]
+3.7 Slider_lapping project monitoring (Sec 12): sariling settings,
+    server path lang. [DECIDED]
+3.8 Tag list para sa lot tracking (Sec 9.5): editable sa Settings. [ASSUMED]
+
+
+================================================================
+4. MACHINE STATUS AT machine_status_detector.bat   (improvements #4, #7)
+================================================================
+
+4.1 Status rules [v2 - kumpirmado ni user]
+  - Pass ang master                       -> OPERATIONAL
+  - 1st fail                              -> nananatiling OPERATIONAL
+  - Fail pa rin sa 2nd run                -> UNDER-MAINT
+  - Pagkatapos ng under-maint, kapag pumasa ang master -> OPERATIONAL
+  - Manual under-maint (3.2)              -> UNDER-MAINT kahit pass
+  [ASSUMED] "2nd fail" = magkasunod na fail sa iisang shift; ang pass ay
+            nagre-reset ng fail counter; ang bagong shift ay nagre-reset din.
+  [ASSUMED] Ang "pass" ay ibabalik ang status sa operational maliban kung
+            naka-manual under-maint.
+
+4.2 Bat: machine_status_detector [DECIDED]
+  Purpose: tuloy-tuloy na basahin ang data source 1 at data source 4;
+           i-evaluate ang master results; i-update ang status.
+  Processing
+    a. Bilangin ang magkasunod na failed master sa current shift.
+    b. Kapag 2: UNDER-MAINT. Kapag pass: OPERATIONAL (4.1).
+    c. Isulat ang status sa saving at server (golden rule) para mabasa ng
+       Endorsement tab.
+    d. Mag-log ng bawat pagbabago ng status (oras, dahilan).
+  Detection triggers
+    - Bagong calibration measurement (DS1) -> auto focus + auto calibration correl.
+    - Bagong master measurement            -> auto focus + auto master correl.
+    - 10 bagong files sa DS4 (5 runs)      -> auto focus + master unit (Sec 5).
+  Update targets pagkatapos ng bawat auto correl:
+    server at saving: master, calibration, master unit.
+
+4.3 Auto-focus behavior [DECIDED]
+  - Naka-close -> auto open. Naka-minimize -> auto un-minimize.
+    Naka-hide -> bring to front. Pagkatapos, ang persistence (Sec 2)
+    ang magbabalik ng result.
+
+Acceptance
+  - 2nd magkasunod na master fail = under-maint nang walang user action.
+  - Pumasa ang master = operational ulit.
+  - Calibration/master/10-file event = lalabas ang app sa harap.
+
+
+================================================================
+5. MASTER UNIT MONITORING   (improvements #3)   [v2 - binago]
+================================================================
+
+Goal: i-update ang EXISTING master_unit monitoring file gamit ang DS4.
+      Hindi gagawa ng bagong file. [DECIDED]
+
+Activation conditions [DECIDED]
+  5.1 May calibration correl/repeatability na ginawa.
+  5.2 Complete ang calibration measurement at PASS.
+  5.3 Sa DS4, may 10 bagong files (5 runs x [data + _Time]).
+
+Processing [v2]
+  5.4 Sa 10 files, BUKSAN ang 5 DATA files (yung WALANG _Time), hal.
+      4A25C20A_261020134704.csv. Ang _Time file ay hindi binubuksan para
+      sa values; ginagamit lang ito bilang tanda na tapos na ang run.
+      [ASSUMED] Kumpleto ang isang run kapag nandoon ang pair (data + _Time).
+      [ASSUMED] Ang 5 runs ay iisang BARCODE (iisang master_slider).
+  5.5 Sa bawat isa sa 5 data files, kunin ang L18, L19, L20
+      (MWW master unit actual measurement). [ASSUMED: cell L18, L19, L20]
+      => 5 files x 3 cells = 15 values bawat master_slider.
+  5.6 Trimmed average ng bawat master_slider (15 values):
+        Average = ( sum(15 values) - max(15 values) - min(15 values) ) / 13
+      [ASSUMED] Divisor = N - 2 = 13 (dahil 15 values, tinanggal ang max
+      at min). Ang "/3" sa orihinal ay para sa 5 values lang.
+  5.7 Standard reading = average ng lahat ng average ng bawat master_slider.
+      [DECIDED]
+      [ASSUMED] master_slider = isang BARCODE (prefix ng filename).
+      [OPEN] Kumpirmahin ang 5.4, 5.6 divisor 13, at kung ano ang
+             master_slider (barcode ba o iba?).
+
+Output
+  5.8 I-update ang existing master_unit monitoring sa saving at server.
+  5.9 Isulat ang timestamp ng huling update.
+
+Edge cases [ASSUMED]
+  - Kulang sa 5 kumpletong runs: huwag mag-compute; maghintay at mag-retry.
+  - Naka-open ang file: retry; kung paulit-ulit pumalya, i-log at i-skip.
+    Basahin read-only / kopyahin muna sa temp.
+  - May data file na walang _Time pa: hindi pa bibilangin (running pa).
+
+
+================================================================
+6. TREND AT MASTER TREND   (improvements #5)
+================================================================
+
+  [DONE sa repo: trend, master_trend, png, machine name sa chart.]
+  6.1 Kailangan muna ng master data; kung wala: "Walang master data pa".
+  6.2 Trend: 1 month + today, laging; naka-display ang LAST data;
+      persistence (Sec 2).
+  6.3 Master trend: kung may existing file sa saving/server, ipakita;
+      UCL/CL/LCL galing sa Settings.
+  6.4 Auto-generate pagkatapos ng master correl excel export, walang
+      manual na pindot. (i-verify kung buo na)
+  6.5 Output (saving at server):
+        \..\..\trend\         -> trend file at png
+        \..\..\master trend\  -> master trend file at png
+
+Acceptance
+  - Master correl export -> bagong trend at master trend files/png sa
+    tamang folder, at nagre-refresh ang display.
+  - Ang chart lines ay tumutugma sa Settings limits.
+
+
+================================================================
+7. MASTER CORREL / CALIBRATION CORREL / REPEATABILITY / COMPARE SLIDER
+   (improvements #4, #6, #7)
+================================================================
+
+  7.1 Persistence at shift reset: Sec 2.
+  7.2 Auto-trigger: Sec 4.2 at 4.3.
+  7.3 Pagkatapos ng bawat run: i-update ang server at saving ng master,
+      calibration, at master unit. [DECIDED]
+  7.4 Master result ang nagdidikta ng machine status (Sec 4.1). [DECIDED]
+
+
+================================================================
+8. OUTSIDE SHIFT HANDLING   (improvements #6)   [v2 - kumpirmado]
+================================================================
+
+  8.1 [DECIDED] Ang measurement sa labas ng shift window ay itatalaga sa
+      PINAKAMALAPIT na shift: kung pagkatapos pa lang ng end time, sa
+      shift na kakatapos; kung bago mag-start, sa susunod na shift.
+      Kung pantay ang layo, sa shift na kakatapos. [ASSUMED]
+  8.2 Itatak ang record ng flag na "outside shift" para madaling i-filter.
+  8.3 Hindi nito itatrigger ang auto-clear ng result view.
+  8.4 Ang failed master sa outside shift ay binibilang sa shift na
+      pinagtalagahan (para sa 2nd-fail rule ng Sec 4.1).
+  Tala: sa default na shift times (walang gap), bihira ang outside shift;
+  lalabas lang ito kung may gap ang shift times na itinakda ni user.
+  Papalitan ng "nearest shift" ang kasalukuyang "huling natapos na shift"
+  na fallback ng ShiftClock, para sa pagtatalaga ng measurement.
+
+
+================================================================
+9. LOT TRACKING   (improvements #2)
+================================================================
+
+9.1 Ang generated excel ay nasasave sa saving at server. [DECIDED]
+9.2 Barcode: scan at manual input. [DECIDED]
+    [OPEN] Kapag walang barcode: (a) harangin, (b) tuloy na may placeholder
+           UNKNOWN-n + flag, o (c) huwag mag-track. Rekomendasyon: (b).
+9.3 DS2 at DS3 tracking [DECIDED]
+    - Bat na tuloy-tuloy na nagbabantay; laging nag-a-update ang display
+      kapag may bagong file/folder; makikita kung ONGOING o DONE.
+    - Kapag na-close ang app at may nadetect ang bat: auto-reopen; nandoon
+      pa rin ang result (Sec 2).
+9.4 Ongoing/Done detection
+    Method A: bagong file/folder = ang current row ay ONGOING; ang naunang
+              row ay DONE.
+    Method B: "_Time" file; kung may END TIME na = DONE. Basahin read-only /
+              kopya sa temp, retry kung locked. [ASSUMED]
+    [v2] Gamitin ang parehong naming convention ng DS4: <BARCODE>_<TS>.csv
+         at <BARCODE>_<TS>_Time.csv. [ASSUMED na pareho]
+    Rekomendasyon: A ang pangunahin; B ang kumpirmasyon, lalo na sa
+    pinakahuling row. [OPEN] Kumpirmahin.
+9.5 Issues at tagging [DECIDED]
+    Issue 1: Hindi natapos ang measurement -> tag (hal. "Incomplete").
+      Mungkahi: dropdown ng reason tags + optional image attach ng user;
+      walang monitoring ng ibang apps. [OPEN] kumpirmahin.
+    Issue 2: Natapos pero lalagyan ng tag -> dropdown ng tags.
+    [OPEN] Ilista ang tag names.
+9.6 Lot unit average at grouping [DECIDED]
+    - Tracking ng lot unit average ng lahat ng na-measure.
+    - Grouping sa pamamagitan ng DRAG AND DROP.
+    [OPEN] Aling measurement/column ang i-a-average? Group ba ay per lot,
+           per tag, o custom ni user? Groups ay isasave sa saving at server.
+9.7 Monitoring per tag: sariling view (bilang, listahan ng lots, average).
+9.8 Dalawang machines: server path lang ang usapan. Bawat machine ay
+    nagsusulat ng sariling files (may machine name sa filename); binabasa
+    ng isa ang file ng isa; isang writer lang bawat file. [ASSUMED]
+
+Acceptance
+  - Bagong file sa DS2/DS3 = bagong row ONGOING, dating row DONE.
+  - Close/reopen = nandoon pa rin ang rows, tags, groups.
+
+
+================================================================
+10. CLEANUP   (improvements #4, bullet 4)
+================================================================
+
+  10.1 Scheduled job ayon sa Settings 3.3 (built-in sa app, walang bat).
+  10.2 Magbabawas lang ng lampas sa retention.
+  10.3 Huwag burahin ang current shift at ang kailangan ng trend
+       (1 month + today). Retention >= trend window. [ASSUMED]
+  10.4 I-log ang binura; hiwalay ang apply sa saving at server.
+
+
+================================================================
+11. TAB: ENDORSEMENT   (improvements #9)  -- LAST TAB
+================================================================
+
+Rule [DECIDED]: lahat ng data ay galing sa SERVER PATH lang.
+  11.1 Machine status (operational / under-maint) ng bawat machine.
+  11.2 Master result sa server (isa kada machine): barcode, machine name,
+       date, chart, actual reading, master reading.
+  11.3 Trend chart ng bawat machine.
+  11.4 Lot monitoring.
+  Behavior: read-only [ASSUMED]; nagre-refresh kapag may nabago sa server;
+  walang file = "Walang data".
+  Dependencies: Sec 4, 6, 9 muna.
+
+
+================================================================
+12. PROJECT MONITORING WITHIN slider_lapping   (improvements #10)
+================================================================
+
+  12.1 Hiwalay na project monitoring sa loob ng slider_lapping.
+  12.2 Sariling settings; server path lang. [DECIDED]
+  12.3 Bat na tuloy-tuloy na bumabasa ng server path; may modification =
+       i-update ang display. [DECIDED]
+  12.4 Read-only. [ASSUMED]
+  [OPEN] Ano ang ipapakita? (parehong laman ng Endorsement, o iba?)
+
+
+================================================================
+13. DELIVERY PLAN
+================================================================
+
+  Phase 1 : Sec 1, 2, 3    - halos DONE; natitira: single-instance, DS4 sa
+                             Settings, golden-rule sync queue, verify ng
+                             persistence sa compare slider/repeatability
+  Phase 2 : Sec 4, 8, 7, 5 - [DONE v3] nai-code na (tingnan ang IMPLEMENTATION NOTES sa dulo)
+  Phase 3 : Sec 6          - [DONE v4] auto trend at master trend pagkatapos ng master export; checker ng existing master_trend
+  Phase 4 : Sec 9          - hintay sa sagot sa [OPEN]
+  Phase 5 : Sec 10, 11, 12 - hintay sa retention at laman ng Sec 12
+
+  Sa dulo ng bawat phase: git commit (message = prompt) tapos ZIP.
+
+
+================================================================
+14. NATITIRANG [OPEN] NA TANONG
+================================================================
+
+  Para sa Phase 2 (kumpirmasyon lang; may assumption na ako):
+    1. Timestamp format sa filename: yyMMddHHmmss? Pareho ba sa DS1-DS3?
+    2. Sec 5.4: kumpleto ang run kapag may data + _Time pair?
+    3. Sec 5.6: divisor 13 (N-2) para sa 15 values, OK ba?
+    4. Ano ang "master_slider": isang barcode ba?
+    5. Sec 4.1: "2nd fail" = magkasunod, at ang pass ay nagre-reset?
+
+  Bago ang Phase 4:
+    6. Barcode na hindi na-scan (a/b/c).
+    7. Tag names at "hindi natapos" tagging.
+    8. Ano ang i-a-average sa lot unit at paano ang grouping.
+    9. Ongoing/done para sa pinakahuling row (A + B?).
+
+  Bago ang Phase 5:
+   10. Retention period at exempt folders.
+   11. Laman ng slider_lapping project monitoring.
+
+  SINAGOT NA [v2]: paths (user ang bahala), filename sample ng DS4,
+  status flow (4.1), outside shift (nearest), 5 sa 10 files (data files
+  na walang _Time), 15 values.
+
+
+================================================================
+15. IMPLEMENTATION NOTES  (Phase 2)
+================================================================
+
+  Bagong files: ShiftAssigner.cs (Sec 8), Mirror.cs (golden rule + resync),
+  MasterUnit.cs (Sec 5), MachineStatus.cs, MachineStatusDetector.cs (Sec 4),
+  SingleInstance.cs (Sec 1.5 + auto-focus), machine_status_detector.bat/.ps1.
+  Binago: AppSettings (DataSource4), SettingsView/SettingsInfoView (Data source 4,
+  optional), MasterView/CalibrationView (AutoCorrelAsync; "Outside" sa filename
+  ay napalitan ng pinakamalapit na shift), MainWindow, App, csproj.
+
+  Saan sumusulat (saving | server):
+    [Saving]\machine_status\[PC]\machine_status.json, machine_status_log.csv
+    [Sender folder]\machine_status\...
+    [Saving]\master_unit\[PC]\master_unit.csv/.json
+    [Sender folder]\master_unit\...
+    [Saving]\state\[PC]\master_unit_state.json   (local lang; mga run na nagamit na)
+  Walang existing master_unit file sa repo na ito, kaya ang app ang gumagawa
+  nito sa unang compute. [OPEN] kung may existing master_unit file sa ibang
+  project na dapat i-update, ibigay ang path at format.
+
+  Mga ginawang assumption: WARNING ay hindi fail (nire-reset ang bilang);
+  bagong shift ay nagre-reset ng bilang maliban kung under-maint na dahil sa 2
+  fail (nananatili hanggang may pumasa); master_slider = barcode; kumpleto ang
+  run kapag may _Time file; kailangan ng PASS na pinakabagong Calibration bago
+  mag-compute ng master unit; 5 pinakalumang hindi pa nagagamit na run ang
+  ginagamit kada set.
+
+  Phase 3 (Sec 6): MasterView.CorrelExported -> TrendView.AutoGenerateAsync
+  (Run Trend ng 1 month + today, tapos Export: trend file + master_trend
+  xlsx/png sa saving at server). Pagbukas ng app, TrendExport.LoadMasterTrend
+  ang nagbabasa ng umiiral na master_trend (saving muna, saka server) at
+  ipinapakita ito. Kapag walang master data, lumalabas ang error ng Run Trend
+  (hindi pa eksaktong "Walang master data pa" na text).

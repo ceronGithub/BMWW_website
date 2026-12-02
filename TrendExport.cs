@@ -162,6 +162,36 @@ public static class TrendExport
         return result;
     }
 
+    /// <summary>
+    /// Sec 6.3 - checker: kung may umiiral nang master_trend.xlsx (una ang Saving path, saka ang Server path), basahin ito
+    /// para maipakita sa result. Walang sinusulat. Walang file = walang laman ang Merged.
+    /// </summary>
+    public static MasterTrendResult LoadMasterTrend(AppSettings s)
+    {
+        var result = new MasterTrendResult();
+        var scratch = new MasterTrendResult();      // ang error ng Targets ay hindi mahalaga dito
+        foreach (var target in ExportService.Targets(s, scratch))
+        {
+            try
+            {
+                var path = Path.Combine(MachineFolder(target), MasterTrendName);
+                if (!File.Exists(path)) continue;
+
+                var list = ReadExisting(path)
+                    .OrderBy(p => p.ShiftDay, StringComparer.Ordinal)
+                    .ThenBy(p => p.Shift == "Morning" ? 0 : 1)
+                    .ToList();
+                if (list.Count == 0) continue;
+
+                result.Merged[target.Base] = list;
+                result.Files.Add(path);
+                break;
+            }
+            catch { /* hindi mabasa (hal. nakabukas sa Excel): subukan ang susunod */ }
+        }
+        return result;
+    }
+
     private static List<TrendPoint> ReadExisting(string path)
     {
         try { return ReadExistingClosedXml(path); }

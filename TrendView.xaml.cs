@@ -293,6 +293,33 @@ public partial class TrendView : UserControl
         }
     }
 
+    /// <summary>
+    /// Sec 6.4 - auto: pagkatapos ng master correl export, gawin ang trend (1 month + today) at i-export ito kasama
+    /// ang master_trend (xlsx + png) sa saving at server, nang walang pindot ng user.
+    /// </summary>
+    public async Task AutoGenerateAsync()
+    {
+        for (int i = 0; i < 60 && _busy; i++) await Task.Delay(500);       // hintayin ang tinatapos pa ng user
+        if (_busy || !SourceOk) return;
+
+        var today = DateTime.Today;
+        TrendEnd.SelectedDate = today;
+        TrendStart.SelectedDate = today.AddMonths(-1);      // 1 month + today
+        await RunTrendAsync();
+
+        if (_run != null && _points.Count > 0) await ExportAsync();
+    }
+
+    /// <summary>
+    /// Sec 6.3 - pagbukas ng app: kung may umiiral nang master_trend sa saving o server, ipakita sa result.
+    /// </summary>
+    public async Task ShowExistingMasterAsync(AppSettings s)
+    {
+        _settings = s;
+        var res = await Task.Run(() => ErrorTrap.Run("Master trend", () => TrendExport.LoadMasterTrend(s)));
+        if (res.Ok && res.Value!.Merged.Count > 0) ShowMasterCharts(res.Value, s);
+    }
+
     // pili ng point, mga pagpalit ng cantilever, buod at 6 na chart
     private void Rebuild()
     {
@@ -618,7 +645,9 @@ public partial class TrendView : UserControl
         }
     }
 
-    private async void Export_Click(object sender, RoutedEventArgs e)
+    private async void Export_Click(object sender, RoutedEventArgs e) => await ExportAsync();
+
+    private async Task ExportAsync()
     {
         if (_busy || _run == null || _points.Count == 0) return;
 

@@ -12,6 +12,15 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // isang instance lang: kung may tumatakbo na, ilabas iyon sa harap at lumabas dito
+        if (!SingleInstance.TryAcquire())
+        {
+            SingleInstance.SignalExisting();
+            Environment.Exit(0);
+            return;
+        }
+        // (--auto: binuksan ng machine_status_detector.bat; ang detector sa loob ng app ang makakakita ng bagong file)
+
         // kapag isinara ang main window, titigil ang buong app (kahit may ibang bukas na window / dialog)
         ShutdownMode = ShutdownMode.OnMainWindowClose;
 

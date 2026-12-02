@@ -12,6 +12,9 @@ public class AppSettings
     public string DataSource2 { get; set; } = "";
     public string DataSource3 { get; set; } = "";
 
+    /// <summary>Data source 4: master unit files ([BARCODE]_[yyMMddHHmmss].csv at ..._Time.csv). Optional: kung blangko, walang master unit.</summary>
+    public string DataSource4 { get; set; } = "";
+
     /// <summary>Pangalan ng sender. Dito ginagawa ang subfolder sa Server path: [ServerPath]\sender\[PC machine name]\[SenderName].</summary>
     public string SenderName { get; set; } = "";
 

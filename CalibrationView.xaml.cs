@@ -248,6 +248,31 @@ public partial class CalibrationView : UserControl
     //  MASTER CORREL
     // =====================================================================
 
+    /// <summary>
+    /// Sec 4.2 - auto correl: bagong measurement ang nadetect. Ginagamit ang petsa ngayon at lahat ng shift,
+    /// pinipili ang pinakabagong record, at ina-update ang Export (saving at server) nang walang pindot ng user.
+    /// </summary>
+    public async Task AutoCorrelAsync()
+    {
+        for (int i = 0; i < 30 && _busy; i++) await Task.Delay(500);     // hintayin ang tinatapos pa ng user
+        if (_busy || !SourceOk) return;
+
+        CorrelDatePicker.SelectedDate = DateTime.Today;
+        CorrelShift.SelectedIndex = 0;
+        await RunCorrelAsync();
+
+        // higit sa isang record: pinakabago ang piliin (nasa unahan ng listahan)
+        if (_pending != null && !_busy)
+        {
+            SetBusy(true);
+            try { await BuildAndShow(_pending.Options[0], _pending, _pendingDate, _pendingShift); }
+            catch (Exception ex) { _latest = null; ResetCompare(); ShowStatus(CorrelStatus, ErrorText(ex), Res("BadBrush")); }
+            finally { SetBusy(false); }
+        }
+
+        if (_latest != null) CorrelExport_Click(this, new RoutedEventArgs());
+    }
+
     private async void Correl_Click(object sender, RoutedEventArgs e) => await RunCorrelAsync();
 
     private async Task RunCorrelAsync()
@@ -812,7 +837,7 @@ public partial class CalibrationView : UserControl
         if (_latest == null) return;
         try
         {
-            var shiftName = MasterAnalysis.GetShiftOf(_latest.RecordDate, Shifts)?.Name ?? "Outside";
+            var shiftName = ShiftAssigner.NameFor(_latest.RecordDate, Shifts);
             byte[]? png = null, comparePng = null;
             string? pictureError = null;
             try
@@ -837,7 +862,7 @@ public partial class CalibrationView : UserControl
         if (_latest == null) return;
         try
         {
-            var shiftName = MasterAnalysis.GetShiftOf(_latest.RecordDate, Shifts)?.Name ?? "Outside";
+            var shiftName = ShiftAssigner.NameFor(_latest.RecordDate, Shifts);
             ShowOpenResult(CorrelExportStatus, ExportService.OpenLocations(_settings, false, "Calibration", _latestDate, shiftName));
         }
         catch (Exception ex)

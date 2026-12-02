@@ -113,6 +113,9 @@ public partial class MasterView : UserControl
 
     public bool IsBusy => _busy;
 
+    /// <summary>Nag-export na ang Master correl (may nasave na file): auto-generate ang trend at master trend.</summary>
+    public event EventHandler? CorrelExported;
+
     private void SaveState() => ViewStateStore.Save(_settings, StateName, _state);
 
     private void MarkCompare()
@@ -299,6 +302,31 @@ public partial class MasterView : UserControl
     // =====================================================================
     //  MASTER CORREL
     // =====================================================================
+
+    /// <summary>
+    /// Sec 4.2 - auto correl: bagong measurement ang nadetect. Ginagamit ang petsa ngayon at lahat ng shift,
+    /// pinipili ang pinakabagong record, at ina-update ang Export (saving at server) nang walang pindot ng user.
+    /// </summary>
+    public async Task AutoCorrelAsync()
+    {
+        for (int i = 0; i < 30 && _busy; i++) await Task.Delay(500);     // hintayin ang tinatapos pa ng user
+        if (_busy || !SourceOk) return;
+
+        CorrelDatePicker.SelectedDate = DateTime.Today;
+        CorrelShift.SelectedIndex = 0;
+        await RunCorrelAsync();
+
+        // higit sa isang record: pinakabago ang piliin (nasa unahan ng listahan)
+        if (_pending != null && !_busy)
+        {
+            SetBusy(true);
+            try { await BuildAndShow(_pending.Options[0], _pending, _pendingDate, _pendingShift); }
+            catch (Exception ex) { _latest = null; ResetCompare(); ShowStatus(CorrelStatus, ErrorText(ex), Res("BadBrush")); }
+            finally { SetBusy(false); }
+        }
+
+        if (_latest != null) CorrelExport_Click(this, new RoutedEventArgs());
+    }
 
     private async void Correl_Click(object sender, RoutedEventArgs e) => await RunCorrelAsync();
 
@@ -852,7 +880,7 @@ public partial class MasterView : UserControl
         if (_latest == null) return;
         try
         {
-            var shiftName = MasterAnalysis.GetShiftOf(_latest.RecordDate, Shifts)?.Name ?? "Outside";
+            var shiftName = ShiftAssigner.NameFor(_latest.RecordDate, Shifts);
             byte[]? png = null, comparePng = null;
             string? pictureError = null;
             try
@@ -862,7 +890,9 @@ public partial class MasterView : UserControl
             }
             catch (Exception ex) { pictureError = ex.Message; }
 
-            ShowExportResult(CorrelExportStatus, ExportService.ExportCorrel(_settings, "Master", _latestDate, shiftName, _latest, _compare, png, comparePng));
+            var exported = ExportService.ExportCorrel(_settings, "Master", _latestDate, shiftName, _latest, _compare, png, comparePng);
+            ShowExportResult(CorrelExportStatus, exported);
+            if (exported.Files.Count > 0) CorrelExported?.Invoke(this, EventArgs.Empty);      // Sec 6.4: auto trend at master trend
             if (pictureError != null) CorrelExportStatus.Text += "\nThe chart picture could not be saved: " + pictureError;
         }
         catch (Exception ex)
@@ -877,7 +907,7 @@ public partial class MasterView : UserControl
         if (_latest == null) return;
         try
         {
-            var shiftName = MasterAnalysis.GetShiftOf(_latest.RecordDate, Shifts)?.Name ?? "Outside";
+            var shiftName = ShiftAssigner.NameFor(_latest.RecordDate, Shifts);
             ShowOpenResult(CorrelExportStatus, ExportService.OpenLocations(_settings, false, "Master", _latestDate, shiftName));
         }
         catch (Exception ex)

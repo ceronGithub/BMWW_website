@@ -15,6 +15,9 @@ public class PathItem : CheckedPathVm
 
     /// <summary>True kung ito ang row na itinuro (hal. galing sa link sa Search Files).</summary>
     public bool IsHighlighted { get; set; }
+
+    /// <summary>True kung puwedeng blangko (Data source 4: master unit).</summary>
+    public bool IsOptional { get; set; }
 }
 
 /// <summary>Isang row ng Trend limits sa form: UCL, CL, LCL bilang text, at flag kung mali ang cell.</summary>
@@ -64,6 +67,7 @@ public partial class SettingsView : UserControl
             new() { Label = "Data source 1", Value = s.DataSource1 },
             new() { Label = "Data source 2", Value = s.DataSource2 },
             new() { Label = "Data source 3", Value = s.DataSource3 },
+            new() { Label = "Data source 4", Value = s.DataSource4, IsOptional = true },
         };
 
         if (highlightLabel != null)
@@ -340,6 +344,7 @@ public partial class SettingsView : UserControl
         _items[3].Value = found.DataSource1 ?? "";
         _items[4].Value = found.DataSource2 ?? "";
         _items[5].Value = found.DataSource3 ?? "";
+        _items[6].Value = found.DataSource4 ?? "";
         SenderNameBox.Text = found.SenderName ?? "";
         ApplyTrendAndShift(found);
         RecheckAll();
@@ -364,6 +369,7 @@ public partial class SettingsView : UserControl
         // 1) lahat dapat may laman
         foreach (var it in _items)
         {
+            if (it.IsOptional && string.IsNullOrWhiteSpace(it.Value)) { it.Value = ""; continue; }
             if (string.IsNullOrWhiteSpace(it.Value))
             {
                 MessageBox.Show(owner, $"Kulang: {it.Label}", "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -390,7 +396,7 @@ public partial class SettingsView : UserControl
         // 2) kung wala pang folder, tanungin kung gagawin
         foreach (var it in _items)
         {
-            if (Directory.Exists(it.Value)) continue;
+            if (string.IsNullOrWhiteSpace(it.Value) || Directory.Exists(it.Value)) continue;
 
             var r = MessageBox.Show(owner,
                 $"Hindi existing ang folder ng {it.Label}:\n{it.Value}\n\nGawin ba?",
@@ -428,6 +434,7 @@ public partial class SettingsView : UserControl
             DataSource1 = _items[3].Value,
             DataSource2 = _items[4].Value,
             DataSource3 = _items[5].Value,
+            DataSource4 = _items[6].Value,
             SenderName  = senderName,
             TrendLimits = trendLimits,
             Shifts      = shiftTimes,

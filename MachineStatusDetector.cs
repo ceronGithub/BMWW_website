@@ -1,0 +1,181 @@
+using System.IO;
+
+namespace Slider_lapping;
+
+/// <summary>Ano ang nadetect sa isang scan (para sa auto-focus at auto correl ng MainWindow).</summary>
+public class DetectorEvent
+{
+    public bool NewMaster { get; set; }
+    public bool NewCalibration { get; set; }
+    public bool NewMasterUnit { get; set; }
+    public bool StatusChanged { get; set; }
+    public MachineStatusData Status { get; set; } = new();
+    public bool Any => NewMaster || NewCalibration || NewMasterUnit;
+}
+
+/// <summary>
+/// Sec 4.2 - machine_status_detector (built-in sa app; ang machine_status_detector.bat ay ang taga-bukas ng app
+/// kapag naka-close). Tuloy-tuloy na binabantayan ang Data source 1 at Data source 4:
+///   bagong Master        -> i-evaluate ang status (4.1) at ipaalam sa app (auto focus + auto Master correl)
+///   bagong Calibration   -> ipaalam sa app (auto focus + auto Calibration correl)
+///   5 bagong run sa DS4  -> master unit (Sec 5) at ipaalam sa app
+/// Mabigat ang pagbabasa ng CSV, kaya ang fingerprint ng folder (bilang + huling na-modify) muna ang tinitingnan.
+/// </summary>
+public sealed class MachineStatusDetector : IDisposable
+{
+    private const int IntervalMs = 10_000;
+
+    private AppSettings _settings = new();
+    private Timer? _timer;
+    private int _running;                       // 1 = may tumatakbong scan
+    private volatile bool _force = true;        // unang scan, o nagbago ang settings
+    private string _fp1 = "", _fp4 = "";
+    private bool _serverPending;
+
+    /// <summary>Tinatawag sa background thread. Ang tumatanggap ang magpapasa sa UI thread.</summary>
+    public event Action<DetectorEvent>? Detected;
+
+    public void Start(AppSettings s)
+    {
+        _settings = s;
+        _force = true;
+        _timer?.Dispose();
+        _timer = new Timer(_ => Scan(), null, 1500, IntervalMs);
+    }
+
+    /// <summary>Pagkatapos mag-save ng settings (halimbawa nagbago ang manual under-maint o ang path).</summary>
+    public void UpdateSettings(AppSettings s)
+    {
+        _settings = s;
+        _force = true;
+        _fp1 = _fp4 = "";
+    }
+
+    public void Dispose() { _timer?.Dispose(); _timer = null; }
+
+    private static string Fingerprint(string folder)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) return "";
+            int count = 0;
+            long newest = 0;
+            foreach (var f in new DirectoryInfo(folder).EnumerateFiles("*.csv"))
+            {
+                count++;
+                var t = f.LastWriteTimeUtc.Ticks;
+                if (t > newest) newest = t;
+            }
+            return count + "|" + newest;
+        }
+        catch { return ""; }
+    }
+
+    private void Scan()
+    {
+        if (Interlocked.Exchange(ref _running, 1) == 1) return;
+        try
+        {
+            var s = _settings;
+            if (string.IsNullOrWhiteSpace(s.SavingPath)) return;
+
+            // Sec 1.4: kung hindi umabot sa server dati, ikopya na ngayon
+            if (_serverPending)
+            {
+                Mirror.Resync(s, MachineStatusStore.Folder, MasterUnitConfig.Folder);
+                var dir = Mirror.ServerDir(s, MachineStatusStore.Folder);
+                _serverPending = dir != null && !Directory.Exists(dir);
+            }
+
+            var ds1 = (s.DataSource1 ?? "").Trim();
+            var ds4 = (s.DataSource4 ?? "").Trim();
+            var fp1 = Fingerprint(ds1);
+            var fp4 = Fingerprint(ds4);
+            bool force = _force;
+            if (!force && fp1 == _fp1 && fp4 == _fp4) return;
+
+            _force = false;
+            _fp1 = fp1;
+            _fp4 = fp4;
+
+            var ev = Evaluate(s, ds1, fp1.Length > 0, fp4.Length > 0);
+            if (ev.Any || ev.StatusChanged) Detected?.Invoke(ev);
+        }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Machine status detector", ex);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _running, 0);
+        }
+    }
+
+    private DetectorEvent Evaluate(AppSettings s, string ds1, bool hasDs1, bool hasDs4)
+    {
+        var status = MachineStatusStore.Load(s);
+        bool firstRun = !MachineStatusStore.Exists(s);
+        var before = (status.State, status.Reason);
+        var ev = new DetectorEvent { Status = status };
+
+        var shifts = s.Shifts ?? new ShiftTimes();
+        var today = DateTime.Today;
+        var currentKey = ShiftClock.KeyNow(shifts);
+
+        if (hasDs1)
+        {
+            // --- Master: bago = mas bago kaysa huling na-evaluate (unang takbo: ang mga nasa current shift lang) ---
+            try
+            {
+                var list = MasterAnalysis.ListRecords(ds1, today.AddDays(-1), today, MasterAnalysis.ShiftAll, shifts, null);
+                var fresh = list.Options
+                    .Where(o => o.Status.Length > 0)
+                    .Where(o => status.LastMasterDate.HasValue
+                        ? o.Date > status.LastMasterDate.Value
+                        : ShiftAssigner.Assign(o.Date, shifts).Key == currentKey)
+                    .OrderBy(o => o.Date).ToList();
+
+                foreach (var o in fresh)
+                    MachineStatusRules.ApplyMaster(status, o.Date, o.Status, ShiftAssigner.Assign(o.Date, shifts));
+                if (fresh.Count > 0) ev.NewMaster = true;
+            }
+            catch (MasterError) { /* walang Master record pa */ }
+            catch (Exception ex) { ErrorTrap.Log("Detector: Master", ex); }
+
+            // --- Calibration ---
+            try
+            {
+                var list = CalibrationAnalysis.ListRecords(ds1, today.AddDays(-1), today, MasterAnalysis.ShiftAll, shifts, null);
+                var newest = list.Options.OrderByDescending(o => o.Date).First();
+                if (!status.LastCalibrationDate.HasValue || newest.Date > status.LastCalibrationDate.Value)
+                {
+                    status.LastCalibrationDate = newest.Date;
+                    ev.NewCalibration = true;
+                }
+                // 5.1/5.2: ang pinakabagong Calibration ay PASS
+                status.LastCalibrationPass = newest.Status == "PASS";
+            }
+            catch (CalibrationError) { /* walang Calibration record pa */ }
+            catch (Exception ex) { ErrorTrap.Log("Detector: Calibration", ex); }
+        }
+
+        // --- Master unit (Data source 4) ---
+        if (hasDs4)
+        {
+            try
+            {
+                var outcome = MasterUnitProcessor.Process(s, status.LastCalibrationPass);
+                if (outcome.Computed) ev.NewMasterUnit = true;
+            }
+            catch (Exception ex) { ErrorTrap.Log("Detector: Master unit", ex); }
+        }
+
+        MachineStatusRules.Resolve(status, s.ManualUnderMaint);
+        ev.StatusChanged = before.State != status.State || before.Reason != status.Reason || firstRun;
+
+        var res = MachineStatusStore.Save(s, status);
+        if (!res.ServerOk) _serverPending = true;
+        if (ev.StatusChanged) MachineStatusStore.Log(s, status);
+        return ev;
+    }
+}

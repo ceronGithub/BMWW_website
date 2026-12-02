@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     private readonly FrameworkElement[] _views;
     private readonly TranslateTransform[] _shifts;
 
+    private readonly MachineStatusDetector _detector = new();   // Sec 4: bantay sa Data source 1 at 4
     private DispatcherTimer? _shiftTimer;   // nagche-check kada segundo kung bagong shift na
     private string _shiftKey = "";
 
@@ -25,6 +26,11 @@ public partial class MainWindow : Window
         _shifts = new[] { HomeShift, MasterShift, CalibrationShift, TrendShift, SettingsShift };
         SettingsInfo.ChangeRequested += (_, _) => OpenChangeDialog();
         Search.ChangeSendToPathRequested += (_, _) => OpenChangeDialog("Send to path");
+        Master.CorrelExported += async (_, _) =>      // Sec 6.4: master correl export -> auto trend at master trend
+        {
+            try { await Trend.AutoGenerateAsync(); }
+            catch (Exception ex) { ErrorTrap.Log("Auto trend", ex); }
+        };
     }
 
     private void Window_Loaded(object sender, RoutedEventArgs e)
@@ -37,6 +43,7 @@ public partial class MainWindow : Window
         Trend.Refresh(_settings);
         NotifyShortcut();                           // kumpleto na ang paths -> shortcut sa Desktop
         StartPersistence();                         // ibalik ang result ng shift na ito + bantay sa bagong shift
+        StartDetector();                            // machine status + auto focus + auto correl (Sec 4)
 
         // first run / kulang ang settings: buksan agad ang popup para makapag-setup
         if (!_settings.IsComplete)
@@ -58,11 +65,40 @@ public partial class MainWindow : Window
             await Master.RestoreAsync(_settings);
             await Calibration.RestoreAsync(_settings);
             await Trend.RestoreAsync(_settings);
+            await Trend.ShowExistingMasterAsync(_settings);     // Sec 6.3: ipakita ang umiiral na master_trend
         }
         catch (Exception ex)
         {
             ErrorTrap.Log("Restore results", ex);
         }
+    }
+
+    // ---------- machine status detector + auto focus (Sec 4) ----------
+
+    private void StartDetector()
+    {
+        // may ibang nagbukas ulit ng app (shortcut / .bat): ilabas sa harap ang tumatakbo na
+        SingleInstance.ListenForShow(() => Dispatcher.BeginInvoke(new Action(BringToFront)));
+        Closed += (_, _) => _detector.Dispose();
+
+        _detector.Detected += ev => Dispatcher.BeginInvoke(new Action(async () =>
+        {
+            try { await OnDetectedAsync(ev); }
+            catch (Exception ex) { ErrorTrap.Log("Auto correl", ex); }
+        }));
+        _detector.Start(_settings);
+    }
+
+    private void BringToFront() => SingleInstance.BringToFront(this);
+
+    private async Task OnDetectedAsync(DetectorEvent ev)
+    {
+        if (!ev.Any) return;
+        BringToFront();         // naka-close = binuksan na ng .bat; naka-minimize / naka-hide = ilalabas dito
+
+        // pagkatapos mag-correl, ang export ay umaabot sa saving at server (master, calibration)
+        if (ev.NewMaster) { Navigate(1); await Master.AutoCorrelAsync(); }
+        if (ev.NewCalibration) { Navigate(2); await Calibration.AutoCorrelAsync(); }
     }
 
     // bagong shift = linisin ang result sa screen (ang mga file ay hindi binubura)
@@ -86,6 +122,7 @@ public partial class MainWindow : Window
         if (dlg.ShowDialog() != true) return;       // Cancel / Esc: walang pagbabago
 
         _settings = SettingsService.Load();         // na-save na: basahin ulit
+        _detector.UpdateSettings(_settings);        // bagong path / manual under-maint
         RefreshHome(0);                             // Search Files tab
         SettingsInfo.Show(_settings);               // Settings page
         Master.Refresh(_settings);                  // Master tab

@@ -186,6 +186,7 @@ public partial class SettingsInfoView : UserControl
             new() { Label = "Data source 1", Value = Or(s.DataSource1), CheckPath = s.DataSource1 },
             new() { Label = "Data source 2", Value = Or(s.DataSource2), CheckPath = s.DataSource2 },
             new() { Label = "Data source 3", Value = Or(s.DataSource3), CheckPath = s.DataSource3 },
+            new() { Label = "Data source 4", Value = Or(s.DataSource4), CheckPath = s.DataSource4 },
         };
 
         Motion.FadeIn(HeadText, baseDelayMs);
