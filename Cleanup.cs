@@ -17,8 +17,10 @@ public class CleanupResult
 /// Sec 10 - Cleanup (built-in sa app, walang bat). Binubura lang ang LUMANG export files:
 ///   [root]\Correlation\..., [root]\Repeatability\..., [root]\trend\[petsa na folder]\...
 /// kung mas luma sa retention ng Settings (Saving at Server ay hiwalay). root = Saving path o ang sender folder sa Server path.
-/// HINDI ginagalaw: Data sources, settings, machine_status, lot_tracking, master_unit, state, master_trend.*, trend_latest.png,
+/// HINDI ginagalaw: Data sources, settings, machine_status, master_unit, state, master_trend.*, trend_latest.png,
 /// at anumang file na mas bago sa retention (hindi bababa sa 35 araw, kaya laging buo ang 1 month + today ng Trend).
+/// Lot tracking: ang lot_tracking.json/.csv ay HINDI binubura; ang DONE na rows lang na mas luma sa "Keep lot rows (days)" ang
+/// inaalis (LotView.PruneAsync, para sabay ang memory, Saving at Server). Hindi ginagalaw ang ONGOING. Naka-log din ito.
 /// Bawat binura ay nakalog sa [root]\cleanup\cleanup_log.csv ng kaukulang root.
 /// </summary>
 public static class CleanupService
@@ -146,6 +148,21 @@ public static class CleanupService
             }
         }
         catch { /* ok lang; susunod na takbo */ }
+    }
+
+    /// <summary>I-log ang mga lot row na inalis (sa Saving at sa Server na sender folder).</summary>
+    public static void LogLotRows(AppSettings s, DateTime now, IEnumerable<LotRow> rows)
+    {
+        var roots = new List<(string Root, string Label)>();
+        var saving = (s.SavingPath ?? "").Trim();
+        if (saving.Length > 0) roots.Add((saving, "Saving"));
+        var sender = s.SenderFolder;
+        if (!string.IsNullOrWhiteSpace(sender) && !string.Equals(saving, (s.ServerPath ?? "").Trim(), StringComparison.OrdinalIgnoreCase))
+            roots.Add((sender, "Server"));
+
+        foreach (var r in rows)
+            foreach (var (root, label) in roots)
+                Log(root, now, label, $"lot_tracking row: {r.Barcode} ({r.Id})", (int)(now - r.Start).TotalDays);
     }
 
     private static void Log(string root, DateTime now, string label, string file, int ageDays)

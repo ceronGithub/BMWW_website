@@ -297,6 +297,22 @@ public static class LotTracker
         return changed;
     }
 
+    /// <summary>
+    /// Sec 10 - cleanup ng lot tracking: alisin ang DONE na rows na ang Start ay mas luma sa cutoff. Hindi ginagalaw ang ONGOING.
+    /// Start ang batayan dahil iyon din ang ginagamit ng scanner (LookbackDays = 30); ang retention ay hindi bababa sa
+    /// CleanupSettings.MinDays (35), kaya hindi na muling madadagdag ang inalis na row. Ibabalik ang mga inalis.
+    /// </summary>
+    public static List<LotRow> Prune(LotState st, DateTime cutoff)
+    {
+        var old = st.Rows.Where(r => r.Status == LotConfig.Done && r.Start < cutoff).ToList();
+        if (old.Count == 0) return old;
+
+        var ids = old.Select(r => r.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        st.Rows.RemoveAll(r => ids.Contains(r.Id));
+        st.UpdatedAt = DateTime.Now;
+        return old;
+    }
+
     /// <summary>Mga row na kailangan pang basahin ang average (DONE, may data file, hindi pa umabot sa max na subok).</summary>
     public static List<LotRow> NeedAverage(LotState st) =>
         st.Rows.Where(r => r.Status == LotConfig.Done && r.Average == null && r.DataPath.Length > 0

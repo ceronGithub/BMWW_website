@@ -137,6 +137,7 @@ public partial class SettingsView : UserControl
         CleanupSavingBox.Text = cl.SavingDays.ToString(CultureInfo.InvariantCulture);
         CleanupServerBox.Text = cl.ServerDays.ToString(CultureInfo.InvariantCulture);
         CleanupHoursBox.Text = cl.EveryHours.ToString(CultureInfo.InvariantCulture);
+        CleanupLotBox.Text = cl.LotDays.ToString(CultureInfo.InvariantCulture);
     }
 
     private void ClearShiftErrors()
@@ -374,7 +375,7 @@ public partial class SettingsView : UserControl
         cleanup = new CleanupSettings { Enabled = CleanupOnBox.IsChecked == true };
         string? error = null;
         TextBox? bad = null;
-        int sd, vd, hr;
+        int sd = 0, vd = 0, hr = 0, ld = 0;
 
         if (!int.TryParse(CleanupSavingBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out sd) || sd < CleanupSettings.MinDays)
         { error = $"Keep in Saving path: enter a whole number of days, at least {CleanupSettings.MinDays}."; bad = CleanupSavingBox; }
@@ -382,6 +383,8 @@ public partial class SettingsView : UserControl
         { error = $"Keep in Server path: enter a whole number of days, at least {CleanupSettings.MinDays}."; bad = CleanupServerBox; }
         else if (!int.TryParse(CleanupHoursBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out hr) || hr < 1 || hr > 168)
         { error = "Run every: enter whole hours from 1 to 168."; bad = CleanupHoursBox; }
+        else if (!int.TryParse(CleanupLotBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out ld) || ld < CleanupSettings.MinDays)
+        { error = $"Keep lot tracking rows: enter a whole number of days, at least {CleanupSettings.MinDays}."; bad = CleanupLotBox; }
 
         if (error != null)
         {
@@ -394,6 +397,7 @@ public partial class SettingsView : UserControl
         cleanup.SavingDays = sd;
         cleanup.ServerDays = vd;
         cleanup.EveryHours = hr;
+        cleanup.LotDays = ld;
         return true;
     }
 

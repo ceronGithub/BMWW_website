@@ -1,6 +1,8 @@
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using ClosedXML.Excel;
 
 namespace Slider_lapping;
 
@@ -13,6 +15,16 @@ namespace Slider_lapping;
 ///   [Server path]\sender\[PC]\[Sender]\lot_tracking\lot_tracking.json          (11.4 lot monitoring)
 /// Walang file = "No data" sa bahaging iyon.
 /// </summary>
+/// <summary>Isang slider sa table ng huling Master: Barcode, Actual, Master, Diff at Level (galing sa .xlsx sa server).</summary>
+public class MasterReadingRow
+{
+    public string Barcode { get; set; } = "";
+    public double? Actual { get; set; }
+    public double? Master { get; set; }
+    public double? Diff { get; set; }
+    public string Level { get; set; } = "";
+}
+
 public class EndorsementMachine
 {
     public string Pc { get; set; } = "";
@@ -22,6 +34,8 @@ public class EndorsementMachine
     public string? MasterImage { get; set; }
     public DateTime? MasterImageTime { get; set; }
     public double? StandardReading { get; set; }
+    public string? MasterRecord { get; set; }                       // petsa/oras ng record sa loob ng .xlsx
+    public List<MasterReadingRow> MasterRows { get; set; } = new(); // barcode, actual, master ng huling Master
     public string? TrendImage { get; set; }
     public DateTime? TrendTime { get; set; }
     public LotState? Lots { get; set; }
@@ -89,6 +103,14 @@ public static class EndorsementLoader
                 m.MasterImage = newest.FullName;
                 m.MasterImageTime = newest.LastWriteTime;
                 sig.Append(newest.FullName).Append('|').Append(newest.LastWriteTimeUtc.Ticks).Append(';');
+
+                // barcode, actual at master reading: nasa .xlsx na katabi ng png (iisang pangalan)
+                var xlsx = new FileInfo(Path.ChangeExtension(newest.FullName, ".xlsx"));
+                if (xlsx.Exists)
+                {
+                    sig.Append(xlsx.FullName).Append('|').Append(xlsx.LastWriteTimeUtc.Ticks).Append(';');
+                    ReadMasterWorkbook(xlsx.FullName, m);
+                }
             }
         }
         var unit = ReadJson<MasterUnitData>(Path.Combine(senderDir, MasterUnitConfig.Folder, MasterUnitConfig.JsonFile), sig);
@@ -109,6 +131,61 @@ public static class EndorsementLoader
 
         m.Signature = m.Pc + "/" + m.Sender + "=" + sig;
         return m;
+    }
+
+    /// <summary>
+    /// Basahin ang sheet "Correlation" ng Master .xlsx (read-only, kinokopya muna sa memory para hindi makandado ang file):
+    /// "Record" na linya sa itaas at ang table na may header Barcode | Actual | Master | Diff | Level.
+    /// Kapag naka-lock o iba ang anyo, blangko lang ang bahaging ito (hindi nito sinisira ang card).
+    /// </summary>
+    private static void ReadMasterWorkbook(string path, EndorsementMachine m)
+    {
+        try
+        {
+            var ms = new MemoryStream();
+            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                fs.CopyTo(ms);
+            ms.Position = 0;
+
+            using var wb = new XLWorkbook(ms);
+            if (!wb.TryGetWorksheet("Correlation", out var ws)) return;
+
+            int last = ws.LastRowUsed()?.RowNumber() ?? 0;
+            int header = 0;
+            for (int r = 1; r <= last; r++)
+            {
+                var a = ws.Cell(r, 1).GetString().Trim();
+                if (a == "Record" && m.MasterRecord == null) m.MasterRecord = ws.Cell(r, 2).GetString().Trim();
+                if (a == "Barcode" && ws.Cell(r, 2).GetString().Trim() == "Actual") { header = r; break; }
+            }
+            if (header == 0) return;
+
+            for (int r = header + 1; r <= last; r++)
+            {
+                var barcode = ws.Cell(r, 1).GetString().Trim();
+                if (barcode.Length == 0) break;
+                m.MasterRows.Add(new MasterReadingRow
+                {
+                    Barcode = barcode,
+                    Actual = CellNumber(ws.Cell(r, 2)),
+                    Master = CellNumber(ws.Cell(r, 3)),
+                    Diff = CellNumber(ws.Cell(r, 4)),
+                    Level = ws.Cell(r, 5).GetString().Trim()
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            m.MasterRows.Clear();
+            ErrorTrap.Log("Endorsement master xlsx " + path, ex);
+        }
+    }
+
+    private static double? CellNumber(IXLCell cell)
+    {
+        if (cell.IsEmpty()) return null;
+        if (cell.TryGetValue<double>(out var d)) return d;
+        return double.TryParse(cell.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out d) ? d : null;
     }
 
     private static T? ReadJson<T>(string path, StringBuilder sig) where T : class

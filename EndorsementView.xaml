@@ -23,6 +23,8 @@
 
                     <TextBlock Text="Master" Style="{StaticResource SectionTitle}" Margin="0,16,0,6"/>
                     <TextBlock Text="{Binding MasterText}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding MasterTable}" FontFamily="Consolas" Margin="0,8,0,0"
+                               Visibility="{Binding HasMasterTable, Converter={StaticResource B2V}}"/>
                     <Image Source="{Binding MasterImage}" MaxHeight="280" Stretch="Uniform" HorizontalAlignment="Left"
                            Margin="0,8,0,0" Visibility="{Binding HasMasterImage, Converter={StaticResource B2V}}"/>
 

@@ -124,11 +124,13 @@ public class CleanupSettings
     public int SavingDays { get; set; } = DefaultDays;
     public int ServerDays { get; set; } = DefaultDays;
     public int EveryHours { get; set; } = 24;
+    public int LotDays { get; set; } = DefaultDays;     // DONE lot rows na mas luma rito ay inaalis sa lot tracking
 
     public void Normalize()
     {
         if (SavingDays < MinDays) SavingDays = DefaultDays;
         if (ServerDays < MinDays) ServerDays = DefaultDays;
+        if (LotDays < MinDays) LotDays = DefaultDays;
         if (EveryHours < 1 || EveryHours > 168) EveryHours = 24;
     }
 }

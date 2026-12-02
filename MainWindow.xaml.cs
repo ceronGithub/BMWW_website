@@ -102,6 +102,7 @@ public partial class MainWindow : Window
             if (Master.IsBusy || Calibration.IsBusy || Trend.IsBusy) return;       // subukan ulit mamaya
             var result = await Task.Run(() => CleanupService.Run(s, DateTime.Now));
             foreach (var err in result.Errors) ErrorTrap.Log("Cleanup", new Exception(err));
+            await Lot.PruneAsync(s, DateTime.Now);          // lot tracking: DONE rows na lampas sa retention
         }
         catch (Exception ex) { ErrorTrap.Log("Cleanup", ex); }
         finally { Interlocked.Exchange(ref _cleanupRunning, 0); }

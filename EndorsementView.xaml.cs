@@ -16,6 +16,8 @@ public class EndorsementCard
     public Brush StatusBrush { get; set; } = Brushes.Gray;
     public string StatusDetail { get; set; } = "";
     public string MasterText { get; set; } = "";
+    public string MasterTable { get; set; } = "";
+    public bool HasMasterTable => MasterTable.Length > 0;
     public ImageSource? MasterImage { get; set; }
     public bool HasMasterImage => MasterImage != null;
     public string TrendText { get; set; } = "";
@@ -144,6 +146,21 @@ public partial class EndorsementView : UserControl
 
     private Brush Res(string key) => (Brush)FindResource(key);
 
+    private static string Num(double? v) => v.HasValue ? v.Value.ToString("0.0000", CultureInfo.InvariantCulture) : "-";
+
+    /// <summary>Text table ng huling Master: Barcode, Actual, Master, Diff at Level (blangko kung walang nabasa).</summary>
+    private static string BuildMasterTable(EndorsementMachine m)
+    {
+        if (m.MasterRows.Count == 0) return "";
+        int w = Math.Max(7, m.MasterRows.Max(r => r.Barcode.Length));
+        var lines = new List<string>();
+        if (!string.IsNullOrWhiteSpace(m.MasterRecord)) lines.Add("Record: " + m.MasterRecord);
+        lines.Add($"{"Barcode".PadRight(w)}  {"Actual",10}  {"Master",10}  {"Diff",10}  Level");
+        foreach (var r in m.MasterRows)
+            lines.Add($"{r.Barcode.PadRight(w)}  {Num(r.Actual),10}  {Num(r.Master),10}  {Num(r.Diff),10}  {r.Level}");
+        return string.Join(Environment.NewLine, lines);
+    }
+
     private EndorsementCard BuildCard(EndorsementMachine m, Dictionary<string, ImageSource?> images)
     {
         var card = new EndorsementCard { Title = $"{m.Pc}  -  {m.Sender}" };
@@ -174,6 +191,7 @@ public partial class EndorsementView : UserControl
         if (m.StandardReading.HasValue)
             master.Add("Master unit standard reading: " + m.StandardReading.Value.ToString("0.0000", CultureInfo.InvariantCulture));
         card.MasterText = master.Count > 0 ? string.Join("   |   ", master) : "No data";
+        card.MasterTable = BuildMasterTable(m);
         if (m.MasterImage != null && images.TryGetValue(m.MasterImage, out var mi)) card.MasterImage = mi;
 
         // 11.3 trend

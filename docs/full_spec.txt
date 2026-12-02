@@ -407,8 +407,8 @@ Rule [DECIDED]: lahat ng data ay galing sa SERVER PATH lang.
   (Run Trend ng 1 month + today, tapos Export: trend file + master_trend
   xlsx/png sa saving at server). Pagbukas ng app, TrendExport.LoadMasterTrend
   ang nagbabasa ng umiiral na master_trend (saving muna, saka server) at
-  ipinapakita ito. Kapag walang master data, lumalabas ang error ng Run Trend
-  (hindi pa eksaktong "Walang master data pa" na text).
+  ipinapakita ito. Kapag walang master data, lumalabas ang "No master data yet." sa Run Trend
+  at Update master_trend [DONE v8].
 
 
 ================================================================
@@ -454,8 +454,10 @@ Rule [DECIDED]: lahat ng data ay galing sa SERVER PATH lang.
     11.4 lot monitoring  : lot_tracking\lot_tracking.json (ongoing, done, tags, ongoing ngayon)
   Walang file = "No data" sa bahaging iyon. Kada 10 segundo tinitingnan ang server sa background; kapag may nabago lang
   (pangalan + oras ng mga file) ang muling iginuguhit. Hindi maabot ang server = may mensahe at susubukan ulit.
-  Limitasyon: ang barcode, actual reading at master reading ng huling Master ay nasa loob ng .xlsx at nasa chart na;
-  hindi pa binabasa nang hiwalay. [OPEN] sabihin kung kailangan itong isulat bilang text sa card.
+  [DONE v9] Ang barcode, actual reading at master reading ng huling Master ay binabasa na mula sa .xlsx sa server
+  (sheet "Correlation", katabi ng png, read-only na kopya sa memory) at ipinapakita bilang text table
+  (Barcode | Actual | Master | Diff | Level) sa ilalim ng Master sa card, pati sa Monitor window. Kapag naka-lock o iba
+  ang anyo ng file, blangko lang ang table at hindi nasisira ang card.
 
 
 ================================================================
@@ -479,3 +481,19 @@ Rule [DECIDED]: lahat ng data ay galing sa SERVER PATH lang.
     - Sariling single instance (hiwalay sa main app), kaya puwedeng sabay na tumakbo ang main app at ang Monitor.
   [OPEN] Kung iba ang gustong laman ng Monitor kaysa sa Endorsement, sabihin; kung gusto ng auto-start sa Windows login
   gaya ng Sender_Sync, idadagdag.
+
+
+================================================================
+19. IMPLEMENTATION NOTES  (Phase 5c - Lot tracking cleanup)  [DONE v10]
+================================================================
+
+  Settings > Cleanup: bagong "Keep lot tracking rows (days)" (CleanupSettings.LotDays, default 90, minimum 35, mababago ng user).
+  Sumusunod sa parehong "Turn cleanup on" at "Run every (hours)" ng Cleanup.
+    - Ang lot_tracking.json/.csv ay hindi binubura; ang DONE na rows lang na ang Start ay mas luma sa retention ang inaalis.
+      Hindi ginagalaw ang ONGOING. Kasama ang may tag/note/group (inaalis din kapag lampas na).
+    - Start ang batayan, kapareho ng scanner (LookbackDays = 30). Dahil minimum 35 ang retention, hindi na muling madadagdag
+      ang inalis na row mula sa Data source 2/3.
+    - Ginagawa ito ng LotView.PruneAsync (UI thread, hinihintay ang tumatakbong refresh), tapos ise-save sa Saving at Server
+      (golden rule). Naka-log ang bawat inalis na row sa [root]\cleanup\cleanup_log.csv ng Saving at ng Server.
+    - Ang mga image na inattach ng user at ang mga file sa Data source ay hindi ginagalaw.
+

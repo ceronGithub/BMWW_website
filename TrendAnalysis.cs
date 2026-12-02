@@ -144,7 +144,7 @@ public static class TrendAnalysis
             masterFiles++;
             ReadFileRecords(rows, f.Name, LocateColumns(rows), rangeStart, windowEnd, shifts, map);
         }
-        if (masterFiles == 0) throw new MasterError("noMasterFile");
+        if (masterFiles == 0) throw new MasterError("noMasterFile", "No master data yet. Trend needs at least one Master file in Data source 1.");
 
         var list = map.Values.OrderBy(r => r.Time).ToList();
         var startKey = DayKey(start);
@@ -183,7 +183,7 @@ public static class TrendAnalysis
             masterFiles++;
             ReadFileRecords(rows, f.Name, LocateColumns(rows), DateTime.MinValue, DateTime.MaxValue, shifts, map);
         }
-        if (masterFiles == 0) throw new MasterError("noMasterFile");
+        if (masterFiles == 0) throw new MasterError("noMasterFile", "No master data yet. Trend needs at least one Master file in Data source 1.");
 
         var list = map.Values.OrderBy(r => r.Time).ToList();
         if (!list.Any(r => r.Shift != "")) throw new MasterError("noRecordInRange");
