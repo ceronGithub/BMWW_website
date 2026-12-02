@@ -34,7 +34,7 @@
                     <StackPanel>
                         <TextBlock Text="HOW TO PLAY" Style="{StaticResource CardLabel}"/>
                         <TextBlock Style="{StaticResource Caption}" LineHeight="19"
-                                   Text="Click one of your pieces, then a green dot to move. Click the piece again to cancel.&#10;&#10;Pieces move diagonally on the dark squares, one step forward. Capturing is compulsory, forward and backward, and you must finish a chain of captures: click each landing square in turn.&#10;&#10;A piece that ends its move on the last row becomes a Dama (crown). A Dama moves and captures any distance along a diagonal.&#10;&#10;You win when the other player has no piece or no move left."/>
+                                   Text="Click one of your pieces, then a green dot to move. Click the piece again to cancel.&#10;&#10;Pieces move diagonally on the dark squares, one step forward. Capturing is optional (forward and backward): you may capture or just move. Once you start capturing you must finish the chain: click each landing square in turn. A ring on a piece means it can capture.&#10;&#10;A piece that ends its move on the last row becomes a Dama (crown). A Dama moves and captures any distance along a diagonal.&#10;&#10;You win when the other player has no piece or no move left."/>
                     </StackPanel>
                 </Border>
             </StackPanel>

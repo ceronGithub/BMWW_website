@@ -8,7 +8,7 @@ namespace Dashboard;
 
 /// <summary>
 /// Dama (Filipino checkers), 2 players. Mga rule: 8x8, madilim na square lang, 12 piyesa bawat isa.
-/// Ang kain ay sapilitan (pasulong at paatras para sa ordinaryong piyesa) at dapat tapusin ang sunod-sunod na kain.
+/// Hindi sapilitan ang kain (pasulong at paatras para sa ordinaryong piyesa), pero kapag nagsimula ka nang kumain, dapat tapusin ang sunod-sunod na kain.
 /// Ang piyesang nagtapos ang galaw sa huling row ay nagiging Dama: kahit gaano kalayo ang galaw at kain nito (diagonal).
 /// Walang "pinakamaraming kain" na kailangan, at walang score na sine-save.
 /// </summary>
@@ -95,10 +95,10 @@ public partial class DamaView : UserControl
                 GenCaptures(r, c, p, caps);
                 GenMoves(r, c, p, moves);
             }
-        _legal = caps.Count > 0 ? caps : moves;       // sapilitan ang kain
+        _legal = caps.Concat(moves).ToList();       // hindi sapilitan ang kain: puwedeng kumain o gumalaw lang
     }
 
-    private bool MustCapture => _legal.Count > 0 && _legal[0].Caps.Count > 0;
+    private bool CanCapture => _legal.Any(s => s.Caps.Count > 0);
 
     private void GenMoves(int r0, int c0, Piece p, List<Seq> list)
     {
@@ -251,7 +251,7 @@ public partial class DamaView : UserControl
             }
             else
             {
-                _msg = MustCapture ? "You must capture. Choose a piece with a ring." : "This piece cannot move.";
+                _msg = "This piece cannot move.";
             }
             Draw();
         }
@@ -286,7 +286,7 @@ public partial class DamaView : UserControl
                 int dr = r, dc = c;
                 if (r == _selR && c == _selC && _path.Count > 0) { dr = _path[^1].R; dc = _path[^1].C; }   // sumusunod ang piyesa sa landing
                 bool movable = _selR < 0 && !_over && p.Owner == _turn && _legal.Any(s => s.FromR == r && s.FromC == c);
-                DrawPiece(p, dr, dc, capturedSoFar.Contains((r, c)) ? 0.3 : 1.0, r == _selR && c == _selC, movable && MustCapture);
+                DrawPiece(p, dr, dc, capturedSoFar.Contains((r, c)) ? 0.3 : 1.0, r == _selR && c == _selC, movable && _legal.Any(s => s.FromR == r && s.FromC == c && s.Caps.Count > 0));
             }
 
         // mga puwedeng pagpunuan
@@ -362,7 +362,7 @@ public partial class DamaView : UserControl
         HintText.Foreground = (Brush)FindResource("WarnBrush");
         if (_msg.Length > 0) HintText.Text = _msg;
         else if (_path.Count > 0) HintText.Text = "Keep capturing: click the next green dot.";
-        else if (MustCapture) HintText.Text = "Capture is compulsory.";
+        else if (CanCapture) HintText.Text = "A piece with a ring can capture (optional).";
         else HintText.Text = "";
     }
 }

@@ -69,6 +69,19 @@ public partial class MainWindow : Window
 
     // ---------- buttons ----------
 
+    /// <summary>Sidebar: ang napiling item ang binubuksang tab ng MainTabs.</summary>
+    private void Nav_Checked(object sender, RoutedEventArgs e)
+    {
+        if (MainTabs == null || sender is not RadioButton rb || !int.TryParse(rb.Tag as string, out var i)) return;
+        if (i >= 0 && i < MainTabs.Items.Count) MainTabs.SelectedIndex = i;
+    }
+
+    private void MainTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!ReferenceEquals(e.OriginalSource, MainTabs)) return;      // galing sa loob (tables), hindi sa tab
+        if (MainTabs.SelectedItem is TabItem t && PageTitle != null) PageTitle.Text = (t.Header as string) ?? "";
+    }
+
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync(true);
 
     private async void Settings_Click(object sender, RoutedEventArgs e)

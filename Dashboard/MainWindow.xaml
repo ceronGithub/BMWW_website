@@ -9,6 +9,69 @@
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="B2V"/>
+
+        <!-- Clean Console: nasa kaliwang sidebar ang mga tab, kaya walang tab strip ang MainTabs -->
+        <Style x:Key="HiddenTabs" TargetType="TabControl">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabControl">
+                        <ContentPresenter ContentSource="SelectedContent"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="NavItem" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="#C9D3E0"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="bd" CornerRadius="8" Padding="14,10" Background="Transparent">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#16243A"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#1E2D45"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SideButton" TargetType="Button">
+            <Setter Property="Foreground" Value="#C9D3E0"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" CornerRadius="8" Padding="14,10" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Left"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#16243A"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Window.Triggers>
@@ -59,6 +122,35 @@
     <!-- Dashboard: read-only. Lahat ng data ay galing sa Server path (machine status, Master / Calibration, lot tracking). -->
     <Grid>
         <Grid Background="{StaticResource CanvasBrush}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="232"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Sidebar (Clean Console) -->
+            <Border Grid.Column="0" Background="#0F1A2A" Padding="14,22">
+                <DockPanel LastChildFill="True">
+                    <StackPanel DockPanel.Dock="Bottom">
+                        <Button x:Name="GamesBtn" Content="Games" Style="{StaticResource SideButton}" Click="Games_Click"/>
+                        <Button x:Name="SettingsBtn" Content="Settings..." Style="{StaticResource SideButton}" Click="Settings_Click"/>
+                    </StackPanel>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="8,0,0,22">
+                            <Border Width="34" Height="34" CornerRadius="9" Background="{StaticResource AccentBrush}" VerticalAlignment="Center">
+                                <TextBlock Text="TPC" Foreground="White" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Text="TDK-TPC" Foreground="White" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                        </StackPanel>
+                        <RadioButton GroupName="Nav" Content="Machines" Tag="0" IsChecked="True" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                        <RadioButton GroupName="Nav" Content="Master &amp; Calibration" Tag="1" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                        <RadioButton GroupName="Nav" Content="Trend" Tag="2" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                        <RadioButton GroupName="Nav" Content="Lot tracking" Tag="3" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                        <RadioButton GroupName="Nav" Content="Data source" Tag="4" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <Grid Grid.Column="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
@@ -67,25 +159,19 @@
             </Grid.RowDefinitions>
 
             <!-- Header -->
-            <Border Grid.Row="0" Background="{StaticResource HeaderGradientBrush}" Padding="24,14">
+            <Border Grid.Row="0" Padding="28,22,28,0">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <StackPanel Orientation="Horizontal">
-                        <Border Width="40" Height="40" CornerRadius="10" Background="{StaticResource AccentBrush}" VerticalAlignment="Center">
-                            <TextBlock Text="TPC" Foreground="White" FontSize="12" FontWeight="Bold"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="TDK-TPC Dashboard" Foreground="White" FontSize="20" FontWeight="SemiBold"/>
-                            <TextBlock x:Name="ServerPathText" Foreground="{StaticResource BarMutedBrush}"
-                                       FontFamily="Consolas" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
-                        </StackPanel>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="PageTitle" Text="Machines" FontSize="22" FontWeight="Bold"/>
+                        <TextBlock x:Name="ServerPathText" Foreground="{StaticResource MutedBrush}"
+                                   FontFamily="Consolas" FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock x:Name="LastRefreshText" Foreground="{StaticResource BarMutedBrush}"
+                        <TextBlock x:Name="LastRefreshText" Foreground="{StaticResource MutedBrush}"
                                    VerticalAlignment="Center" Margin="0,0,14,0"/>
                         <Border x:Name="ConnPill" Background="{StaticResource BarMutedBrush}" CornerRadius="13" Padding="12,5">
                             <StackPanel Orientation="Horizontal">
@@ -98,16 +184,14 @@
             </Border>
 
             <!-- Toolbar -->
-            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="24,18,24,0">
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="28,16,28,0">
                 <Button x:Name="RefreshBtn" Content="Refresh" Style="{StaticResource GreenButton}" Click="Refresh_Click"/>
-                <Button x:Name="SettingsBtn" Content="Settings..." Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="Settings_Click"/>
-                <Button x:Name="GamesBtn" Content="Games" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="Games_Click"/>
                 <CheckBox x:Name="AutoRefreshBox" Content="Auto-refresh (10 s)" VerticalAlignment="Center" Margin="18,0,0,0"
                           Foreground="{StaticResource MutedBrush}" Click="AutoRefresh_Click"/>
             </StackPanel>
 
             <!-- KPI cards -->
-            <Grid Grid.Row="2" Margin="24,16,24,0">
+            <Grid Grid.Row="2" Margin="28,16,28,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="*"/>
@@ -168,8 +252,8 @@
             </Grid>
 
             <!-- Tabs -->
-            <Grid Grid.Row="3" Margin="24,18,24,24">
-                <TabControl x:Name="MainTabs" Style="{StaticResource PillTabs}" Opacity="0">
+            <Grid Grid.Row="3" Margin="28,18,28,24">
+                <TabControl x:Name="MainTabs" Style="{StaticResource HiddenTabs}" Opacity="0" SelectionChanged="MainTabs_SelectionChanged">
                     <TabControl.RenderTransform><TranslateTransform Y="18"/></TabControl.RenderTransform>
                     <!-- Machine status -->
                     <TabItem Header="Machines">
@@ -409,6 +493,7 @@
                 <TextBlock x:Name="EmptyText" HorizontalAlignment="Center" VerticalAlignment="Center"
                            Foreground="{StaticResource MutedBrush}" FontSize="14" TextAlignment="Center"
                            IsHitTestVisible="False" Visibility="Collapsed"/>
+            </Grid>
             </Grid>
         </Grid>
 

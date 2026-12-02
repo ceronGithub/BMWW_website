@@ -19,6 +19,7 @@ public partial class App : Application
             args.SetObserved();
             DashLog.Error("Background task", args.Exception);
         };
+        DashTheme.Apply();
         base.OnStartup(e);
     }
 }

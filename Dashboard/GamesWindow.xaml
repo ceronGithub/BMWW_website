@@ -2,12 +2,12 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Dashboard"
-        Title="Games - Dama" Width="1000" Height="680" MinWidth="780" MinHeight="600"
+        Title="Games - Dama" Width="1040" Height="760" MinWidth="820" MinHeight="660"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Style="{StaticResource AppWindow}">
 
-    <!-- Games dialog: Dama (2 players). Hiwalay na window, hindi na tab ng Dashboard. -->
-    <Grid Margin="20,12,20,16">
-        <local:DamaView/>
+    <!-- Games dialog: Dama, Tic-Tac-Toe, Connect 4, Memory Match, Minesweeper, Snake. Hiwalay na window, hindi na tab ng Dashboard. -->
+    <Grid Margin="20,16,20,16">
+        <TabControl x:Name="GameTabs" Style="{StaticResource PillTabs}"/>
     </Grid>
 </Window>
