@@ -1,0 +1,272 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Media;
+
+namespace Dashboard;
+
+// ================= Raw data (galing sa server, read-only) =================
+
+/// <summary>Laman ng machine_status.json (kapareho ng MachineStatusData ng TDK-TPC; mga kailangan lang ng Dashboard).</summary>
+public class StatusJson
+{
+    public string Machine { get; set; } = "";
+    public string Sender { get; set; } = "";
+    public string State { get; set; } = "";
+    public string Reason { get; set; } = "";
+    public bool Manual { get; set; }
+    public int FailCount { get; set; }
+    public string LastMasterStatus { get; set; } = "";
+    public DateTime? LastMasterDate { get; set; }
+    public DateTime? LastCalibrationDate { get; set; }
+    public bool LastCalibrationPass { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}
+
+/// <summary>Isang row ng lot_tracking.json.</summary>
+public class LotRowJson
+{
+    public string Source { get; set; } = "";
+    public string Barcode { get; set; } = "";
+    public bool Unknown { get; set; }
+    public DateTime Start { get; set; }
+    public DateTime? End { get; set; }
+    public string Status { get; set; } = "";
+    public string Tag { get; set; } = "";
+    public string Note { get; set; } = "";
+    public string Group { get; set; } = "";
+    public double? Average { get; set; }
+}
+
+public class LotStateJson
+{
+    public DateTime UpdatedAt { get; set; }
+    public List<LotRowJson> Rows { get; set; } = new();
+}
+
+/// <summary>Isang slider sa table ng Master / Calibration (Barcode, Actual, Master, Diff, Level).</summary>
+public class DashReading
+{
+    public string Barcode { get; set; } = "";
+    public double? Actual { get; set; }
+    public double? Master { get; set; }
+    public double? Diff { get; set; }
+    public string Level { get; set; } = "";
+}
+
+/// <summary>Pinakabagong Master o Calibration na nasa server (galing sa .xlsx, sheet "Correlation").</summary>
+public class DashResult
+{
+    public string Kind { get; set; } = "";          // "Master" o "Calibration"
+    public string FileName { get; set; } = "";
+    public DateTime FileTime { get; set; }
+    public string Status { get; set; } = "";        // PASS / WARNING / FAIL
+    public string Record { get; set; } = "";
+    public string Shift { get; set; } = "";
+    public string RSquare { get; set; } = "";
+    public string Slope { get; set; } = "";
+    public string Intercept { get; set; } = "";
+    public string ActualAvg { get; set; } = "";
+    public string MasterAvg { get; set; } = "";
+    public List<DashReading> Rows { get; set; } = new();
+}
+
+public class DashMachine
+{
+    public string Pc { get; set; } = "";
+    public string Sender { get; set; } = "";
+    public StatusJson? Status { get; set; }
+    public DashResult? Master { get; set; }
+    public DashResult? Calibration { get; set; }
+    public LotStateJson? Lots { get; set; }
+
+    /// <summary>Pangalan + oras ng mga file; kapag nagbago, nagbago ang laman sa server.</summary>
+    public string Signature { get; set; } = "";
+
+    public string Name => Pc + " / " + Sender;
+}
+
+public class DashSnapshot
+{
+    public bool Reachable { get; set; }
+    public string Root { get; set; } = "";
+    public List<DashMachine> Machines { get; set; } = new();
+    public string Signature { get; set; } = "";
+}
+
+// ================= Mga row na ipinapakita sa tables =================
+
+public static class Palette
+{
+    public static Brush Get(string key) => (Brush)Application.Current.FindResource(key);
+
+    /// <summary>OPERATIONAL / PASS / DONE = green; WARNING / ONGOING = amber; UNDER-MAINT / FAIL = red; iba = grey.</summary>
+    public static Brush ForStatus(string status) => (status ?? "").Trim().ToUpperInvariant() switch
+    {
+        "OPERATIONAL" or "PASS" or "DONE" => Get("OkBrush"),
+        "WARNING" or "ONGOING" => Get("WarnBrush"),
+        "UNDER-MAINT" or "FAIL" => Get("BadBrush"),
+        _ => Get("BarMutedBrush"),
+    };
+}
+
+public static class Fmt
+{
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    /// <summary>12-hour hh:mm:ss tt (Sec 0.4 ng spec).</summary>
+    public static string Time(DateTime? t) => t.HasValue && t.Value.Year > 1 ? t.Value.ToString("yyyy-MM-dd hh:mm:ss tt", Inv) : "";
+
+    public static string Num(double? v) => v.HasValue ? v.Value.ToString("0.0000", Inv) : "";
+}
+
+public class MachineRow
+{
+    public string Name { get; set; } = "";
+    public string State { get; set; } = "";
+    public Brush StateBrush { get; set; } = Brushes.Gray;
+    public string Reason { get; set; } = "";
+    public string FailCount { get; set; } = "";
+    public string LastMaster { get; set; } = "";
+    public string LastCalibration { get; set; } = "";
+    public string Updated { get; set; } = "";
+
+    public static MachineRow From(DashMachine m)
+    {
+        var s = m.Status;
+        var state = s == null || string.IsNullOrWhiteSpace(s.State) ? "NO DATA" : s.State.Trim().ToUpperInvariant();
+        return new MachineRow
+        {
+            Name = m.Name,
+            State = state,
+            StateBrush = Palette.ForStatus(state),
+            Reason = s == null ? "" : s.Reason + (s.Manual ? " (manual)" : ""),
+            FailCount = s == null ? "" : s.FailCount.ToString(),
+            LastMaster = s == null || string.IsNullOrWhiteSpace(s.LastMasterStatus) ? "" : s.LastMasterStatus + "  " + Fmt.Time(s.LastMasterDate),
+            LastCalibration = s == null || s.LastCalibrationDate == null ? "" : (s.LastCalibrationPass ? "PASS" : "FAIL") + "  " + Fmt.Time(s.LastCalibrationDate),
+            Updated = s == null ? "" : Fmt.Time(s.UpdatedAt),
+        };
+    }
+}
+
+public class ReadingRow
+{
+    public string Barcode { get; set; } = "";
+    public string Actual { get; set; } = "";
+    public string Master { get; set; } = "";
+    public string Diff { get; set; } = "";
+    public string Level { get; set; } = "";
+}
+
+public class ResultRow
+{
+    public string Key { get; set; } = "";
+    public string Machine { get; set; } = "";
+    public string Kind { get; set; } = "";
+    public string Status { get; set; } = "";
+    public Brush StatusBrush { get; set; } = Brushes.Gray;
+    public string Record { get; set; } = "";
+    public string Shift { get; set; } = "";
+    public string RSquare { get; set; } = "";
+    public string Slope { get; set; } = "";
+    public string Intercept { get; set; } = "";
+    public string ActualAvg { get; set; } = "";
+    public string MasterAvg { get; set; } = "";
+    public string FileName { get; set; } = "";
+    public List<ReadingRow> Readings { get; set; } = new();
+
+    public static ResultRow From(DashMachine m, DashResult r)
+    {
+        var status = string.IsNullOrWhiteSpace(r.Status) ? "NO DATA" : r.Status.Trim().ToUpperInvariant();
+        return new ResultRow
+        {
+            Key = m.Name + "|" + r.Kind,
+            Machine = m.Name,
+            Kind = r.Kind,
+            Status = status,
+            StatusBrush = Palette.ForStatus(status),
+            Record = r.Record,
+            Shift = r.Shift,
+            RSquare = r.RSquare,
+            Slope = r.Slope,
+            Intercept = r.Intercept,
+            ActualAvg = r.ActualAvg,
+            MasterAvg = r.MasterAvg,
+            FileName = r.FileName,
+            Readings = r.Rows.Select(x => new ReadingRow
+            {
+                Barcode = x.Barcode,
+                Actual = Fmt.Num(x.Actual),
+                Master = Fmt.Num(x.Master),
+                Diff = Fmt.Num(x.Diff),
+                Level = x.Level,
+            }).ToList(),
+        };
+    }
+}
+
+public class LotRowVm
+{
+    public string Machine { get; set; } = "";
+    public string Source { get; set; } = "";
+    public string Barcode { get; set; } = "";
+    public string Status { get; set; } = "";
+    public Brush StatusBrush { get; set; } = Brushes.Gray;
+    public string Tag { get; set; } = "";
+    public string Group { get; set; } = "";
+    public string Start { get; set; } = "";
+    public string End { get; set; } = "";
+    public string Average { get; set; } = "";
+    public string Note { get; set; } = "";
+    public DateTime StartTime { get; set; }
+
+    public static LotRowVm From(DashMachine m, LotRowJson r)
+    {
+        var status = string.IsNullOrWhiteSpace(r.Status) ? "" : r.Status.Trim().ToUpperInvariant();
+        return new LotRowVm
+        {
+            Machine = m.Name,
+            Source = r.Source,
+            Barcode = r.Unknown ? r.Barcode + "  (no barcode)" : r.Barcode,
+            Status = status,
+            StatusBrush = Palette.ForStatus(status),
+            Tag = r.Tag,
+            Group = r.Group,
+            Start = Fmt.Time(r.Start),
+            End = Fmt.Time(r.End),
+            Average = Fmt.Num(r.Average),
+            Note = r.Note,
+            StartTime = r.Start,
+        };
+    }
+}
+
+/// <summary>Isang run sa tab na "Data source" (galing sa feed.json ng reader).</summary>
+public class RunRow
+{
+    public string Barcode { get; set; } = "";
+    public string Status { get; set; } = "";
+    public Brush StatusBrush { get; set; } = Brushes.Gray;
+    public string Started { get; set; } = "";
+    public string Average { get; set; } = "";
+    public string File { get; set; } = "";
+    public string Size { get; set; } = "";
+    public string Modified { get; set; } = "";
+    public DateTime SortTime { get; set; }
+
+    public static RunRow From(FeedEntryJson e)
+    {
+        var status = e.Complete ? "DONE" : "ONGOING";
+        return new RunRow
+        {
+            Barcode = e.Barcode,
+            Status = status,
+            StatusBrush = Palette.ForStatus(status),
+            Started = Fmt.Time(e.Time),
+            Average = Fmt.Num(e.Average),
+            File = e.File,
+            Size = e.SizeKb > 0 ? e.SizeKb.ToString("0.0", CultureInfo.InvariantCulture) : "",
+            Modified = Fmt.Time(e.Modified),
+            SortTime = e.Time ?? e.Modified ?? DateTime.MinValue,
+        };
+    }
+}

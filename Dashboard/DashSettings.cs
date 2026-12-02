@@ -1,0 +1,84 @@
+using System.IO;
+using System.Text.Json;
+
+namespace Dashboard;
+
+/// <summary>
+/// Settings ng Dashboard: Server path lang (+ auto-refresh). %APPDATA%\Dashboard\dashboard_settings.json
+/// Kung wala pang Server path, kinukuha muna ang nasa monitor_settings.json ng TDK-TPC (binabasa lang, hindi binabago).
+/// </summary>
+public class DashSettings
+{
+    public string ServerPath { get; set; } = "";
+
+    /// <summary>Folder na tuloy-tuloy na binabasa ng dashboard_reader.bat ([BARCODE]_[yyMMddHHmmss].csv at ..._Time.csv).</summary>
+    public string DataSource { get; set; } = "";
+
+    /// <summary>Gaano kadalas (segundo) tumitingin ang reader sa Data source. 5 hanggang 120.</summary>
+    public int ReaderIntervalSeconds { get; set; } = 15;
+
+    /// <summary>Mga file na mas luma rito (araw) ay hindi na isinasama ng reader. 1 hanggang 90.</summary>
+    public int LookbackDays { get; set; } = 7;
+
+    public bool AutoRefresh { get; set; } = true;
+
+    public const int MinInterval = 5, MaxInterval = 120, MinLookback = 1, MaxLookback = 90;
+
+    /// <summary>Ayusin ang mga value na wala sa saklaw (lumang file, o sinira ng kamay).</summary>
+    public void Normalize()
+    {
+        ServerPath = (ServerPath ?? "").Trim();
+        DataSource = (DataSource ?? "").Trim();
+        if (ReaderIntervalSeconds < MinInterval || ReaderIntervalSeconds > MaxInterval) ReaderIntervalSeconds = 15;
+        if (LookbackDays < MinLookback || LookbackDays > MaxLookback) LookbackDays = 7;
+    }
+
+    private static readonly string FilePath =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dashboard", "dashboard_settings.json");
+
+    private static readonly string TdkMonitorFile =
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Slider_lapping", "monitor_settings.json");
+
+    private static readonly JsonSerializerOptions Opt = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
+
+    private class TdkMonitor { public string ServerPath { get; set; } = ""; }
+
+    public static DashSettings Load()
+    {
+        var s = new DashSettings();
+        try
+        {
+            if (File.Exists(FilePath))
+                s = JsonSerializer.Deserialize<DashSettings>(File.ReadAllText(FilePath), Opt) ?? new DashSettings();
+        }
+        catch (Exception ex) { DashLog.Error("Settings load", ex); }
+
+        if (string.IsNullOrWhiteSpace(s.ServerPath))
+        {
+            try
+            {
+                if (File.Exists(TdkMonitorFile))
+                    s.ServerPath = JsonSerializer.Deserialize<TdkMonitor>(File.ReadAllText(TdkMonitorFile), Opt)?.ServerPath ?? "";
+            }
+            catch (Exception ex) { DashLog.Error("Settings fallback", ex); }
+        }
+        s.Normalize();
+        return s;
+    }
+
+    /// <summary>True kung na-save; ang error ay nasa log.</summary>
+    public bool Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Opt));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            DashLog.Error("Settings save", ex);
+            return false;
+        }
+    }
+}
