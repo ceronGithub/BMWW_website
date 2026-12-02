@@ -37,7 +37,7 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         AutoRefreshBox.IsChecked = _settings.AutoRefresh;
-        ApplyGamesTab();
+        ApplyGamesButton();
         LotFilter.ItemsSource = new[] { "All", "ONGOING", "DONE" };
         LotFilter.SelectedIndex = 0;
         RunFilter.ItemsSource = new[] { "All", "ONGOING", "DONE" };
@@ -55,11 +55,16 @@ public partial class MainWindow : Window
         };
     }
 
-    /// <summary>Ipakita o itago ang Games tab ayon sa Settings.</summary>
-    private void ApplyGamesTab()
+    /// <summary>Ipakita o itago ang Games button ayon sa Settings.</summary>
+    private void ApplyGamesButton()
     {
-        GamesTab.Visibility = _settings.ShowGames ? Visibility.Visible : Visibility.Collapsed;
-        if (!_settings.ShowGames && MainTabs.SelectedItem == GamesTab) MainTabs.SelectedIndex = 0;
+        GamesBtn.Visibility = _settings.ShowGames ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Games: bagong dialog (hindi tab).</summary>
+    private void Games_Click(object sender, RoutedEventArgs e)
+    {
+        new GamesWindow { Owner = this }.ShowDialog();
     }
 
     // ---------- buttons ----------
@@ -77,7 +82,7 @@ public partial class MainWindow : Window
         _settings.ReaderIntervalSeconds = r.ReaderIntervalSeconds;
         _settings.LookbackDays = r.LookbackDays;
         _settings.ShowGames = r.ShowGames;
-        ApplyGamesTab();
+        ApplyGamesButton();
 
         if (_settings.Save()) Toast("Settings saved.", ToastKind.Ok);
         else Toast("Could not save the settings. See the log.", ToastKind.Bad);
@@ -120,6 +125,8 @@ public partial class MainWindow : Window
         var row = ResultsGrid.SelectedItem as ResultRow;
         ReadingsGrid.ItemsSource = row?.Readings;
         ReadingsTitle.Text = row == null ? "Readings" : $"Readings - {row.Machine} ({row.Kind})";
+        ChartImage.Source = row?.Chart;
+        ChartNoteText.Text = row == null ? "" : row.Chart != null ? "" : (row.ChartNote.Length > 0 ? row.ChartNote : $"No {row.Kind} image from this machine yet.");
     }
 
     private void LotFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -215,6 +222,7 @@ public partial class MainWindow : Window
             {
                 if (r == null) continue;
                 var row = ResultRow.From(m, r);
+                AttachChart(row, m, r.Kind == "Master" ? ImgKeys.MasterChart : ImgKeys.CalibrationChart);
                 results.Add(row);
                 if (row.Status == "FAIL" || row.Status == "WARNING") issues++;
             }
@@ -225,22 +233,13 @@ public partial class MainWindow : Window
         lots = lots.OrderByDescending(l => l.StartTime).ToList();
         _allLots = lots;
 
-        // mga larawan (Images tab): i-decode dito sa UI thread
+        // Trend tab: latest trend + master trend ng bawat machine (i-decode dito sa UI thread)
         var imageCards = new List<MachineImagesVm>();
         foreach (var m in snap.Machines)
         {
             var vm = new MachineImagesVm { Title = m.Name };
-            foreach (var img in m.Images)
-            {
-                var item = new ImageItemVm { Caption = img.Caption };
-                if (img.Data == null) item.Note = $"Cannot be loaded ({img.Error}): {img.Path}";
-                else
-                {
-                    item.Source = DashImageLoader.Decode(img.Data, out var decodeError);
-                    if (item.Source == null) item.Note = $"Cannot be loaded ({decodeError}): {img.Path}";
-                }
-                vm.Items.Add(item);
-            }
+            FillImage(vm.LatestTrend, m, ImgKeys.LatestTrend);
+            FillImage(vm.MasterTrend, m, ImgKeys.MasterTrend);
             imageCards.Add(vm);
         }
         ImagesList.ItemsSource = imageCards;
@@ -263,6 +262,23 @@ public partial class MainWindow : Window
 
         EmptyText.Text = emptyMessage;
         EmptyText.Visibility = machines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static void FillImage(ImageItemVm item, DashMachine m, string caption)
+    {
+        var img = m.Images.FirstOrDefault(i => i.Caption == caption);
+        if (img == null) { item.Note = "Not available yet."; return; }
+        if (img.Data == null) { item.Note = $"Cannot be loaded ({img.Error}): {img.Path}"; return; }
+        item.Source = DashImageLoader.Decode(img.Data, out var decodeError);
+        if (item.Source == null) item.Note = $"Cannot be loaded ({decodeError}): {img.Path}";
+    }
+
+    private static void AttachChart(ResultRow row, DashMachine m, string caption)
+    {
+        var tmp = new ImageItemVm();
+        FillImage(tmp, m, caption);
+        row.Chart = tmp.Source;
+        row.ChartNote = tmp.Note == "Not available yet." ? "" : tmp.Note;
     }
 
     private void ApplyLotFilter()

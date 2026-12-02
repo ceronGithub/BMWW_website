@@ -101,6 +101,7 @@
             <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="24,18,24,0">
                 <Button x:Name="RefreshBtn" Content="Refresh" Style="{StaticResource GreenButton}" Click="Refresh_Click"/>
                 <Button x:Name="SettingsBtn" Content="Settings..." Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="Settings_Click"/>
+                <Button x:Name="GamesBtn" Content="Games" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="Games_Click"/>
                 <CheckBox x:Name="AutoRefreshBox" Content="Auto-refresh (10 s)" VerticalAlignment="Center" Margin="18,0,0,0"
                           Foreground="{StaticResource MutedBrush}" Click="AutoRefresh_Click"/>
             </StackPanel>
@@ -231,7 +232,14 @@
                             <TextBlock x:Name="ReadingsTitle" Grid.Row="1" Style="{StaticResource SectionTitle}" Margin="0,14,0,6"
                                        Text="Readings"/>
 
-                            <Border Style="{StaticResource Card}" Padding="0,0,0,6" Grid.Row="2">
+                            <!-- 1 row, 2 columns: readings (kaliwa) | Master / Calibration png (kanan) -->
+                            <Grid Grid.Row="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource Card}" Padding="0,0,0,6" Grid.Column="0">
 <DataGrid x:Name="ReadingsGrid">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Barcode" Binding="{Binding Barcode}" Width="1.5*"/>
@@ -242,38 +250,51 @@
                                 </DataGrid.Columns>
                             </DataGrid>
 </Border>
+                            <Border Style="{StaticResource Card}" Padding="12" Grid.Column="2">
+                                <Grid>
+                                    <Image x:Name="ChartImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                    <TextBlock x:Name="ChartNoteText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"/>
+                                </Grid>
+                            </Border>
+                            </Grid>
                         </Grid>
                     </TabItem>
 
-                    <!-- Images: Master, Calibration at Trend ng bawat machine -->
-                    <TabItem Header="Images">
+                    <!-- Trend: latest trend (kaliwa) at master trend (kanan) ng bawat machine -->
+                    <TabItem Header="Trend">
                         <Border Style="{StaticResource Card}" Margin="0,8,0,0">
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
                                 <ItemsControl x:Name="ImagesList" Margin="22,18,22,6">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <StackPanel Margin="0,0,0,18">
+                                            <StackPanel Margin="0,0,0,22">
                                                 <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
-                                                <TextBlock Text="No images from this machine yet." Foreground="{StaticResource MutedBrush}"
-                                                           Visibility="{Binding IsEmpty, Converter={StaticResource B2V}}"/>
-                                                <ItemsControl ItemsSource="{Binding Items}">
-                                                    <ItemsControl.ItemsPanel>
-                                                        <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
-                                                    </ItemsControl.ItemsPanel>
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <Border Style="{StaticResource SubPanel}" Margin="0,0,14,14" Padding="14,12">
-                                                                <StackPanel>
-                                                                    <TextBlock Text="{Binding Caption}" Style="{StaticResource CardLabel}"/>
-                                                                    <Image Source="{Binding Source}" MaxWidth="620" MaxHeight="420" Stretch="Uniform"
-                                                                           Visibility="{Binding HasSource, Converter={StaticResource B2V}}"/>
-                                                                    <TextBlock Text="{Binding Note}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap" MaxWidth="620"
-                                                                               Visibility="{Binding HasNote, Converter={StaticResource B2V}}"/>
-                                                                </StackPanel>
-                                                            </Border>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="14"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Grid.Column="0" Style="{StaticResource SubPanel}" Padding="14,12" DataContext="{Binding LatestTrend}">
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding Caption}" Style="{StaticResource CardLabel}"/>
+                                                            <Image Source="{Binding Source}" MaxHeight="520" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                                                                   Visibility="{Binding HasSource, Converter={StaticResource B2V}}"/>
+                                                            <TextBlock Text="{Binding Note}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                                                       Visibility="{Binding HasNote, Converter={StaticResource B2V}}"/>
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <Border Grid.Column="2" Style="{StaticResource SubPanel}" Padding="14,12" DataContext="{Binding MasterTrend}">
+                                                        <StackPanel>
+                                                            <TextBlock Text="{Binding Caption}" Style="{StaticResource CardLabel}"/>
+                                                            <Image Source="{Binding Source}" MaxHeight="520" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                                                                   Visibility="{Binding HasSource, Converter={StaticResource B2V}}"/>
+                                                            <TextBlock Text="{Binding Note}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                                                       Visibility="{Binding HasNote, Converter={StaticResource B2V}}"/>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </Grid>
                                             </StackPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
@@ -381,10 +402,6 @@
                                            IsHitTestVisible="False" Visibility="Collapsed"/>
                             </Grid>
                         </Grid>
-                    </TabItem>
-                    <!-- Games: Dama (2 players) -->
-                    <TabItem x:Name="GamesTab" Header="Games">
-                        <local:DamaView/>
                     </TabItem>
                 </TabControl>
 

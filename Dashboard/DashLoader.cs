@@ -65,10 +65,10 @@ public class DashLoader
         // mga larawan: huling png ng Master at Calibration, at ang dalawang trend png
         var imageFiles = new List<(string Caption, FileInfo? File)>
         {
-            ("Master chart", NewestPng(Path.Combine(senderDir, "Correlation", "Master"))),
-            ("Calibration chart", NewestPng(Path.Combine(senderDir, "Correlation", "Calibration"))),
-            ("Trend - master_trend.png (all Data source 1)", new FileInfo(Path.Combine(senderDir, "trend", "master_trend.png"))),
-            ("Trend - trend_latest.png (latest run)", new FileInfo(Path.Combine(senderDir, "trend", "trend_latest.png"))),
+            (ImgKeys.MasterChart, NewestPng(Path.Combine(senderDir, "Correlation", "Master"))),
+            (ImgKeys.CalibrationChart, NewestPng(Path.Combine(senderDir, "Correlation", "Calibration"))),
+            (ImgKeys.MasterTrend, new FileInfo(Path.Combine(senderDir, "trend", "master_trend.png"))),
+            (ImgKeys.LatestTrend, new FileInfo(Path.Combine(senderDir, "trend", "trend_latest.png"))),
         };
 
         var sig = new StringBuilder(Path.GetFileName(pcDir) + "/" + Path.GetFileName(senderDir) + "=");

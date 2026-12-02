@@ -23,11 +23,21 @@ public class ImageItemVm
     public bool HasNote => Note.Length > 0;
 }
 
+/// <summary>Mga caption ng larawan na ginagamit ng loader at ng Dashboard.</summary>
+public static class ImgKeys
+{
+    public const string MasterChart = "Master chart";
+    public const string CalibrationChart = "Calibration chart";
+    public const string LatestTrend = "Trend (latest run)";
+    public const string MasterTrend = "Master trend";
+}
+
+/// <summary>Trend tab: isang machine = latest trend (kaliwa) at master trend (kanan).</summary>
 public class MachineImagesVm
 {
     public string Title { get; set; } = "";
-    public List<ImageItemVm> Items { get; set; } = new();
-    public bool IsEmpty => Items.Count == 0;
+    public ImageItemVm LatestTrend { get; set; } = new() { Caption = ImgKeys.LatestTrend };
+    public ImageItemVm MasterTrend { get; set; } = new() { Caption = ImgKeys.MasterTrend };
 }
 
 public static class DashImageLoader

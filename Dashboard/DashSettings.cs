@@ -22,7 +22,7 @@ public class DashSettings
 
     public bool AutoRefresh { get; set; } = true;
 
-    /// <summary>Ipakita ang Games tab (Dama). Naka-on bilang default; puwedeng patayin sa Settings.</summary>
+    /// <summary>Ipakita ang Games button (Dama). Naka-on bilang default; puwedeng patayin sa Settings.</summary>
     public bool ShowGames { get; set; } = true;
 
     public const int MinInterval = 5, MaxInterval = 120, MinLookback = 1, MaxLookback = 90;

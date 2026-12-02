@@ -175,6 +175,10 @@ public class ResultRow
     public string FileName { get; set; } = "";
     public List<ReadingRow> Readings { get; set; } = new();
 
+    /// <summary>Master / Calibration png na katabi ng readings (nilalagay sa UI thread ng Render).</summary>
+    public ImageSource? Chart { get; set; }
+    public string ChartNote { get; set; } = "";
+
     public static ResultRow From(DashMachine m, DashResult r)
     {
         var status = string.IsNullOrWhiteSpace(r.Status) ? "NO DATA" : r.Status.Trim().ToUpperInvariant();
