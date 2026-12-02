@@ -198,6 +198,7 @@ public partial class DamaView : UserControl
             _overText = $"{Name(mover)} wins!";
         }
         Draw();
+        if (_over) GameOver.Announce(this, _overText, "The other player has no piece or no move left.", NewGame);
     }
 
     // ---------- click ----------

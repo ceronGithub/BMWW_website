@@ -8,6 +8,51 @@ using System.Windows.Threading;
 
 namespace Dashboard;
 
+/// <summary>
+/// Mensahe kapag tapos na ang laro (may nanalo, draw, o natalo/namatay ang player).
+/// Lalabas pagkatapos maipinta ang huling board; pagsara nito, kusang magsisimula ang bagong laro.
+/// </summary>
+public sealed class GameOverWindow : Window
+{
+    public GameOverWindow(string title, string detail)
+    {
+        Title = "Game over";
+        SizeToContent = SizeToContent.WidthAndHeight;
+        ResizeMode = ResizeMode.NoResize;
+        ShowInTaskbar = false;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Style = (Style)Application.Current.FindResource("AppWindow");
+
+        var btn = new Button
+        {
+            Content = "PLAY AGAIN", Style = (Style)Application.Current.FindResource("PrimaryButton"),
+            MinWidth = 160, Height = 36, Margin = new Thickness(0, 22, 0, 0), IsDefault = true, IsCancel = true
+        };
+        btn.Click += (_, _) => Close();
+
+        var panel = new StackPanel { Margin = new Thickness(36, 28, 36, 28), MinWidth = 320 };
+        panel.Children.Add(new TextBlock { Text = title, FontSize = 26, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 420 });
+        if (detail.Length > 0)
+            panel.Children.Add(new TextBlock { Text = detail, Margin = new Thickness(0, 8, 0, 0), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 420, Foreground = (Brush)Application.Current.FindResource("MutedBrush") });
+        panel.Children.Add(btn);
+        Content = panel;
+    }
+}
+
+public static class GameOver
+{
+    /// <summary>Ipakita ang mensahe, tapos (pagsara nito) patakbuhin ang newGame. Hinihintay muna ang repaint ng huling galaw.</summary>
+    public static void Announce(FrameworkElement view, string title, string detail, Action newGame)
+    {
+        view.Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+        {
+            try { new GameOverWindow(title, detail) { Owner = Window.GetWindow(view) }.ShowDialog(); }
+            catch (Exception ex) { DashLog.Error("Game over message", ex); }
+            newGame();
+        }));
+    }
+}
+
 /// <summary>Karaniwang itsura ng bawat laro: board sa kaliwa, panel (turn, score, NEW GAME, how to play) sa kanan, kapareho ng Dama.</summary>
 public abstract class GameBase : UserControl
 {
@@ -17,6 +62,8 @@ public abstract class GameBase : UserControl
 
     protected readonly TextBlock Status = new() { FontSize = 17, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
     protected readonly TextBlock Info = new() { Margin = new Thickness(0, 10, 0, 0), TextWrapping = TextWrapping.Wrap };
+
+    protected void EndGame(string title, string detail, Action newGame) => GameOver.Announce(this, title, detail, newGame);
 
     protected void Build(string title, UIElement board, string howTo, Action newGame, string buttonText = "NEW GAME")
     {
@@ -57,7 +104,7 @@ public abstract class GameBase : UserControl
         };
         var side = new StackPanel { Margin = new Thickness(20, 0, 0, 0), Width = 330, VerticalAlignment = VerticalAlignment.Top, Children = { head, how } };
 
-        var grid = new Grid { Margin = new Thickness(0, 8, 0, 8), HorizontalAlignment = HorizontalAlignment.Left };
+        var grid = new Grid { Margin = new Thickness(0, 8, 0, 8), HorizontalAlignment = HorizontalAlignment.Center };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.Children.Add(boardCard);
@@ -125,12 +172,18 @@ public sealed class TicTacToeView : GameBase
             foreach (var k in win) _cells[k].Background = Hex("#CFEBDA");
             if (_turn == 'X') _x++; else _o++;
             Status.Text = (_turn == 'X' ? "Player 1 (X)" : "Player 2 (O)") + " wins!";
+            Refresh();
+            EndGame(Status.Text, $"Wins - X: {_x}   O: {_o}   Draws: {_draw}", NewGame);
+            return;
         }
         else if (_b.All(c => c != '\0'))
         {
             _over = true;
             _draw++;
             Status.Text = "Draw.";
+            Refresh();
+            EndGame("Draw.", "Nobody got three in a row.", NewGame);
+            return;
         }
         else
         {
@@ -237,6 +290,7 @@ public sealed class Connect4View : GameBase
         string name(int p) => p == 1 ? "Player 1 (red)" : "Player 2 (yellow)";
         Status.Text = _over ? (_win.Count >= 4 ? name(_turn) + " wins!" : "Draw.") : name(_turn) + "'s turn";
         Info.Text = $"Wins - Red: {_w1}   Yellow: {_w2}";
+        if (_over) EndGame(Status.Text, Info.Text, NewGame);
     }
 }
 
@@ -316,6 +370,7 @@ public sealed class MemoryView : GameBase
             _first = _second = -1;
             _over = _matched.All(m => m);
             Refresh();
+            if (_over) EndGame(Status.Text, Info.Text, NewGame);
         }
         else
         {
@@ -433,6 +488,7 @@ public sealed class MinesweeperView : GameBase
             Paint();
             Status.Text = "Boom! You hit a mine.";
             Refresh();
+            EndGame("Game over", "You hit a mine.", NewGame);
             return;
         }
 
@@ -456,6 +512,7 @@ public sealed class MinesweeperView : GameBase
             Paint();
             Status.Text = "You win!";
             Refresh();
+            EndGame("You win!", $"All safe squares opened in {_seconds} s.", NewGame);
             return;
         }
         Paint();
@@ -586,6 +643,7 @@ public sealed class SnakeView : GameBase
             Pause();
             _best = Math.Max(_best, _score);
             Draw();
+            EndGame("Game over", $"Score: {_score}   |   Best: {_best}", NewGame);
             return;
         }
 

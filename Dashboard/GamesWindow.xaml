@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Dashboard"
         Title="Games - Dama" Width="1040" Height="760" MinWidth="820" MinHeight="660"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" WindowState="Maximized" ShowInTaskbar="False"
         Style="{StaticResource AppWindow}">
 
     <!-- Games dialog: Dama, Tic-Tac-Toe, Connect 4, Memory Match, Minesweeper, Snake. Hiwalay na window, hindi na tab ng Dashboard. -->

@@ -36,8 +36,8 @@ public static class DashTheme
 
             if (res["HeaderGradientBrush"] is LinearGradientBrush g && !g.IsFrozen && g.GradientStops.Count >= 2)
             {
-                g.GradientStops[0].Color = (Color)ColorConverter.ConvertFromString"#0F1A2A";
-                g.GradientStops[1].Color = (Color)ColorConverter.ConvertFromString"#1E2D45";
+                g.GradientStops[0].Color = (Color)ColorConverter.ConvertFromString("#0F1A2A");
+                g.GradientStops[1].Color = (Color)ColorConverter.ConvertFromString("#1E2D45");
             }
         }
         catch (Exception ex) { DashLog.Error("Apply theme", ex); }

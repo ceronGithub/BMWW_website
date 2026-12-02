@@ -4,7 +4,7 @@
 
     <!-- Dama (Filipino checkers), 2 players sa iisang PC. Walang score na sine-save. -->
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
-        <Grid Margin="0,8,0,8" HorizontalAlignment="Left">
+        <Grid Margin="0,8,0,8" HorizontalAlignment="Center">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
