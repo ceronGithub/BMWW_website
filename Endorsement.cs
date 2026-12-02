@@ -36,8 +36,12 @@ public class EndorsementMachine
     public double? StandardReading { get; set; }
     public string? MasterRecord { get; set; }                       // petsa/oras ng record sa loob ng .xlsx
     public List<MasterReadingRow> MasterRows { get; set; } = new(); // barcode, actual, master ng huling Master
-    public string? TrendImage { get; set; }
+    public string? MasterFile { get; set; }                         // .xlsx ng huling Master (para sa Open Path Directory)
+    public string? TrendImage { get; set; }                         // master_trend.png
     public DateTime? TrendTime { get; set; }
+    public string? TrendLatestImage { get; set; }                   // trend_latest.png
+    public DateTime? TrendLatestTime { get; set; }
+    public string? TrendFile { get; set; }                          // master_trend.xlsx
     public LotState? Lots { get; set; }
 
     /// <summary>Pinagsamang pangalan + oras ng mga file; kapag nagbago, nagbago ang laman sa server.</summary>
@@ -108,6 +112,7 @@ public static class EndorsementLoader
                 var xlsx = new FileInfo(Path.ChangeExtension(newest.FullName, ".xlsx"));
                 if (xlsx.Exists)
                 {
+                    m.MasterFile = xlsx.FullName;
                     sig.Append(xlsx.FullName).Append('|').Append(xlsx.LastWriteTimeUtc.Ticks).Append(';');
                     ReadMasterWorkbook(xlsx.FullName, m);
                 }
@@ -116,14 +121,27 @@ public static class EndorsementLoader
         var unit = ReadJson<MasterUnitData>(Path.Combine(senderDir, MasterUnitConfig.Folder, MasterUnitConfig.JsonFile), sig);
         m.StandardReading = unit?.StandardReading;
 
-        // 11.3 trend chart
-        var trend = new FileInfo(Path.Combine(senderDir, "trend", TrendExport.MasterPictureName));
-        if (!trend.Exists) trend = new FileInfo(Path.Combine(senderDir, "trend", TrendExport.PictureName));
+        // 11.3 trend: DALAWANG larawan, master_trend.png (lahat ng Data source 1) at trend_latest.png, at ang master_trend.xlsx
+        var trendDir = Path.Combine(senderDir, "trend");
+        var trend = new FileInfo(Path.Combine(trendDir, TrendExport.MasterPictureName));
         if (trend.Exists)
         {
             m.TrendImage = trend.FullName;
             m.TrendTime = trend.LastWriteTime;
             sig.Append(trend.FullName).Append('|').Append(trend.LastWriteTimeUtc.Ticks).Append(';');
+        }
+        var latest = new FileInfo(Path.Combine(trendDir, TrendExport.PictureName));
+        if (latest.Exists)
+        {
+            m.TrendLatestImage = latest.FullName;
+            m.TrendLatestTime = latest.LastWriteTime;
+            sig.Append(latest.FullName).Append('|').Append(latest.LastWriteTimeUtc.Ticks).Append(';');
+        }
+        var trendXlsx = new FileInfo(Path.Combine(trendDir, TrendExport.MasterTrendName));
+        if (trendXlsx.Exists)
+        {
+            m.TrendFile = trendXlsx.FullName;
+            sig.Append(trendXlsx.FullName).Append('|').Append(trendXlsx.LastWriteTimeUtc.Ticks).Append(';');
         }
 
         // 11.4 lot monitoring

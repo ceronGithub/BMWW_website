@@ -80,18 +80,60 @@
                                 </ItemsControl>
                             </StackPanel>
 
-                            <Image Source="{Binding MasterImage}" MaxHeight="280" Stretch="Uniform" HorizontalAlignment="Left"
-                                   Margin="16,12,16,14" Visibility="{Binding HasMasterImage, Converter={StaticResource B2V}}"/>
+                            <!-- Excel file ng huling Master -->
+                            <Grid Margin="16,14,16,0" Visibility="{Binding HasMasterFile, Converter={StaticResource B2V}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="EXCEL FILE" Style="{StaticResource CardLabel}" Margin="0,0,0,2"/>
+                                    <TextBlock Text="{Binding MasterFileName}" FontFamily="Consolas" TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding MasterFile}"/>
+                                </StackPanel>
+                                <Button Grid.Column="1" Content="Open Path Directory" Style="{StaticResource GhostButton}"
+                                        Padding="14,6" Tag="{Binding MasterFile}" Click="OpenFile_Click"/>
+                            </Grid>
+
+                            <TextBlock Text="{Binding MasterImageNote}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap" Margin="16,12,16,0"
+                                       Visibility="{Binding HasMasterImageNote, Converter={StaticResource B2V}}"/>
+                            <Image Source="{Binding MasterImage}" MaxHeight="360" Stretch="Uniform" HorizontalAlignment="Left"
+                                   Margin="16,12,16,0" Visibility="{Binding HasMasterImage, Converter={StaticResource B2V}}"/>
+                            <Border Height="14"/>
                         </StackPanel>
                     </Border>
 
-                    <!-- Trend -->
+                    <!-- Trend: dalawang larawan -->
                     <Border Style="{StaticResource SubPanel}" Margin="0,12,0,0">
                         <StackPanel>
                             <TextBlock Text="TREND" Style="{StaticResource CardLabel}"/>
-                            <TextBlock Text="{Binding TrendText}" Foreground="{StaticResource MutedBrush}"/>
-                            <Image Source="{Binding TrendImage}" MaxHeight="360" Stretch="Uniform" HorizontalAlignment="Left"
-                                   Margin="0,10,0,0" Visibility="{Binding HasTrendImage, Converter={StaticResource B2V}}"/>
+                            <TextBlock Text="{Binding TrendText}" Foreground="{StaticResource MutedBrush}"
+                                       Visibility="{Binding HasTrendText, Converter={StaticResource B2V}}"/>
+                            <TextBlock Text="{Binding TrendImageNote}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
+                                       Visibility="{Binding HasTrendImageNote, Converter={StaticResource B2V}}"/>
+
+                            <Grid Margin="0,2,0,0" Visibility="{Binding HasTrendFile, Converter={StaticResource B2V}}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <TextBlock Text="EXCEL FILE" Style="{StaticResource CardLabel}" Margin="0,0,0,2"/>
+                                    <TextBlock Text="{Binding TrendFileName}" FontFamily="Consolas" TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding TrendFile}"/>
+                                </StackPanel>
+                                <Button Grid.Column="1" Content="Open Path Directory" Style="{StaticResource GhostButton}"
+                                        Padding="14,6" Tag="{Binding TrendFile}" Click="OpenFile_Click"/>
+                            </Grid>
+
+                            <StackPanel Visibility="{Binding HasTrendImage, Converter={StaticResource B2V}}">
+                                <TextBlock Text="{Binding TrendImageCaption}" Style="{StaticResource Caption}" Margin="0,14,0,6"/>
+                                <Image Source="{Binding TrendImage}" MaxHeight="360" Stretch="Uniform" HorizontalAlignment="Left"/>
+                            </StackPanel>
+                            <StackPanel Visibility="{Binding HasTrendLatestImage, Converter={StaticResource B2V}}">
+                                <TextBlock Text="{Binding TrendLatestCaption}" Style="{StaticResource Caption}" Margin="0,16,0,6"/>
+                                <Image Source="{Binding TrendLatestImage}" MaxHeight="360" Stretch="Uniform" HorizontalAlignment="Left"/>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
 

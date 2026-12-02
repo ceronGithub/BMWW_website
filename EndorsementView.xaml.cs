@@ -21,12 +21,27 @@ public class EndorsementCard
     public bool HasMasterRecord => MasterRecord.Length > 0;
     public List<MasterLine> MasterLines { get; set; } = new();
     public bool HasMasterLines => MasterLines.Count > 0;
-    public bool NoMaster => !HasMasterText && !HasMasterLines;
+    public bool NoMaster => !HasMasterText && !HasMasterLines && !HasMasterImage && !HasMasterFile;
+    public string MasterFile { get; set; } = "";
+    public string MasterFileName { get; set; } = "";
+    public bool HasMasterFile => MasterFile.Length > 0;
+    public string MasterImageNote { get; set; } = "";
+    public bool HasMasterImageNote => MasterImageNote.Length > 0;
     public ImageSource? MasterImage { get; set; }
     public bool HasMasterImage => MasterImage != null;
     public string TrendText { get; set; } = "";
+    public bool HasTrendText => TrendText.Length > 0;
     public ImageSource? TrendImage { get; set; }
     public bool HasTrendImage => TrendImage != null;
+    public string TrendImageCaption { get; set; } = "";
+    public ImageSource? TrendLatestImage { get; set; }
+    public bool HasTrendLatestImage => TrendLatestImage != null;
+    public string TrendLatestCaption { get; set; } = "";
+    public string TrendFile { get; set; } = "";
+    public string TrendFileName { get; set; } = "";
+    public bool HasTrendFile => TrendFile.Length > 0;
+    public string TrendImageNote { get; set; } = "";
+    public bool HasTrendImageNote => TrendImageNote.Length > 0;
     public string LotText { get; set; } = "";
     public bool HasLots { get; set; }
     public bool NoLots => !HasLots;
@@ -119,6 +134,7 @@ public partial class EndorsementView : UserControl
                     {
                         if (m.MasterImage != null) images[m.MasterImage] = LoadImage(m.MasterImage);
                         if (m.TrendImage != null) images[m.TrendImage] = LoadImage(m.TrendImage);
+                        if (m.TrendLatestImage != null) images[m.TrendLatestImage] = LoadImage(m.TrendLatestImage);
                     }
                 return (machines, reachable, sig, images);
             });
@@ -164,7 +180,32 @@ public partial class EndorsementView : UserControl
             bmp.Freeze();
             return bmp;
         }
-        catch { return null; }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Endorsement image " + path, ex);
+            return null;
+        }
+    }
+
+    // Open Path Directory: buksan sa Explorer ang folder ng file (naka-select ang file)
+    private void OpenFile_Click(object sender, RoutedEventArgs e)
+    {
+        var path = (sender as FrameworkElement)?.Tag as string ?? "";
+        try
+        {
+            if (path.Length == 0 || !File.Exists(path))
+            {
+                MessageBox.Show(Window.GetWindow(this), $"The file cannot be found:\n{path}", "TDK-TPC",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(Window.GetWindow(this), $"Cannot open the folder:\n{path}\n\n{ex.Message}", "TDK-TPC",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private static string Time(DateTime? t) =>
@@ -226,11 +267,28 @@ public partial class EndorsementView : UserControl
         card.MasterText = string.Join("   |   ", master);
         card.MasterLines = BuildMasterLines(m);
         card.MasterRecord = string.IsNullOrWhiteSpace(m.MasterRecord) ? "" : "Record: " + m.MasterRecord;
-        if (m.MasterImage != null && images.TryGetValue(m.MasterImage, out var mi)) card.MasterImage = mi;
+        if (m.MasterImage != null && images.TryGetValue(m.MasterImage, out var mi))
+        {
+            card.MasterImage = mi;
+            if (mi == null) card.MasterImageNote = "The Master chart image cannot be loaded: " + m.MasterImage;
+        }
+        if (m.MasterFile != null) { card.MasterFile = m.MasterFile; card.MasterFileName = Path.GetFileName(m.MasterFile) + "   (updated " + Time(File.GetLastWriteTime(m.MasterFile)) + ")"; }
 
-        // 11.3 trend
-        card.TrendText = m.TrendImage == null ? "No data" : "Updated " + Time(m.TrendTime);
-        if (m.TrendImage != null && images.TryGetValue(m.TrendImage, out var ti)) card.TrendImage = ti;
+        // 11.3 trend: dalawang larawan (master_trend.png at trend_latest.png) at ang master_trend.xlsx
+        card.TrendText = m.TrendImage == null && m.TrendLatestImage == null && m.TrendFile == null ? "No data" : "";
+        if (m.TrendImage != null)
+        {
+            card.TrendImageCaption = "master_trend.png  -  all Data source 1, updated " + Time(m.TrendTime);
+            if (images.TryGetValue(m.TrendImage, out var ti)) card.TrendImage = ti;
+        }
+        if (m.TrendLatestImage != null)
+        {
+            card.TrendLatestCaption = "trend_latest.png  -  latest run, updated " + Time(m.TrendLatestTime);
+            if (images.TryGetValue(m.TrendLatestImage, out var tl)) card.TrendLatestImage = tl;
+        }
+        if ((m.TrendImage != null && card.TrendImage == null) || (m.TrendLatestImage != null && card.TrendLatestImage == null))
+            card.TrendImageNote = "A trend image cannot be loaded. Check the files in the trend folder on the server.";
+        if (m.TrendFile != null) { card.TrendFile = m.TrendFile; card.TrendFileName = Path.GetFileName(m.TrendFile) + "   (updated " + Time(File.GetLastWriteTime(m.TrendFile)) + ")"; }
 
         // 11.4 lots
         if (m.Lots == null || m.Lots.Rows.Count == 0)

@@ -167,7 +167,7 @@ public partial class SettingsInfoView : UserControl
         }
     }
 
-    // ---------- Ibang BAT: machine_status_detector, slider_monitor, dashboard_reader, Slider_lapping ----------
+    // ---------- Ibang BAT: machine_status_detector, slider_monitor, dashboard_reader ----------
 
     private sealed record BatGuide(string Title, string File, string? DataDir, int FreshSeconds, string? StartupVbs,
                                    (string Label, string Text)[] Rows);
@@ -199,13 +199,6 @@ public partial class SettingsInfoView : UserControl
                 ("Start", "To start it by hand for this session only, choose [3] Start. To stop it, choose [4] Stop. To watch it work in the BAT window, choose [6] Watch live. The Open reader button in the Dashboard opens the same menu."),
                 ("Uninstall", "Double-click dashboard_reader.bat and choose [2] Uninstall. It stops the reader and removes it from Windows Startup. The data source files are not touched."),
                 ("Good to know", "The Data source path, reader interval and lookback days are set in the Dashboard Settings, not here. Choose [5] Status in the BAT to see if it is running and the last log lines. The log is in %AppData%\\Dashboard\\Reader\\reader.log."),
-            }),
-        new("Build and Publish (BAT)", "Slider_lapping.bat", null, 0, null, new[]
-            {
-                ("Purpose", "Slider_lapping.bat is a developer tool that sits in the source folder. It builds, runs or publishes the app from the source code. Normal users do not need it; they use TDK-TPC.exe."),
-                ("Requirement", ".NET SDK 8 must be installed (https://dotnet.microsoft.com/download/dotnet/8.0). If it is missing, the BAT shows an error and stops."),
-                ("Use", "Double-click Slider_lapping.bat and choose [1] Build and Run (Release), [2] Publish, or [3] Exit."),
-                ("Publish", "[2] Publish makes a single EXE with the .NET runtime included, in the publish folder next to the BAT: publish\\TDK-TPC.exe. The BAT and PS1 files that belong with the app are copied into the same publish folder. Copy that folder to the PCs."),
             }),
     };
 
