@@ -112,7 +112,7 @@ public partial class EndorsementView : UserControl
 
             if (result.sig == _signature) return;
             _signature = result.sig;
-            MachineList.ItemsSource = result.machines.Select(m => BuildCard(m, result.images)).ToList();
+            Motion.Reload(MachineList, result.machines.Select(m => BuildCard(m, result.images)).ToList());   // pumapasok isa-isa (fade + slide)
         }
         catch (Exception ex)
         {
