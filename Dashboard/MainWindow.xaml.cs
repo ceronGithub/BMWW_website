@@ -37,6 +37,7 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         AutoRefreshBox.IsChecked = _settings.AutoRefresh;
+        ApplyGamesTab();
         LotFilter.ItemsSource = new[] { "All", "ONGOING", "DONE" };
         LotFilter.SelectedIndex = 0;
         RunFilter.ItemsSource = new[] { "All", "ONGOING", "DONE" };
@@ -54,6 +55,13 @@ public partial class MainWindow : Window
         };
     }
 
+    /// <summary>Ipakita o itago ang Games tab ayon sa Settings.</summary>
+    private void ApplyGamesTab()
+    {
+        GamesTab.Visibility = _settings.ShowGames ? Visibility.Visible : Visibility.Collapsed;
+        if (!_settings.ShowGames && MainTabs.SelectedItem == GamesTab) MainTabs.SelectedIndex = 0;
+    }
+
     // ---------- buttons ----------
 
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync(true);
@@ -68,6 +76,8 @@ public partial class MainWindow : Window
         _settings.DataSource = r.DataSource;
         _settings.ReaderIntervalSeconds = r.ReaderIntervalSeconds;
         _settings.LookbackDays = r.LookbackDays;
+        _settings.ShowGames = r.ShowGames;
+        ApplyGamesTab();
 
         if (_settings.Save()) Toast("Settings saved.", ToastKind.Ok);
         else Toast("Could not save the settings. See the log.", ToastKind.Bad);

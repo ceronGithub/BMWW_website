@@ -21,6 +21,7 @@ public partial class SettingsWindow : Window
         DataSourceBox.Text = current.DataSource;
         IntervalBox.Text = current.ReaderIntervalSeconds.ToString();
         LookbackBox.Text = current.LookbackDays.ToString();
+        ShowGamesBox.IsChecked = current.ShowGames;
 
         Result = new DashSettings
         {
@@ -29,6 +30,7 @@ public partial class SettingsWindow : Window
             ReaderIntervalSeconds = current.ReaderIntervalSeconds,
             LookbackDays = current.LookbackDays,
             AutoRefresh = current.AutoRefresh,
+            ShowGames = current.ShowGames,
         };
     }
 
@@ -69,6 +71,7 @@ public partial class SettingsWindow : Window
         Result.DataSource = source;
         Result.ReaderIntervalSeconds = interval;
         Result.LookbackDays = days;
+        Result.ShowGames = ShowGamesBox.IsChecked == true;
         DialogResult = true;
     }
 
