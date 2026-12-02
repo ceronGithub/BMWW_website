@@ -1,0 +1,9 @@
+<Project>
+
+  <!-- Iisang Version para sa TDK-TPC at Dashboard (lumalabas sa exe > Properties > Details). -->
+  <!-- Ito lang ang lugar na babaguhin kapag may bagong release. -->
+  <PropertyGroup>
+    <Version>0.4.19</Version>
+  </PropertyGroup>
+
+</Project>

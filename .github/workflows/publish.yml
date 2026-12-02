@@ -18,8 +18,13 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
-      - name: Publish
+      # TDK-TPC at Dashboard: parehong self-contained single-file exe, iisang publish folder at iisang zip.
+      # Walang magkaparehong pangalan ng file (TDK-TPC.exe / TDK-TPC-Dashboard.exe, magkaiba ang .bat).
+      - name: Publish TDK-TPC
         run: dotnet publish Slider_lapping.csproj -c Release -o publish
+
+      - name: Publish Dashboard
+        run: dotnet publish Dashboard/Dashboard.csproj -c Release -o publish
 
       - name: Zip
         shell: pwsh
@@ -37,4 +42,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release delete latest-build --cleanup-tag -y || true
-          gh release create latest-build TDK-TPC-win-x64.zip --target "$GITHUB_SHA" --title "Latest build (self-contained)" --notes "Self-contained TDK-TPC.exe + Sender_Sync.bat. Walang kailangang .NET sa PC."
+          gh release create latest-build TDK-TPC-win-x64.zip --target "$GITHUB_SHA" --title "Latest build (self-contained)" --notes "Self-contained TDK-TPC.exe + TDK-TPC-Dashboard.exe at mga .bat. Walang kailangang .NET sa PC."
