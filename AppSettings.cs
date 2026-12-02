@@ -15,6 +15,12 @@ public class AppSettings
     /// <summary>Pangalan ng sender. Dito ginagawa ang subfolder sa Server path: [ServerPath]\sender\[PC machine name]\[SenderName].</summary>
     public string SenderName { get; set; } = "";
 
+    /// <summary>
+    /// Manual na under-maint ng machine na ito (galing sa Settings). Kapag naka-on, under-maint ang machine
+    /// kahit pass ang Master. Ang machine_status_detector (Sec 4) ang gagamit nito.
+    /// </summary>
+    public bool ManualUnderMaint { get; set; }
+
     /// <summary>Folder ng sender sa Server path (null kung kulang ang Server path o Sender name).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string? SenderFolder => SettingsRules.BuildSenderFolder(ServerPath, SenderName);
@@ -44,6 +50,11 @@ public class AppSettings
             : TrendMetrics.Defaults();
 
         Shifts ??= new ShiftTimes();
+
+        // lumang default na hindi pa binago (07:30 / 18:30 / 19:30 / 06:30, may gap): gamitin ang bagong default
+        if (Shifts.DayStart == "07:30" && Shifts.DayEnd == "18:30" && Shifts.NightStart == "19:30" && Shifts.NightEnd == "06:30")
+            Shifts = new ShiftTimes();
+
         if (!SettingsRules.ValidateShift(Shifts, out _)) Shifts = new ShiftTimes();
     }
 
@@ -96,10 +107,11 @@ public class TrendLimit
 public class ShiftTimes
 {
     // default: kapareho ng DEFAULT_TIMES sa js/core/shift-times.js ng BMWW_website
-    public string DayStart { get; set; } = "07:30";
-    public string DayEnd { get; set; } = "18:30";
-    public string NightStart { get; set; } = "19:30";
-    public string NightEnd { get; set; } = "06:30";
+    // Morning 07:30:02 - 19:30:01, Night 19:30:02 - 07:30:01 (walang gap sa pagitan)
+    public string DayStart { get; set; } = "07:30:02";
+    public string DayEnd { get; set; } = "19:30:01";
+    public string NightStart { get; set; } = "19:30:02";
+    public string NightEnd { get; set; } = "07:30:01";
 }
 
 /// <summary>Resulta ng pag-check ng settings file sa isang Saving Path.</summary>

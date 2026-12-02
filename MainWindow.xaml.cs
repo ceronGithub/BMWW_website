@@ -15,6 +15,9 @@ public partial class MainWindow : Window
     private readonly FrameworkElement[] _views;
     private readonly TranslateTransform[] _shifts;
 
+    private DispatcherTimer? _shiftTimer;   // nagche-check kada segundo kung bagong shift na
+    private string _shiftKey = "";
+
     public MainWindow()
     {
         InitializeComponent();
@@ -33,10 +36,46 @@ public partial class MainWindow : Window
         Calibration.Refresh(_settings);
         Trend.Refresh(_settings);
         NotifyShortcut();                           // kumpleto na ang paths -> shortcut sa Desktop
+        StartPersistence();                         // ibalik ang result ng shift na ito + bantay sa bagong shift
 
         // first run / kulang ang settings: buksan agad ang popup para makapag-setup
         if (!_settings.IsComplete)
             Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => OpenChangeDialog()));
+    }
+
+    // ---------- persistence ng result at bagong shift ----------
+
+    private async void StartPersistence()
+    {
+        _shiftKey = ShiftClock.KeyNow(_settings.Shifts);
+        _shiftTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _shiftTimer.Tick += (_, _) => CheckNewShift();
+        _shiftTimer.Start();
+
+        try
+        {
+            // isa-isa para hindi sabay-sabay ang pagbasa sa Data source 1
+            await Master.RestoreAsync(_settings);
+            await Calibration.RestoreAsync(_settings);
+            await Trend.RestoreAsync(_settings);
+        }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Restore results", ex);
+        }
+    }
+
+    // bagong shift = linisin ang result sa screen (ang mga file ay hindi binubura)
+    private void CheckNewShift()
+    {
+        var key = ShiftClock.KeyNow(_settings.Shifts);
+        if (key == _shiftKey) return;
+        if (Master.IsBusy || Calibration.IsBusy || Trend.IsBusy) return;     // subukan ulit sa susunod na segundo
+
+        _shiftKey = key;
+        Master.ClearResults();
+        Calibration.ClearResults();
+        Trend.ClearResults();
     }
 
     // ---------- change settings (popup dialog) ----------

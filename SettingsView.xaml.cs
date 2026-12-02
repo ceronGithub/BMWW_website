@@ -120,11 +120,13 @@ public partial class SettingsView : UserControl
             row.Lcl = Fmt(limit.Lcl);
         }
 
-        DayStartBox.Text   = s.Shifts.DayStart;
-        DayEndBox.Text     = s.Shifts.DayEnd;
-        NightStartBox.Text = s.Shifts.NightStart;
-        NightEndBox.Text   = s.Shifts.NightEnd;
+        DayStartBox.Text   = SettingsRules.FormatClock12(s.Shifts.DayStart);
+        DayEndBox.Text     = SettingsRules.FormatClock12(s.Shifts.DayEnd);
+        NightStartBox.Text = SettingsRules.FormatClock12(s.Shifts.NightStart);
+        NightEndBox.Text   = SettingsRules.FormatClock12(s.Shifts.NightEnd);
         ClearShiftErrors();
+
+        ManualMaintBox.IsChecked = s.ManualUnderMaint;
     }
 
     private void ClearShiftErrors()
@@ -167,10 +169,10 @@ public partial class SettingsView : UserControl
     private void ResetShift_Click(object sender, RoutedEventArgs e)
     {
         var d = new ShiftTimes();    // ang default na oras
-        DayStartBox.Text   = d.DayStart;
-        DayEndBox.Text     = d.DayEnd;
-        NightStartBox.Text = d.NightStart;
-        NightEndBox.Text   = d.NightEnd;
+        DayStartBox.Text   = SettingsRules.FormatClock12(d.DayStart);
+        DayEndBox.Text     = SettingsRules.FormatClock12(d.DayEnd);
+        NightStartBox.Text = SettingsRules.FormatClock12(d.NightStart);
+        NightEndBox.Text   = SettingsRules.FormatClock12(d.NightEnd);
         ClearShiftErrors();
     }
 
@@ -218,15 +220,15 @@ public partial class SettingsView : UserControl
         return true;
     }
 
-    /// <summary>Sinusuri ang apat na oras ng shift (HH:MM at ang tamang ayos). Pinupulahan ang box na mali.</summary>
+    /// <summary>Sinusuri ang apat na oras ng shift (hh:mm:ss AM/PM at ang tamang ayos). Pinupulahan ang box na mali.</summary>
     private bool TryReadShift(Window? owner, out ShiftTimes shifts)
     {
         shifts = new ShiftTimes
         {
-            DayStart   = DayStartBox.Text.Trim(),
-            DayEnd     = DayEndBox.Text.Trim(),
-            NightStart = NightStartBox.Text.Trim(),
-            NightEnd   = NightEndBox.Text.Trim(),
+            DayStart   = SettingsRules.ToStored24(DayStartBox.Text),
+            DayEnd     = SettingsRules.ToStored24(DayEndBox.Text),
+            NightStart = SettingsRules.ToStored24(NightStartBox.Text),
+            NightEnd   = SettingsRules.ToStored24(NightEndBox.Text),
         };
         ClearShiftErrors();
 
@@ -429,6 +431,7 @@ public partial class SettingsView : UserControl
             SenderName  = senderName,
             TrendLimits = trendLimits,
             Shifts      = shiftTimes,
+            ManualUnderMaint = ManualMaintBox.IsChecked == true,
         };
         SettingsService.Save(s);
         Saved?.Invoke(this, EventArgs.Empty);

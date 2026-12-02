@@ -12,7 +12,9 @@ public static class SettingsRules
     private static readonly Regex NumberPattern =
         new(@"^[+-]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][+-]?[0-9]+)?$");
     private static readonly Regex TimePattern =
-        new(@"^([01][0-9]|2[0-3]):([0-5][0-9])$");
+        new(@"^([01][0-9]|2[0-3]):([0-5][0-9])(?::([0-5][0-9]))?$");
+    private static readonly Regex Time12Pattern =
+        new(@"^(0?[1-9]|1[0-2]):([0-5][0-9])(?::([0-5][0-9]))?\s*([AaPp][Mm])$");
 
     /// <summary>Blangko = ok na null (walang limit). Hindi numero = false.</summary>
     public static bool TryParseLimit(string? text, out double? value)
@@ -41,11 +43,44 @@ public static class SettingsRules
         return true;
     }
 
-    /// <summary>'HH:MM' -> minuto ng araw. Null kung mali ang anyo.</summary>
+    /// <summary>
+    /// 'hh:mm:ss AM/PM' (12-hour) o 'HH:MM' / 'HH:MM:SS' (24-hour) -> segundo ng araw. Null kung mali ang anyo.
+    /// </summary>
     public static int? ParseTime(string? text)
     {
-        var m = TimePattern.Match(text ?? "");
-        return m.Success ? int.Parse(m.Groups[1].Value) * 60 + int.Parse(m.Groups[2].Value) : null;
+        var s = (text ?? "").Trim();
+
+        var m12 = Time12Pattern.Match(s);
+        if (m12.Success)
+        {
+            int hour = int.Parse(m12.Groups[1].Value) % 12;
+            if (char.ToUpperInvariant(m12.Groups[4].Value[0]) == 'P') hour += 12;
+            int sec12 = m12.Groups[3].Success ? int.Parse(m12.Groups[3].Value) : 0;
+            return hour * 3600 + int.Parse(m12.Groups[2].Value) * 60 + sec12;
+        }
+
+        var m = TimePattern.Match(s);
+        if (!m.Success) return null;
+        int seconds = m.Groups[3].Success ? int.Parse(m.Groups[3].Value) : 0;
+        return int.Parse(m.Groups[1].Value) * 3600 + int.Parse(m.Groups[2].Value) * 60 + seconds;
+    }
+
+    /// <summary>Oras para sa display sa Settings: 12-hour 'hh:mm:ss AM/PM'. Kapag mali ang anyo, ibabalik ang orihinal.</summary>
+    public static string FormatClock12(string? text)
+    {
+        var seconds = ParseTime(text);
+        return seconds is null
+            ? (text ?? "")
+            : new DateTime(2000, 1, 1).AddSeconds(seconds.Value).ToString("hh:mm:ss tt", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Oras para sa pag-save sa settings file: 24-hour 'HH:mm:ss' (hindi nagbabago ang format ng file).</summary>
+    public static string ToStored24(string? text)
+    {
+        var seconds = ParseTime(text);
+        return seconds is null
+            ? (text ?? "").Trim()
+            : new DateTime(2000, 1, 1).AddSeconds(seconds.Value).ToString("HH:mm:ss", CultureInfo.InvariantCulture);
     }
 
     /// <summary>Day start &lt; Day end &lt; Night start, at Night end &lt; Day start (tumatawid ng hatinggabi ang Night).</summary>
@@ -58,7 +93,7 @@ public static class SettingsRules
 
         if (ds is null || de is null || ns is null || ne is null)
         {
-            error = "Shift: ilagay ang oras (HH:MM) sa lahat ng field.";
+            error = "Shift: ilagay ang oras (hh:mm:ss AM/PM) sa lahat ng field.";
             return false;
         }
         if (!(ds < de && de < ns && ne < ds))

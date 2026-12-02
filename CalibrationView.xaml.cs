@@ -53,6 +53,89 @@ public partial class CalibrationView : UserControl
         CorrelShift.SelectionChanged += (_, _) => HidePicker();
     }
 
+    // ---------- persistence ng result (ViewState.cs) ----------
+
+    private const string StateName = "calibration";
+    private CorrelRangeState _state = new();
+    private string? _restoreFile;       // record na ibabalik pagbukas ng app (sa napiling petsa)
+
+    public bool IsBusy => _busy;
+
+    private void SaveState() => ViewStateStore.Save(_settings, StateName, _state);
+
+    private void MarkCompare()
+    {
+        _state.CompareActive = true;
+        SaveState();
+    }
+
+    /// <summary>
+    /// Pagbukas ng app: kung may result na na-save sa shift na ito, basahin ulit mula sa Data source 1
+    /// gamit ang huling pinili (petsa, shift, record) at ipakita. Kung ibang shift na, walang ibabalik.
+    /// </summary>
+    public async Task RestoreAsync(AppSettings s)
+    {
+        _settings = s;
+        var st = ViewStateStore.LoadCurrent<CorrelRangeState>(s, StateName);
+        if (st == null || !SourceOk) return;
+
+        // kunin muna ang laman: ang pagpapakita ng result ay nag-uupdate ng _state
+        bool correl = st.CorrelActive && st.CorrelDate != null;
+        var correlDate = st.CorrelDate ?? DateTime.Today;
+        int correlShift = Math.Max(0, st.CorrelShiftIndex);
+        var correlFile = st.CorrelFile;
+        bool compare = st.CompareActive;
+        bool range = st.RangeActive && st.RangeStart != null && st.RangeEnd != null;
+        var rangeStart = st.RangeStart ?? DateTime.Today;
+        var rangeEnd = st.RangeEnd ?? DateTime.Today;
+        bool byShift = st.RangeByShift;
+        int rangeShift = Math.Max(0, st.RangeShiftIndex);
+        _state = st;
+
+        if (correl)
+        {
+            CorrelDatePicker.SelectedDate = correlDate;
+            CorrelShift.SelectedIndex = correlShift;
+            _restoreFile = correlFile;
+            await RunCorrelAsync();
+            _restoreFile = null;
+            if (compare && _latest != null) await RunCompareAsync();
+        }
+
+        if (range)
+        {
+            RangeStart.SelectedDate = rangeStart;
+            RangeEnd.SelectedDate = rangeEnd;
+            (byShift ? ModeShift : ModeAll).IsChecked = true;
+            RangeShift.SelectedIndex = rangeShift;
+            await RunRangeAsync();
+        }
+    }
+
+    /// <summary>Bagong shift: alisin ang result sa screen at ang naka-save na state. Hindi binubura ang mga file.</summary>
+    public void ClearResults()
+    {
+        _latest = null;
+        _range = null;
+        _rangeHi = -1;
+        _restoreFile = null;
+        HidePicker();
+        ResetCompare();
+        CorrelPanel.Visibility = Visibility.Collapsed;
+        RangePanel.Visibility = Visibility.Collapsed;
+        ShowStatus(CorrelStatus, "", null);
+        ShowStatus(RangeStatus, "", null);
+
+        var today = DateTime.Today;
+        CorrelDatePicker.SelectedDate = today;
+        RangeStart.SelectedDate = today.AddDays(-MasterConfig.RangeDefaultDays);
+        RangeEnd.SelectedDate = today;
+
+        _state = new CorrelRangeState();
+        ViewStateStore.Delete(_settings, StateName);
+        UpdateButtons();
+    }
+
     // ---------- settings ----------
 
     /// <summary>Tinatawag tuwing bubuksan ang tab at pagkatapos mag-save ng settings.</summary>
@@ -165,7 +248,9 @@ public partial class CalibrationView : UserControl
     //  MASTER CORREL
     // =====================================================================
 
-    private async void Correl_Click(object sender, RoutedEventArgs e)
+    private async void Correl_Click(object sender, RoutedEventArgs e) => await RunCorrelAsync();
+
+    private async Task RunCorrelAsync()
     {
         if (_busy || !SourceOk) return;
 
@@ -198,6 +283,17 @@ public partial class CalibrationView : UserControl
                 return;
             }
             var list = run.Value!;
+
+            // pagbukas ng app: ibalik ang record na huling napili (hindi na magtatanong ng picker)
+            var wanted = _restoreFile;
+            _restoreFile = null;
+            var restored = wanted == null ? null
+                : list.Options.FirstOrDefault(o => string.Equals(o.FileName, wanted, StringComparison.OrdinalIgnoreCase));
+            if (restored != null)
+            {
+                await BuildAndShow(restored, list, date, shift);
+                return;
+            }
 
             // higit sa isang record sa araw na ito = pipili ang user (nakapili na ang pinakabago)
             if (list.Options.Count > 1)
@@ -241,6 +337,13 @@ public partial class CalibrationView : UserControl
         ResetCompare();
         ShowCorrel(_latest);
         ShowStatus(CorrelStatus, "", null);
+
+        _state.CorrelActive = true;
+        _state.CorrelDate = date;
+        _state.CorrelShiftIndex = Math.Max(0, CorrelShift.SelectedIndex);
+        _state.CorrelFile = _latest.FileName;
+        _state.CompareActive = false;
+        SaveState();
     }
 
     // ---------- pagpili ng record (kapag higit sa isa sa napiling petsa) ----------
@@ -356,7 +459,9 @@ public partial class CalibrationView : UserControl
         UpdateButtons();
     }
 
-    private async void Compare_Click(object sender, RoutedEventArgs e)
+    private async void Compare_Click(object sender, RoutedEventArgs e) => await RunCompareAsync();
+
+    private async Task RunCompareAsync()
     {
         if (_busy || !SourceOk) return;
         if (_latest == null) { ShowStatus(CompareStatus, new CalibrationError("noCurrent").Message, Res("BadBrush")); return; }
@@ -378,6 +483,7 @@ public partial class CalibrationView : UserControl
                 ShowStatus(CompareStatus,
                     $"No worst slider detected. All sliders are green (diff {MasterConfig.GreenMax.ToString("0.##", CultureInfo.InvariantCulture)} or lower), so there is no Compare vs previous.",
                     Res("OkBrush"));
+                MarkCompare();
                 return;
             }
 
@@ -404,6 +510,7 @@ public partial class CalibrationView : UserControl
                 ShowAll.Visibility = Visibility.Collapsed;
                 ComparePanel.Visibility = Visibility.Visible;
                 ShowStatus(CompareStatus, "", null);
+                MarkCompare();
                 return;
             }
 
@@ -412,6 +519,7 @@ public partial class CalibrationView : UserControl
             ShowAll.IsChecked = false;
             ShowCompare(worst);
             ShowStatus(CompareStatus, "", null);
+            MarkCompare();
         }
         catch (Exception ex)
         {
@@ -538,7 +646,9 @@ public partial class CalibrationView : UserControl
     //  MASTER REPEATABILITY
     // =====================================================================
 
-    private async void Range_Click(object sender, RoutedEventArgs e)
+    private async void Range_Click(object sender, RoutedEventArgs e) => await RunRangeAsync();
+
+    private async Task RunRangeAsync()
     {
         if (_busy || !SourceOk) return;
 
@@ -581,6 +691,13 @@ public partial class CalibrationView : UserControl
             ShowRange(run.Value!);
             AddStat(RangeStatPanel, "Shift", ShiftLabel(shiftFilter));
             ShowStatus(RangeStatus, "", null);
+
+            _state.RangeActive = true;
+            _state.RangeStart = start;
+            _state.RangeEnd = end;
+            _state.RangeByShift = byShift;
+            _state.RangeShiftIndex = Math.Max(0, RangeShift.SelectedIndex);
+            SaveState();
         }
         catch (Exception ex)
         {

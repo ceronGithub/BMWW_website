@@ -51,6 +51,65 @@ public partial class TrendView : UserControl
     {
         InitializeComponent();
         DayDate.SelectedDateChanged += async (_, _) => await LoadDayAsync();
+        DayDate.SelectedDateChanged += (_, _) => SaveDayState();
+    }
+
+    // ---------- persistence ng result (ViewState.cs) ----------
+
+    private const string StateName = "trend";
+    private TrendState _state = new();
+
+    public bool IsBusy => _busy;
+
+    private void SaveState() => ViewStateStore.Save(_settings, StateName, _state);
+
+    // napiling araw ng Records of the day (isinasave lang kapag may Run Trend na)
+    private void SaveDayState()
+    {
+        if (!_state.Active) return;
+        _state.DayDate = DayDate.SelectedDate;
+        SaveState();
+    }
+
+    /// <summary>
+    /// Pagbukas ng app: kung may Trend na na-save sa shift na ito, patakbuhin ulit gamit ang huling Start / End date
+    /// at ibalik ang napiling araw. Kung ibang shift na, walang ibabalik.
+    /// </summary>
+    public async Task RestoreAsync(AppSettings s)
+    {
+        _settings = s;
+        var st = ViewStateStore.LoadCurrent<TrendState>(s, StateName);
+        if (st == null || !st.Active || !SourceOk) return;
+        if (st.Start is not DateTime start || st.End is not DateTime end) return;
+
+        var day = st.DayDate;
+        _state = st;
+        TrendStart.SelectedDate = start;
+        TrendEnd.SelectedDate = end;
+        await RunTrendAsync();
+        if (_run != null && day != null) DayDate.SelectedDate = day;     // magti-trigger ng LoadDayAsync
+    }
+
+    /// <summary>Bagong shift: alisin ang result sa screen at ang naka-save na state. Hindi binubura ang mga file.</summary>
+    public void ClearResults()
+    {
+        _state = new TrendState();                       // Active = false, kaya walang isi-save habang nililinis
+        ViewStateStore.Delete(_settings, StateName);
+
+        _run = null;
+        _points = new();
+        _changes = new();
+        TrendPanel.Visibility = Visibility.Collapsed;
+        DayTitle.Visibility = DayCard.Visibility = Visibility.Collapsed;
+        DayDate.SelectedDate = null;
+        ClearDay();
+        ShowStatus(TrendStatus, "");
+        ShowStatus(ExportStatus, "");
+
+        var today = DateTime.Today;
+        TrendEnd.SelectedDate = today;
+        TrendStart.SelectedDate = today.AddDays(-TrendConfig.DefaultDays);
+        UpdateButtons();
     }
 
     // ---------- settings ----------
@@ -167,7 +226,9 @@ public partial class TrendView : UserControl
     //  RUN TREND
     // =====================================================================
 
-    private async void Run_Click(object sender, RoutedEventArgs e)
+    private async void Run_Click(object sender, RoutedEventArgs e) => await RunTrendAsync();
+
+    private async Task RunTrendAsync()
     {
         if (_busy || !SourceOk) return;
 
@@ -215,6 +276,12 @@ public partial class TrendView : UserControl
 
             // buksan ulit ang napiling araw (kung meron) gamit ang bagong resulta
             if (DayDate.SelectedDate != null) await LoadDayAsync();
+
+            _state.Active = true;
+            _state.Start = start;
+            _state.End = end;
+            _state.DayDate = DayDate.SelectedDate;
+            SaveState();
         }
         catch (Exception ex)
         {
