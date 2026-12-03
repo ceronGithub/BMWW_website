@@ -132,15 +132,21 @@ public partial class LotView : UserControl
             if (need.Count > 0)
             {
                 var averages = await Task.Run(() =>
-                    need.Select(n => (n.Id, Avg: LotScanner.ReadAverage(n.DataPath))).ToList());
+                    need.Select(n => (n.Id, Avg: LotScanner.ReadAverage(n.DataPath), Sl: LotScanner.ReadSliderCount(n.DataPath))).ToList());
 
                 if (!ReferenceEquals(s, _settings)) return;
                 var byId = _state.Rows.ToDictionary(r => r.Id, StringComparer.OrdinalIgnoreCase);
-                foreach (var (id, avg) in averages)
+                foreach (var (id, avg, sl) in averages)
                 {
                     if (!byId.TryGetValue(id, out var row)) continue;
                     if (avg.HasValue) row.Average = avg;
-                    else row.AverageTries++;
+                    if (sl.HasValue)
+                    {
+                        // unang basa ng slider count: hindi 90/70 = incomplete measurement (tag lang kung blangko; puwedeng palitan ng user)
+                        if (row.Sliders == null && row.Tag.Length == 0 && !LotConfig.FullBars.Contains(sl.Value)) row.Tag = LotConfig.Incomplete;
+                        row.Sliders = sl;
+                    }
+                    if (!avg.HasValue || !sl.HasValue) row.AverageTries++;
                     changed = true;
                 }
             }

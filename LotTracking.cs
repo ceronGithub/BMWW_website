@@ -28,11 +28,13 @@ public static class LotConfig
     public const string Ds3 = "DS3";
     public const int LookbackDays = 30;       // [ASSUMED] mga file na mas luma rito ay hindi na bagong row
     public const int MaxAverageTries = 3;
+    public const string Incomplete = "Incomplete";
+    public static readonly int[] FullBars = { 90, 70 };   // kumpletong bar; kapag hindi umabot dito ang slider count = tinigil ang measure
 
     /// <summary>Mga tag sa dropdown. Blangko = walang tag.</summary>
     public static readonly string[] Tags =
     {
-        "", "Incomplete", "Re-measure", "Rework", "On hold", "Passed with remark",
+        "", Incomplete, "Re-measure", "Rework", "On hold", "Passed with remark",
     };
 }
 
@@ -50,6 +52,7 @@ public class LotRow
     public string? ImagePath { get; set; }
     public string Group { get; set; } = LotConfig.Ungrouped;
     public double? Average { get; set; }
+    public int? Sliders { get; set; }                  // Slider count ng DATA file (bar type)
     public int AverageTries { get; set; }
     public string DataPath { get; set; } = "";
     public string? TimePath { get; set; }
@@ -59,6 +62,11 @@ public class LotRow
     [JsonIgnore] public string EndText => End.HasValue ? LotFormat.Time(End.Value) : "";
     [JsonIgnore] public string AverageText => Average.HasValue ? Average.Value.ToString("0.0000", CultureInfo.InvariantCulture) : "";
     [JsonIgnore] public bool IsOngoing => Status == LotConfig.Ongoing;
+    // Lot unit (hal. 4A25C20A) = Wafer (4A25C) + Rowbar No. (20) + Block (A); kinukuha sa barcode, walang dagdag na save
+    [JsonIgnore] public string Wafer => LotFormat.Part(Barcode, "w");
+    [JsonIgnore] public string RowbarNo => LotFormat.Part(Barcode, "r");
+    [JsonIgnore] public string Block => LotFormat.Part(Barcode, "b");
+    [JsonIgnore] public string SliderText => Sliders.HasValue ? Sliders.Value.ToString(CultureInfo.InvariantCulture) : "";
 }
 
 public class LotState
@@ -83,6 +91,16 @@ public class LotEntry
 public static class LotFormat
 {
     public static string Time(DateTime t) => t.ToString("yyyy-MM-dd hh:mm:ss tt", CultureInfo.InvariantCulture);
+
+    private static readonly Regex UnitName = new(
+        @"^(?<w>[A-Za-z0-9]{5})(?<r>\d{2})(?<b>[A-Za-z])$", RegexOptions.Compiled);
+
+    /// <summary>Hatiin ang lot unit: w = Wafer, r = Rowbar No., b = Block. Blangko kung hindi tugma ang barcode (hal. UNKNOWN-1).</summary>
+    public static string Part(string barcode, string group)
+    {
+        var m = UnitName.Match((barcode ?? "").Trim());
+        return m.Success ? m.Groups[group].Value : "";
+    }
 }
 
 public static class LotScanner
@@ -224,6 +242,26 @@ public static class LotScanner
         }
         catch { return null; }
     }
+
+    /// <summary>Slider count ng DATA file: ang row sa ilalim ng header na "Start time, End time, Rowbar count, Slider count". Null kung wala o hindi mabasa.</summary>
+    public static int? ReadSliderCount(string dataPath)
+    {
+        if (string.IsNullOrWhiteSpace(dataPath) || !File.Exists(dataPath)) return null;
+        try
+        {
+            var rows = MasterCsv.ReadRows(dataPath);
+            for (int i = rows.Count - 2; i >= 0; i--)          // nasa dulo ng file, kaya mula sa baba
+            {
+                var head = rows[i];
+                int col = Array.FindIndex(head, h => h.Trim().Equals("Slider count", StringComparison.OrdinalIgnoreCase));
+                if (col < 0) continue;
+                var data = rows[i + 1];
+                if (col < data.Length && int.TryParse(data[col].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) && n > 0) return n;
+            }
+            return null;
+        }
+        catch { return null; }
+    }
 }
 
 public static class LotTracker
@@ -315,7 +353,7 @@ public static class LotTracker
 
     /// <summary>Mga row na kailangan pang basahin ang average (DONE, may data file, hindi pa umabot sa max na subok).</summary>
     public static List<LotRow> NeedAverage(LotState st) =>
-        st.Rows.Where(r => r.Status == LotConfig.Done && r.Average == null && r.DataPath.Length > 0
+        st.Rows.Where(r => r.Status == LotConfig.Done && (r.Average == null || r.Sliders == null) && r.DataPath.Length > 0
                            && File.Exists(r.DataPath) && r.AverageTries < LotConfig.MaxAverageTries).ToList();
 
     // ---------- save / load ----------
@@ -356,12 +394,13 @@ public static class LotTracker
     public static string ToCsv(LotState st)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("Source,Barcode,NoBarcode,Start,End,Status,Tag,Group,Average,Note");
+        sb.AppendLine("Source,Barcode,NoBarcode,Start,End,Status,Tag,Group,Average,Note,Wafer,Rowbar,Block,Sliders");
         foreach (var r in st.Rows.OrderByDescending(x => x.Start))
         {
             sb.AppendLine(string.Join(",",
                 Csv(r.Source), Csv(r.Barcode), r.Unknown ? "YES" : "", Csv(r.StartText), Csv(r.EndText),
-                Csv(r.Status), Csv(r.Tag), Csv(r.Group), Csv(r.AverageText), Csv(r.Note)));
+                Csv(r.Status), Csv(r.Tag), Csv(r.Group), Csv(r.AverageText), Csv(r.Note),
+                Csv(r.Wafer), Csv(r.RowbarNo), Csv(r.Block), Csv(r.SliderText)));
         }
         return sb.ToString();
     }

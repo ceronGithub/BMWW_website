@@ -98,6 +98,17 @@
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
+                        <DataGridTextColumn Header="WAFER" Binding="{Binding Wafer}" Width="76"/>
+                        <DataGridTextColumn Header="ROWBAR" Binding="{Binding RowbarNo}" Width="70"/>
+                        <DataGridTextColumn Header="BLOCK" Binding="{Binding Block}" Width="64"/>
+                        <DataGridTextColumn Header="BAR TYPE" Binding="{Binding SliderText}" Width="80" SortMemberPath="Sliders">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="TextAlignment" Value="Right"/>
+                                    <Setter Property="FontFamily" Value="Consolas"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
                         <DataGridTextColumn Header="START" Binding="{Binding StartText}" Width="1.5*" MinWidth="165"/>
                         <DataGridTextColumn Header="END" Binding="{Binding EndText}" Width="1.5*" MinWidth="165"/>
                         <DataGridTemplateColumn Header="STATUS" Width="104" SortMemberPath="Status">
