@@ -18,6 +18,17 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Ang Dashboard/ ay hiwalay na project (Dashboard.csproj). Huwag isama sa TDK-TPC,
+         kundi magkakaroon ng dalawang App.xaml, dalawang Main() at magkaparehong class. -->
+    <Compile Remove="Dashboard\**" />
+    <Page Remove="Dashboard\**" />
+    <ApplicationDefinition Remove="Dashboard\**" />
+    <EmbeddedResource Remove="Dashboard\**" />
+    <Resource Remove="Dashboard\**" />
+    <None Remove="Dashboard\**" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Resource Include="TDK-TPC.ico" />
   </ItemGroup>
 
