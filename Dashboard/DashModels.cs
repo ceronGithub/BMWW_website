@@ -35,6 +35,7 @@ public class LotRowJson
     public string Note { get; set; } = "";
     public string Group { get; set; } = "";
     public double? Average { get; set; }
+    public int? Sliders { get; set; }                // slider count ng data file (bar type); para sa Endorsement
 }
 
 public class LotStateJson
@@ -58,6 +59,7 @@ public class DashResult
 {
     public string Kind { get; set; } = "";          // "Master" o "Calibration"
     public string FileName { get; set; } = "";
+    public string FilePath { get; set; } = "";
     public DateTime FileTime { get; set; }
     public string Status { get; set; } = "";        // PASS / WARNING / FAIL
     public string Record { get; set; } = "";
@@ -80,10 +82,21 @@ public class DashMachine
     public LotStateJson? Lots { get; set; }
     public List<DashImage> Images { get; set; } = new();     // Master, Calibration at Trend na larawan
 
+    // para sa Endorsement tab
+    public string SenderDir { get; set; } = "";
+    public double? StandardReading { get; set; }             // master unit standard reading (master_unit.json)
+    public string MasterTrendFile { get; set; } = "";        // trend\master_trend.xlsx (blangko kung wala)
+
     /// <summary>Pangalan + oras ng mga file; kapag nagbago, nagbago ang laman sa server.</summary>
     public string Signature { get; set; } = "";
 
     public string Name => Pc + " / " + Sender;
+}
+
+/// <summary>Bahagi lang ng master_unit.json na kailangan ng Dashboard.</summary>
+public class MasterUnitJson
+{
+    public double? StandardReading { get; set; }
 }
 
 public class DashSnapshot

@@ -145,7 +145,8 @@
                         <RadioButton GroupName="Nav" Content="Master &amp; Calibration" Tag="1" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
                         <RadioButton GroupName="Nav" Content="Trend" Tag="2" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
                         <RadioButton GroupName="Nav" Content="Lot tracking" Tag="3" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
-                        <RadioButton GroupName="Nav" Content="Data source" Tag="4" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                        <RadioButton GroupName="Nav" Content="Endorsement" Tag="4" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                        <RadioButton GroupName="Nav" Content="Data source" Tag="5" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
                     </StackPanel>
                 </DockPanel>
             </Border>
@@ -425,6 +426,11 @@
                             </DataGrid>
 </Border>
                         </Grid>
+                    </TabItem>
+
+                    <!-- Endorsement (A-lite): kapareho ng TDK-TPC, read-only; PRINT / EMAIL = pinakabagong PDF sa Server path -->
+                    <TabItem Header="Endorsement">
+                        <local:EndorsementTab x:Name="EndorsementHost" Margin="0,8,0,0"/>
                     </TabItem>
 
                     <!-- Data source: binabasa ng dashboard_reader.bat, ipinapakita dito -->

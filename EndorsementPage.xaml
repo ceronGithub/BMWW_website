@@ -6,7 +6,7 @@
         Isang pahina ng Endorsement para sa ISANG machine (design B: one-page summary).
         Ginagamit sa Endorsement tab at sa report na PDF / print (parehong itsura). DataContext = EndorsementCard.
         Ayos (laging ganito): row 1 header + KPI (1 col) / row 2 Master reading at Master chart (2 cols) /
-        row 3 Trend at Master trend (2 cols, isang png kada parameter) / row 4 footer: Lot monitoring (1 col).
+        row 3 Trend at Master trend (2 cols; isang png kada parameter, 1 png kada row na may scroll bar sa screen) / row 4 footer: Lot monitoring (1 col).
     -->
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="B2V"/>
@@ -166,24 +166,28 @@
                                Visibility="{Binding HasTrendLatestNote, Converter={StaticResource B2V}}"/>
                     <StackPanel Visibility="{Binding HasTrendMetrics, Converter={StaticResource B2V}}">
                             <TextBlock Text="{Binding TrendMetricsCaption}" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
-                            <ItemsControl ItemsSource="{Binding TrendMetrics}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <UniformGrid Columns="2"/>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Margin="0,0,10,12">
-                                            <TextBlock Text="{Binding Label}" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
-                                            <Image Source="{Binding Source}" MaxHeight="150" Stretch="Uniform" HorizontalAlignment="Center"
-                                                   Visibility="{Binding HasSource, Converter={StaticResource B2V}}"/>
-                                            <TextBlock Text="{Binding Note}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
-                                                       Visibility="{Binding HasNote, Converter={StaticResource B2V}}"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                            <ScrollViewer MaxHeight="{Binding MetricMaxHeight}" HorizontalScrollBarVisibility="Disabled"
+                                          VerticalScrollBarVisibility="{Binding MetricScroll}" PreviewMouseWheel="Scroll_PreviewMouseWheel">
+                                <ItemsControl ItemsSource="{Binding TrendMetrics}" Margin="0,0,8,0">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="{Binding DataContext.MetricColumns, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="0,0,10,12">
+                                                <TextBlock Text="{Binding Label}" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
+                                                <Image Source="{Binding Source}" Stretch="Uniform" HorizontalAlignment="Center"
+                                                       MaxHeight="{Binding DataContext.MetricImageMaxHeight, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                       Visibility="{Binding HasSource, Converter={StaticResource B2V}}"/>
+                                                <TextBlock Text="{Binding Note}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
+                                                           Visibility="{Binding HasNote, Converter={StaticResource B2V}}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
                     </StackPanel>
                     <!-- Walang png ng parameter pa: ang pinagsamang trend_latest.png -->
                     <StackPanel Visibility="{Binding ShowTrendLatestImage, Converter={StaticResource B2V}}">
@@ -218,24 +222,28 @@
 
                     <StackPanel Visibility="{Binding HasMasterTrendMetrics, Converter={StaticResource B2V}}" Margin="0,10,0,0">
                             <TextBlock Text="{Binding MasterTrendMetricsCaption}" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
-                            <ItemsControl ItemsSource="{Binding MasterTrendMetrics}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <UniformGrid Columns="2"/>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Margin="0,0,10,12">
-                                            <TextBlock Text="{Binding Label}" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
-                                            <Image Source="{Binding Source}" MaxHeight="150" Stretch="Uniform" HorizontalAlignment="Center"
-                                                   Visibility="{Binding HasSource, Converter={StaticResource B2V}}"/>
-                                            <TextBlock Text="{Binding Note}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
-                                                       Visibility="{Binding HasNote, Converter={StaticResource B2V}}"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                            <ScrollViewer MaxHeight="{Binding MetricMaxHeight}" HorizontalScrollBarVisibility="Disabled"
+                                          VerticalScrollBarVisibility="{Binding MetricScroll}" PreviewMouseWheel="Scroll_PreviewMouseWheel">
+                                <ItemsControl ItemsSource="{Binding MasterTrendMetrics}" Margin="0,0,8,0">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="{Binding DataContext.MetricColumns, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="0,0,10,12">
+                                                <TextBlock Text="{Binding Label}" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
+                                                <Image Source="{Binding Source}" Stretch="Uniform" HorizontalAlignment="Center"
+                                                       MaxHeight="{Binding DataContext.MetricImageMaxHeight, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                       Visibility="{Binding HasSource, Converter={StaticResource B2V}}"/>
+                                                <TextBlock Text="{Binding Note}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
+                                                           Visibility="{Binding HasNote, Converter={StaticResource B2V}}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
                     </StackPanel>
                     <!-- Walang png ng parameter pa: ang pinagsamang master_trend.png -->
                     <StackPanel Visibility="{Binding ShowMasterTrendImage, Converter={StaticResource B2V}}">

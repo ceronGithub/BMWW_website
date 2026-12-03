@@ -9,6 +9,7 @@ public class DashImage
 {
     public string Caption { get; set; } = "";
     public string Path { get; set; } = "";
+    public DateTime? Time { get; set; }          // date modified ng file
     public byte[]? Data { get; set; }
     public string Error { get; set; } = "";
 }
@@ -30,6 +31,9 @@ public static class ImgKeys
     public const string CalibrationChart = "Calibration chart";
     public const string LatestTrend = "Trend (latest run)";
     public const string MasterTrend = "Master trend";
+    // isang png kada parameter (Endorsement): "<prefix><Parameter>", hal. "trend|Mean Offset"
+    public const string TrendMetricPrefix = "trend|";
+    public const string MasterTrendMetricPrefix = "master_trend|";
 }
 
 /// <summary>Trend tab: isang machine = latest trend (kaliwa) at master trend (kanan).</summary>
@@ -40,6 +44,15 @@ public class MachineImagesVm
     public ImageItemVm MasterTrend { get; set; } = new() { Caption = ImgKeys.MasterTrend };
 }
 
+/// <summary>Mga parameter ng trend, kapareho ng TrendMetrics.List ng TDK-TPC (ayos at pangalan ng png).</summary>
+public static class DashTrendMetrics
+{
+    public static readonly string[] Labels = { "Mean Offset", "Stdev", "CV", "Slope", "Intercept", "R2" };
+
+    /// <summary>trend_MeanOffset.png / master_trend_MeanOffset.png</summary>
+    public static string FileName(string prefix, string label) => $"{prefix}_{label.Replace(" ", "")}.png";
+}
+
 public static class DashImageLoader
 {
     public static DashImage Read(string caption, string path)
@@ -47,6 +60,7 @@ public static class DashImageLoader
         var img = new DashImage { Caption = caption, Path = path };
         try
         {
+            img.Time = File.GetLastWriteTime(path);
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var ms = new MemoryStream();
             fs.CopyTo(ms);

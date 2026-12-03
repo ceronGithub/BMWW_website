@@ -245,6 +245,9 @@ public static class SettingsService
         var path = Path.Combine(s.SavingPath, SettingsFileName);
         File.WriteAllText(path, JsonSerializer.Serialize(s, Opt));
 
+        // shift times din sa Server path (para mabasa ng Dashboard); hindi hadlang kung hindi maabot ang server
+        ServerShift.Write(s);
+
         // tandaan kung nasaan ang Saving Path para mahanap pag bukas ulit
         Directory.CreateDirectory(AppDataDir);
         File.WriteAllText(PointerFile, s.SavingPath);

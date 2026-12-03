@@ -1,0 +1,139 @@
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace Slider_lapping;
+
+// Ibinukod mula sa EndorsementView.xaml.cs para magamit din ng Dashboard (naka-link sa Dashboard.csproj).
+// Walang ibang kailangan kundi System.Windows.Media. Ang EndorsementPage.xaml ay nagba-bind sa mga property dito.
+
+/// <summary>Isang KPI sa itaas ng pahina (Last Master, Last Calibration, Worst Slider, Lots Now).</summary>
+public class EndorsementKpi
+{
+    public string Label { get; set; } = "";
+    public string Value { get; set; } = "-";
+    public string Sub { get; set; } = "";
+    public Brush Brush { get; set; } = Brushes.Black;
+}
+
+/// <summary>Isang png ng isang parameter (Mean Offset, Stdev, ...) sa Trend o Master trend ng card.</summary>
+public class EndorsementMetricImage
+{
+    public string Label { get; set; } = "";
+    public ImageSource? Source { get; set; }
+    public string Note { get; set; } = "";
+    public bool HasSource => Source != null;
+    public bool HasNote => Note.Length > 0;
+}
+
+/// <summary>Isang machine card sa Endorsement tab (mga text at larawan na handa nang ipakita).</summary>
+public class EndorsementCard
+{
+    public string Title { get; set; } = "";
+    public string Key { get; set; } = "";                       // PC|Sender (para manatili ang napiling tab)
+    public string ShiftLabel { get; set; } = "";                // hal. "Morning shift  |  2026-12-03"
+    public string GeneratedText { get; set; } = "";
+    public List<EndorsementKpi> Kpis { get; set; } = new();
+    public string StatusText { get; set; } = "NO DATA";
+    public Brush StatusBrush { get; set; } = Brushes.Gray;
+    public string StatusDetail { get; set; } = "";
+
+    /// <summary>True sa tab (may Open Path Directory); false sa report na PDF / print.</summary>
+    public bool ShowActions { get; set; } = true;
+
+    public string MasterText { get; set; } = "";
+    public bool HasMasterText => MasterText.Length > 0;
+    public string MasterRecord { get; set; } = "";
+    public bool HasMasterRecord => MasterRecord.Length > 0;
+    public List<MasterLine> MasterLines { get; set; } = new();
+    public bool HasMasterLines => MasterLines.Count > 0;
+    public bool NoMaster => !HasMasterText && !HasMasterLines && !HasMasterImage && !HasMasterFile;
+    public string MasterFile { get; set; } = "";
+    public string MasterFileName { get; set; } = "";
+    public bool HasMasterFile => MasterFile.Length > 0;
+    public bool HasMasterFileUi => ShowActions && HasMasterFile;
+    public string MasterImageNote { get; set; } = "";
+    public bool HasMasterImageNote => MasterImageNote.Length > 0;
+    public ImageSource? MasterImage { get; set; }
+    public bool HasMasterImage => MasterImage != null;
+    public bool NoMasterImage => MasterImage == null && !HasMasterImageNote;
+    public string TrendText { get; set; } = "";
+    public bool HasTrendText => TrendText.Length > 0;
+    public ImageSource? TrendImage { get; set; }
+    public bool HasTrendImage => TrendImage != null;
+    public string TrendImageCaption { get; set; } = "";
+    public ImageSource? TrendLatestImage { get; set; }
+    public bool HasTrendLatestImage => TrendLatestImage != null;
+    public string TrendLatestCaption { get; set; } = "";
+    public string TrendFile { get; set; } = "";
+    public string TrendFileName { get; set; } = "";
+    public bool HasTrendFile => TrendFile.Length > 0;
+    public bool HasTrendFileUi => ShowActions && HasTrendFile;
+    public string TrendImageNote { get; set; } = "";
+    public bool HasTrendImageNote => TrendImageNote.Length > 0;
+    public string TrendLatestNote { get; set; } = "";
+    public bool HasTrendLatestNote => TrendLatestNote.Length > 0;
+    // Trend: isang png kada parameter; kapag wala pa ang mga iyon, ang pinagsamang trend_latest.png
+    // Layout ng Trend at Master trend: sa screen, 1 png kada row at may scroll bar; sa report (PDF / print, ShowActions = false)
+    // walang scroll bar, kaya compact na 2 column para magkasya sa isang A4 na pahina.
+    public int MetricColumns => ShowActions ? 1 : 2;
+    public double MetricMaxHeight => ShowActions ? 520 : double.PositiveInfinity;
+    public ScrollBarVisibility MetricScroll => ShowActions ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+    public double MetricImageMaxHeight => ShowActions ? 240 : 150;
+
+    public List<EndorsementMetricImage> TrendMetrics { get; set; } = new();
+    public bool HasTrendMetrics => TrendMetrics.Count > 0;
+    public string TrendMetricsCaption { get; set; } = "";
+    public bool ShowTrendLatestImage => !HasTrendMetrics && HasTrendLatestImage;
+    public bool NoTrendLatest => !HasTrendMetrics && TrendLatestImage == null && !HasTrendLatestNote;
+    public string MasterTrendNote { get; set; } = "";
+    public bool HasMasterTrendNote => MasterTrendNote.Length > 0;
+    // Master trend: isang png kada parameter; kapag wala pa ang mga iyon, ang pinagsamang master_trend.png
+    public List<EndorsementMetricImage> MasterTrendMetrics { get; set; } = new();
+    public bool HasMasterTrendMetrics => MasterTrendMetrics.Count > 0;
+    public string MasterTrendMetricsCaption { get; set; } = "";
+    public bool ShowMasterTrendImage => !HasMasterTrendMetrics && HasTrendImage;
+    public bool NoMasterTrend => !HasMasterTrendMetrics && TrendImage == null && !HasTrendFile && !HasMasterTrendNote;
+    public string LotText { get; set; } = "";
+    public bool HasLots { get; set; }
+    public bool NoLots => !HasLots;
+    public int LotOngoing { get; set; }
+    public int LotDone { get; set; }
+    public int LotUnknown { get; set; }
+    public string LotTags { get; set; } = "";
+    public bool HasLotTags => LotTags.Length > 0;
+    public string LotSummary { get; set; } = "";
+    public string LotNow { get; set; } = "";
+    public bool HasLotNow => LotNow.Length > 0;
+    public string LotUpdated { get; set; } = "";
+    public List<LotLine> LotLines { get; set; } = new();
+    public bool HasLotLines => LotLines.Count > 0;
+    public string LotMore { get; set; } = "";
+    public bool HasLotMore => LotMore.Length > 0;
+}
+
+/// <summary>Isang linya sa lot table ng footer (parehong column ng Lot Tracking tab).</summary>
+public class LotLine
+{
+    public string Barcode { get; set; } = "";
+    public string Wafer { get; set; } = "";
+    public string Rowbar { get; set; } = "";
+    public string Block { get; set; } = "";
+    public string BarType { get; set; } = "";
+    public string Start { get; set; } = "";
+    public string End { get; set; } = "";
+    public string Status { get; set; } = "";
+    public string Tag { get; set; } = "";
+    public Brush StatusBrush { get; set; } = Brushes.Gray;
+}
+
+/// <summary>Isang linya sa Master table ng card (may kulay ang Level).</summary>
+public class MasterLine
+{
+    public string Barcode { get; set; } = "";
+    public string ActualText { get; set; } = "";
+    public string MasterText { get; set; } = "";
+    public string DiffText { get; set; } = "";
+    public string Level { get; set; } = "";
+    public Brush LevelBack { get; set; } = Brushes.Transparent;
+    public Brush LevelFore { get; set; } = Brushes.Gray;
+}

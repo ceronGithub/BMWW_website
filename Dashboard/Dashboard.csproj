@@ -20,6 +20,12 @@
   <ItemGroup>
     <!-- Iisang design lang: ginagamit ang Theme.xaml ng TDK-TPC (naka-link, hindi kinopya) -->
     <Page Include="..\Theme.xaml" Link="Theme.xaml" />
+
+    <!-- Endorsement: iisang pahina lang din ang gamit ng TDK-TPC at Dashboard (naka-link, hindi kinopya).
+         EndorsementPage ay nagba-bind sa EndorsementCard; walang ibang kailangan mula sa TDK-TPC. -->
+    <Page Include="..\EndorsementPage.xaml" Link="EndorsementPage.xaml" />
+    <Compile Include="..\EndorsementPage.xaml.cs" Link="EndorsementPage.xaml.cs" DependentUpon="EndorsementPage.xaml" />
+    <Compile Include="..\EndorsementCard.cs" Link="EndorsementCard.cs" />
   </ItemGroup>
 
   <ItemGroup>

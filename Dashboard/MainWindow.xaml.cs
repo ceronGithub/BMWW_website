@@ -167,12 +167,17 @@ public partial class MainWindow : Window
         try
         {
             // parehong background thread: ang Server path at ang feed.json ng reader
-            var work = await Task.Run(() => (
-                Snap: server.Length == 0 ? new DashSnapshot() : _loader.Load(server),
-                Feed: ReaderFeed.Load()));
+            var work = await Task.Run(() =>
+            {
+                var snap = server.Length == 0 ? new DashSnapshot() : _loader.Load(server);
+                bool shiftFound = false;
+                var shifts = server.Length == 0 ? new ShiftTimesJson() : DashShift.Load(server, out shiftFound);   // isinulat ng TDK-TPC
+                return (Snap: snap, Feed: ReaderFeed.Load(), Shifts: shifts, ShiftFound: shiftFound);
+            });
 
             LastRefreshText.Text = "Last refresh " + DateTime.Now.ToString("hh:mm:ss tt", Inv);
             ApplyServer(work.Snap, server, manual);
+            EndorsementHost.Update(work.Snap, work.Shifts, work.ShiftFound, server, manual);   // muling iginuguhit lang kapag may nabago o nagpalit ang shift
             ApplyReader(work.Feed, manual);
 
             if (manual)

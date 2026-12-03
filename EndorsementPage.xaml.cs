@@ -1,6 +1,8 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 
 namespace Slider_lapping;
 
@@ -31,5 +33,26 @@ public partial class EndorsementPage : UserControl
             MessageBox.Show(Window.GetWindow(this), $"Cannot open the folder:\n{path}\n\n{ex.Message}", "TDK-TPC",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    /// <summary>
+    /// Ang scroll bar ng Trend / Master trend ay nasa loob ng pahina na may sarili ring scroll. Habang may mapupuntahan pa sa loob,
+    /// ang gulong ng mouse ay sa loob; kapag nasa dulo na, ipapasa sa labas para hindi ma-stuck ang pahina.
+    /// </summary>
+    private void Scroll_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (sender is not ScrollViewer sv || e.Handled) return;
+        bool up = e.Delta > 0;
+        bool canMove = up ? sv.VerticalOffset > 0 : sv.VerticalOffset < sv.ScrollableHeight;
+        if (sv.ScrollableHeight > 0 && canMove) return;          // gagamitin ng sariling scroll
+
+        e.Handled = true;                                        // ipasa sa labas
+        DependencyObject? parent = VisualTreeHelper.GetParent(sv);
+        while (parent != null && parent is not ScrollViewer) parent = VisualTreeHelper.GetParent(parent);
+        (parent as ScrollViewer)?.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
+        {
+            RoutedEvent = UIElement.MouseWheelEvent,
+            Source = sender
+        });
     }
 }

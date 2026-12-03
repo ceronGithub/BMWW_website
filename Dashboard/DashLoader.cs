@@ -61,6 +61,9 @@ public class DashLoader
         var masterFile = Newest(Path.Combine(senderDir, "Correlation", "Master"));
         var calFile = Newest(Path.Combine(senderDir, "Correlation", "Calibration"));
         var lotFile = new FileInfo(Path.Combine(senderDir, "lot_tracking", "lot_tracking.json"));
+        var unitFile = new FileInfo(Path.Combine(senderDir, "master_unit", "master_unit.json"));
+        var trendDir = Path.Combine(senderDir, "trend");
+        var trendXlsx = new FileInfo(Path.Combine(trendDir, "master_trend.xlsx"));
 
         // mga larawan: huling png ng Master at Calibration, at ang dalawang trend png
         var imageFiles = new List<(string Caption, FileInfo? File)>
@@ -70,9 +73,15 @@ public class DashLoader
             (ImgKeys.MasterTrend, new FileInfo(Path.Combine(senderDir, "trend", "master_trend.png"))),
             (ImgKeys.LatestTrend, new FileInfo(Path.Combine(senderDir, "trend", "trend_latest.png"))),
         };
+        // Endorsement: isang png kada parameter ng trend at ng master trend
+        foreach (var label in DashTrendMetrics.Labels)
+        {
+            imageFiles.Add((ImgKeys.TrendMetricPrefix + label, new FileInfo(Path.Combine(trendDir, DashTrendMetrics.FileName("trend", label)))));
+            imageFiles.Add((ImgKeys.MasterTrendMetricPrefix + label, new FileInfo(Path.Combine(trendDir, DashTrendMetrics.FileName("master_trend", label)))));
+        }
 
         var sig = new StringBuilder(Path.GetFileName(pcDir) + "/" + Path.GetFileName(senderDir) + "=");
-        foreach (var f in new[] { statusFile, masterFile, calFile, lotFile }.Concat(imageFiles.Select(i => i.File)))
+        foreach (var f in new FileInfo?[] { statusFile, masterFile, calFile, lotFile, unitFile, trendXlsx }.Concat(imageFiles.Select(i => i.File)))
             if (f != null && f.Exists) sig.Append(f.FullName).Append('|').Append(f.LastWriteTimeUtc.Ticks).Append(';');
         var signature = sig.ToString();
 
@@ -87,6 +96,9 @@ public class DashLoader
             Master = masterFile == null ? null : ReadResult(masterFile, "Master"),
             Calibration = calFile == null ? null : ReadResult(calFile, "Calibration"),
             Lots = ReadJson<LotStateJson>(lotFile),
+            SenderDir = senderDir,
+            StandardReading = ReadJson<MasterUnitJson>(unitFile)?.StandardReading,
+            MasterTrendFile = trendXlsx.Exists ? trendXlsx.FullName : "",
         };
         foreach (var (caption, file) in imageFiles)
             if (file != null && file.Exists) m.Images.Add(DashImageLoader.Read(caption, file.FullName));
@@ -133,7 +145,7 @@ public class DashLoader
     /// </summary>
     private static DashResult ReadResult(FileInfo file, string kind)
     {
-        var r = new DashResult { Kind = kind, FileName = file.Name, FileTime = file.LastWriteTime };
+        var r = new DashResult { Kind = kind, FileName = file.Name, FilePath = file.FullName, FileTime = file.LastWriteTime };
         try
         {
             var ms = new MemoryStream();

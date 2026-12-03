@@ -7,6 +7,10 @@ Ipinapakita:
                            (sender\[PC]\[Sender]\machine_status\machine_status.json)
   - Master & Calibration : pinakabagong .xlsx ng Correlation\Master at Correlation\Calibration
                            (Status, Record, Shift, R Square, Slope, Intercept, AVG, at readings table)
+  - Endorsement          : parehong pahina ng Endorsement tab ng TDK-TPC (isang tab kada machine; trend at master trend = 1 png kada row, may scroll bar).
+                           Read-only. Ang shift ay galing sa [Server path]\settings\shift_times.json (isinusulat ng TDK-TPC; kung wala pa, default na oras).
+                           PRINT / EMAIL / Reports folder: pinakabagong Endorsement_*.pdf sa [Server path]\endorsement\ (gawa ng TDK-TPC sa palitan ng shift o SAVE PDF).
+                           Walang Save PDF dito, at hindi na kailangang bukas ang Dashboard sa palitan ng shift.
   - Lot tracking         : rows ng lot_tracking\lot_tracking.json ng lahat ng machine (filter: All / ONGOING / DONE)
 
   - Data source          : ang binabasa ng dashboard_reader.bat (mga run: [BARCODE]_[yyMMddHHmmss].csv at ..._Time.csv;
