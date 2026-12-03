@@ -654,8 +654,10 @@
                     <TextBlock Text="Nothing here yet." Foreground="#8FA3BA" FontSize="12" TextWrapping="Wrap" Margin="8,0,0,0"/>
                 </StackPanel>
             </Border>
+            <!-- Mga bookmark tab (taas pababa): CYCLE, BSL, CLO1A, BMWW, QST. Ang tatlong una ay idinadagdag ng InitBookmarks (Bookmarks.cs). -->
+            <StackPanel x:Name="BookmarkTabs" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,22,0,0">
             <RadioButton x:Name="BookmarkBmww" GroupName="Bookmark" IsChecked="True" Style="{StaticResource BookmarkTab}"
-                         HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,22,0,0" ToolTip="BMWW (click to open / close)" Click="Bookmark_Click">
+                         HorizontalAlignment="Left" Margin="0,0,0,8" ToolTip="BMWW (click to open / close)" Click="Bookmark_Click">
                 <RadioButton.RenderTransform>
                     <TranslateTransform x:Name="BookmarkShift" X="0"/>
                 </RadioButton.RenderTransform>
@@ -664,7 +666,7 @@
                 </TextBlock>
             </RadioButton>
             <RadioButton x:Name="BookmarkQst" GroupName="Bookmark" Style="{StaticResource BookmarkTab}"
-                         HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,106,0,0" ToolTip="QST (click to open / close)" Click="Qst_Click">
+                         HorizontalAlignment="Left" ToolTip="QST (click to open / close)" Click="Bm_Click">
                 <RadioButton.RenderTransform>
                     <TranslateTransform x:Name="QstTabShift" X="0"/>
                 </RadioButton.RenderTransform>
@@ -672,6 +674,7 @@
                     <TextBlock.LayoutTransform><RotateTransform Angle="270"/></TextBlock.LayoutTransform>
                 </TextBlock>
             </RadioButton>
+            </StackPanel>
         </Grid>
 
         <!-- Toast -->

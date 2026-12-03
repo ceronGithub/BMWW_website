@@ -39,7 +39,7 @@ public partial class MainWindow : Window
         AutoRefreshBox.IsChecked = _settings.AutoRefresh;
         ApplyGamesButton();
         InitLayouts();
-        InitQst();
+        InitBookmarks();
         LotFilter.ItemsSource = new[] { "All", "ONGOING", "DONE" };
         LotFilter.SelectedIndex = 0;
         RunFilter.ItemsSource = new[] { "All", "ONGOING", "DONE" };
@@ -107,18 +107,16 @@ public partial class MainWindow : Window
         Timeline.SetDesiredFrameRate(panel, 60);
         Timeline.SetDesiredFrameRate(tab, 60);
 
-        var host = _qstActive ? QstPanelHost : RailPanelHost;          // ang panel ng bookmark na aktibo (BMWW o QST)
-        var shift = _qstActive ? QstPanelShift : RailPanelShift;
-        host.IsHitTestVisible = open;
-        shift.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, panel);   // mula sa kasalukuyang posisyon, kaya smooth kahit pinindot habang gumagalaw
-        BookmarkShift.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, tab);
-        QstTabShift.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, tab);
+        _activeBm.PanelHost.IsHitTestVisible = open;                   // ang panel ng aktibong bookmark
+        _activeBm.PanelShift.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, panel);   // mula sa kasalukuyang posisyon, kaya smooth kahit pinindot habang gumagalaw
+        foreach (var b in _bms)                                        // sabay-sabay na lumalabas ang lahat ng bookmark tab
+            b.TabShift.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, tab);
         return done.Task;
     }
 
     private async void Bookmark_Click(object sender, RoutedEventArgs e)
     {
-        if (_qstActive) { await SwitchBookmark(false); return; }       // galing sa QST pabalik sa BMWW
+        if (!ReferenceEquals(_activeBm, _bmBmww)) { await SwitchBookmark(_bmBmww); return; }   // galing sa ibang bookmark pabalik sa BMWW
         bool open = !_railOpen;
         var slide = SetRail(open);
         if (!open) return;
