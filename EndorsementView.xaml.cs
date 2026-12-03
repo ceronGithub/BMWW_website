@@ -95,6 +95,7 @@ public partial class EndorsementView : UserControl
 
             if (result.sig == _signature) return;
             _signature = result.sig;
+            QueueLiveXlsx(s, shiftKey, result.machines, result.images);     // may nabago: i-update ang Excel ng shift na ito
             // i-decode ang mga larawan dito sa UI thread; kung pumalpak, itatabi ang dahilan
             DecodeImages(result.images, out var imgs, out var errs);
             ShowCards(result.machines.Select(m => BuildCard(m, imgs, errs, s.Shifts, shiftKey, true)).ToList());
@@ -107,6 +108,50 @@ public partial class EndorsementView : UserControl
         {
             Interlocked.Exchange(ref _busy, 0);
         }
+    }
+
+    // ---------- live Excel: ina-update ang Endorsement_[petsa]-[shift].xlsx ng shift ngayon kapag may nabago ----------
+    // Bagong shift = bagong shiftKey = bagong file. Isang save lang ang sabay; ang pinakabago lang ang itatabi kung abala pa.
+
+    private sealed record LiveXlsxJob(AppSettings S, string Key, List<EndorsementMachine> Machines,
+        Dictionary<string, (byte[]? Data, string Error)> Images);
+
+    private readonly object _xlsxLock = new();
+    private LiveXlsxJob? _xlsxNext;
+    private bool _xlsxBusy;
+
+    private void QueueLiveXlsx(AppSettings s, string shiftKey, List<EndorsementMachine> machines,
+        Dictionary<string, (byte[]? Data, string Error)> images)
+    {
+        if (machines.Count == 0 || string.IsNullOrWhiteSpace(shiftKey)) return;
+        if (string.IsNullOrWhiteSpace(s.SavingPath) && string.IsNullOrWhiteSpace(s.ServerPath)) return;
+
+        lock (_xlsxLock)
+        {
+            _xlsxNext = new LiveXlsxJob(s, shiftKey, machines, images);
+            if (_xlsxBusy) return;
+            _xlsxBusy = true;
+        }
+
+        _ = Task.Run(() =>
+        {
+            while (true)
+            {
+                LiveXlsxJob? job;
+                lock (_xlsxLock)
+                {
+                    job = _xlsxNext;
+                    _xlsxNext = null;
+                    if (job == null) { _xlsxBusy = false; return; }
+                }
+                try
+                {
+                    // ang error (hal. nakabukas ang file sa Excel) ay nasa error.log; susubukan ulit sa susunod na pagbabago
+                    EndorsementXlsx.Save(job.S, job.Key, job.Machines, job.Images);
+                }
+                catch (Exception ex) { ErrorTrap.Log("Endorsement live xlsx", ex); }
+            }
+        });
     }
 
     private static Dictionary<string, (byte[]? Data, string Error)> ReadImages(List<EndorsementMachine> machines)
