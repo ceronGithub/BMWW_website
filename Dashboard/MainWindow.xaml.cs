@@ -39,6 +39,7 @@ public partial class MainWindow : Window
         AutoRefreshBox.IsChecked = _settings.AutoRefresh;
         ApplyGamesButton();
         InitLayouts();
+        InitQst();
         LotFilter.ItemsSource = new[] { "All", "ONGOING", "DONE" };
         LotFilter.SelectedIndex = 0;
         RunFilter.ItemsSource = new[] { "All", "ONGOING", "DONE" };
@@ -106,14 +107,18 @@ public partial class MainWindow : Window
         Timeline.SetDesiredFrameRate(panel, 60);
         Timeline.SetDesiredFrameRate(tab, 60);
 
-        RailPanelHost.IsHitTestVisible = open;
-        RailPanelShift.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, panel);   // mula sa kasalukuyang posisyon, kaya smooth kahit pinindot habang gumagalaw
+        var host = _qstActive ? QstPanelHost : RailPanelHost;          // ang panel ng bookmark na aktibo (BMWW o QST)
+        var shift = _qstActive ? QstPanelShift : RailPanelShift;
+        host.IsHitTestVisible = open;
+        shift.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, panel);   // mula sa kasalukuyang posisyon, kaya smooth kahit pinindot habang gumagalaw
         BookmarkShift.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, tab);
+        QstTabShift.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, tab);
         return done.Task;
     }
 
     private async void Bookmark_Click(object sender, RoutedEventArgs e)
     {
+        if (_qstActive) { await SwitchBookmark(false); return; }       // galing sa QST pabalik sa BMWW
         bool open = !_railOpen;
         var slide = SetRail(open);
         if (!open) return;

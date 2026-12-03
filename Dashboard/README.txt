@@ -16,6 +16,7 @@ Ipinapakita:
   - Data source          : ang binabasa ng dashboard_reader.bat (mga run: [BARCODE]_[yyMMddHHmmss].csv at ..._Time.csv;
                            _Time = DONE, wala = ONGOING; Average = L18, L19, L20 ng data file), may status ng reader (Running / Not running / Not installed)
 
+Bookmark : BMWW (dashboard) at QST sa ilalim nito. Pindot sa QST = lilipat sa QST view at sariling panel; pindot ulit = bukas / sara ang panel; pindot sa BMWW = balik sa dashboard.
 Layout   : "Layout" button sa sidebar (sa itaas ng Games) - paikot: Classic (dati) > Compact Bar > Right Panel > Hero Banner > Tab Strip > Dark Console.
            Hindi nagagalaw ang BMWW sliding bar. Naka-save ang napili sa dashboard_settings.json (Layout).
 Settings : Settings... button. Server path, Data source, reader interval, lookback days.

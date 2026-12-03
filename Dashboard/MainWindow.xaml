@@ -597,6 +597,16 @@
                            IsHitTestVisible="False" Visibility="Collapsed"/>
             </Grid>
             </Grid>
+
+            <!-- QST view: sariling view ng QST bookmark (nakatago habang BMWW ang bookmark) -->
+            <Grid x:Name="QstView" Grid.Column="1" Background="{StaticResource CanvasBrush}" Visibility="Collapsed">
+                <StackPanel Margin="40,22,28,0" VerticalAlignment="Top">
+                    <TextBlock Text="QST" FontSize="22" FontWeight="Bold"/>
+                    <TextBlock Text="QST view" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0"/>
+                </StackPanel>
+                <TextBlock Text="Nothing here yet." Foreground="{StaticResource MutedBrush}" FontSize="14"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
         </Grid>
 
         <!-- Bookmark: ang tab na BMWW lang ang nakalabas sa kaliwang gilid (walang background strip).
@@ -630,12 +640,35 @@
                                             </StackPanel>
                                         </DockPanel>
             </Border>
+            <Border x:Name="QstPanelHost" Width="210" HorizontalAlignment="Left" Background="#0F1A2A" Padding="14,22" IsHitTestVisible="False">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="QstPanelShift" X="-210"/>
+                </Border.RenderTransform>
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="8,0,0,22">
+                        <Border Width="34" Height="34" CornerRadius="9" Background="{StaticResource AccentBrush}" VerticalAlignment="Center">
+                            <TextBlock Text="QST" Foreground="White" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="QST" Foreground="White" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock Text="Nothing here yet." Foreground="#8FA3BA" FontSize="12" TextWrapping="Wrap" Margin="8,0,0,0"/>
+                </StackPanel>
+            </Border>
             <RadioButton x:Name="BookmarkBmww" GroupName="Bookmark" IsChecked="True" Style="{StaticResource BookmarkTab}"
                          HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,22,0,0" ToolTip="BMWW (click to open / close)" Click="Bookmark_Click">
                 <RadioButton.RenderTransform>
                     <TranslateTransform x:Name="BookmarkShift" X="0"/>
                 </RadioButton.RenderTransform>
                 <TextBlock Text="BMWW" HorizontalAlignment="Center">
+                    <TextBlock.LayoutTransform><RotateTransform Angle="270"/></TextBlock.LayoutTransform>
+                </TextBlock>
+            </RadioButton>
+            <RadioButton x:Name="BookmarkQst" GroupName="Bookmark" Style="{StaticResource BookmarkTab}"
+                         HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,106,0,0" ToolTip="QST (click to open / close)" Click="Qst_Click">
+                <RadioButton.RenderTransform>
+                    <TranslateTransform x:Name="QstTabShift" X="0"/>
+                </RadioButton.RenderTransform>
+                <TextBlock Text="QST" HorizontalAlignment="Center">
                     <TextBlock.LayoutTransform><RotateTransform Angle="270"/></TextBlock.LayoutTransform>
                 </TextBlock>
             </RadioButton>
