@@ -145,7 +145,9 @@ public partial class MainWindow : Window
         if (key == _shiftKey) return;
         if (Master.IsBusy || Calibration.IsBusy || Trend.IsBusy) return;     // subukan ulit sa susunod na segundo
 
+        var finishedShift = _shiftKey;
         _shiftKey = key;
+        _ = Endorsement.SaveShiftReportAsync(_settings, finishedShift);     // Sec 11.5: PDF ng shift na katatapos (isang pahina kada machine)
         Master.ClearResults();
         Calibration.ClearResults();
         Trend.ClearResults();

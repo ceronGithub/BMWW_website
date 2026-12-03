@@ -459,6 +459,22 @@ Rule [DECIDED]: lahat ng data ay galing sa SERVER PATH lang.
   (Barcode | Actual | Master | Diff | Level) sa ilalim ng Master sa card, pati sa Monitor window. Kapag naka-lock o iba
   ang anyo ng file, blangko lang ang table at hindi nasisira ang card.
 
+  [DONE v10] Endorsement design B (one-page summary): isang TAB kada machine (MWW 1 | MWW 2), isang pahina ang laman
+  (EndorsementPage.xaml): header + status, KPI strip (Last Master, Last Calibration, Worst Slider, Lots Now),
+  kaliwa = Master reading at Lot monitoring, kanan = Master chart, Trend, Master trend.
+  Bagong shift = malinis ang pahina: Master, Calibration, Trend (latest run) at DONE na lots ay ng shift na ito lang;
+  ang master trend (lahat ng Data source 1) at ang ONGOING na lots ay laging kasama.
+  11.5 Report (EndorsementReport.cs, PdfBuilder.cs):
+    - Pagpasok ng bagong shift, kusang nase-save ang PDF ng shift na katatapos (A4 landscape, isang pahina kada machine):
+        [Saving path]\endorsement\[petsa]-[shift]\Endorsement_[petsa]-[shift].pdf   at   [Server path]\endorsement\[petsa]-[shift]\ (parehong file)
+      (kailangang nakabukas ang app sa oras ng palitan ng shift)
+    - PRINT   : ipi-print ang pahina ngayon (lahat ng machine, A4).
+    - SAVE PDF: ise-save ang pahina ngayon bilang PDF (shift na ito) sa dalawang path.
+    - EMAIL   : bagong mensahe na nakakabit ang PINAKABAGONG PDF. Outlook (desktop) = nakakabit na, ikaw ang magpipindot ng Send.
+                Gmail (browser) = hindi makakabit ng file ang web Gmail, kaya bubukas ang folder na naka-select ang PDF para i-drag.
+                Walang kusang pagpapadala. Kung wala pang PDF, ise-save muna ang pahina ngayon.
+    - Reports folder: binubuksan ang folder ng mga report.
+
 
 ================================================================
 18. IMPLEMENTATION NOTES  (Phase 5b - Cleanup Sec 10, Monitor Sec 12)

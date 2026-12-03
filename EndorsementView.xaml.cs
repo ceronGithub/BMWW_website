@@ -2,19 +2,37 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 namespace Slider_lapping;
 
+/// <summary>Isang KPI sa itaas ng pahina (Last Master, Last Calibration, Worst Slider, Lots Now).</summary>
+public class EndorsementKpi
+{
+    public string Label { get; set; } = "";
+    public string Value { get; set; } = "-";
+    public string Sub { get; set; } = "";
+    public Brush Brush { get; set; } = Brushes.Black;
+}
+
 /// <summary>Isang machine card sa Endorsement tab (mga text at larawan na handa nang ipakita).</summary>
 public class EndorsementCard
 {
     public string Title { get; set; } = "";
+    public string Key { get; set; } = "";                       // PC|Sender (para manatili ang napiling tab)
+    public string ShiftLabel { get; set; } = "";                // hal. "Morning shift  |  2026-12-03"
+    public string GeneratedText { get; set; } = "";
+    public List<EndorsementKpi> Kpis { get; set; } = new();
     public string StatusText { get; set; } = "NO DATA";
     public Brush StatusBrush { get; set; } = Brushes.Gray;
     public string StatusDetail { get; set; } = "";
+
+    /// <summary>True sa tab (may Open Path Directory); false sa report na PDF / print.</summary>
+    public bool ShowActions { get; set; } = true;
+
     public string MasterText { get; set; } = "";
     public bool HasMasterText => MasterText.Length > 0;
     public string MasterRecord { get; set; } = "";
@@ -25,6 +43,7 @@ public class EndorsementCard
     public string MasterFile { get; set; } = "";
     public string MasterFileName { get; set; } = "";
     public bool HasMasterFile => MasterFile.Length > 0;
+    public bool HasMasterFileUi => ShowActions && HasMasterFile;
     public string MasterImageNote { get; set; } = "";
     public bool HasMasterImageNote => MasterImageNote.Length > 0;
     public ImageSource? MasterImage { get; set; }
@@ -41,6 +60,7 @@ public class EndorsementCard
     public string TrendFile { get; set; } = "";
     public string TrendFileName { get; set; } = "";
     public bool HasTrendFile => TrendFile.Length > 0;
+    public bool HasTrendFileUi => ShowActions && HasTrendFile;
     public string TrendImageNote { get; set; } = "";
     public bool HasTrendImageNote => TrendImageNote.Length > 0;
     public string TrendLatestNote { get; set; } = "";
@@ -57,6 +77,7 @@ public class EndorsementCard
     public int LotUnknown { get; set; }
     public string LotTags { get; set; } = "";
     public bool HasLotTags => LotTags.Length > 0;
+    public string LotSummary { get; set; } = "";
     public string LotNow { get; set; } = "";
     public bool HasLotNow => LotNow.Length > 0;
     public string LotUpdated { get; set; } = "";
@@ -96,6 +117,8 @@ public class MasterLine
 /// <summary>
 /// Sec 11 - Endorsement tab. Read-only; ang data ay galing sa Server path lang. Kada 10 segundo tinitingnan ang server
 /// (sa background); kapag may nabago lang ang muling iginuguhit. Walang file = "No data".
+/// Design B: isang pahina kada machine (tab). Bagong shift = malinis ang pahina (Master, Calibration, Trend, Lots ng shift na ito lang);
+/// ang shift na katatapos ay kusang nase-save bilang PDF (Sec 11.5, EndorsementReport).
 /// </summary>
 public partial class EndorsementView : UserControl
 {
@@ -104,10 +127,12 @@ public partial class EndorsementView : UserControl
     private int _busy;
     private string _signature = "\u0001";       // hindi kailanman tumutugma sa unang beses
     private DispatcherTimer? _timer;
+    private List<EndorsementCard> _cards = new();
 
     public EndorsementView()
     {
         InitializeComponent();
+        UpdateActions();
     }
 
     public void Start(AppSettings s)
@@ -144,24 +169,18 @@ public partial class EndorsementView : UserControl
             if (string.IsNullOrWhiteSpace(s.ServerPath))
             {
                 InfoText.Text = "No Server path is set. Set it in Settings (Change) to see the machines.";
-                MachineList.ItemsSource = null;
+                ShowCards(new List<EndorsementCard>());
                 _signature = "\u0001";
                 return;
             }
 
+            var shiftKey = ShiftClock.KeyNow(s.Shifts);      // bagong shift = malinis ang pahina, kaya kasama sa signature
             var result = await Task.Run(() =>
             {
                 var machines = EndorsementLoader.Load(s, out var reachable);
-                var sig = string.Join("\n", machines.Select(m => m.Signature));
+                var sig = shiftKey + "\n" + string.Join("\n", machines.Select(m => m.Signature));
                 // ihanda na ang mga larawan sa background (naka-freeze, hindi nakakandado ang file)
-                var images = new Dictionary<string, (byte[]? Data, string Error)>(StringComparer.OrdinalIgnoreCase);
-                if (sig != _signature)
-                    foreach (var m in machines)
-                    {
-                        if (m.MasterImage != null) images[m.MasterImage] = ImageLoader.ReadBytes(m.MasterImage);
-                        if (m.TrendImage != null) images[m.TrendImage] = ImageLoader.ReadBytes(m.TrendImage);
-                        if (m.TrendLatestImage != null) images[m.TrendLatestImage] = ImageLoader.ReadBytes(m.TrendLatestImage);
-                    }
+                var images = sig != _signature ? ReadImages(machines) : new Dictionary<string, (byte[]? Data, string Error)>(StringComparer.OrdinalIgnoreCase);
                 return (machines, reachable, sig, images);
             });
 
@@ -176,21 +195,13 @@ public partial class EndorsementView : UserControl
             var time = DateTime.Now.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture);
             InfoText.Text = result.machines.Count == 0
                 ? "No data: no machine has sent anything to the Server path yet."
-                : $"{result.machines.Count} machine(s)   |   checked {time}   |   refreshes by itself when the server changes.";
+                : $"{ShiftLabelOf(shiftKey)}   |   {result.machines.Count} machine(s)   |   checked {time}   |   refreshes by itself when the server changes.";
 
             if (result.sig == _signature) return;
             _signature = result.sig;
             // i-decode ang mga larawan dito sa UI thread; kung pumalpak, itatabi ang dahilan
-            var imgs = new Dictionary<string, ImageSource?>(StringComparer.OrdinalIgnoreCase);
-            var errs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var kv in result.images)
-            {
-                if (kv.Value.Data == null) { imgs[kv.Key] = null; errs[kv.Key] = kv.Value.Error; continue; }
-                var src = ImageLoader.Decode(kv.Value.Data, out var decodeError);
-                imgs[kv.Key] = src;
-                if (src == null) errs[kv.Key] = decodeError;
-            }
-            Motion.Reload(MachineList, result.machines.Select(m => BuildCard(m, imgs, errs)).ToList());   // pumapasok isa-isa (fade + slide)
+            DecodeImages(result.images, out var imgs, out var errs);
+            ShowCards(result.machines.Select(m => BuildCard(m, imgs, errs, s.Shifts, shiftKey, true)).ToList());
         }
         catch (Exception ex)
         {
@@ -202,29 +213,216 @@ public partial class EndorsementView : UserControl
         }
     }
 
-    // Open Path Directory: buksan sa Explorer ang folder ng file (naka-select ang file)
-    private void OpenFile_Click(object sender, RoutedEventArgs e)
+    private static Dictionary<string, (byte[]? Data, string Error)> ReadImages(List<EndorsementMachine> machines)
     {
-        var path = (sender as FrameworkElement)?.Tag as string ?? "";
-        try
+        var images = new Dictionary<string, (byte[]? Data, string Error)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var m in machines)
         {
-            if (path.Length == 0 || !File.Exists(path))
-            {
-                MessageBox.Show(Window.GetWindow(this), $"The file cannot be found:\n{path}", "TDK-TPC",
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+            if (m.MasterImage != null) images[m.MasterImage] = ImageLoader.ReadBytes(m.MasterImage);
+            if (m.TrendImage != null) images[m.TrendImage] = ImageLoader.ReadBytes(m.TrendImage);
+            if (m.TrendLatestImage != null) images[m.TrendLatestImage] = ImageLoader.ReadBytes(m.TrendLatestImage);
         }
-        catch (Exception ex)
+        return images;
+    }
+
+    private static void DecodeImages(Dictionary<string, (byte[]? Data, string Error)> images,
+        out Dictionary<string, ImageSource?> imgs, out Dictionary<string, string> errs)
+    {
+        imgs = new Dictionary<string, ImageSource?>(StringComparer.OrdinalIgnoreCase);
+        errs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var kv in images)
         {
-            MessageBox.Show(Window.GetWindow(this), $"Cannot open the folder:\n{path}\n\n{ex.Message}", "TDK-TPC",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (kv.Value.Data == null) { imgs[kv.Key] = null; errs[kv.Key] = kv.Value.Error; continue; }
+            var src = ImageLoader.Decode(kv.Value.Data, out var decodeError);
+            imgs[kv.Key] = src;
+            if (src == null) errs[kv.Key] = decodeError;
         }
     }
 
+    /// <summary>Ipakita ang mga pahina bilang tab (isang tab kada machine); nananatili ang napiling machine.</summary>
+    private void ShowCards(List<EndorsementCard> cards)
+    {
+        var keep = (MachineTabs.SelectedItem as EndorsementCard)?.Key;
+        _cards = cards;
+        MachineTabs.ItemsSource = cards.Count == 0 ? null : cards;
+        if (cards.Count > 0)
+        {
+            var idx = keep == null ? 0 : cards.FindIndex(c => c.Key == keep);
+            MachineTabs.SelectedIndex = idx < 0 ? 0 : idx;
+            Motion.FadeIn(MachineTabs, 0, 300);
+        }
+        UpdateActions();
+    }
+
+    private void UpdateActions()
+    {
+        bool any = _cards.Count > 0;
+        PrintButton.IsEnabled = any;
+        SaveButton.IsEnabled = any;
+        EmailButton.IsEnabled = any || EndorsementReport.LatestPdf(_settings) != null;
+        FolderButton.IsEnabled = !string.IsNullOrWhiteSpace(_settings.SavingPath) || !string.IsNullOrWhiteSpace(_settings.ServerPath);
+    }
+
+    private void ShowAction(string text, bool bad)
+    {
+        ActionText.Text = text;
+        ActionText.Foreground = Res(bad ? "BadBrush" : "MutedBrush");
+    }
+
+    // ---------- report: shift snapshot (PDF), save, print, email ----------
+
+    /// <summary>
+    /// Pagpasok ng bagong shift: kunin ang laman ng shift na katatapos (shiftKey = lumang shift), isang pahina kada machine,
+    /// at i-save bilang PDF sa Saving path at Server path (endorsement\[petsa]-[shift]\). Tinatawag ng MainWindow.
+    /// </summary>
+    public async Task SaveShiftReportAsync(AppSettings s, string shiftKey)
+    {
+        if (string.IsNullOrWhiteSpace(shiftKey) || (string.IsNullOrWhiteSpace(s.SavingPath) && string.IsNullOrWhiteSpace(s.ServerPath))) return;
+        try
+        {
+            var loaded = await Task.Run(() =>
+            {
+                var machines = EndorsementLoader.Load(s, out var reachable);
+                return (machines, reachable, images: reachable ? ReadImages(machines) : new Dictionary<string, (byte[]? Data, string Error)>());
+            });
+            if (!loaded.reachable || loaded.machines.Count == 0) return;     // walang maabot na data: walang report
+
+            DecodeImages(loaded.images, out var imgs, out var errs);
+            var cards = loaded.machines.Select(m => BuildCard(m, imgs, errs, s.Shifts, shiftKey, false)).ToList();
+            var pages = EndorsementReport.RenderPages(cards);
+            var saved = await Task.Run(() => EndorsementReport.SavePdf(s, shiftKey, pages));
+
+            var file = saved.SavingFile ?? saved.ServerFile;
+            if (file != null)
+                ShowAction($"Shift report saved: {Path.GetFileName(file)}" + (saved.Error != null ? "   (" + saved.Error + ")" : ""), saved.Error != null);
+            else if (saved.Error != null)
+                ShowAction("The shift report could not be saved: " + saved.Error, true);
+            UpdateActions();
+        }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Endorsement shift report", ex);
+        }
+    }
+
+    /// <summary>I-save bilang PDF ang pahina ngayon (shift na ito). Ibabalik ang path ng file, null kung pumalpak.</summary>
+    private string? SaveLiveReport()
+    {
+        var key = ShiftClock.KeyNow(_settings.Shifts);
+        var pages = EndorsementReport.RenderPages(_cards);
+        var saved = EndorsementReport.SavePdf(_settings, key, pages);
+        var file = saved.SavingFile ?? saved.ServerFile;
+        if (file == null)
+            ShowAction("The report could not be saved: " + (saved.Error ?? "set the Saving path or Server path in Settings."), true);
+        else
+            ShowAction($"Saved: {file}" + (saved.Error != null ? "   (" + saved.Error + ")" : ""), saved.Error != null);
+        UpdateActions();
+        return file;
+    }
+
+    private void SavePdf_Click(object sender, RoutedEventArgs e)
+    {
+        if (_cards.Count == 0) return;
+        try { SaveLiveReport(); }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Endorsement save pdf", ex);
+            ShowAction("The report could not be saved: " + ex.Message, true);
+        }
+    }
+
+    private void Print_Click(object sender, RoutedEventArgs e)
+    {
+        if (_cards.Count == 0) return;
+        try
+        {
+            var pages = EndorsementReport.RenderPages(_cards);
+            var title = "Endorsement " + ShiftLabelOf(ShiftClock.KeyNow(_settings.Shifts));
+            ShowAction(EndorsementReport.Print(pages, title) ? "Sent to the printer." : "Print cancelled.", false);
+        }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Endorsement print", ex);
+            ShowAction("Cannot print: " + ex.Message, true);
+        }
+    }
+
+    private void Email_Click(object sender, RoutedEventArgs e)
+    {
+        if (EmailButton.ContextMenu is not { } menu) return;
+        menu.PlacementTarget = EmailButton;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    private void EmailOutlook_Click(object sender, RoutedEventArgs e) => SendEmail(true);
+    private void EmailGmail_Click(object sender, RoutedEventArgs e) => SendEmail(false);
+
+    /// <summary>Bagong email na nakakabit ang pinakabagong report (PDF). Kung wala pang report, ise-save muna ang pahina ngayon.</summary>
+    private void SendEmail(bool outlook)
+    {
+        try
+        {
+            var pdf = EndorsementReport.LatestPdf(_settings);
+            if (pdf == null)
+            {
+                if (_cards.Count == 0) { ShowAction("There is no report to send yet.", true); return; }
+                pdf = SaveLiveReport();
+                if (pdf == null) return;
+            }
+
+            var label = Path.GetFileNameWithoutExtension(pdf);
+            if (label.StartsWith("Endorsement_", StringComparison.OrdinalIgnoreCase)) label = label.Substring("Endorsement_".Length);
+            var subject = "Endorsement - " + label;
+            var body = "Endorsement report: " + label + Environment.NewLine +
+                       "Attached: " + Path.GetFileName(pdf) + " (one page per machine)." + Environment.NewLine + Environment.NewLine +
+                       "Saved at: " + pdf;
+
+            var error = outlook ? EndorsementReport.EmailOutlook(pdf, subject, body) : EndorsementReport.EmailGmail(pdf, subject, body);
+            if (error != null) ShowAction(error, true);
+            else ShowAction(outlook ? $"Outlook message opened with {Path.GetFileName(pdf)} attached. Press Send there."
+                                    : $"Gmail opened. Drag {Path.GetFileName(pdf)} from the folder that opened into the message.", false);
+        }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Endorsement email", ex);
+            ShowAction("Cannot create the email: " + ex.Message, true);
+        }
+    }
+
+    private void Folder_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var latest = EndorsementReport.LatestPdf(_settings);
+            if (latest != null) { EndorsementReport.Reveal(latest); return; }
+
+            var root = EndorsementReport.SavingRoot(_settings) ?? EndorsementReport.ServerRoot(_settings);
+            if (root == null) return;
+            Directory.CreateDirectory(root);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{root}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Endorsement folder", ex);
+            ShowAction("Cannot open the reports folder: " + ex.Message, true);
+        }
+    }
+
+    // ---------- pagbuo ng pahina ----------
+
     private static string Time(DateTime? t) =>
         t.HasValue ? t.Value.ToString("yyyy-MM-dd hh:mm:ss tt", CultureInfo.InvariantCulture) : "-";
+
+    private static string ShortTime(DateTime? t) =>
+        t.HasValue ? t.Value.ToString("yyyy-MM-dd hh:mm tt", CultureInfo.InvariantCulture) : "-";
+
+    /// <summary>"2026-12-03|Morning" -> "Morning shift  |  2026-12-03".</summary>
+    private static string ShiftLabelOf(string key)
+    {
+        var p = key.Split('|');
+        return p.Length == 2 ? $"{p[1]} shift  |  {p[0]}" : key;
+    }
 
     private static string Why(Dictionary<string, string> errors, string path) =>
         errors.TryGetValue(path, out var e) && e.Length > 0 ? e : "unknown reason";
@@ -232,6 +430,22 @@ public partial class EndorsementView : UserControl
     private Brush Res(string key) => (Brush)FindResource(key);
 
     private static string Num(double? v) => v.HasValue ? v.Value.ToString("0.0000", CultureInfo.InvariantCulture) : "-";
+
+    private Brush StatusWordBrush(string word) => word.ToUpperInvariant() switch
+    {
+        "PASS" => Res("OkBrush"),
+        "WARNING" => Res("WarnBrush"),
+        "FAIL" => Res("BadBrush"),
+        _ => Res("InkBrush")
+    };
+
+    private Brush LevelWordBrush(string level) => level.ToLowerInvariant() switch
+    {
+        "green" => Res("OkBrush"),
+        "yellow" => Res("WarnBrush"),
+        "red" => Res("BadBrush"),
+        _ => Res("InkBrush")
+    };
 
     /// <summary>Mga linya ng huling Master table: Barcode, Actual, Master, Diff at Level (blangko kung walang nabasa).</summary>
     private List<MasterLine> BuildMasterLines(EndorsementMachine m)
@@ -253,9 +467,24 @@ public partial class EndorsementView : UserControl
         return list;
     }
 
-    private EndorsementCard BuildCard(EndorsementMachine m, Dictionary<string, ImageSource?> images, Dictionary<string, string> errors)
+    /// <summary>
+    /// Buuin ang pahina ng isang machine para sa shift na shiftKey. Malinis sa bagong shift: ang Master (reading, chart, Excel),
+    /// Calibration, Trend (latest run) at DONE na lots ay kasama lang kung nasa shift na ito; ang master trend (lahat ng Data source 1)
+    /// at ang ONGOING na lots ay laging kasama.
+    /// </summary>
+    private EndorsementCard BuildCard(EndorsementMachine m, Dictionary<string, ImageSource?> images, Dictionary<string, string> errors,
+        ShiftTimes shifts, string shiftKey, bool showActions)
     {
-        var card = new EndorsementCard { Title = $"{m.Pc}  -  {m.Sender}" };
+        bool InShift(DateTime? t) => t.HasValue && ShiftClock.KeyAt(t.Value, shifts) == shiftKey;
+
+        var card = new EndorsementCard
+        {
+            Title = $"{m.Pc}  -  {m.Sender}",
+            Key = m.Pc + "|" + m.Sender,
+            ShowActions = showActions,
+            ShiftLabel = ShiftLabelOf(shiftKey),
+            GeneratedText = "Generated " + Time(DateTime.Now)
+        };
 
         // 11.1 status
         if (m.Status == null)
@@ -276,67 +505,123 @@ public partial class EndorsementView : UserControl
             card.StatusDetail = string.Join("   |   ", detail);
         }
 
-        // 11.2 master
+        // 11.2 master (ng shift na ito lang)
+        bool masterDateIn = m.Status != null && InShift(m.Status.LastMasterDate);
+        bool masterIn = InShift(m.MasterImageTime);
         var master = new List<string>();
-        if (m.Status != null && m.Status.LastMasterDate.HasValue)
-            master.Add($"Last Master: {m.Status.LastMasterStatus} on {Time(m.Status.LastMasterDate)}");
-        if (m.StandardReading.HasValue)
+        if (masterDateIn)
+            master.Add($"Last Master: {m.Status!.LastMasterStatus} on {Time(m.Status.LastMasterDate)}");
+        if (masterIn && m.StandardReading.HasValue)
             master.Add("Master unit standard reading: " + m.StandardReading.Value.ToString("0.0000", CultureInfo.InvariantCulture));
-        card.MasterText = string.Join("   |   ", master);
-        card.MasterLines = BuildMasterLines(m);
-        card.MasterRecord = string.IsNullOrWhiteSpace(m.MasterRecord) ? "" : "Record: " + m.MasterRecord;
-        if (m.MasterImage != null && images.TryGetValue(m.MasterImage, out var mi))
+        card.MasterText = master.Count > 0 ? string.Join("   |   ", master) : "No Master yet in this shift.";
+        if (masterIn)
         {
-            card.MasterImage = mi;
-            if (mi == null) card.MasterImageNote = $"The Master chart image cannot be loaded ({Why(errors, m.MasterImage)}): {m.MasterImage}";
+            card.MasterLines = BuildMasterLines(m);
+            card.MasterRecord = string.IsNullOrWhiteSpace(m.MasterRecord) ? "" : "Record: " + m.MasterRecord;
+            if (m.MasterImage != null && images.TryGetValue(m.MasterImage, out var mi))
+            {
+                card.MasterImage = mi;
+                if (mi == null) card.MasterImageNote = $"The Master chart image cannot be loaded ({Why(errors, m.MasterImage)}): {m.MasterImage}";
+            }
+            if (m.MasterFile != null) { card.MasterFile = m.MasterFile; card.MasterFileName = Path.GetFileName(m.MasterFile) + "   (updated " + Time(File.GetLastWriteTime(m.MasterFile)) + ")"; }
         }
-        if (m.MasterFile != null) { card.MasterFile = m.MasterFile; card.MasterFileName = Path.GetFileName(m.MasterFile) + "   (updated " + Time(File.GetLastWriteTime(m.MasterFile)) + ")"; }
 
-        // 11.3 trend: dalawang larawan (master_trend.png at trend_latest.png) at ang master_trend.xlsx
-        card.TrendText = m.TrendImage == null && m.TrendLatestImage == null && m.TrendFile == null ? "No data" : "";
+        // 11.3 trend: master_trend.png (lahat ng Data source 1, laging kasama), trend_latest.png (latest run, ng shift na ito lang) at ang master_trend.xlsx
+        bool latestIn = m.TrendLatestImage != null && InShift(m.TrendLatestTime);
+        card.TrendText = m.TrendImage == null && !latestIn && m.TrendFile == null ? "No data" : "";
         if (m.TrendImage != null)
         {
             card.TrendImageCaption = "master_trend.png  -  all Data source 1, updated " + Time(m.TrendTime);
             if (images.TryGetValue(m.TrendImage, out var ti)) card.TrendImage = ti;
         }
-        if (m.TrendLatestImage != null)
+        if (latestIn)
         {
             card.TrendLatestCaption = "trend_latest.png  -  latest run, updated " + Time(m.TrendLatestTime);
-            if (images.TryGetValue(m.TrendLatestImage, out var tl)) card.TrendLatestImage = tl;
+            if (images.TryGetValue(m.TrendLatestImage!, out var tl)) card.TrendLatestImage = tl;
         }
         var trendNotes = new List<string>();
         if (m.TrendImage != null && card.TrendImage == null) trendNotes.Add($"master_trend.png cannot be loaded ({Why(errors, m.TrendImage)}).");
-        if (m.TrendLatestImage != null && card.TrendLatestImage == null) trendNotes.Add($"trend_latest.png cannot be loaded ({Why(errors, m.TrendLatestImage)}).");
+        if (latestIn && card.TrendLatestImage == null) trendNotes.Add($"trend_latest.png cannot be loaded ({Why(errors, m.TrendLatestImage!)}).");
         card.TrendImageNote = string.Join("  ", trendNotes);
-        if (m.TrendLatestImage != null && card.TrendLatestImage == null) card.TrendLatestNote = $"trend_latest.png cannot be loaded ({Why(errors, m.TrendLatestImage)}).";
+        if (latestIn && card.TrendLatestImage == null) card.TrendLatestNote = $"trend_latest.png cannot be loaded ({Why(errors, m.TrendLatestImage!)}).";
         if (m.TrendImage != null && card.TrendImage == null) card.MasterTrendNote = $"master_trend.png cannot be loaded ({Why(errors, m.TrendImage)}).";
         if (m.TrendFile != null) { card.TrendFile = m.TrendFile; card.TrendFileName = Path.GetFileName(m.TrendFile) + "   (updated " + Time(File.GetLastWriteTime(m.TrendFile)) + ")"; }
 
-        // 11.4 lots
-        if (m.Lots == null || m.Lots.Rows.Count == 0)
+        // 11.4 lots: ONGOING na lahat, at ang DONE na natapos sa shift na ito
+        var lotRows = m.Lots == null
+            ? new List<LotRow>()
+            : m.Lots.Rows.Where(r => r.Status == LotConfig.Ongoing || InShift(r.End ?? r.Start)).ToList();
+        if (m.Lots == null)
         {
             card.LotText = "No data";
         }
+        else if (lotRows.Count == 0)
+        {
+            card.LotText = "No lots in this shift.";
+            card.LotUpdated = "Updated " + Time(m.Lots.UpdatedAt);
+        }
         else
         {
-            var rows = m.Lots.Rows;
             card.HasLots = true;
-            card.LotOngoing = rows.Count(r => r.Status == LotConfig.Ongoing);
-            card.LotDone = rows.Count(r => r.Status == LotConfig.Done);
-            card.LotUnknown = rows.Count(r => r.Unknown);
-            card.LotTags = string.Join(",  ", rows.Where(r => !string.IsNullOrEmpty(r.Tag)).GroupBy(r => r.Tag)
+            card.LotOngoing = lotRows.Count(r => r.Status == LotConfig.Ongoing);
+            card.LotDone = lotRows.Count(r => r.Status == LotConfig.Done);
+            card.LotUnknown = lotRows.Count(r => r.Unknown);
+            card.LotTags = string.Join(",  ", lotRows.Where(r => !string.IsNullOrEmpty(r.Tag)).GroupBy(r => r.Tag)
                 .Select(g => $"{g.Key}: {g.Count()}"));
+            var summary = $"ONGOING {card.LotOngoing}   |   DONE {card.LotDone}   |   WITHOUT BARCODE {card.LotUnknown}";
+            card.LotSummary = card.HasLotTags ? summary + "   |   Tags - " + card.LotTags : summary;
             const int maxLines = 10;
-            var ordered = rows.OrderByDescending(r => r.Status == LotConfig.Ongoing).ThenByDescending(r => r.Start).ToList();
+            var ordered = lotRows.OrderByDescending(r => r.Status == LotConfig.Ongoing).ThenByDescending(r => r.Start).ToList();
             card.LotLines = ordered.Take(maxLines).Select(r => new LotLine
             {
                 Barcode = r.BarcodeText, Wafer = r.Wafer, Rowbar = r.RowbarNo, Block = r.Block, BarType = r.SliderText,
-                Start = r.StartText, End = r.EndText, Status = r.Status, Tag = r.Tag,
+                Start = r.Start.ToString("MM-dd hh:mm tt", CultureInfo.InvariantCulture),
+                End = r.End.HasValue ? r.End.Value.ToString("MM-dd hh:mm tt", CultureInfo.InvariantCulture) : "",
+                Status = r.Status, Tag = r.Tag,
                 StatusBrush = Res(r.Status == LotConfig.Ongoing ? "WarnBrush" : "OkBrush")
             }).ToList();
             if (ordered.Count > maxLines) card.LotMore = $"+ {ordered.Count - maxLines} more lot(s). See the Lot Tracking tab for all of them.";
             card.LotUpdated = "Updated " + Time(m.Lots.UpdatedAt);
         }
+
+        // KPI strip: Last Master, Last Calibration, Worst Slider, Lots Now
+        var kMaster = new EndorsementKpi { Label = "LAST MASTER", Brush = Res("MutedBrush"), Sub = "No Master in this shift" };
+        if (masterDateIn)
+        {
+            kMaster.Value = m.Status!.LastMasterStatus.Length > 0 ? m.Status.LastMasterStatus : "-";
+            kMaster.Brush = StatusWordBrush(m.Status.LastMasterStatus);
+            kMaster.Sub = ShortTime(m.Status.LastMasterDate);
+        }
+
+        var kCal = new EndorsementKpi { Label = "LAST CALIBRATION", Brush = Res("MutedBrush"), Sub = "No Calibration in this shift" };
+        if (m.Status != null && InShift(m.Status.LastCalibrationDate))
+        {
+            kCal.Value = m.Status.LastCalibrationPass ? "PASS" : "FAIL";
+            kCal.Brush = Res(m.Status.LastCalibrationPass ? "OkBrush" : "BadBrush");
+            kCal.Sub = ShortTime(m.Status.LastCalibrationDate);
+        }
+
+        var kWorst = new EndorsementKpi { Label = "WORST SLIDER", Brush = Res("MutedBrush"), Sub = "No Master reading" };
+        if (masterIn)
+        {
+            var worst = m.MasterRows.Where(r => r.Diff.HasValue).OrderByDescending(r => Math.Abs(r.Diff!.Value)).FirstOrDefault();
+            if (worst != null)
+            {
+                kWorst.Value = worst.Barcode;
+                kWorst.Brush = LevelWordBrush(worst.Level ?? "");
+                kWorst.Sub = "diff " + Num(worst.Diff);
+            }
+        }
+
+        var kLots = new EndorsementKpi { Label = "LOTS NOW", Brush = Res("MutedBrush"), Sub = m.Lots == null ? "No data" : "No lots in this shift" };
+        if (card.HasLots)
+        {
+            kLots.Value = card.LotOngoing + " ONGOING";
+            kLots.Brush = Res(card.LotOngoing > 0 ? "WarnBrush" : "InkBrush");
+            kLots.Sub = card.LotDone + " DONE this shift";
+        }
+
+        card.Kpis = new List<EndorsementKpi> { kMaster, kCal, kWorst, kLots };
         return card;
     }
 }
