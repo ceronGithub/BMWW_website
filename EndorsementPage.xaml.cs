@@ -36,6 +36,81 @@ public partial class EndorsementPage : UserControl
     }
 
     /// <summary>
+    /// Pindot sa kahit anong chart (Master chart, Trend, Master trend): bubukas sa isang dialog na malaki. Ctrl + gulong = zoom,
+    /// double-click = ibalik sa fit, Esc = isara. Ginawa sa code para gumana pareho sa TDK-TPC at Dashboard (iisang pahina).
+    /// </summary>
+    private void Chart_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not Image { Source: { } source } img) return;
+        string title = img.Tag as string ?? "Chart";
+        try { ShowChartDialog(Window.GetWindow(this), title, source); }
+        catch (Exception ex)
+        {
+            MessageBox.Show(Window.GetWindow(this), $"Cannot open the chart:\n{ex.Message}", "TDK-TPC",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        e.Handled = true;
+    }
+
+    private static void ShowChartDialog(Window? owner, string title, ImageSource source)
+    {
+        double zoom = 1;                                      // 1 = fit sa window
+        var image = new Image { Source = source, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var scroll = new ScrollViewer
+        {
+            Content = image,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Background = Brushes.White,
+        };
+        var hint = new TextBlock
+        {
+            Text = "Ctrl + mouse wheel = zoom   |   double-click = fit   |   Esc = close",
+            Margin = new Thickness(10, 4, 10, 4), Foreground = Brushes.Gray, FontSize = 11,
+        };
+        var root = new DockPanel();
+        DockPanel.SetDock(hint, Dock.Bottom);
+        root.Children.Add(hint);
+        root.Children.Add(scroll);
+
+        var win = new Window
+        {
+            Title = title, Content = root, Owner = owner, ShowInTaskbar = false,
+            Width = Math.Min(1100, SystemParameters.WorkArea.Width * 0.85),
+            Height = Math.Min(750, SystemParameters.WorkArea.Height * 0.85),
+            WindowStartupLocation = owner != null ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
+        };
+
+        void Apply()
+        {
+            if (zoom <= 1.0001)
+            {
+                image.Width = double.NaN; image.Height = double.NaN; image.Stretch = Stretch.Uniform;
+                image.MaxWidth = Math.Max(100, scroll.ViewportWidth); image.MaxHeight = Math.Max(100, scroll.ViewportHeight);
+            }
+            else
+            {
+                image.MaxWidth = double.PositiveInfinity; image.MaxHeight = double.PositiveInfinity;
+                double w = Math.Max(100, scroll.ViewportWidth) * zoom;
+                double ratio = source.Height > 0 && source.Width > 0 ? source.Height / source.Width : 0.5;
+                image.Stretch = Stretch.Fill; image.Width = w; image.Height = w * ratio;
+            }
+        }
+        scroll.SizeChanged += (_, _) => Apply();
+        scroll.PreviewMouseWheel += (_, ev) =>
+        {
+            if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
+            zoom = Math.Clamp(zoom * (ev.Delta > 0 ? 1.15 : 1 / 1.15), 1, 8);
+            Apply();
+            ev.Handled = true;
+        };
+        image.MouseLeftButtonDown += (_, ev) => { if (ev.ClickCount == 2) { zoom = 1; Apply(); } };
+        win.KeyDown += (_, ev) => { if (ev.Key == Key.Escape) win.Close(); };
+        win.Loaded += (_, _) => Apply();
+        win.Show();                                           // hindi modal: pwedeng magbukas ng marami at ihambing
+    }
+
+    /// <summary>
     /// Ang scroll bar ng Trend / Master trend ay nasa loob ng pahina na may sarili ring scroll. Habang may mapupuntahan pa sa loob,
     /// ang gulong ng mouse ay sa loob; kapag nasa dulo na, ipapasa sa labas para hindi ma-stuck ang pahina.
     /// </summary>

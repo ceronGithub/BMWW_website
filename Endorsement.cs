@@ -11,7 +11,7 @@ namespace Slider_lapping;
 ///   [Server path]\sender\[PC]\[Sender]\machine_status\machine_status.json      (11.1 status ng machine)
 ///   [Server path]\sender\[PC]\[Sender]\Correlation\Master\[petsa]-[Shift]-[Sender].png   (11.2 chart ng huling Master)
 ///   [Server path]\sender\[PC]\[Sender]\master_unit\master_unit.json            (11.2 standard reading)
-///   [Server path]\sender\[PC]\[Sender]\trend\trend_[Parameter].png, master_trend_[Parameter].png   (11.3 isang png kada parameter;
+///   [Server path]\sender\[PC]\[Sender]\trend\trend\trend_[Parameter].png, trend\master_trend\master_trend_[Parameter].png   (11.3 isang png kada parameter;
 ///                                                                          kung wala pa, ang pinagsamang master_trend.png / trend_latest.png)
 ///   [Server path]\sender\[PC]\[Sender]\lot_tracking\lot_tracking.json          (11.4 lot monitoring)
 /// Walang file = "No data" sa bahaging iyon.
@@ -134,14 +134,14 @@ public static class EndorsementLoader
 
         // 11.3 trend: DALAWANG larawan, master_trend.png (lahat ng Data source 1) at trend_latest.png, at ang master_trend.xlsx
         var trendDir = Path.Combine(senderDir, "trend");
-        var trend = new FileInfo(Path.Combine(trendDir, TrendExport.MasterPictureName));
+        var trend = new FileInfo(TrendPath(trendDir, TrendExport.MasterTrendSubFolder, TrendExport.MasterPictureName));
         if (trend.Exists)
         {
             m.TrendImage = trend.FullName;
             m.TrendTime = trend.LastWriteTime;
             sig.Append(trend.FullName).Append('|').Append(trend.LastWriteTimeUtc.Ticks).Append(';');
         }
-        var latest = new FileInfo(Path.Combine(trendDir, TrendExport.PictureName));
+        var latest = new FileInfo(TrendPath(trendDir, TrendExport.TrendSubFolder, TrendExport.PictureName));
         if (latest.Exists)
         {
             m.TrendLatestImage = latest.FullName;
@@ -154,7 +154,7 @@ public static class EndorsementLoader
             AddMetricFile(trendDir, "trend", i, m.TrendMetricFiles, sig);
             AddMetricFile(trendDir, "master_trend", i, m.MasterTrendMetricFiles, sig);
         }
-        var trendXlsx = new FileInfo(Path.Combine(trendDir, TrendExport.MasterTrendName));
+        var trendXlsx = new FileInfo(TrendPath(trendDir, TrendExport.MasterTrendSubFolder, TrendExport.MasterTrendName));
         if (trendXlsx.Exists)
         {
             m.TrendFile = trendXlsx.FullName;
@@ -168,10 +168,20 @@ public static class EndorsementLoader
         return m;
     }
 
+    /// <summary>
+    /// Trend at Master trend ay may sariling subfolder (trend\trend, trend\master_trend). Kung wala pa roon (lumang server na hindi pa
+    /// nalilipat ang files), ang dating lugar (trend\) ang gagamitin.
+    /// </summary>
+    private static string TrendPath(string trendDir, string subFolder, string fileName)
+    {
+        var p = Path.Combine(trendDir, subFolder, fileName);
+        return File.Exists(p) ? p : Path.Combine(trendDir, fileName);
+    }
+
     /// <summary>Idagdag ang png ng parameter kung umiiral (prefix: trend o master_trend). Walang file = hindi isinasama.</summary>
     private static void AddMetricFile(string trendDir, string prefix, int metric, List<TrendMetricFile> target, StringBuilder sig)
     {
-        var f = new FileInfo(Path.Combine(trendDir, TrendExport.MetricPictureName(prefix, metric)));
+        var f = new FileInfo(TrendPath(trendDir, prefix, TrendExport.MetricPictureName(prefix, metric)));   // subfolder = prefix (trend / master_trend)
         if (!f.Exists) return;
         target.Add(new TrendMetricFile { Label = TrendMetrics.List[metric].Label, Path = f.FullName, Time = f.LastWriteTime });
         sig.Append(f.FullName).Append('|').Append(f.LastWriteTimeUtc.Ticks).Append(';');

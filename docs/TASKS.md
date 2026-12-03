@@ -1,7 +1,7 @@
 # TASKS
 
 ## NEXT
-Test ni Ceron sa PC: T01 (1 png kada row + scroll), T03 (Endorsement tab sa Dashboard). Pagkatapos, T05 pataas.
+Test ni Ceron sa PC: T01 (1 png kada row + scroll), T03 (Endorsement tab sa Dashboard), T05 (slider_monitor.bat), T21, T22. Pagkatapos, T06 pataas.
 
 ## LIST
 [~] T01 Endorsement layout: row1 header (1 col) / row2 Reading + Chart (2 cols) /
@@ -19,7 +19,10 @@ Test ni Ceron sa PC: T01 (1 png kada row + scroll), T03 (Endorsement tab sa Dash
         - Shift times: isinusulat ng TDK-TPC sa [Server path]\settings\shift_times.json (ServerShift.cs; sa Save ng
           Settings at sa pagsisimula ng Endorsement tab); binabasa ng Dashboard (DashShift). Walang file = default na oras
 [x] T04 Basahin ang improvement.xlsx at ilista ang items (T05 pataas)
-[ ] T05 Settings: ayusin ang error ng monitor bat (slider_monitor.bat)
+[~] T05 Settings: ayusin ang error ng monitor bat (slider_monitor.bat)
+        Sanhi (malamang): LF-only ang mga .bat sa repo; ang cmd.exe ay puwedeng pumalpak sa label (goto :found). Ginawang CRLF ang lahat ng .bat,
+        may .gitattributes (*.bat text eol=crlf) para hindi bumalik. Hinahanap na rin ng bat ang exe sa publish\ at bin\Release / bin\Debug,
+        at ipinapakita ang lahat ng pinaghanapan kapag wala.
 [ ] T06 Master unit tab: wala pa ang tab; gawing automatic (Saving at Server path)
 [ ] T07 Trend: tiyaking automatic ang trend at master trend; isang png kada parameter
 [ ] T08 Trend: option para palitan ang data point (hal. 11/07); kasunod din ang master trend
@@ -39,6 +42,14 @@ Test ni Ceron sa PC: T01 (1 png kada row + scroll), T03 (Endorsement tab sa Dash
 [ ] T19 Dashboard Settings: alisin ang Data source (tanong: para saan ito?);
         password sa Games (tingnan kung gumagana na)
 [ ] T20 Games: walang laro na kusang magsisimula; kailangang i-click ang START (tingnan kung gumagana na)
+
+[~] T21 Endorsement (TDK-TPC at Dashboard): pindot sa chart (Master chart, Trend, Master trend) = bubukas sa dialog (Ctrl + gulong = zoom,
+        double-click = fit, Esc = isara). Nasa EndorsementPage.xaml.cs (Chart_Click), iisang code para sa dalawa.
+[~] T22 Trend: sariling subfolder ang Trend at Master trend, sa Saving path at Server path (TrendExport.TrendFolder / MasterTrendFolder):
+        [trend]\trend\ = trend_latest.png, trend_<Parameter>.png, [petsa]\trend-....xlsx
+        [trend]\master_trend\ = master_trend.xlsx, master_trend.png, master_trend_<Parameter>.png
+        Ang mga lumang file sa dating lugar ay kusang inililipat sa susunod na export; hanggang doon, binabasa pa rin ng Endorsement at Dashboard
+        ang dating lugar (fallback).
 
 ## NOTES (desisyon ni Ceron)
 - Focus muna sa Endorsement (T01 hanggang T03).

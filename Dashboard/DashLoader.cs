@@ -63,21 +63,21 @@ public class DashLoader
         var lotFile = new FileInfo(Path.Combine(senderDir, "lot_tracking", "lot_tracking.json"));
         var unitFile = new FileInfo(Path.Combine(senderDir, "master_unit", "master_unit.json"));
         var trendDir = Path.Combine(senderDir, "trend");
-        var trendXlsx = new FileInfo(Path.Combine(trendDir, "master_trend.xlsx"));
+        var trendXlsx = new FileInfo(TrendPath(trendDir, "master_trend", "master_trend.xlsx"));
 
         // mga larawan: huling png ng Master at Calibration, at ang dalawang trend png
         var imageFiles = new List<(string Caption, FileInfo? File)>
         {
             (ImgKeys.MasterChart, NewestPng(Path.Combine(senderDir, "Correlation", "Master"))),
             (ImgKeys.CalibrationChart, NewestPng(Path.Combine(senderDir, "Correlation", "Calibration"))),
-            (ImgKeys.MasterTrend, new FileInfo(Path.Combine(senderDir, "trend", "master_trend.png"))),
-            (ImgKeys.LatestTrend, new FileInfo(Path.Combine(senderDir, "trend", "trend_latest.png"))),
+            (ImgKeys.MasterTrend, new FileInfo(TrendPath(trendDir, "master_trend", "master_trend.png"))),
+            (ImgKeys.LatestTrend, new FileInfo(TrendPath(trendDir, "trend", "trend_latest.png"))),
         };
         // Endorsement: isang png kada parameter ng trend at ng master trend
         foreach (var label in DashTrendMetrics.Labels)
         {
-            imageFiles.Add((ImgKeys.TrendMetricPrefix + label, new FileInfo(Path.Combine(trendDir, DashTrendMetrics.FileName("trend", label)))));
-            imageFiles.Add((ImgKeys.MasterTrendMetricPrefix + label, new FileInfo(Path.Combine(trendDir, DashTrendMetrics.FileName("master_trend", label)))));
+            imageFiles.Add((ImgKeys.TrendMetricPrefix + label, new FileInfo(TrendPath(trendDir, "trend", DashTrendMetrics.FileName("trend", label)))));
+            imageFiles.Add((ImgKeys.MasterTrendMetricPrefix + label, new FileInfo(TrendPath(trendDir, "master_trend", DashTrendMetrics.FileName("master_trend", label)))));
         }
 
         var sig = new StringBuilder(Path.GetFileName(pcDir) + "/" + Path.GetFileName(senderDir) + "=");
@@ -104,6 +104,13 @@ public class DashLoader
             if (file != null && file.Exists) m.Images.Add(DashImageLoader.Read(caption, file.FullName));
         _cache[senderDir] = m;
         return m;
+    }
+
+    // Trend at Master trend ay may sariling subfolder (trend\trend, trend\master_trend); kung wala pa roon, ang dating lugar (trend\).
+    private static string TrendPath(string trendDir, string subFolder, string fileName)
+    {
+        var p = Path.Combine(trendDir, subFolder, fileName);
+        return File.Exists(p) ? p : Path.Combine(trendDir, fileName);
     }
 
     private static FileInfo? NewestPng(string dir)
