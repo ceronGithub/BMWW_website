@@ -1,0 +1,441 @@
+using System.Globalization;
+using System.IO;
+using System.Text.RegularExpressions;
+using ClosedXML.Excel;
+
+namespace Slider_lapping;
+
+/// <summary>
+/// Endorsement bilang Excel (.xlsx), kusang nagagawa pagpasok ng bagong shift (kasabay ng PDF, parehong folder):
+///   [Saving path o Server path]\endorsement\[petsa]-[shift]\Endorsement_[petsa]-[shift].xlsx
+/// Sheet "Summary": MACHINE NAME | bilog na may kulay | STATUS | Last Master | Last Calibration | Lots.
+/// Isang sheet kada machine: MASTER CORREL + chart, CALIBRATION CORREL + chart, TREND (isang chart kada parameter),
+/// MASTER TREND (isang chart kada parameter), at ang lahat ng LOTS na na-measure sa shift (hindi pinuputol).
+/// Binabasa lang ang mga file; walang binabago sa Data sources.
+/// </summary>
+public static class EndorsementXlsx
+{
+    private const int Cols = 14;                    // lapad ng sheet (A..N)
+    private const double ColWidth = 14;             // ~103 px bawat column
+    private const int PicsPerRow = 3;
+    private const int PicSpan = 5;                  // 5 columns kada trend chart (~515 px)
+    private const int PicWidth = 480;
+    private const int CorrelPicWidth = 520;
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    private static readonly XLColor Ink = XLColor.FromHtml("#0F1A2A");
+    private static readonly XLColor Ok = XLColor.FromHtml("#2E7D4F");
+    private static readonly XLColor Warn = XLColor.FromHtml("#B7791F");
+    private static readonly XLColor Bad = XLColor.FromHtml("#B83227");
+    private static readonly XLColor Gray = XLColor.FromHtml("#8A94A3");
+    private static readonly XLColor HeaderFill = XLColor.FromHtml("#E4E8EE");
+
+    public static string FileName(string shiftKey) => "Endorsement_" + EndorsementReport.NameOf(shiftKey) + ".xlsx";
+
+    /// <summary>I-save sa Saving path at Server path (kapareho ng PDF). Hindi nagta-throw: ang error ay nasa resulta.</summary>
+    public static ReportSaveResult Save(AppSettings s, string shiftKey, IReadOnlyList<EndorsementMachine> machines,
+        IReadOnlyDictionary<string, (byte[]? Data, string Error)> images)
+    {
+        byte[] bytes;
+        try { bytes = Build(s, shiftKey, machines, images); }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Endorsement xlsx build", ex);
+            return new ReportSaveResult(null, null, ex.Message);
+        }
+
+        var name = EndorsementReport.NameOf(shiftKey);
+        string? savingFile = null, serverFile = null;
+        var errors = new List<string>();
+        foreach (var (label, root) in new[] { ("Saving path", EndorsementReport.SavingRoot(s)), ("Server path", EndorsementReport.ServerRoot(s)) })
+        {
+            if (root == null) continue;
+            try
+            {
+                var dir = Path.Combine(root, name);
+                Directory.CreateDirectory(dir);
+                var file = Path.Combine(dir, FileName(shiftKey));
+                File.WriteAllBytes(file, bytes);
+                if (label == "Saving path") savingFile = file; else serverFile = file;
+            }
+            catch (Exception ex)
+            {
+                errors.Add(label + ": " + ex.Message);
+                ErrorTrap.Log("Endorsement xlsx " + label, ex);
+            }
+        }
+        return new ReportSaveResult(savingFile, serverFile, errors.Count == 0 ? null : string.Join(" | ", errors));
+    }
+
+    // ---------- workbook ----------
+
+    private static byte[] Build(AppSettings s, string shiftKey, IReadOnlyList<EndorsementMachine> machines,
+        IReadOnlyDictionary<string, (byte[]? Data, string Error)> images)
+    {
+        var shifts = s.Shifts ?? new ShiftTimes();
+        bool InShift(DateTime? t) => t.HasValue && ShiftClock.KeyAt(t.Value, shifts) == shiftKey;
+        var shiftLabel = ShiftLabel(shiftKey);
+
+        using var wb = new XLWorkbook();
+        var summary = wb.Worksheets.Add("Summary");
+        BuildSummaryHeader(summary, shiftLabel);
+
+        int sumRow = 5;
+        foreach (var m in machines)
+        {
+            var state = m.Status == null || string.IsNullOrWhiteSpace(m.Status.State) ? "NO DATA" : m.Status.State.Trim().ToUpperInvariant();
+            var stateColor = ColorOf(state);
+            var masterIn = InShift(m.Status?.LastMasterDate);
+            var calIn = InShift(m.Status?.LastCalibrationDate);
+            var lots = LotsOf(m, InShift);
+
+            var sheet = wb.Worksheets.Add(UniqueSheetName(wb, m.Sender.Length > 0 ? m.Sender : m.Pc));
+            BuildMachineSheet(s, sheet, m, state, stateColor, shiftLabel, shiftKey, InShift, lots, images);
+
+            // Summary row
+            summary.Cell(sumRow, 1).Value = m.Pc + " / " + m.Sender;
+            summary.Cell(sumRow, 2).Value = "\u25CF";                                   // bilog na may kulay
+            summary.Cell(sumRow, 2).Style.Font.FontColor = stateColor;
+            summary.Cell(sumRow, 2).Style.Font.FontSize = 16;
+            summary.Cell(sumRow, 2).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            summary.Cell(sumRow, 3).Value = state;
+            summary.Cell(sumRow, 3).Style.Font.FontColor = stateColor;
+            summary.Cell(sumRow, 3).Style.Font.Bold = true;
+            summary.Cell(sumRow, 4).Value = masterIn && m.Status != null && m.Status.LastMasterStatus.Length > 0
+                ? m.Status.LastMasterStatus + "   " + Time(m.Status.LastMasterDate) : "No Master in this shift";
+            summary.Cell(sumRow, 5).Value = calIn && m.Status != null
+                ? (m.Status.LastCalibrationPass ? "PASS" : "FAIL") + "   " + Time(m.Status.LastCalibrationDate) : "No Calibration in this shift";
+            summary.Cell(sumRow, 6).Value = lots.Count(r => r.Status == LotConfig.Ongoing);
+            summary.Cell(sumRow, 7).Value = lots.Count(r => r.Status == LotConfig.Done);
+            sumRow++;
+        }
+        if (machines.Count == 0) summary.Cell(sumRow, 1).Value = "No machines found in the Server path.";
+
+        summary.Columns().AdjustToContents();
+        summary.Column(2).Width = 6;
+        summary.Column(1).Width = Math.Max(summary.Column(1).Width, 28);
+
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        return ms.ToArray();
+    }
+
+    private static void BuildSummaryHeader(IXLWorksheet ws, string shiftLabel)
+    {
+        ws.Cell(1, 1).Value = "ENDORSEMENT";
+        ws.Cell(1, 1).Style.Font.Bold = true;
+        ws.Cell(1, 1).Style.Font.FontSize = 18;
+        ws.Cell(2, 1).Value = shiftLabel;
+        ws.Cell(2, 1).Style.Font.FontSize = 12;
+        ws.Cell(3, 1).Value = "Generated " + DateTime.Now.ToString("yyyy-MM-dd hh:mm:ss tt", Inv);
+        ws.Cell(3, 1).Style.Font.FontColor = Gray;
+
+        var heads = new[] { "MACHINE NAME", "", "STATUS", "LAST MASTER", "LAST CALIBRATION", "LOTS ONGOING", "LOTS DONE" };
+        for (int i = 0; i < heads.Length; i++) ws.Cell(4, i + 1).Value = heads[i];
+        Header(ws.Range(4, 1, 4, heads.Length));
+    }
+
+    private static void BuildMachineSheet(AppSettings s, IXLWorksheet ws, EndorsementMachine m, string state, XLColor stateColor,
+        string shiftLabel, string shiftKey, Func<DateTime?, bool> inShift, List<LotRow> lots,
+        IReadOnlyDictionary<string, (byte[]? Data, string Error)> images)
+    {
+        ws.Columns(1, Cols).Width = ColWidth;
+        ws.ShowGridLines = false;
+
+        // MACHINE NAME | bilog na may kulay at status
+        ws.Cell(1, 1).Value = m.Pc + " / " + m.Sender;
+        ws.Cell(1, 1).Style.Font.Bold = true;
+        ws.Cell(1, 1).Style.Font.FontSize = 18;
+        ws.Cell(1, 5).Value = "\u25CF";
+        ws.Cell(1, 5).Style.Font.FontColor = stateColor;
+        ws.Cell(1, 5).Style.Font.FontSize = 22;
+        ws.Cell(1, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+        ws.Cell(1, 6).Value = state;
+        ws.Cell(1, 6).Style.Font.FontColor = stateColor;
+        ws.Cell(1, 6).Style.Font.Bold = true;
+        ws.Cell(1, 6).Style.Font.FontSize = 14;
+        ws.Cell(2, 1).Value = shiftLabel + (m.Status != null && m.Status.Reason.Length > 0 ? "   |   " + m.Status.Reason : "");
+        ws.Cell(2, 1).Style.Font.FontColor = Gray;
+        ws.Row(1).Height = 28;
+
+        int row = 4;
+
+        // ---- MASTER CORREL + chart ----
+        bool masterIn = inShift(m.MasterImageTime) || inShift(m.Status?.LastMasterDate);
+        row = CorrelSection(ws, row, "MASTER CORREL", masterIn, m.MasterRecord ?? "", m.MasterRows,
+            masterIn ? m.MasterImage : null, "No Master in this shift.", images);
+
+        // ---- CALIBRATION CORREL + chart (huling Calibration sa server) ----
+        string? calPng = null; DateTime? calTime = null; string calRecord = ""; var calRows = new List<MasterReadingRow>();
+        try
+        {
+            var root = EndorsementLoader.Root(s);
+            var dir = root == null ? null : Path.Combine(root, m.Pc, m.Sender, ExportService.CorrelFolder, "Calibration");
+            if (dir != null && Directory.Exists(dir))
+            {
+                var newest = new DirectoryInfo(dir).EnumerateFiles("*.png")
+                    .Where(f => !f.Name.EndsWith("-compare.png", StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
+                if (newest != null)
+                {
+                    calPng = newest.FullName;
+                    calTime = newest.LastWriteTime;
+                    var xlsx = Path.ChangeExtension(newest.FullName, ".xlsx");
+                    if (File.Exists(xlsx)) ReadCorrel(xlsx, out calRecord, calRows);
+                }
+            }
+        }
+        catch (Exception ex) { ErrorTrap.Log("Endorsement xlsx calibration", ex); }
+
+        bool calIn = calPng != null && (inShift(calTime) || inShift(m.Status?.LastCalibrationDate));
+        byte[]? calBytes = null;
+        if (calIn && calPng != null)
+        {
+            if (images.TryGetValue(calPng, out var known) && known.Data != null) calBytes = known.Data;
+            else { var read = ImageLoader.ReadBytes(calPng); calBytes = read.Data; }
+        }
+        row = CorrelSection(ws, row, "CALIBRATION CORREL", calIn, calRecord, calRows, null, "No Calibration in this shift.", images, calBytes);
+
+        // ---- TREND (latest run, isang chart kada parameter) ----
+        row = TrendSection(ws, row, "TREND (latest run)",
+            m.TrendMetricFiles.Where(f => inShift(f.Time)).Select(f => (f.Label, Bytes(images, f.Path))).ToList(),
+            inShift(m.TrendLatestTime) ? Bytes(images, m.TrendLatestImage) : null, "No Trend in this shift.");
+
+        // ---- MASTER TREND (lahat ng Data source 1) ----
+        row = TrendSection(ws, row, "MASTER TREND",
+            m.MasterTrendMetricFiles.Select(f => (f.Label, Bytes(images, f.Path))).ToList(),
+            Bytes(images, m.TrendImage), "No Master trend yet.");
+
+        // ---- LOTS sa shift (lahat, hindi pinuputol) ----
+        Section(ws, row, "LOTS MEASURED IN THIS SHIFT");
+        row++;
+        if (lots.Count == 0)
+        {
+            ws.Cell(row, 1).Value = m.Lots == null ? "No data" : "No lots in this shift.";
+            ws.Cell(row, 1).Style.Font.FontColor = Gray;
+            return;
+        }
+        var heads = new[] { "DATE", "LOT UNIT", "WAFER", "ROWBAR NO.", "BLOCK", "MACHINE NAME", "RECEIVE TIME", "END TIME",
+            "BARCODE", "OPERATOR", "BAR TYPE", "REMARKS", "STATUS", "TAG" };
+        for (int i = 0; i < heads.Length; i++) ws.Cell(row, i + 1).Value = heads[i];
+        Header(ws.Range(row, 1, row, heads.Length));
+        row++;
+        foreach (var r in lots.OrderByDescending(r => r.Status == LotConfig.Ongoing).ThenByDescending(r => r.Start))
+        {
+            var vals = new[]
+            {
+                r.DateText, r.LotUnit, r.Wafer, r.RowbarNo, r.Block, r.MachineText, r.StartText, r.EndText,
+                r.BarcodeText, r.Operator, r.BarTypeText, r.Note, r.StatusText, r.TagText,
+            };
+            for (int i = 0; i < vals.Length; i++) ws.Cell(row, i + 1).Value = vals[i] ?? "";
+            ws.Cell(row, 13).Style.Font.FontColor = r.Status == LotConfig.Ongoing ? Warn : Ok;
+            ws.Cell(row, 13).Style.Font.Bold = true;
+            row++;
+        }
+    }
+
+    // ---------- mga bahagi ----------
+
+    private static int CorrelSection(IXLWorksheet ws, int row, string title, bool has, string record, List<MasterReadingRow> rows,
+        string? pngPath, string emptyText, IReadOnlyDictionary<string, (byte[]? Data, string Error)> images, byte[]? pngBytes = null)
+    {
+        Section(ws, row, title);
+        row++;
+        if (!has)
+        {
+            ws.Cell(row, 1).Value = emptyText;
+            ws.Cell(row, 1).Style.Font.FontColor = Gray;
+            return row + 2;
+        }
+        if (record.Length > 0)
+        {
+            ws.Cell(row, 1).Value = "Record: " + record;
+            ws.Cell(row, 1).Style.Font.FontColor = Gray;
+            row++;
+        }
+
+        int start = row;
+        var heads = new[] { "Barcode", "Actual", "Master", "Diff", "Level" };
+        for (int i = 0; i < heads.Length; i++) ws.Cell(row, i + 1).Value = heads[i];
+        Header(ws.Range(row, 1, row, heads.Length));
+        row++;
+        foreach (var r in rows)
+        {
+            ws.Cell(row, 1).Value = r.Barcode;
+            SetNum(ws.Cell(row, 2), r.Actual);
+            SetNum(ws.Cell(row, 3), r.Master);
+            SetNum(ws.Cell(row, 4), r.Diff);
+            ws.Cell(row, 5).Value = r.Level;
+            var lv = (r.Level ?? "").ToLowerInvariant();
+            if (lv.Contains("fail") || lv.Contains("bad") || lv.Contains("out")) ws.Cell(row, 5).Style.Font.FontColor = Bad;
+            else if (lv.Contains("warn")) ws.Cell(row, 5).Style.Font.FontColor = Warn;
+            else if (lv.Contains("pass") || lv.Contains("good") || lv == "ok") ws.Cell(row, 5).Style.Font.FontColor = Ok;
+            row++;
+        }
+        if (rows.Count == 0) { ws.Cell(row, 1).Value = "No readings could be read from the file."; ws.Cell(row, 1).Style.Font.FontColor = Gray; row++; }
+
+        // chart sa kanan ng table
+        var bytes = pngBytes ?? Bytes(images, pngPath);
+        int picRows = 0;
+        if (bytes != null) picRows = Picture(ws, bytes, start, 7, CorrelPicWidth);
+        else
+        {
+            ws.Cell(start, 7).Value = "Chart not available.";
+            ws.Cell(start, 7).Style.Font.FontColor = Gray;
+        }
+        return Math.Max(row, start + picRows) + 2;
+    }
+
+    private static int TrendSection(IXLWorksheet ws, int row, string title, List<(string Label, byte[]? Data)> metrics,
+        byte[]? combined, string emptyText)
+    {
+        Section(ws, row, title);
+        row++;
+
+        var pics = metrics.Where(x => x.Data != null).ToList();
+        if (pics.Count == 0 && combined != null) pics.Add(("", combined));
+        if (pics.Count == 0)
+        {
+            ws.Cell(row, 1).Value = emptyText;
+            ws.Cell(row, 1).Style.Font.FontColor = Gray;
+            return row + 2;
+        }
+
+        int i = 0;
+        while (i < pics.Count)
+        {
+            int tallest = 0;
+            for (int c = 0; c < PicsPerRow && i < pics.Count; c++, i++)
+            {
+                int col = 1 + c * PicSpan;
+                if (pics[i].Label.Length > 0)
+                {
+                    ws.Cell(row, col).Value = pics[i].Label;
+                    ws.Cell(row, col).Style.Font.Bold = true;
+                }
+                tallest = Math.Max(tallest, Picture(ws, pics[i].Data!, row + 1, col, PicWidth));
+            }
+            row += 1 + tallest;
+        }
+        return row + 1;
+    }
+
+    private static int Picture(IXLWorksheet ws, byte[] data, int row, int col, int targetWidth)
+    {
+        var pic = ws.AddPicture(new MemoryStream(data)).MoveTo(ws.Cell(row, col));
+        if (pic.Width > targetWidth) pic.Scale((double)targetWidth / pic.Width);
+        return (int)Math.Ceiling(pic.Height / 20.0) + 1;        // ~20 px ang default na taas ng row
+    }
+
+    // ---------- tulong ----------
+
+    private static List<LotRow> LotsOf(EndorsementMachine m, Func<DateTime?, bool> inShift) =>
+        m.Lots == null ? new List<LotRow>() : m.Lots.Rows.Where(r => r.Status == LotConfig.Ongoing || inShift(r.End ?? r.Start)).ToList();
+
+    private static byte[]? Bytes(IReadOnlyDictionary<string, (byte[]? Data, string Error)> images, string? path)
+    {
+        if (string.IsNullOrEmpty(path)) return null;
+        return images.TryGetValue(path, out var v) ? v.Data : null;
+    }
+
+    private static void ReadCorrel(string path, out string record, List<MasterReadingRow> target)
+    {
+        record = "";
+        try
+        {
+            var ms = new MemoryStream();
+            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                fs.CopyTo(ms);
+            ms.Position = 0;
+            using var wb = new XLWorkbook(ms);
+            if (!wb.TryGetWorksheet("Correlation", out var ws)) return;
+
+            int last = ws.LastRowUsed()?.RowNumber() ?? 0;
+            int header = 0;
+            for (int r = 1; r <= last; r++)
+            {
+                var a = ws.Cell(r, 1).GetString().Trim();
+                if (a == "Record" && record.Length == 0) record = ws.Cell(r, 2).GetString().Trim();
+                if (a == "Barcode" && ws.Cell(r, 2).GetString().Trim() == "Actual") { header = r; break; }
+            }
+            if (header == 0) return;
+            for (int r = header + 1; r <= last; r++)
+            {
+                var barcode = ws.Cell(r, 1).GetString().Trim();
+                if (barcode.Length == 0) break;
+                target.Add(new MasterReadingRow
+                {
+                    Barcode = barcode,
+                    Actual = Number(ws.Cell(r, 2)), Master = Number(ws.Cell(r, 3)), Diff = Number(ws.Cell(r, 4)),
+                    Level = ws.Cell(r, 5).GetString().Trim(),
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            target.Clear();
+            ErrorTrap.Log("Endorsement xlsx read " + path, ex);
+        }
+    }
+
+    private static double? Number(IXLCell cell)
+    {
+        if (cell.IsEmpty()) return null;
+        if (cell.TryGetValue<double>(out var d)) return d;
+        return double.TryParse(cell.GetString(), NumberStyles.Float, Inv, out d) ? d : null;
+    }
+
+    private static void SetNum(IXLCell cell, double? v)
+    {
+        if (!v.HasValue) return;
+        cell.Value = v.Value;
+        cell.Style.NumberFormat.Format = "0.0000";
+    }
+
+    private static void Section(IXLWorksheet ws, int row, string title)
+    {
+        var rg = ws.Range(row, 1, row, Cols);
+        rg.Style.Fill.BackgroundColor = Ink;
+        rg.Style.Font.FontColor = XLColor.White;
+        rg.Style.Font.Bold = true;
+        ws.Cell(row, 1).Value = title;
+    }
+
+    private static void Header(IXLRange rg)
+    {
+        rg.Style.Font.Bold = true;
+        rg.Style.Fill.BackgroundColor = HeaderFill;
+        rg.Style.Border.BottomBorder = XLBorderStyleValues.Thin;
+    }
+
+    private static XLColor ColorOf(string state) => state switch
+    {
+        "OPERATIONAL" => Ok,
+        "UNDER-MAINT" => Bad,
+        _ => Gray,
+    };
+
+    private static string Time(DateTime? t) => t.HasValue && t.Value.Year > 1 ? t.Value.ToString("yyyy-MM-dd hh:mm:ss tt", Inv) : "";
+
+    /// <summary>"2026-12-03|Night" -> "2026-12-03   Night shift (NS)".</summary>
+    private static string ShiftLabel(string key)
+    {
+        var parts = key.Split('|');
+        var date = parts.Length > 0 ? parts[0] : key;
+        var name = parts.Length > 1 ? parts[1] : "";
+        var text = name.Equals("Night", StringComparison.OrdinalIgnoreCase) ? "Night shift (NS)"
+            : name.Equals("Morning", StringComparison.OrdinalIgnoreCase) ? "Morning shift (DS)" : name + " shift";
+        return date + "   " + text;
+    }
+
+    private static string UniqueSheetName(XLWorkbook wb, string raw)
+    {
+        var clean = Regex.Replace(raw, @"[\\/*?:\[\]]", "_").Trim();
+        if (clean.Length == 0) clean = "Machine";
+        if (clean.Length > 28) clean = clean.Substring(0, 28);
+        var name = clean;
+        int n = 2;
+        while (wb.Worksheets.Any(w => w.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) name = clean + "_" + n++;
+        return name;
+    }
+}

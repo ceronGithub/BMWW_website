@@ -189,6 +189,10 @@ public partial class EndorsementView : UserControl
             var pages = EndorsementReport.RenderPages(cards);
             var saved = await Task.Run(() => EndorsementReport.SavePdf(s, shiftKey, pages));
 
+            // Excel (.xlsx) ng parehong shift, sa parehong folder: lahat ng machine, Master / Calibration correl + chart, trend at lots ng shift
+            var xlsx = await Task.Run(() => EndorsementXlsx.Save(s, shiftKey, loaded.machines, loaded.images));
+            if (xlsx.Error != null) ErrorTrap.Log("Endorsement xlsx", new Exception(xlsx.Error));
+
             var file = saved.SavingFile ?? saved.ServerFile;
             if (file != null)
                 ShowAction($"Shift report saved: {Path.GetFileName(file)}" + (saved.Error != null ? "   (" + saved.Error + ")" : ""), saved.Error != null);
