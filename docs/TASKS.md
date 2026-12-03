@@ -1,7 +1,7 @@
 # TASKS
 
 ## NEXT
-Test ni Ceron sa PC: T01 (1 png kada row + scroll), T03 (Endorsement tab sa Dashboard), T05 (slider_monitor.bat), T21, T22. Pagkatapos, T06 pataas.
+Test ni Ceron sa PC: T01 (1 png kada row + scroll), T03 (Endorsement tab sa Dashboard), T05 (slider_monitor.bat), T21, T22, T06, T07 hanggang T13. Pagkatapos, T14 pataas.
 
 ## LIST
 [~] T01 Endorsement layout: row1 header (1 col) / row2 Reading + Chart (2 cols) /
@@ -23,15 +23,26 @@ Test ni Ceron sa PC: T01 (1 png kada row + scroll), T03 (Endorsement tab sa Dash
         Sanhi (malamang): LF-only ang mga .bat sa repo; ang cmd.exe ay puwedeng pumalpak sa label (goto :found). Ginawang CRLF ang lahat ng .bat,
         may .gitattributes (*.bat text eol=crlf) para hindi bumalik. Hinahanap na rin ng bat ang exe sa publish\ at bin\Release / bin\Debug,
         at ipinapakita ang lahat ng pinaghanapan kapag wala.
-[ ] T06 Master unit tab: wala pa ang tab; gawing automatic (Saving at Server path)
-[ ] T07 Trend: tiyaking automatic ang trend at master trend; isang png kada parameter
-[ ] T08 Trend: option para palitan ang data point (hal. 11/07); kasunod din ang master trend
-[ ] T09 Trend at master trend: zoom in/out kada chart
-[ ] T10 Trend: gawing dialog ang "records of the day"; alisin ang nasa baba
-[ ] T11 Master at Calibration: shift dropdown, automatic ayon sa shift settings
-[ ] T12 Master: pagpindot ng Correl, automatic na ang compare vs previous;
+[~] T06 Master unit tab: wala pa ang tab; gawing automatic (Saving at Server path)
+        Bagong tab na "Master Unit" (huling tab; MasterUnitView.xaml/.cs): Standard reading, Last update, bilang ng master slider,
+        naghihintay na runs, table ng average kada barcode, at Open Saving / Server folder. Awtomatiko ang compute (detector, Data source 4,
+        pagkatapos ng PASS Calibration) at ang resulta ay nasa Saving path at Server path (master_unit); kusang nag-a-update ang tab.
+        Hindi ginalaw ang compute (MasterUnitProcessor).
+[~] T07 Trend: tiyaking automatic ang trend at master trend; isang png kada parameter
+        Nasa code na (mula sa naunang batch): auto trend + master trend pagkatapos ng Master correl export; isang png kada parameter. Hinihintay ang test.
+[~] T08 Trend: option para palitan ang data point (hal. 11/07); kasunod din ang master trend
+        Nasa code na: Set sa Records of the day ay nagpapalit ng point sa Trend at Master trend (kusang ina-update ang files). Hinihintay ang test.
+[~] T09 Trend at master trend: zoom in/out kada chart
+        Nasa code na: zoom - / + / 100% at Ctrl + gulong kada chart sa Trend tab. (Endorsement: pindot sa chart = dialog, T21.)
+[~] T10 Trend: gawing dialog ang "records of the day"; alisin ang nasa baba
+        Nasa code na: Records of the day ay dialog na; inalis na sa ibaba ng page.
+[~] T11 Master at Calibration: shift dropdown, automatic ayon sa shift settings
+        Nasa code na: sumusunod ang shift dropdown ng Master at Calibration sa Shift settings (FollowCurrentShift).
+[~] T12 Master: pagpindot ng Correl, automatic na ang compare vs previous;
         layout ng Correl at Compare = 1 row, 2 cols
-[ ] T13 Calibration correl: walang lumalabas na result pagkatapos ng auto calibration correl
+        Nasa code na: Correl = auto Compare vs previous; Correl at Compare = 1 row, 2 cols.
+[~] T13 Calibration correl: walang lumalabas na result pagkatapos ng auto calibration correl
+        Hindi ma-reproduce dito (walang data/Windows). Dating tahimik na lumalabas ang auto correl kapag busy pa ang tab o wala ang Data source 1 (walang result). Ngayon: hihintay hanggang 60 segundo, may mensahe sa screen at may log sa error.log. Kung may nangyari pa, ipadala ang error.log.
 [ ] T14 Lot tracking / Lot monitoring: columns (Date, Lot unit, Wafer, Rowbar no., Block,
         Machine name, Receive time, End time, Barcode, Operator, Bar type, Remarks, Status, Tag);
         sariling sub folder sa Saving at Server path (LOT MONITORING)

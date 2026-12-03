@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Slider_lapping"
-        Title="TDK-TPC" Icon="TDK-TPC.ico" Width="1200" Height="680" MinWidth="1000" MinHeight="560"
+        Title="TDK-TPC" Icon="TDK-TPC.ico" Width="1200" Height="680" MinWidth="1200" MinHeight="560"
         WindowState="Maximized" WindowStartupLocation="CenterScreen" Style="{StaticResource AppWindow}"
         Loaded="Window_Loaded">
 
@@ -24,8 +24,9 @@
                 <TextBlock Text="TDK-TPC" FontSize="22" FontWeight="SemiBold" Foreground="White"
                            VerticalAlignment="Center" Margin="28,0,0,0"/>
 
-                <Grid Grid.Column="1" Width="840">
+                <Grid Grid.Column="1" Width="960">
                     <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="120"/>
                         <ColumnDefinition Width="120"/>
                         <ColumnDefinition Width="120"/>
                         <ColumnDefinition Width="120"/>
@@ -51,7 +52,10 @@
                     <Button x:Name="NavEndorsement" Grid.Column="6" Content="Endorsement" Style="{StaticResource NavButton}"
                             Opacity="0.6" Click="NavEndorsement_Click"/>
 
-                    <Border Grid.ColumnSpan="7" Width="120" Height="3" HorizontalAlignment="Left"
+                    <Button x:Name="NavMasterUnit" Grid.Column="7" Content="Master Unit" Style="{StaticResource NavButton}"
+                            Opacity="0.6" Click="NavMasterUnit_Click"/>
+
+                    <Border Grid.ColumnSpan="8" Width="120" Height="3" HorizontalAlignment="Left"
                             VerticalAlignment="Bottom" Background="{StaticResource AccentBrush}"
                             IsHitTestVisible="False">
                         <Border.RenderTransform>
@@ -111,6 +115,13 @@
                     <TranslateTransform x:Name="EndorsementShift"/>
                 </Grid.RenderTransform>
                 <local:EndorsementView x:Name="Endorsement"/>
+            </Grid>
+
+            <Grid x:Name="MasterUnitHost" Visibility="Collapsed">
+                <Grid.RenderTransform>
+                    <TranslateTransform x:Name="MasterUnitShift"/>
+                </Grid.RenderTransform>
+                <local:MasterUnitView x:Name="MasterUnit"/>
             </Grid>
         </Grid>
 

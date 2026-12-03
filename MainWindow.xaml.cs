@@ -11,7 +11,7 @@ public partial class MainWindow : Window
     private const double SlideDistance = 40;
 
     private AppSettings _settings = new();
-    private int _page;                      // 0 = Search Files, 1 = Master, 2 = Calibration, 3 = Trend, 4 = Lot Tracking, 5 = Settings, 6 = Endorsement (huling tab)
+    private int _page;                      // 0 = Search Files, 1 = Master, 2 = Calibration, 3 = Trend, 4 = Lot Tracking, 5 = Settings, 6 = Endorsement, 7 = Master Unit (huling tab)
     private readonly FrameworkElement[] _views;
     private readonly TranslateTransform[] _shifts;
 
@@ -24,8 +24,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        _views = new FrameworkElement[] { HomeView, MasterHost, CalibrationHost, TrendHost, LotHost, SettingsHost, EndorsementHost };
-        _shifts = new[] { HomeShift, MasterShift, CalibrationShift, TrendShift, LotShift, SettingsShift, EndorsementShift };
+        _views = new FrameworkElement[] { HomeView, MasterHost, CalibrationHost, TrendHost, LotHost, SettingsHost, EndorsementHost, MasterUnitHost };
+        _shifts = new[] { HomeShift, MasterShift, CalibrationShift, TrendShift, LotShift, SettingsShift, EndorsementShift, MasterUnitShift };
         SettingsInfo.ChangeRequested += (_, _) => OpenChangeDialog();
         Search.ChangeSendToPathRequested += (_, _) => OpenChangeDialog("Send to path");
         Master.CorrelExported += async (_, _) =>      // Sec 6.4: master correl export -> auto trend at master trend
@@ -50,6 +50,7 @@ public partial class MainWindow : Window
         StartDetector();                            // machine status + auto focus + auto correl (Sec 4)
         Lot.Start(_settings);                       // Sec 9: lot tracking (DS2 at DS3), tuloy-tuloy ang bantay
         Endorsement.Start(_settings);               // Sec 11: read-only mula sa Server path
+        MasterUnit.Start(_settings);                // Master Unit tab: binabasa ang resulta ng awtomatikong compute (Data source 4)
         StartCleanup();                             // Sec 10: scheduled cleanup ng lumang export files
 
         // first run / kulang ang settings: buksan agad ang popup para makapag-setup
@@ -131,6 +132,7 @@ public partial class MainWindow : Window
     private async Task OnDetectedAsync(DetectorEvent ev)
     {
         if (!ev.Any) return;
+        if (ev.NewMasterUnit) MasterUnit.NotifyUpdated();       // awtomatiko na ang compute; i-refresh lang ang tab
         BringToFront();         // naka-close = binuksan na ng .bat; naka-minimize / naka-hide = ilalabas dito
 
         // pagkatapos mag-correl, ang export ay umaabot sa saving at server (master, calibration)
@@ -173,6 +175,7 @@ public partial class MainWindow : Window
         Calibration.FollowCurrentShift();
         Lot.UpdateSettings(_settings);              // Lot Tracking tab
         Endorsement.UpdateSettings(_settings);      // Endorsement tab
+        MasterUnit.UpdateSettings(_settings);       // Master Unit tab
         NotifyShortcut(afterSetup: true);           // kakatapos lang mag-setup -> gawin ang shortcut at laging may message
     }
 
@@ -203,6 +206,7 @@ public partial class MainWindow : Window
     private void NavLot_Click(object sender, RoutedEventArgs e) => Navigate(4);
     private void NavSettings_Click(object sender, RoutedEventArgs e) => Navigate(5);
     private void NavEndorsement_Click(object sender, RoutedEventArgs e) => Navigate(6);
+    private void NavMasterUnit_Click(object sender, RoutedEventArgs e) => Navigate(7);
 
     // ---------- page transition ----------
     private void Navigate(int to)
@@ -226,7 +230,8 @@ public partial class MainWindow : Window
         });
         Motion.SwapIn(inView, inShift, dir * SlideDistance, 140);
 
-        if (to == 6) Endorsement.ShowTab();
+        if (to == 7) MasterUnit.ShowTab();
+        else if (to == 6) Endorsement.ShowTab();
         else if (to == 5) SettingsInfo.Show(_settings, 220);
         else if (to == 4) Lot.ShowTab();
         else if (to == 3) Trend.Refresh(_settings);
@@ -254,6 +259,8 @@ public partial class MainWindow : Window
             new DoubleAnimation(index == 5 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
         NavEndorsement.BeginAnimation(OpacityProperty,
             new DoubleAnimation(index == 6 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
+        NavMasterUnit.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(index == 7 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
     }
 
     // ---------- Search Files tab at footer ----------

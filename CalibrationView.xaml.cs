@@ -254,8 +254,16 @@ public partial class CalibrationView : UserControl
     /// </summary>
     public async Task AutoCorrelAsync(DateTime? recordDate = null)
     {
-        for (int i = 0; i < 30 && _busy; i++) await Task.Delay(500);     // hintayin ang tinatapos pa ng user
-        if (_busy || !SourceOk) return;
+        // hintayin ang tinatapos pa (user, o ang pagbalik ng result pagbukas ng app); hanggang 60 segundo
+        for (int i = 0; i < 120 && _busy; i++) await Task.Delay(500);
+        if (_busy || !SourceOk)
+        {
+            // dati ay tahimik na lumalabas dito kaya "walang result": ngayon may mensahe at log
+            var why = _busy ? "the Calibration tab was still busy" : "Data source 1 is not set or cannot be found";
+            ErrorTrap.Log("Auto calibration correl", new Exception("Skipped: " + why));
+            ShowStatus(CorrelStatus, $"Auto Calibration Correl was skipped ({why}). Press CALIBRATION CORREL.", Res("WarnBrush"));
+            return;
+        }
 
         // petsa ng nadetect na record (kung wala, ngayon); hindi puwedeng lampas ngayon
         var day = (recordDate ?? DateTime.Today).Date;
@@ -266,7 +274,11 @@ public partial class CalibrationView : UserControl
             if (attempt > 0)
             {
                 await Task.Delay(3000);
-                if (_busy) break;                                   // may pinindot na ang user
+                if (_busy)                                          // may pinindot na ang user
+                {
+                    ErrorTrap.Log("Auto calibration correl", new Exception("Stopped: the user started another action"));
+                    break;
+                }
             }
 
             CorrelDatePicker.SelectedDate = day;
