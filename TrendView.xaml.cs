@@ -47,80 +47,10 @@ public partial class TrendView : UserControl
     private bool _dayInRange;
     private int _dayVersion;
 
-    private Window? _dayWindow;
-    private ScrollViewer? _dayScroll;
-    private readonly Dictionary<string, double> _zoom = new();
-
     public TrendView()
     {
         InitializeComponent();
-
-        // Records of the day: nasa dialog na (hindi na sa ibaba ng page). Alisin sa page ang lalagyan nito.
-        (DayTitle.Parent as Panel)?.Children.Remove(DayTitle);
-        (DayCard.Parent as Panel)?.Children.Remove(DayCard);
-        DayCard.Visibility = Visibility.Visible;
-        DayCard.Margin = new Thickness(16);
-
         DayDate.SelectedDateChanged += async (_, _) => await LoadDayAsync();
-        DayDate.SelectedDateChanged += (_, _) => SaveDayState();
-    }
-
-    // ---------- persistence ng result (ViewState.cs) ----------
-
-    private const string StateName = "trend";
-    private TrendState _state = new();
-
-    public bool IsBusy => _busy;
-
-    private void SaveState() => ViewStateStore.Save(_settings, StateName, _state);
-
-    // napiling araw ng Records of the day (isinasave lang kapag may Run Trend na)
-    private void SaveDayState()
-    {
-        if (!_state.Active) return;
-        _state.DayDate = DayDate.SelectedDate;
-        SaveState();
-    }
-
-    /// <summary>
-    /// Pagbukas ng app: kung may Trend na na-save sa shift na ito, patakbuhin ulit gamit ang huling Start / End date
-    /// at ibalik ang napiling araw. Kung ibang shift na, walang ibabalik.
-    /// </summary>
-    public async Task RestoreAsync(AppSettings s)
-    {
-        _settings = s;
-        var st = ViewStateStore.LoadCurrent<TrendState>(s, StateName);
-        if (st == null || !st.Active || !SourceOk) return;
-        if (st.Start is not DateTime start || st.End is not DateTime end) return;
-
-        var day = st.DayDate;
-        _state = st;
-        TrendStart.SelectedDate = start;
-        TrendEnd.SelectedDate = end;
-        await RunTrendAsync();
-        if (_run != null && day != null) DayDate.SelectedDate = day;     // magti-trigger ng LoadDayAsync
-    }
-
-    /// <summary>Bagong shift: alisin ang result sa screen at ang naka-save na state. Hindi binubura ang mga file.</summary>
-    public void ClearResults()
-    {
-        _state = new TrendState();                       // Active = false, kaya walang isi-save habang nililinis
-        ViewStateStore.Delete(_settings, StateName);
-
-        _run = null;
-        _points = new();
-        _changes = new();
-        TrendPanel.Visibility = Visibility.Collapsed;
-        _dayWindow?.Close();
-        DayDate.SelectedDate = null;
-        ClearDay();
-        ShowStatus(TrendStatus, "");
-        ShowStatus(ExportStatus, "");
-
-        var today = DateTime.Today;
-        TrendEnd.SelectedDate = today;
-        TrendStart.SelectedDate = today.AddDays(-TrendConfig.DefaultDays);
-        UpdateButtons();
     }
 
     // ---------- settings ----------
@@ -237,9 +167,7 @@ public partial class TrendView : UserControl
     //  RUN TREND
     // =====================================================================
 
-    private async void Run_Click(object sender, RoutedEventArgs e) => await RunTrendAsync();
-
-    private async Task RunTrendAsync()
+    private async void Run_Click(object sender, RoutedEventArgs e)
     {
         if (_busy || !SourceOk) return;
 
@@ -272,6 +200,7 @@ public partial class TrendView : UserControl
             {
                 _run = null;
                 TrendPanel.Visibility = Visibility.Collapsed;
+                DayTitle.Visibility = DayCard.Visibility = Visibility.Collapsed;
                 ShowStatus(TrendStatus, run.Error!, Res("BadBrush"));
                 return;
             }
@@ -282,15 +211,10 @@ public partial class TrendView : UserControl
             ShowStatus(ExportStatus, "");
             Rebuild();
             TrendPanel.Visibility = Visibility.Visible;
+            DayTitle.Visibility = DayCard.Visibility = Visibility.Visible;     // lalabas lang pagkatapos ng Run Trend
 
             // buksan ulit ang napiling araw (kung meron) gamit ang bagong resulta
             if (DayDate.SelectedDate != null) await LoadDayAsync();
-
-            _state.Active = true;
-            _state.Start = start;
-            _state.End = end;
-            _state.DayDate = DayDate.SelectedDate;
-            SaveState();
         }
         catch (Exception ex)
         {
@@ -300,33 +224,6 @@ public partial class TrendView : UserControl
         {
             SetBusy(false);
         }
-    }
-
-    /// <summary>
-    /// Sec 6.4 - auto: pagkatapos ng master correl export, gawin ang trend (1 month + today) at i-export ito kasama
-    /// ang master_trend (xlsx + png) sa saving at server, nang walang pindot ng user.
-    /// </summary>
-    public async Task AutoGenerateAsync()
-    {
-        for (int i = 0; i < 60 && _busy; i++) await Task.Delay(500);       // hintayin ang tinatapos pa ng user
-        if (_busy || !SourceOk) return;
-
-        var today = DateTime.Today;
-        TrendEnd.SelectedDate = today;
-        TrendStart.SelectedDate = today.AddMonths(-1);      // 1 month + today
-        await RunTrendAsync();
-
-        if (_run != null && _points.Count > 0) await ExportAsync();
-    }
-
-    /// <summary>
-    /// Sec 6.3 - pagbukas ng app: kung may umiiral nang master_trend sa saving o server, ipakita sa result.
-    /// </summary>
-    public async Task ShowExistingMasterAsync(AppSettings s)
-    {
-        _settings = s;
-        var res = await Task.Run(() => ErrorTrap.Run("Master trend", () => TrendExport.LoadMasterTrend(s)));
-        if (res.Ok && res.Value!.Merged.Count > 0) ShowMasterCharts(res.Value, s);
     }
 
     // pili ng point, mga pagpalit ng cantilever, buod at 6 na chart
@@ -374,7 +271,7 @@ public partial class TrendView : UserControl
         ChartHost.Children.Clear();
         var selected = SelectedDayKey;
         for (int m = 0; m < TrendMetrics.List.Count; m++)
-            ChartHost.Children.Add(ZoomBox(TrendCharts.Build(_points, m, LimitOf(m), _changes, selected, PickDay), "t" + m));
+            ChartHost.Children.Add(Scrollable(TrendCharts.Build(_points, m, LimitOf(m), _changes, selected, PickDay)));
     }
 
     // ang chart ay may sarili nitong pahalang na scroll para hindi lumampas sa lalagyan (ang gulong ng mouse ay sa page pa rin)
@@ -389,83 +286,6 @@ public partial class TrendView : UserControl
         sv.PreviewMouseWheel += Grid_PreviewMouseWheel;
         return sv;
     }
-
-    // zoom in / out ng bawat chart (Trend at master_trend): - / + / 100%, at Ctrl + gulong ng mouse. Naaalala ang zoom kada chart.
-    private const double ZoomMin = 0.4, ZoomMax = 3.0, ZoomStep = 0.2;
-
-    private FrameworkElement ZoomBox(FrameworkElement chart, string key)
-    {
-        double start = _zoom.TryGetValue(key, out var saved) ? saved : 1.0;
-        var scale = new ScaleTransform(start, start);
-        chart.LayoutTransform = scale;
-
-        var sv = new ScrollViewer
-        {
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Content = chart
-        };
-
-        var label = new TextBlock { VerticalAlignment = VerticalAlignment.Center, MinWidth = 48, TextAlignment = TextAlignment.Center, Foreground = Res("MutedBrush") };
-        void Apply(double z)
-        {
-            z = Math.Round(Math.Clamp(z, ZoomMin, ZoomMax), 2);
-            _zoom[key] = z;
-            scale.ScaleX = scale.ScaleY = z;
-            label.Text = $"{z * 100:0}%";
-        }
-        Button Make(string text, double width, Action onClick)
-        {
-            var b = new Button { Content = text, MinWidth = width, Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 0, 4, 0), Style = (Style)Application.Current.FindResource("GhostButton") };
-            b.Click += (_, _) => onClick();
-            return b;
-        }
-
-        var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
-        bar.Children.Add(new TextBlock { Text = "Zoom", VerticalAlignment = VerticalAlignment.Center, Foreground = Res("MutedBrush"), Margin = new Thickness(0, 0, 8, 0) });
-        bar.Children.Add(Make("−", 30, () => Apply((_zoom.TryGetValue(key, out var z) ? z : 1.0) - ZoomStep)));
-        bar.Children.Add(label);
-        bar.Children.Add(Make("+", 30, () => Apply((_zoom.TryGetValue(key, out var z) ? z : 1.0) + ZoomStep)));
-        bar.Children.Add(Make("100%", 54, () => Apply(1.0)));
-        bar.Children.Add(new TextBlock { Text = "(Ctrl + mouse wheel also zooms)", VerticalAlignment = VerticalAlignment.Center, Foreground = Res("MutedBrush"), FontSize = 11, Margin = new Thickness(8, 0, 0, 0) });
-        Apply(start);
-
-        sv.PreviewMouseWheel += (_, e) =>
-        {
-            e.Handled = true;
-            if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
-                Apply((_zoom.TryGetValue(key, out var z) ? z : 1.0) + (e.Delta > 0 ? ZoomStep : -ZoomStep));
-            else
-                PageScroll.ScrollToVerticalOffset(PageScroll.VerticalOffset - e.Delta);
-        };
-
-        var host = new StackPanel();
-        host.Children.Add(bar);
-        host.Children.Add(sv);
-        return host;
-    }
-
-    // PNG kada parameter (Mean Offset, Stdev, CV, Slope, Intercept, R2): sa UI thread nire-render
-    private List<byte[]?> RenderMetricPictures(AppSettings settings, IList<TrendPoint> points, string heading)
-    {
-        var changes = TrendAnalysis.FindCantileverChanges(points.ToList());
-        var list = new List<byte[]?>();
-        for (int m = 0; m < TrendMetrics.List.Count; m++)
-        {
-            try
-            {
-                var one = TrendCharts.BuildOne(settings, points, changes, m, $"{heading} - {TrendMetrics.List[m].Label}");
-                one.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-                double width = Math.Max(1, one.DesiredSize.Width);
-                list.Add(MasterCharts.ToPng(one, Math.Min(width > 2000 ? 1 : 2, 15000 / width)));
-            }
-            catch { list.Add(null); }
-        }
-        return list;
-    }
-
-    private IList<byte[]?> RenderMasterMetricPictures(AppSettings settings, IList<TrendPoint> points) =>
-        Dispatcher.Invoke(() => RenderMetricPictures(settings, points, $"{MachineName} master trend chart"));
 
     // picture ng 6 chart ng master_trend: tinatawag sa background thread, kaya ang pag-render ay sa UI thread
     private byte[]? RenderMasterPicture(AppSettings settings, IList<TrendPoint> points) =>
@@ -490,7 +310,7 @@ public partial class TrendView : UserControl
         for (int m = 0; m < TrendMetrics.List.Count; m++)
         {
             var limit = settings.TrendLimits.TryGetValue(TrendMetrics.List[m].Key, out var l) ? l : new TrendLimit();
-            MasterChartHost.Children.Add(ZoomBox(TrendCharts.Build(points, m, limit, changes, null, PickDay), "m" + m));
+            MasterChartHost.Children.Add(Scrollable(TrendCharts.Build(points, m, limit, changes, null, null)));
         }
         MasterChartNote.Text = $"{points.Count} points ({points.First().ShiftDay} to {points.Last().ShiftDay}); " +
                                (changes.Count == 0 ? "no cantilever change." : $"{changes.Count} cantilever change(s) marked.");
@@ -510,43 +330,7 @@ public partial class TrendView : UserControl
         bool same = DayDate.SelectedDate?.Date == day.Date;
         DayDate.SelectedDate = day;                   // magti-trigger ng LoadDayAsync kapag iba
         if (same) _ = LoadDayAsync();
-        OpenDayDialog();
-    }
-
-    // Records of the day: dialog (hindi na sa ibaba ng page). Isa lang ang bukas; nasa harap ng main window.
-    private void OpenDayDialog()
-    {
-        if (_dayWindow == null)
-        {
-            _dayScroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Content = DayCard };
-            _dayWindow = new Window
-            {
-                Title = "Records of the day", Width = 1180, Height = 560, MinWidth = 720, MinHeight = 320,
-                Owner = Window.GetWindow(this), WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Style = (Style)Application.Current.FindResource("AppWindow"), Content = _dayScroll
-            };
-            _dayWindow.Closed += (_, _) =>
-            {
-                if (_dayScroll != null) _dayScroll.Content = null;      // para magamit ulit ang lalagyan sa susunod na bukas
-                _dayScroll = null;
-                _dayWindow = null;
-            };
-        }
-        _dayWindow.Show();
-        _dayWindow.Activate();
-    }
-
-    private void DayOpen_Click(object sender, RoutedEventArgs e)
-    {
-        if (DayDate.SelectedDate == null) DayDate.SelectedDate = DateTime.Today;      // magti-trigger ng LoadDayAsync
-        OpenDayDialog();
-    }
-
-    // gulong ng mouse sa DataGrid: ipasa sa scroll ng dialog
-    private void DayGrid_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
-    {
-        e.Handled = true;
-        _dayScroll?.ScrollToVerticalOffset(_dayScroll.VerticalOffset - e.Delta);
+        DayCard.BringIntoView();
     }
 
     private async Task LoadDayAsync()
@@ -556,8 +340,15 @@ public partial class TrendView : UserControl
 
         if (DayDate.SelectedDate is not DateTime date) { ClearDay(); return; }
 
+        if (_run == null)
+        {
+            ClearDay();
+            ShowStatus(DayStatus, "Press RUN TREND first.", Res("WarnBrush"));
+            return;
+        }
+
         // nasa saklaw ng huling Run Trend: gamitin ang nabasa na
-        if (_run != null && date.Date >= _run.Start && date.Date <= _run.End.AddDays(1))
+        if (date.Date >= _run.Start && date.Date <= _run.End.AddDays(1))
         {
             _dayRecords = TrendAnalysis.RecordsOfDay(_run.Records, date);
             _dayInRange = true;
@@ -615,7 +406,7 @@ public partial class TrendView : UserControl
         }
 
         ShowStatus(DayStatus, $"{_dayRecords.Count} record(s) on {date:yyyy-MM-dd}." +
-                              (_dayInRange ? "" : " This date is outside the Trend range, so Set changes the master trend only."));
+                              (_dayInRange ? "" : " This date is outside the range of the chart, so Set is not available."));
         RefreshDayRows();
     }
 
@@ -643,14 +434,7 @@ public partial class TrendView : UserControl
 
             var point = r.Shift == "" || !_dayInRange ? null : _points.FirstOrDefault(p => p.SlotKey == TrendAnalysis.SlotKey(r));
             if (r.Shift == "") row.OnChart = "Outside shift";
-            else if (!_dayInRange || point == null)
-            {
-                // labas sa Trend range: ang master trend lang ang apektado (ang Set ay pareho pa rin ang gamit)
-                bool isSet = _overrides.TryGetValue(TrendAnalysis.SlotKey(r), out var setId) && setId == r.Id;
-                row.OnChart = isSet ? "Yes (Set, master trend)" : "Master trend only";
-                row.IsBold = isSet;
-                if (isSet) row.ResetVisibility = Visibility.Visible; else row.SetVisibility = Visibility.Visible;
-            }
+            else if (!_dayInRange || point == null) row.OnChart = "Outside range";
             else if (point.Record.Id == r.Id)
             {
                 row.OnChart = point.IsOverride ? "Yes (Set)" : "Yes (latest)";
@@ -669,51 +453,31 @@ public partial class TrendView : UserControl
         DayGrid.Visibility = Visibility.Visible;
     }
 
-    private async void SetRecord_Click(object sender, RoutedEventArgs e)
+    private void SetRecord_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is not TrendDayRow row) return;
         _overrides[TrendAnalysis.SlotKey(row.Record)] = row.Record.Id;
         TrendOverrides.Save(_overrides);
-        await ApplyChangeAsync("The record was set on the chart.");
-    }
-
-    // pagkatapos ng Set / Reset: iguhit ulit ang Trend, at kusang i-update ang Trend files at master_trend (xlsx, png)
-    private async Task ApplyChangeAsync(string message)
-    {
         Rebuild();
-        RefreshDayRows();
-        ShowStatus(DayStatus, message + " Updating the trend and master_trend...", Res("MutedBrush"));
-
-        for (int i = 0; i < 60 && _busy; i++) await Task.Delay(500);          // hintayin ang tinatapos pa
-        if (_busy)
-        {
-            ShowStatus(DayStatus, message + " The files were not updated because the app is busy. Press UPDATE MASTER_TREND.", Res("WarnBrush"));
-            return;
-        }
-
-        bool ok;
-        try { ok = _run != null && _points.Count > 0 ? await ExportAsync() : await UpdateMasterTrendAsync(); }
-        catch (Exception ex) { ErrorTrap.Log("Trend Set", ex); ok = false; }
-
-        ShowStatus(DayStatus, ok ? message + " The trend and master_trend were updated."
-                                 : message + " The trend or master_trend could not be fully updated. See the status on the Trend page.",
-                   ok ? Res("OkBrush") : Res("WarnBrush"));
+        ShowStatus(DayStatus, "The record was set on the chart.", Res("OkBrush"));
     }
 
-    private async void ResetRecord_Click(object sender, RoutedEventArgs e)
+    private void ResetRecord_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.Tag is not TrendDayRow row) return;
         _overrides.Remove(TrendAnalysis.SlotKey(row.Record));
         TrendOverrides.Save(_overrides);
-        await ApplyChangeAsync("Restored to the latest record.");
+        Rebuild();
+        ShowStatus(DayStatus, "Restored to the latest record.", Res("OkBrush"));
     }
 
-    private async void ResetAll_Click(object sender, RoutedEventArgs e)
+    private void ResetAll_Click(object sender, RoutedEventArgs e)
     {
         if (_run == null) return;
         _overrides.Clear();
         TrendOverrides.Save(_overrides);
-        await ApplyChangeAsync("All restored to the latest record.");
+        Rebuild();
+        ShowStatus(DayStatus, "All restored to the latest record.", Res("OkBrush"));
     }
 
     // =====================================================================
@@ -734,13 +498,10 @@ public partial class TrendView : UserControl
     }
 
     // UPDATE MASTER_TREND: basahin lahat ng Data source 1 at i-update ang master_trend.xlsx (hindi kailangan ng Run Trend)
-    private async void MasterTrend_Click(object sender, RoutedEventArgs e) => await UpdateMasterTrendAsync();
-
-    private async Task<bool> UpdateMasterTrendAsync()
+    private async void MasterTrend_Click(object sender, RoutedEventArgs e)
     {
-        if (_busy || !SourceOk) return false;
+        if (_busy || !SourceOk) return;
 
-        bool ok = false;
         SetBusy(true);
         ShowStatus(MasterStatus, "Reading Data source 1...");
         try
@@ -761,11 +522,10 @@ public partial class TrendView : UserControl
                     return r;
                 }
                 return TrendExport.UpdateMasterTrend(settings, TrendAnalysis.PickAllPoints(all.Value!.Records, overrides),
-                    pts => RenderMasterPicture(settings, pts), pts => RenderMasterMetricPictures(settings, pts));
+                    pts => RenderMasterPicture(settings, pts));
             });
             ShowExportResult(res, MasterStatus);
             ShowMasterCharts(res, settings);
-            ok = res.Errors.Count == 0;
         }
         catch (Exception ex)
         {
@@ -775,7 +535,6 @@ public partial class TrendView : UserControl
         {
             SetBusy(false);
         }
-        return ok;
     }
 
     private void MasterOpen_Click(object sender, RoutedEventArgs e)
@@ -792,13 +551,10 @@ public partial class TrendView : UserControl
         }
     }
 
-    private async void Export_Click(object sender, RoutedEventArgs e) => await ExportAsync();
-
-    private async Task<bool> ExportAsync()
+    private async void Export_Click(object sender, RoutedEventArgs e)
     {
-        if (_busy || _run == null || _points.Count == 0) return false;
+        if (_busy || _run == null || _points.Count == 0) return;
 
-        bool ok = false;
         SetBusy(true);
         ShowStatus(ExportStatus, "Exporting...");
         try
@@ -813,11 +569,6 @@ public partial class TrendView : UserControl
             }
             catch (Exception ex) { pictureError = ex.Message; }
 
-            // isang PNG kada parameter (trend_MeanOffset.png, ...)
-            List<byte[]?>? metricPngs = null;
-            try { metricPngs = RenderMetricPictures(_settings, _points, $"{MachineName} trend chart"); }
-            catch (Exception ex) { pictureError ??= ex.Message; }
-
             var settings = _settings;
             var run = _run;
             var points = _points.ToList();
@@ -831,7 +582,7 @@ public partial class TrendView : UserControl
             MasterTrendResult? master = null;
             var res = await Task.Run(() =>
             {
-                var r = TrendExport.Export(settings, run, points, changes, png, metricPngs);
+                var r = TrendExport.Export(settings, run, points, changes, png);
                 var all = ErrorTrap.Run("Trend", () => TrendAnalysis.ReadAll(folder, shifts, progress));
                 if (!all.Ok)
                 {
@@ -839,7 +590,7 @@ public partial class TrendView : UserControl
                     return r;
                 }
                 var m = TrendExport.UpdateMasterTrend(settings, TrendAnalysis.PickAllPoints(all.Value!.Records, overrides),
-                    pts => RenderMasterPicture(settings, pts), pts => RenderMasterMetricPictures(settings, pts));
+                    pts => RenderMasterPicture(settings, pts));
                 master = m;
                 r.Files.AddRange(m.Files);
                 r.Errors.AddRange(m.Errors);
@@ -849,7 +600,6 @@ public partial class TrendView : UserControl
             ShowExportResult(res);
             if (master != null) ShowMasterCharts(master, settings);
             if (pictureError != null) ExportStatus.Text += "\nThe chart picture could not be saved: " + pictureError;
-            ok = res.Errors.Count == 0 && pictureError == null;
         }
         catch (Exception ex)
         {
@@ -859,7 +609,6 @@ public partial class TrendView : UserControl
         {
             SetBusy(false);
         }
-        return ok;
     }
 
     private void Open_Click(object sender, RoutedEventArgs e)

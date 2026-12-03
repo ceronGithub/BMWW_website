@@ -165,7 +165,7 @@
 
                 <!-- Shift -->
                 <TextBlock Text="Shift" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
-                <TextBlock Text="Shift times (hh:mm:ss AM/PM, for example 07:30:02 AM) used by all pages. The start times are used everywhere; the end times are for Master Repeatability only. Keep them the same on the Sender and LEAD PC."
+                <TextBlock Text="Shift times (HH:MM, 24-hour) used by all pages. The start times are used everywhere; the end times are for Master Repeatability only. Keep them the same on the Sender and LEAD PC."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                 <Border x:Name="ShiftSheet" Style="{StaticResource Sheet}">
                     <StackPanel>
@@ -177,7 +177,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Day (Morning): start" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 <Border x:Name="DayStartFrame" Grid.Column="1" BorderThickness="2" BorderBrush="Transparent">
-                                    <TextBox x:Name="DayStartBox" Width="130" MaxLength="11" TextChanged="Shift_TextChanged"/>
+                                    <TextBox x:Name="DayStartBox" Width="110" MaxLength="5" TextChanged="Shift_TextChanged"/>
                                 </Border>
                             </Grid>
                         </Border>
@@ -189,7 +189,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Day (Morning): end (Master only)" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 <Border x:Name="DayEndFrame" Grid.Column="1" BorderThickness="2" BorderBrush="Transparent">
-                                    <TextBox x:Name="DayEndBox" Width="130" MaxLength="11" TextChanged="Shift_TextChanged"/>
+                                    <TextBox x:Name="DayEndBox" Width="110" MaxLength="5" TextChanged="Shift_TextChanged"/>
                                 </Border>
                             </Grid>
                         </Border>
@@ -201,7 +201,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Night: start" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 <Border x:Name="NightStartFrame" Grid.Column="1" BorderThickness="2" BorderBrush="Transparent">
-                                    <TextBox x:Name="NightStartBox" Width="130" MaxLength="11" TextChanged="Shift_TextChanged"/>
+                                    <TextBox x:Name="NightStartBox" Width="110" MaxLength="5" TextChanged="Shift_TextChanged"/>
                                 </Border>
                             </Grid>
                         </Border>
@@ -213,7 +213,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Night: end (Master only)" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 <Border x:Name="NightEndFrame" Grid.Column="1" BorderThickness="2" BorderBrush="Transparent">
-                                    <TextBox x:Name="NightEndBox" Width="130" MaxLength="11" TextChanged="Shift_TextChanged"/>
+                                    <TextBox x:Name="NightEndBox" Width="110" MaxLength="5" TextChanged="Shift_TextChanged"/>
                                 </Border>
                             </Grid>
                         </Border>
@@ -221,44 +221,6 @@
                             <Button Content="Reset to default" Style="{StaticResource GhostButton}"
                                     HorizontalAlignment="Left" Padding="14,6" Click="ResetShift_Click"/>
                         </Border>
-                    </StackPanel>
-                </Border>
-
-                <!-- Machine status -->
-                <TextBlock Text="Machine status" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
-                <TextBlock Text="Turn this on when this machine must be under-maint even though the Master passed. It stays under-maint until you turn it off."
-                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                <Border Style="{StaticResource Sheet}">
-                    <Border Padding="16,12">
-                        <CheckBox x:Name="ManualMaintBox" Content="Set this machine to under-maint (manual)" VerticalAlignment="Center"/>
-                    </Border>
-                </Border>
-
-                <!-- Cleanup -->
-                <TextBlock Text="Cleanup" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
-                <TextBlock Text="Deletes old export files (Correlation, Repeatability and dated Trend exports) older than the days below. It never touches the Data sources, the settings, machine status, master unit, master_trend or trend_latest. Lot tracking only loses its DONE rows older than the days below (ongoing rows are never removed). Off until you turn it on. The Saving path and the Server path are cleaned separately and every deleted file is logged in the cleanup folder."
-                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                <Border Style="{StaticResource Sheet}">
-                    <StackPanel Margin="16,12">
-                        <CheckBox x:Name="CleanupOnBox" Content="Turn cleanup on" VerticalAlignment="Center"/>
-                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                            <TextBlock Text="Keep in Saving path (days)" Width="210" VerticalAlignment="Center"/>
-                            <TextBox x:Name="CleanupSavingBox" Width="90" MaxLength="4"/>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <TextBlock Text="Keep in Server path (days)" Width="210" VerticalAlignment="Center"/>
-                            <TextBox x:Name="CleanupServerBox" Width="90" MaxLength="4"/>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <TextBlock Text="Run every (hours)" Width="210" VerticalAlignment="Center"/>
-                            <TextBox x:Name="CleanupHoursBox" Width="90" MaxLength="3"/>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <TextBlock Text="Keep lot tracking rows (days)" Width="210" VerticalAlignment="Center"/>
-                            <TextBox x:Name="CleanupLotBox" Width="90" MaxLength="4"/>
-                        </StackPanel>
-                        <TextBlock Text="Minimum 35 days (the Trend needs 1 month + today). Hours: 1 to 168."
-                                   Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"/>
                     </StackPanel>
                 </Border>
             </StackPanel>

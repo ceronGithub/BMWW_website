@@ -93,135 +93,125 @@
                 </Grid>
             </Border>
 
-            <!-- Correl at Compare: 1 row, 2 cols -->
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" Margin="0,0,8,0">
-                <!-- ================= Master Correl ================= -->
-                <TextBlock Text="Master Correl" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
-                <Border Style="{StaticResource Sheet}" BorderThickness="1" Padding="16,14">
-                    <StackPanel>
-                        <TextBlock Text="Latest Master record of the chosen date (today by default). Choose a Morning or Night shift if needed. If there are several records, you choose which one to use."
-                                   Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
-                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                            <TextBlock Text="Date" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                            <DatePicker x:Name="CorrelDatePicker" Width="150" VerticalAlignment="Center" Margin="0,0,18,0"/>
-                            <TextBlock Text="Shift" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                            <ComboBox x:Name="CorrelShift" Width="120" VerticalAlignment="Center" Margin="0,0,24,0" SelectedIndex="0">
-                                <ComboBoxItem Content="All shifts" Tag="All"/>
-                                <ComboBoxItem Content="Morning" Tag="Morning"/>
-                                <ComboBoxItem Content="Night" Tag="Night"/>
-                            </ComboBox>
-                            <Button x:Name="CorrelButton" Content="MASTER CORREL" Style="{StaticResource PrimaryButton}"
-                                    MinWidth="140" Padding="12,9" Click="Correl_Click"/>
-                        </StackPanel>
-                        <StackPanel x:Name="RecordPickPanel" Visibility="Collapsed" Margin="0,12,0,0">
-                            <TextBlock x:Name="RecordPickNote" TextWrapping="Wrap" FontWeight="SemiBold"/>
-                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                <ComboBox x:Name="RecordPick" MinWidth="420" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                <Button x:Name="UseRecordButton" Content="USE THIS RECORD" Style="{StaticResource PrimaryButton}"
-                                        MinWidth="150" Padding="12,9" Click="UseRecord_Click"/>
-                            </StackPanel>
-                        </StackPanel>
-                        <TextBlock x:Name="CorrelStatus" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,10,0,0" Visibility="Collapsed"/>
-
-                        <StackPanel x:Name="CorrelPanel" Visibility="Collapsed">
-                            <WrapPanel x:Name="CorrelStatPanel" Margin="0,14,0,0"/>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                                <Button x:Name="CorrelExportButton" Content="EXPORT TO EXCEL" Style="{StaticResource PrimaryButton}"
-                                        MinWidth="150" Padding="12,9" Click="CorrelExport_Click"/>
-                                <Button x:Name="CorrelOpenButton" Content="OPEN FILE LOCATION" Style="{StaticResource GhostButton}"
-                                        MinWidth="170" Padding="12,9" Margin="10,0,0,0" Click="CorrelOpen_Click"/>
-                            </StackPanel>
-                            <TextBlock Text="Saves an Excel file (.xlsx) with the chart inside it, plus a PNG picture of the chart, in the Saving path and the Server path. If you ran Compare sliders, it is added as a separate sheet in the same file (and as a -compare.png). OPEN FILE LOCATION opens both folders."
-                                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
-                            <TextBlock x:Name="CorrelExportStatus" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" Margin="0,6,0,0" Visibility="Collapsed"/>
-                            <DataGrid x:Name="CorrelGrid" Style="{StaticResource MGrid}" RowStyle="{StaticResource MRow}"
-                                      ColumnHeaderStyle="{StaticResource MHeader}" CellStyle="{StaticResource MCell}"
-                                      PreviewMouseWheel="Grid_PreviewMouseWheel" SelectionChanged="CorrelGrid_SelectionChanged">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Barcode" Binding="{Binding Barcode}" Width="170"/>
-                                    <DataGridTextColumn Header="Actual" Binding="{Binding Actual}" Width="110"/>
-                                    <DataGridTextColumn Header="Master" Binding="{Binding Master}" Width="110"/>
-                                    <DataGridTemplateColumn Header="Diff" Width="110" CellTemplate="{StaticResource DiffCell}"/>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                            <TextBlock Text="Click a barcode row, or a barcode under the chart, to enlarge its point in the chart."
-                                       Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0"/>
-                            <ContentControl x:Name="CorrelChart"/>
+            <!-- ================= Master Correl ================= -->
+            <TextBlock Text="Master Correl" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+            <Border Style="{StaticResource Sheet}" BorderThickness="1" Padding="16,14">
+                <StackPanel>
+                    <TextBlock Text="Latest Master record of the chosen date (today by default). Choose a Morning or Night shift if needed. If there are several records, you choose which one to use."
+                               Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <TextBlock Text="Date" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <DatePicker x:Name="CorrelDatePicker" Width="150" VerticalAlignment="Center" Margin="0,0,18,0"/>
+                        <TextBlock Text="Shift" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <ComboBox x:Name="CorrelShift" Width="120" VerticalAlignment="Center" Margin="0,0,24,0" SelectedIndex="0">
+                            <ComboBoxItem Content="All shifts" Tag="All"/>
+                            <ComboBoxItem Content="Morning" Tag="Morning"/>
+                            <ComboBoxItem Content="Night" Tag="Night"/>
+                        </ComboBox>
+                        <Button x:Name="CorrelButton" Content="MASTER CORREL" Style="{StaticResource PrimaryButton}"
+                                MinWidth="140" Padding="12,9" Click="Correl_Click"/>
+                    </StackPanel>
+                    <StackPanel x:Name="RecordPickPanel" Visibility="Collapsed" Margin="0,12,0,0">
+                        <TextBlock x:Name="RecordPickNote" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <ComboBox x:Name="RecordPick" MinWidth="420" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <Button x:Name="UseRecordButton" Content="USE THIS RECORD" Style="{StaticResource PrimaryButton}"
+                                    MinWidth="150" Padding="12,9" Click="UseRecord_Click"/>
                         </StackPanel>
                     </StackPanel>
-                </Border>
-                </StackPanel>
-                <StackPanel Grid.Column="1" Margin="8,0,0,0">
-                <!-- ================= Compare sliders ================= -->
-                <TextBlock Text="Compare sliders" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
-                <Border Style="{StaticResource Sheet}" BorderThickness="1" Padding="16,14">
-                    <StackPanel>
-                        <TextBlock Text="Compare the sliders of the last Master Correl with the previous record (the previous record of the same shift when Morning or Night is chosen). It runs by itself after Correl; you can also press Compare vs previous."
-                                   Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
-                        <Button x:Name="CompareButton" Content="COMPARE VS PREVIOUS" Style="{StaticResource PrimaryButton}"
-                                HorizontalAlignment="Left" MinWidth="180" Padding="12,9" Margin="0,10,0,0"
-                                IsEnabled="False" Click="Compare_Click"/>
-                        <TextBlock x:Name="CompareStatus" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,10,0,0" Visibility="Collapsed"/>
+                    <TextBlock x:Name="CorrelStatus" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,10,0,0" Visibility="Collapsed"/>
 
-                        <StackPanel x:Name="ComparePanel" Visibility="Collapsed">
-                            <Border x:Name="CompareBanner" Padding="14,10" Margin="0,14,0,0" BorderThickness="1">
-                                <StackPanel>
-                                    <TextBlock x:Name="BannerTitle" FontSize="15" FontWeight="Bold"/>
-                                    <TextBlock x:Name="BannerLine" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                                </StackPanel>
-                            </Border>
-                            <WrapPanel x:Name="CompareStatPanel" Margin="0,12,0,0"/>
-                            <CheckBox x:Name="ShowAll" Content="Show all sliders" Margin="0,12,0,0" Click="ShowAll_Click"/>
-                            <TextBlock x:Name="CompareNote" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                            <DataGrid x:Name="CompareGrid" Style="{StaticResource MGrid}" RowStyle="{StaticResource MRow}"
-                                      ColumnHeaderStyle="{StaticResource MHeader}" CellStyle="{StaticResource MCell}"
-                                      PreviewMouseWheel="Grid_PreviewMouseWheel">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Barcode" Binding="{Binding Barcode}" Width="140"/>
-                                    <DataGridTextColumn Header="Prev Actual" Binding="{Binding PrevActual}" Width="90"/>
-                                    <DataGridTextColumn Header="Prev Master" Binding="{Binding PrevMaster}" Width="90"/>
-                                    <DataGridTemplateColumn Header="Prev Diff" Width="90">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <Border Background="{Binding PrevBrush}" Margin="-10,-6" Padding="10,6">
-                                                    <TextBlock Text="{Binding PrevDiff}"/>
-                                                </Border>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                    <DataGridTextColumn Header="Today Actual" Binding="{Binding TodayActual}" Width="95"/>
-                                    <DataGridTextColumn Header="Today Master" Binding="{Binding TodayMaster}" Width="100"/>
-                                    <DataGridTemplateColumn Header="Today Diff" Width="90">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <Border Background="{Binding TodayBrush}" Margin="-10,-6" Padding="10,6">
-                                                    <TextBlock Text="{Binding TodayDiff}"/>
-                                                </Border>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                    <DataGridTextColumn Header="Change" Binding="{Binding Change}" Width="80"/>
-                                    <DataGridTemplateColumn Header="Trend" Width="120">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <TextBlock Text="{Binding Trend}" Foreground="{Binding TrendBrush}" FontWeight="SemiBold"/>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                            <TextBlock x:Name="CompareMasterNote" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
-                            <ContentControl x:Name="CompareChart"/>
+                    <StackPanel x:Name="CorrelPanel" Visibility="Collapsed">
+                        <WrapPanel x:Name="CorrelStatPanel" Margin="0,14,0,0"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                            <Button x:Name="CorrelExportButton" Content="EXPORT TO EXCEL" Style="{StaticResource PrimaryButton}"
+                                    MinWidth="150" Padding="12,9" Click="CorrelExport_Click"/>
+                            <Button x:Name="CorrelOpenButton" Content="OPEN FILE LOCATION" Style="{StaticResource GhostButton}"
+                                    MinWidth="170" Padding="12,9" Margin="10,0,0,0" Click="CorrelOpen_Click"/>
                         </StackPanel>
+                        <TextBlock Text="Saves an Excel file (.xlsx) with the chart inside it, plus a PNG picture of the chart, in the Saving path and the Server path. If you ran Compare sliders, it is added as a separate sheet in the same file (and as a -compare.png). OPEN FILE LOCATION opens both folders."
+                                   Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        <TextBlock x:Name="CorrelExportStatus" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" Margin="0,6,0,0" Visibility="Collapsed"/>
+                        <DataGrid x:Name="CorrelGrid" Style="{StaticResource MGrid}" RowStyle="{StaticResource MRow}"
+                                  ColumnHeaderStyle="{StaticResource MHeader}" CellStyle="{StaticResource MCell}"
+                                  PreviewMouseWheel="Grid_PreviewMouseWheel" SelectionChanged="CorrelGrid_SelectionChanged">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Barcode" Binding="{Binding Barcode}" Width="170"/>
+                                <DataGridTextColumn Header="Actual" Binding="{Binding Actual}" Width="110"/>
+                                <DataGridTextColumn Header="Master" Binding="{Binding Master}" Width="110"/>
+                                <DataGridTemplateColumn Header="Diff" Width="110" CellTemplate="{StaticResource DiffCell}"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Text="Click a barcode row, or a barcode under the chart, to enlarge its point in the chart."
+                                   Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0"/>
+                        <ContentControl x:Name="CorrelChart"/>
                     </StackPanel>
-                </Border>
                 </StackPanel>
-            </Grid>
+            </Border>
+
+            <!-- ================= Compare sliders ================= -->
+            <TextBlock Text="Compare sliders" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+            <Border Style="{StaticResource Sheet}" BorderThickness="1" Padding="16,14">
+                <StackPanel>
+                    <TextBlock Text="Compare the sliders of the last Master Correl with the previous record (the previous record of the same shift when Morning or Night is chosen). It does not run by itself; press Compare vs previous."
+                               Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+                    <Button x:Name="CompareButton" Content="COMPARE VS PREVIOUS" Style="{StaticResource PrimaryButton}"
+                            HorizontalAlignment="Left" MinWidth="180" Padding="12,9" Margin="0,10,0,0"
+                            IsEnabled="False" Click="Compare_Click"/>
+                    <TextBlock x:Name="CompareStatus" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,10,0,0" Visibility="Collapsed"/>
+
+                    <StackPanel x:Name="ComparePanel" Visibility="Collapsed">
+                        <Border x:Name="CompareBanner" Padding="14,10" Margin="0,14,0,0" BorderThickness="1">
+                            <StackPanel>
+                                <TextBlock x:Name="BannerTitle" FontSize="15" FontWeight="Bold"/>
+                                <TextBlock x:Name="BannerLine" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <WrapPanel x:Name="CompareStatPanel" Margin="0,12,0,0"/>
+                        <CheckBox x:Name="ShowAll" Content="Show all sliders" Margin="0,12,0,0" Click="ShowAll_Click"/>
+                        <TextBlock x:Name="CompareNote" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                        <DataGrid x:Name="CompareGrid" Style="{StaticResource MGrid}" RowStyle="{StaticResource MRow}"
+                                  ColumnHeaderStyle="{StaticResource MHeader}" CellStyle="{StaticResource MCell}"
+                                  PreviewMouseWheel="Grid_PreviewMouseWheel">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Barcode" Binding="{Binding Barcode}" Width="140"/>
+                                <DataGridTextColumn Header="Prev Actual" Binding="{Binding PrevActual}" Width="90"/>
+                                <DataGridTextColumn Header="Prev Master" Binding="{Binding PrevMaster}" Width="90"/>
+                                <DataGridTemplateColumn Header="Prev Diff" Width="90">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{Binding PrevBrush}" Margin="-10,-6" Padding="10,6">
+                                                <TextBlock Text="{Binding PrevDiff}"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Today Actual" Binding="{Binding TodayActual}" Width="95"/>
+                                <DataGridTextColumn Header="Today Master" Binding="{Binding TodayMaster}" Width="100"/>
+                                <DataGridTemplateColumn Header="Today Diff" Width="90">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{Binding TodayBrush}" Margin="-10,-6" Padding="10,6">
+                                                <TextBlock Text="{Binding TodayDiff}"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Change" Binding="{Binding Change}" Width="80"/>
+                                <DataGridTemplateColumn Header="Trend" Width="120">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding Trend}" Foreground="{Binding TrendBrush}" FontWeight="SemiBold"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock x:Name="CompareMasterNote" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        <ContentControl x:Name="CompareChart"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
 
             <!-- ================= Master Repeatability ================= -->
             <TextBlock Text="Master Repeatability" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>

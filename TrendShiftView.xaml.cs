@@ -41,19 +41,13 @@ public partial class TrendShiftView : UserControl
 
         var shift = new List<InfoRowVm>
         {
-            new() { Label = "Day (Morning): start",         Value = SettingsRules.FormatClock12(s.Shifts.DayStart) },
-            new() { Label = "Day (Morning): end (Master only)", Value = SettingsRules.FormatClock12(s.Shifts.DayEnd) },
-            new() { Label = "Night: start",                 Value = SettingsRules.FormatClock12(s.Shifts.NightStart) },
-            new() { Label = "Night: end (Master only)",     Value = SettingsRules.FormatClock12(s.Shifts.NightEnd) },
-        };
-
-        var status = new List<InfoRowVm>
-        {
-            new() { Label = "Under-maint (manual)", Value = s.ManualUnderMaint ? "ON: this machine is set to under-maint" : "OFF" },
+            new() { Label = "Day (Morning): start",         Value = s.Shifts.DayStart },
+            new() { Label = "Day (Morning): end (Master only)", Value = s.Shifts.DayEnd },
+            new() { Label = "Night: start",                 Value = s.Shifts.NightStart },
+            new() { Label = "Night: end (Master only)",     Value = s.Shifts.NightEnd },
         };
 
         Motion.Reload(TrendList, trend, baseDelayMs);
         Motion.Reload(ShiftList, shift, baseDelayMs + 6 * 55);
-        Motion.Reload(StatusList, status, baseDelayMs + 10 * 55);
     }
 }

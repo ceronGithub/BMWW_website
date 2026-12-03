@@ -15,9 +15,6 @@ public class PathItem : CheckedPathVm
 
     /// <summary>True kung ito ang row na itinuro (hal. galing sa link sa Search Files).</summary>
     public bool IsHighlighted { get; set; }
-
-    /// <summary>True kung puwedeng blangko (Data source 4: master unit).</summary>
-    public bool IsOptional { get; set; }
 }
 
 /// <summary>Isang row ng Trend limits sa form: UCL, CL, LCL bilang text, at flag kung mali ang cell.</summary>
@@ -67,7 +64,6 @@ public partial class SettingsView : UserControl
             new() { Label = "Data source 1", Value = s.DataSource1 },
             new() { Label = "Data source 2", Value = s.DataSource2 },
             new() { Label = "Data source 3", Value = s.DataSource3 },
-            new() { Label = "Data source 4", Value = s.DataSource4, IsOptional = true },
         };
 
         if (highlightLabel != null)
@@ -124,20 +120,11 @@ public partial class SettingsView : UserControl
             row.Lcl = Fmt(limit.Lcl);
         }
 
-        DayStartBox.Text   = SettingsRules.FormatClock12(s.Shifts.DayStart);
-        DayEndBox.Text     = SettingsRules.FormatClock12(s.Shifts.DayEnd);
-        NightStartBox.Text = SettingsRules.FormatClock12(s.Shifts.NightStart);
-        NightEndBox.Text   = SettingsRules.FormatClock12(s.Shifts.NightEnd);
+        DayStartBox.Text   = s.Shifts.DayStart;
+        DayEndBox.Text     = s.Shifts.DayEnd;
+        NightStartBox.Text = s.Shifts.NightStart;
+        NightEndBox.Text   = s.Shifts.NightEnd;
         ClearShiftErrors();
-
-        ManualMaintBox.IsChecked = s.ManualUnderMaint;
-
-        var cl = s.Cleanup ?? new CleanupSettings();
-        CleanupOnBox.IsChecked = cl.Enabled;
-        CleanupSavingBox.Text = cl.SavingDays.ToString(CultureInfo.InvariantCulture);
-        CleanupServerBox.Text = cl.ServerDays.ToString(CultureInfo.InvariantCulture);
-        CleanupHoursBox.Text = cl.EveryHours.ToString(CultureInfo.InvariantCulture);
-        CleanupLotBox.Text = cl.LotDays.ToString(CultureInfo.InvariantCulture);
     }
 
     private void ClearShiftErrors()
@@ -180,10 +167,10 @@ public partial class SettingsView : UserControl
     private void ResetShift_Click(object sender, RoutedEventArgs e)
     {
         var d = new ShiftTimes();    // ang default na oras
-        DayStartBox.Text   = SettingsRules.FormatClock12(d.DayStart);
-        DayEndBox.Text     = SettingsRules.FormatClock12(d.DayEnd);
-        NightStartBox.Text = SettingsRules.FormatClock12(d.NightStart);
-        NightEndBox.Text   = SettingsRules.FormatClock12(d.NightEnd);
+        DayStartBox.Text   = d.DayStart;
+        DayEndBox.Text     = d.DayEnd;
+        NightStartBox.Text = d.NightStart;
+        NightEndBox.Text   = d.NightEnd;
         ClearShiftErrors();
     }
 
@@ -231,15 +218,15 @@ public partial class SettingsView : UserControl
         return true;
     }
 
-    /// <summary>Sinusuri ang apat na oras ng shift (hh:mm:ss AM/PM at ang tamang ayos). Pinupulahan ang box na mali.</summary>
+    /// <summary>Sinusuri ang apat na oras ng shift (HH:MM at ang tamang ayos). Pinupulahan ang box na mali.</summary>
     private bool TryReadShift(Window? owner, out ShiftTimes shifts)
     {
         shifts = new ShiftTimes
         {
-            DayStart   = SettingsRules.ToStored24(DayStartBox.Text),
-            DayEnd     = SettingsRules.ToStored24(DayEndBox.Text),
-            NightStart = SettingsRules.ToStored24(NightStartBox.Text),
-            NightEnd   = SettingsRules.ToStored24(NightEndBox.Text),
+            DayStart   = DayStartBox.Text.Trim(),
+            DayEnd     = DayEndBox.Text.Trim(),
+            NightStart = NightStartBox.Text.Trim(),
+            NightEnd   = NightEndBox.Text.Trim(),
         };
         ClearShiftErrors();
 
@@ -351,7 +338,6 @@ public partial class SettingsView : UserControl
         _items[3].Value = found.DataSource1 ?? "";
         _items[4].Value = found.DataSource2 ?? "";
         _items[5].Value = found.DataSource3 ?? "";
-        _items[6].Value = found.DataSource4 ?? "";
         SenderNameBox.Text = found.SenderName ?? "";
         ApplyTrendAndShift(found);
         RecheckAll();
@@ -369,38 +355,6 @@ public partial class SettingsView : UserControl
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => Cancelled?.Invoke(this, EventArgs.Empty);
 
-    /// <summary>Sec 10: retention at frequency ng cleanup. Mali = mensahe at hindi ise-save.</summary>
-    private bool TryReadCleanup(Window? owner, out CleanupSettings cleanup)
-    {
-        cleanup = new CleanupSettings { Enabled = CleanupOnBox.IsChecked == true };
-        string? error = null;
-        TextBox? bad = null;
-        int sd = 0, vd = 0, hr = 0, ld = 0;
-
-        if (!int.TryParse(CleanupSavingBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out sd) || sd < CleanupSettings.MinDays)
-        { error = $"Keep in Saving path: enter a whole number of days, at least {CleanupSettings.MinDays}."; bad = CleanupSavingBox; }
-        else if (!int.TryParse(CleanupServerBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out vd) || vd < CleanupSettings.MinDays)
-        { error = $"Keep in Server path: enter a whole number of days, at least {CleanupSettings.MinDays}."; bad = CleanupServerBox; }
-        else if (!int.TryParse(CleanupHoursBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out hr) || hr < 1 || hr > 168)
-        { error = "Run every: enter whole hours from 1 to 168."; bad = CleanupHoursBox; }
-        else if (!int.TryParse(CleanupLotBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out ld) || ld < CleanupSettings.MinDays)
-        { error = $"Keep lot tracking rows: enter a whole number of days, at least {CleanupSettings.MinDays}."; bad = CleanupLotBox; }
-
-        if (error != null)
-        {
-            bad!.BringIntoView();
-            bad.Focus();
-            MessageBox.Show(owner, error, "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return false;
-        }
-
-        cleanup.SavingDays = sd;
-        cleanup.ServerDays = vd;
-        cleanup.EveryHours = hr;
-        cleanup.LotDays = ld;
-        return true;
-    }
-
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         var owner = Window.GetWindow(this);
@@ -408,7 +362,6 @@ public partial class SettingsView : UserControl
         // 1) lahat dapat may laman
         foreach (var it in _items)
         {
-            if (it.IsOptional && string.IsNullOrWhiteSpace(it.Value)) { it.Value = ""; continue; }
             if (string.IsNullOrWhiteSpace(it.Value))
             {
                 MessageBox.Show(owner, $"Kulang: {it.Label}", "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
@@ -431,12 +384,11 @@ public partial class SettingsView : UserControl
         // 1b) trend limits at shift: dapat tama bago mag-save
         if (!TryReadTrend(owner, out var trendLimits)) return;
         if (!TryReadShift(owner, out var shiftTimes)) return;
-        if (!TryReadCleanup(owner, out var cleanup)) return;
 
         // 2) kung wala pang folder, tanungin kung gagawin
         foreach (var it in _items)
         {
-            if (string.IsNullOrWhiteSpace(it.Value) || Directory.Exists(it.Value)) continue;
+            if (Directory.Exists(it.Value)) continue;
 
             var r = MessageBox.Show(owner,
                 $"Hindi existing ang folder ng {it.Label}:\n{it.Value}\n\nGawin ba?",
@@ -474,12 +426,9 @@ public partial class SettingsView : UserControl
             DataSource1 = _items[3].Value,
             DataSource2 = _items[4].Value,
             DataSource3 = _items[5].Value,
-            DataSource4 = _items[6].Value,
             SenderName  = senderName,
             TrendLimits = trendLimits,
             Shifts      = shiftTimes,
-            ManualUnderMaint = ManualMaintBox.IsChecked == true,
-            Cleanup     = cleanup,
         };
         SettingsService.Save(s);
         Saved?.Invoke(this, EventArgs.Empty);

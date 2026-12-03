@@ -29,19 +29,6 @@ public static class TrendExport
     public const string MasterTrendName = "master_trend.xlsx";
     public const string MasterPictureName = "master_trend.png";
 
-    /// <summary>PNG ng isang parameter: trend_MeanOffset.png / master_trend_MeanOffset.png (iisang file kada parameter, pinapalitan lang).</summary>
-    public static string MetricPictureName(string prefix, int metric) =>
-        $"{prefix}_{TrendMetrics.List[metric].Label.Replace(" ", "")}.png";
-
-    private static void WritePicture(string dir, string name, byte[] png, ExportResult result)
-    {
-        var path = Path.Combine(dir, name);
-        var temp = Path.Combine(dir, "~" + name);
-        File.WriteAllBytes(temp, png);
-        File.Move(temp, path, true);
-        result.Files.Add(path);
-    }
-
     // layout ng Data sheet (1-based na column)
     private const int ColPoint = 1, ColShiftDay = 2, ColShift = 3, ColTime = 4, ColCantilever = 5, ColChange = 6,
                       ColFile = 7, ColSet = 8, ColValue = 9;                    // ColValue + m = value ng metric m
@@ -63,68 +50,11 @@ public static class TrendExport
     public static string MachineFolder(ExportTarget t) =>
         t.IsServer ? Path.Combine(t.Base, TopFolder) : Path.Combine(t.Base, TopFolder, Clean(SettingsRules.MachineFolderName));
 
-    // Sariling subfolder ang Trend at ang Master trend (Saving path at Server path), para hindi magkahalo-halo ang files:
-    //   [trend folder]\trend\         trend_latest.png, trend_<Parameter>.png, at ang [petsa]\trend-....xlsx (Saving path lang)
-    //   [trend folder]\master_trend\  master_trend.xlsx, master_trend.png, master_trend_<Parameter>.png
-    public const string TrendSubFolder = "trend";
-    public const string MasterTrendSubFolder = "master_trend";
-
-    public static string TrendFolder(ExportTarget t) => Path.Combine(MachineFolder(t), TrendSubFolder);
-    public static string MasterTrendFolder(ExportTarget t) => Path.Combine(MachineFolder(t), MasterTrendSubFolder);
-
-    /// <summary>
-    /// Mga lumang file na nasa dating (flat) na lugar ng [trend folder]: ilipat sa tamang subfolder para hindi makalat.
-    /// Hindi ginagalaw ang file kung may kapareho na sa bagong lugar. Ligtas: kapag may hindi mailipat (hal. nakabukas), laktawan lang.
-    /// </summary>
-    private static void MigrateLegacy(string machineFolder)
-    {
-        try
-        {
-            if (!Directory.Exists(machineFolder)) return;
-            var trendDir = Path.Combine(machineFolder, TrendSubFolder);
-            var masterDir = Path.Combine(machineFolder, MasterTrendSubFolder);
-
-            foreach (var file in Directory.EnumerateFiles(machineFolder).ToList())
-            {
-                var name = Path.GetFileName(file);
-                string? dest = null;
-                if (name.StartsWith("master_trend", StringComparison.OrdinalIgnoreCase)) dest = masterDir;
-                else if (name.StartsWith("trend_", StringComparison.OrdinalIgnoreCase)) dest = trendDir;
-                if (dest == null) continue;
-                MoveIfFree(file, Path.Combine(dest, name));
-            }
-
-            // mga folder ng petsa (yyyy-MM-dd) ng Excel ng saklaw -> trend\trend\
-            foreach (var d in Directory.EnumerateDirectories(machineFolder).ToList())
-            {
-                var name = Path.GetFileName(d);
-                if (!DateTime.TryParseExact(name, "yyyy-MM-dd", Inv, DateTimeStyles.None, out _)) continue;
-                var target = Path.Combine(trendDir, name);
-                if (Directory.Exists(target)) continue;
-                Directory.CreateDirectory(trendDir);
-                Directory.Move(d, target);
-            }
-        }
-        catch { /* hindi mahalaga: susunod na export */ }
-    }
-
-    private static void MoveIfFree(string from, string to)
-    {
-        try
-        {
-            if (File.Exists(to)) return;
-            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-            File.Move(from, to);
-        }
-        catch { /* nakabukas o naka-lock: laktawan */ }
-    }
-
     // =====================================================================
     //  EXPORT (saklaw ng Run Trend)
     // =====================================================================
 
-    public static ExportResult Export(AppSettings s, TrendRun run, IList<TrendPoint> points, IList<TrendChange> changes, byte[]? chartsPng,
-        IList<byte[]?>? metricPngs = null)
+    public static ExportResult Export(AppSettings s, TrendRun run, IList<TrendPoint> points, IList<TrendChange> changes, byte[]? chartsPng)
     {
         var result = new ExportResult();
         var targets = ExportService.Targets(s, result);
@@ -139,11 +69,10 @@ public static class TrendExport
         {
             try
             {
-                MigrateLegacy(MachineFolder(target));
                 // ang Excel ng saklaw (may bagong folder kada petsa) ay sa Saving path lang; sa server, ang picture lang
                 if (!target.IsServer)
                 {
-                    var dir = Path.Combine(TrendFolder(target), DateTime.Today.ToString("yyyy-MM-dd"));
+                    var dir = Path.Combine(MachineFolder(target), DateTime.Today.ToString("yyyy-MM-dd"));
                     Directory.CreateDirectory(dir);
                     var path = Path.Combine(dir, name);
                     WriteWorkbook(path, s, points.ToList(), $"Trend {run.Start:yyyy-MM-dd} to {run.End:yyyy-MM-dd}", false);
@@ -152,20 +81,11 @@ public static class TrendExport
 
                 if (chartsPng != null)
                 {
-                    var folder = TrendFolder(target);
+                    var folder = MachineFolder(target);
                     Directory.CreateDirectory(folder);
                     var p = Path.Combine(folder, PictureName);
                     File.WriteAllBytes(p, chartsPng);
                     result.Files.Add(p);
-                }
-
-                // isang PNG kada parameter (trend_MeanOffset.png, ...)
-                if (metricPngs != null)
-                {
-                    var folder = TrendFolder(target);
-                    Directory.CreateDirectory(folder);
-                    for (int m = 0; m < metricPngs.Count && m < TrendMetrics.List.Count; m++)
-                        if (metricPngs[m] != null) WritePicture(folder, MetricPictureName("trend", m), metricPngs[m]!, result);
                 }
             }
             catch (Exception ex) { result.Errors.Add($"{target.Base}: {ex.Message}"); }
@@ -183,8 +103,7 @@ public static class TrendExport
     /// Ang master_trend.xlsx at master_trend.png ay inuupdate lang (iisang pangalan; pinapalitan ang laman, hindi nadadagdagan ng bagong file).
     /// </summary>
     /// <param name="renderPicture">gumagawa ng PNG ng 6 chart mula sa pinagsamang mga point (tinatawag sa UI thread ng tumatawag); null = walang PNG</param>
-    public static MasterTrendResult UpdateMasterTrend(AppSettings s, IList<TrendPoint> allPoints, Func<IList<TrendPoint>, byte[]?>? renderPicture = null,
-        Func<IList<TrendPoint>, IList<byte[]?>>? renderMetricPictures = null)
+    public static MasterTrendResult UpdateMasterTrend(AppSettings s, IList<TrendPoint> allPoints, Func<IList<TrendPoint>, byte[]?>? renderPicture = null)
     {
         var result = new MasterTrendResult();
         var targets = ExportService.Targets(s, result);
@@ -199,8 +118,7 @@ public static class TrendExport
             var root = target.Base;
             try
             {
-                MigrateLegacy(MachineFolder(target));
-                var dir = MasterTrendFolder(target);
+                var dir = MachineFolder(target);
                 Directory.CreateDirectory(dir);
                 var path = Path.Combine(dir, MasterTrendName);
 
@@ -238,51 +156,8 @@ public static class TrendExport
                     }
                     catch (Exception ex) { result.Errors.Add($"{root}: master_trend.png: {ex.Message}"); }
                 }
-
-                // isang PNG kada parameter (master_trend_MeanOffset.png, ...)
-                if (renderMetricPictures != null && list.Count > 0)
-                {
-                    try
-                    {
-                        var pngs = renderMetricPictures(list);
-                        for (int m = 0; m < pngs.Count && m < TrendMetrics.List.Count; m++)
-                            if (pngs[m] != null) WritePicture(dir, MetricPictureName("master_trend", m), pngs[m]!, result);
-                    }
-                    catch (Exception ex) { result.Errors.Add($"{root}: master_trend parameter pictures: {ex.Message}"); }
-                }
             }
             catch (Exception ex) { result.Errors.Add($"{root}: master_trend: {ex.Message}"); }
-        }
-        return result;
-    }
-
-    /// <summary>
-    /// Sec 6.3 - checker: kung may umiiral nang master_trend.xlsx (una ang Saving path, saka ang Server path), basahin ito
-    /// para maipakita sa result. Walang sinusulat. Walang file = walang laman ang Merged.
-    /// </summary>
-    public static MasterTrendResult LoadMasterTrend(AppSettings s)
-    {
-        var result = new MasterTrendResult();
-        var scratch = new MasterTrendResult();      // ang error ng Targets ay hindi mahalaga dito
-        foreach (var target in ExportService.Targets(s, scratch))
-        {
-            try
-            {
-                var path = Path.Combine(MasterTrendFolder(target), MasterTrendName);
-                if (!File.Exists(path)) path = Path.Combine(MachineFolder(target), MasterTrendName);   // lumang lugar (hindi pa nalilipat)
-                if (!File.Exists(path)) continue;
-
-                var list = ReadExisting(path)
-                    .OrderBy(p => p.ShiftDay, StringComparer.Ordinal)
-                    .ThenBy(p => p.Shift == "Morning" ? 0 : 1)
-                    .ToList();
-                if (list.Count == 0) continue;
-
-                result.Merged[target.Base] = list;
-                result.Files.Add(path);
-                break;
-            }
-            catch { /* hindi mabasa (hal. nakabukas sa Excel): subukan ang susunod */ }
         }
         return result;
     }
@@ -424,7 +299,7 @@ public static class TrendExport
 
         foreach (var target in targets)
         {
-            var dir = Directory.Exists(MasterTrendFolder(target)) ? MasterTrendFolder(target) : MachineFolder(target);
+            var dir = MachineFolder(target);
             try
             {
                 var master = Path.Combine(dir, MasterTrendName);

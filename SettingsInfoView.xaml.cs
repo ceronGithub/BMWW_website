@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 
 namespace Slider_lapping;
 
@@ -17,14 +16,13 @@ public partial class SettingsInfoView : UserControl
     public SettingsInfoView()
     {
         InitializeComponent();
-        BuildBatSections();
 
         // Sender Sync checker: i-refresh habang nakikita ang Settings page
         _syncTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-        _syncTimer.Tick += (_, _) => { RefreshSyncStatus(); RefreshBatStatuses(); };
+        _syncTimer.Tick += (_, _) => RefreshSyncStatus();
         IsVisibleChanged += (_, _) =>
         {
-            if (IsVisible) { RefreshSyncStatus(); RefreshBatStatuses(); _syncTimer.Start(); }
+            if (IsVisible) { RefreshSyncStatus(); _syncTimer.Start(); }
             else _syncTimer.Stop();
         };
     }
@@ -36,7 +34,7 @@ public partial class SettingsInfoView : UserControl
     private static readonly string SyncDir = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Slider_lapping", "SenderSync");
 
-    private void SyncRefresh_Click(object sender, RoutedEventArgs e) { RefreshSyncStatus(); RefreshBatStatuses(); }
+    private void SyncRefresh_Click(object sender, RoutedEventArgs e) => RefreshSyncStatus();
 
     private void SetSyncStatus(string brushKey, string text)
     {
@@ -167,181 +165,6 @@ public partial class SettingsInfoView : UserControl
         }
     }
 
-    // ---------- Ibang BAT: machine_status_detector, slider_monitor, dashboard_reader ----------
-
-    private sealed record BatGuide(string Title, string File, string? DataDir, int FreshSeconds, string? StartupVbs,
-                                   (string Label, string Text)[] Rows);
-
-    private static readonly BatGuide[] BatGuides =
-    {
-        new("Machine Status Detector (BAT)", "machine_status_detector.bat",
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Slider_lapping", "StatusDetector"),
-            60, "TDK-TPC Status Detector.vbs", new[]
-            {
-                ("Purpose", "machine_status_detector.bat watches Data source 1 to 4 (set in these Settings) and checks them every 15 seconds. When a new or changed CSV appears while TDK-TPC is closed, it opens TDK-TPC by itself. If TDK-TPC is already open, TDK-TPC brings itself to the front, updates the machine status and runs the auto correl. It only reads files; it never writes or deletes anything in the data sources."),
-                ("Install", "1. Press Open machine_status_detector.bat location (below).\n2. Double-click machine_status_detector.bat and choose [1] Install.\nIt starts now, hidden in the background, and adds itself to Windows Startup so it starts at every login. machine_status_detector.ps1 must stay in the same folder as the BAT."),
-                ("Start", "To start it by hand for this session only, choose [3] Start. To stop it, choose [4] Stop. To watch it work in the BAT window, choose [6] Watch live. Only one detector can run at a time."),
-                ("Uninstall", "Double-click machine_status_detector.bat and choose [2] Uninstall. It stops the detector and removes it from Windows Startup. Nothing in the data sources is deleted."),
-                ("Good to know", "The detector reads the Data sources from the settings file in your Saving path, so after you change them here it uses the new paths on its next check. Choose [5] Status in the BAT to see if it is running and the last log lines. The log is in %AppData%\\Slider_lapping\\StatusDetector\\detector.log."),
-            }),
-        new("Monitor (BAT)", "slider_monitor.bat", null, 0, null, new[]
-            {
-                ("Purpose", "slider_monitor.bat opens the TDK-TPC Monitor (project monitoring): the latest status, master, trend and lot monitoring of every machine, read from the Server path. It is read-only."),
-                ("Use", "Double-click slider_monitor.bat. There is no Install and no menu; it just opens the Monitor window. TDK-TPC.exe must be in the same folder as the BAT. If it is not, the BAT shows the path where it looked."),
-                ("Good to know", "The Monitor window checks the Server path by itself and updates when something changes, so just leave it open. Make sure the Server path is set in these Settings first."),
-            }),
-        new("Dashboard Reader (BAT)", "dashboard_reader.bat",
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dashboard", "Reader"),
-            30, "TDK-TPC Dashboard Reader.vbs", new[]
-            {
-                ("Purpose", "dashboard_reader.bat keeps reading the Data source set in the TDK-TPC Dashboard Settings and writes the result to %AppData%\\Dashboard\\Reader\\feed.json. The Dashboard shows it in its Data source tab, together with the reader status. It only reads the Data source; it never writes or deletes anything there."),
-                ("Install", "1. Press Open dashboard_reader.bat location (below).\n2. Double-click dashboard_reader.bat and choose [1] Install.\nIt starts now, hidden in the background, and starts again at every Windows login. dashboard_reader.ps1 must stay in the same folder as the BAT (next to the Dashboard exe)."),
-                ("Start", "To start it by hand for this session only, choose [3] Start. To stop it, choose [4] Stop. To watch it work in the BAT window, choose [6] Watch live. The Open reader button in the Dashboard opens the same menu."),
-                ("Uninstall", "Double-click dashboard_reader.bat and choose [2] Uninstall. It stops the reader and removes it from Windows Startup. The data source files are not touched."),
-                ("Good to know", "The Data source path, reader interval and lookback days are set in the Dashboard Settings, not here. Choose [5] Status in the BAT to see if it is running and the last log lines. The log is in %AppData%\\Dashboard\\Reader\\reader.log."),
-            }),
-    };
-
-    private readonly List<(BatGuide Guide, System.Windows.Shapes.Rectangle Dot, TextBlock Text)> _batStatus = new();
-
-    private static string StartupFolder => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "Microsoft", "Windows", "Start Menu", "Programs", "Startup");
-
-    private void BuildBatSections()
-    {
-        var labelStyle = (Style)FindResource("SyncLabel");
-        var textStyle = (Style)FindResource("SyncText");
-
-        foreach (var g in BatGuides)
-        {
-            BatSections.Children.Add(new TextBlock { Text = g.Title, Style = (Style)FindResource("SectionTitle"), Margin = new Thickness(0, 24, 0, 8) });
-
-            var stack = new StackPanel();
-            var rows = new List<UIElement>();
-
-            if (g.DataDir != null)
-            {
-                var dot = new System.Windows.Shapes.Rectangle { Width = 9, Height = 9, Fill = (Brush)FindResource("WarnBrush"), VerticalAlignment = VerticalAlignment.Center };
-                var txt = new TextBlock { Text = "Checking...", FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 0, 0, 0) };
-                var inner = new Grid();
-                inner.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                inner.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                inner.Children.Add(dot);
-                Grid.SetColumn(txt, 1);
-                inner.Children.Add(txt);
-                rows.Add(MakeBatRow(new TextBlock { Text = "Status", Style = labelStyle, VerticalAlignment = VerticalAlignment.Center }, inner));
-                _batStatus.Add((g, dot, txt));
-            }
-
-            foreach (var (label, text) in g.Rows)
-                rows.Add(MakeBatRow(new TextBlock { Text = label, Style = labelStyle },
-                                    new TextBlock { Text = text, Style = textStyle }));
-
-            for (int i = 0; i < rows.Count; i++)
-            {
-                if (i == rows.Count - 1) ((Border)rows[i]).BorderThickness = new Thickness(0);
-                stack.Children.Add(rows[i]);
-            }
-            BatSections.Children.Add(new Border { Style = (Style)FindResource("Sheet"), Child = stack });
-
-            var btn = new Button
-            {
-                Content = $"Open {g.File} location", Style = (Style)FindResource("GhostButton"),
-                HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 0), Tag = g.File
-            };
-            btn.Click += OpenBat_Click;
-            BatSections.Children.Add(btn);
-        }
-    }
-
-    private Border MakeBatRow(UIElement label, UIElement content)
-    {
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(150) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.Children.Add(label);
-        Grid.SetColumn(content, 1);
-        grid.Children.Add(content);
-        return new Border
-        {
-            BorderBrush = (Brush)FindResource("RuleBrush"), BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(16, 13, 16, 13), Child = grid
-        };
-    }
-
-    /// <summary>Heartbeat check ng detector at dashboard reader (kapareho ng Status [5] ng kanilang BAT).</summary>
-    private void RefreshBatStatuses()
-    {
-        foreach (var (g, dot, text) in _batStatus)
-        {
-            string brush, msg;
-            try
-            {
-                bool installed = g.StartupVbs != null && File.Exists(Path.Combine(StartupFolder, g.StartupVbs));
-                var beat = Path.Combine(g.DataDir!, "heartbeat.txt");
-                bool running = File.Exists(beat) && (DateTime.Now - File.GetLastWriteTime(beat)).TotalSeconds < g.FreshSeconds;
-                if (running)
-                {
-                    brush = "OkBrush";
-                    msg = $"Running. Last check {File.GetLastWriteTime(beat):HH:mm:ss}. " + (installed ? "Starts at every login." : "Not installed: it will not start at login.");
-                }
-                else if (installed)
-                {
-                    brush = "BadBrush";
-                    msg = $"Installed but not running. Run {g.File} and choose [3] Start.";
-                }
-                else
-                {
-                    brush = "WarnBrush";
-                    msg = $"Not installed. Run {g.File} and choose [1] Install.";
-                }
-            }
-            catch (Exception ex)
-            {
-                brush = "WarnBrush";
-                msg = $"Cannot read the status: {ex.Message}";
-            }
-            dot.Fill = (Brush)FindResource(brush);
-            text.Text = msg;
-        }
-    }
-
-    /// <summary>Hanapin ang BAT: katabi ng exe, sa Dashboard subfolder, o pataas sa mga parent folder (source folder).</summary>
-    private static string? FindBat(string name)
-    {
-        var d = new DirectoryInfo(AppContext.BaseDirectory);
-        for (int i = 0; i < 7 && d != null; i++, d = d.Parent)
-            foreach (var dir in new[] { d.FullName, Path.Combine(d.FullName, "Dashboard") })
-            {
-                var p = Path.Combine(dir, name);
-                if (File.Exists(p)) return p;
-            }
-        return null;
-    }
-
-    private void OpenBat_Click(object sender, RoutedEventArgs e)
-    {
-        var name = (sender as FrameworkElement)?.Tag as string ?? "";
-        var bat = FindBat(name);
-        try
-        {
-            if (bat == null)
-            {
-                MessageBox.Show(Window.GetWindow(this),
-                    $"{name} cannot be found next to the app or in its parent folders:\n{AppContext.BaseDirectory}\n\nCopy {name} into the same folder as TDK-TPC.exe.",
-                    "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{bat}\"") { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(Window.GetWindow(this), $"Cannot open the folder:\n{bat}\n\n{ex.Message}", "TDK-TPC",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-    }
-
     private static string Or(string? v) => string.IsNullOrWhiteSpace(v) ? "—" : v;
 
     private int _showVersion;
@@ -363,7 +186,6 @@ public partial class SettingsInfoView : UserControl
             new() { Label = "Data source 1", Value = Or(s.DataSource1), CheckPath = s.DataSource1 },
             new() { Label = "Data source 2", Value = Or(s.DataSource2), CheckPath = s.DataSource2 },
             new() { Label = "Data source 3", Value = Or(s.DataSource3), CheckPath = s.DataSource3 },
-            new() { Label = "Data source 4", Value = Or(s.DataSource4), CheckPath = s.DataSource4 },
         };
 
         Motion.FadeIn(HeadText, baseDelayMs);

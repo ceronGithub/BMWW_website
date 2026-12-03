@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
@@ -47,7 +46,6 @@ public partial class SearchFilesView : UserControl
     {
         InitializeComponent();
         ResultGrid.ItemsSource = _items;
-        CollectionViewSource.GetDefaultView(_items).GroupDescriptions.Add(new PropertyGroupDescription("SourceLabel"));   // S3: grouped by source
 
         var today = DateTime.Today;
         RangeStart.SelectedDate = today.AddDays(-FileSearchConfig.RangeDefaultDays);
