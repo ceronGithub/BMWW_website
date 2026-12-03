@@ -42,6 +42,16 @@ public class MachineImagesVm
     public string Title { get; set; } = "";
     public ImageItemVm LatestTrend { get; set; } = new() { Caption = ImgKeys.LatestTrend };
     public ImageItemVm MasterTrend { get; set; } = new() { Caption = ImgKeys.MasterTrend };
+
+    // Kapareho ng Endorsement: isang png kada parameter; kapag wala pa ang mga iyon, ang pinagsamang png sa itaas.
+    public List<Slider_lapping.EndorsementMetricImage> TrendMetrics { get; set; } = new();
+    public List<Slider_lapping.EndorsementMetricImage> MasterTrendMetrics { get; set; } = new();
+    public string TrendMetricsCaption { get; set; } = "";
+    public string MasterTrendMetricsCaption { get; set; } = "";
+    public bool HasTrendMetrics => TrendMetrics.Count > 0;
+    public bool HasMasterTrendMetrics => MasterTrendMetrics.Count > 0;
+    public bool NoTrendMetrics => !HasTrendMetrics;
+    public bool NoMasterTrendMetrics => !HasMasterTrendMetrics;
 }
 
 /// <summary>Mga parameter ng trend, kapareho ng TrendMetrics.List ng TDK-TPC (ayos at pangalan ng png).</summary>

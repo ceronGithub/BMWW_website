@@ -130,7 +130,7 @@ public static class DashEndorsement
         return src;
     }
 
-    private static List<EndorsementMetricImage> Metrics(DashMachine m, string prefix, Func<DateTime?, bool> include)
+    public static List<EndorsementMetricImage> Metrics(DashMachine m, string prefix, Func<DateTime?, bool> include)
     {
         var list = new List<EndorsementMetricImage>();
         foreach (var label in DashTrendMetrics.Labels)

@@ -50,6 +50,33 @@
             </Setter>
         </Style>
 
+        <!-- Bookmark: tab sa gilid na lumalabas kapag dinaanan o pinindot -->
+        <Style x:Key="BookmarkTab" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="#C9D4E3"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="bd" Background="#16253B" CornerRadius="0,10,10,0" Padding="5,14" SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#1F3452"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource AccentBrush}"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="SideButton" TargetType="Button">
             <Setter Property="Foreground" Value="#C9D3E0"/>
             <Setter Property="FontSize" Value="14"/>
@@ -121,36 +148,17 @@
 
     <!-- Dashboard: read-only. Lahat ng data ay galing sa Server path (machine status, Master / Calibration, lot tracking). -->
     <Grid>
-        <Grid Background="{StaticResource CanvasBrush}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="0"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Grid Grid.Column="1" Background="{StaticResource CanvasBrush}">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="232"/>
+                <ColumnDefinition Width="0"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Sidebar (Clean Console) -->
-            <Border Grid.Column="0" Background="#0F1A2A" Padding="14,22">
-                <DockPanel LastChildFill="True">
-                    <StackPanel DockPanel.Dock="Bottom">
-                        <Button x:Name="GamesBtn" Content="Games" Style="{StaticResource SideButton}" Click="Games_Click"/>
-                        <Button x:Name="SettingsBtn" Content="Settings..." Style="{StaticResource SideButton}" Click="Settings_Click"/>
-                    </StackPanel>
-                    <StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="8,0,0,22">
-                            <Border Width="34" Height="34" CornerRadius="9" Background="{StaticResource AccentBrush}" VerticalAlignment="Center">
-                                <TextBlock Text="TPC" Foreground="White" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <TextBlock Text="TDK-TPC" Foreground="White" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0"/>
-                        </StackPanel>
-                        <RadioButton GroupName="Nav" Content="Machines" Tag="0" IsChecked="True" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
-                        <RadioButton GroupName="Nav" Content="Master &amp; Calibration" Tag="1" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
-                        <RadioButton GroupName="Nav" Content="Trend" Tag="2" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
-                        <RadioButton GroupName="Nav" Content="Lot tracking" Tag="3" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
-                        <RadioButton GroupName="Nav" Content="Endorsement" Tag="4" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
-                        <RadioButton GroupName="Nav" Content="Data source" Tag="5" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
-                    </StackPanel>
-                </DockPanel>
-            </Border>
-
+            <!-- Ang sidebar ay nasa bookmark rail na (tingnan ang BookmarkRail sa baba) -->
             <Grid Grid.Column="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -361,22 +369,72 @@
                                                         <ColumnDefinition Width="14"/>
                                                         <ColumnDefinition Width="*"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <Border Grid.Column="0" Style="{StaticResource SubPanel}" Padding="14,12" DataContext="{Binding LatestTrend}">
+                                                    <Border Grid.Column="0" Style="{StaticResource SubPanel}" Padding="14,12">
                                                         <StackPanel>
-                                                            <TextBlock Text="{Binding Caption}" Style="{StaticResource CardLabel}"/>
-                                                            <Image Source="{Binding Source}" MaxHeight="520" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
-                                                                   Visibility="{Binding HasSource, Converter={StaticResource B2V}}"/>
-                                                            <TextBlock Text="{Binding Note}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                                                       Visibility="{Binding HasNote, Converter={StaticResource B2V}}"/>
+                                                            <TextBlock Text="{Binding LatestTrend.Caption}" Style="{StaticResource CardLabel}"/>
+                                                            <!-- Isang png kada parameter (kapareho ng Endorsement) -->
+                                                            <StackPanel Visibility="{Binding HasTrendMetrics, Converter={StaticResource B2V}}">
+                                                                <TextBlock Text="{Binding TrendMetricsCaption}" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
+                                                                <ScrollViewer MaxHeight="520" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                                                              PreviewMouseWheel="Scroll_PreviewMouseWheel">
+                                                                    <ItemsControl ItemsSource="{Binding TrendMetrics}" Margin="0,0,8,0">
+                                                                        <ItemsControl.ItemTemplate>
+                                                                            <DataTemplate>
+                                                                                <StackPanel Margin="0,0,10,12">
+                                                                                    <TextBlock Text="{Binding Label}" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
+                                                                                    <Image Source="{Binding Source}" Tag="{Binding Label}" Cursor="Hand" ToolTip="Click to enlarge"
+                                                                                           MouseLeftButtonUp="Chart_Click" MaxHeight="240" Stretch="Uniform" HorizontalAlignment="Center"
+                                                                                           RenderOptions.BitmapScalingMode="HighQuality"
+                                                                                           Visibility="{Binding HasSource, Converter={StaticResource B2V}}"/>
+                                                                                    <TextBlock Text="{Binding Note}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
+                                                                                               Visibility="{Binding HasNote, Converter={StaticResource B2V}}"/>
+                                                                                </StackPanel>
+                                                                            </DataTemplate>
+                                                                        </ItemsControl.ItemTemplate>
+                                                                    </ItemsControl>
+                                                                </ScrollViewer>
+                                                            </StackPanel>
+                                                            <!-- Wala pang png ng parameter: ang pinagsamang png (dating itsura) -->
+                                                            <StackPanel Visibility="{Binding NoTrendMetrics, Converter={StaticResource B2V}}">
+                                                                <Image Source="{Binding LatestTrend.Source}" MaxHeight="520" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                                                                       Visibility="{Binding LatestTrend.HasSource, Converter={StaticResource B2V}}"/>
+                                                                <TextBlock Text="{Binding LatestTrend.Note}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                                                           Visibility="{Binding LatestTrend.HasNote, Converter={StaticResource B2V}}"/>
+                                                            </StackPanel>
                                                         </StackPanel>
                                                     </Border>
-                                                    <Border Grid.Column="2" Style="{StaticResource SubPanel}" Padding="14,12" DataContext="{Binding MasterTrend}">
+                                                    <Border Grid.Column="2" Style="{StaticResource SubPanel}" Padding="14,12">
                                                         <StackPanel>
-                                                            <TextBlock Text="{Binding Caption}" Style="{StaticResource CardLabel}"/>
-                                                            <Image Source="{Binding Source}" MaxHeight="520" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
-                                                                   Visibility="{Binding HasSource, Converter={StaticResource B2V}}"/>
-                                                            <TextBlock Text="{Binding Note}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                                                       Visibility="{Binding HasNote, Converter={StaticResource B2V}}"/>
+                                                            <TextBlock Text="{Binding MasterTrend.Caption}" Style="{StaticResource CardLabel}"/>
+                                                            <!-- Isang png kada parameter (kapareho ng Endorsement) -->
+                                                            <StackPanel Visibility="{Binding HasMasterTrendMetrics, Converter={StaticResource B2V}}">
+                                                                <TextBlock Text="{Binding MasterTrendMetricsCaption}" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
+                                                                <ScrollViewer MaxHeight="520" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                                                              PreviewMouseWheel="Scroll_PreviewMouseWheel">
+                                                                    <ItemsControl ItemsSource="{Binding MasterTrendMetrics}" Margin="0,0,8,0">
+                                                                        <ItemsControl.ItemTemplate>
+                                                                            <DataTemplate>
+                                                                                <StackPanel Margin="0,0,10,12">
+                                                                                    <TextBlock Text="{Binding Label}" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
+                                                                                    <Image Source="{Binding Source}" Tag="{Binding Label}" Cursor="Hand" ToolTip="Click to enlarge"
+                                                                                           MouseLeftButtonUp="Chart_Click" MaxHeight="240" Stretch="Uniform" HorizontalAlignment="Center"
+                                                                                           RenderOptions.BitmapScalingMode="HighQuality"
+                                                                                           Visibility="{Binding HasSource, Converter={StaticResource B2V}}"/>
+                                                                                    <TextBlock Text="{Binding Note}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
+                                                                                               Visibility="{Binding HasNote, Converter={StaticResource B2V}}"/>
+                                                                                </StackPanel>
+                                                                            </DataTemplate>
+                                                                        </ItemsControl.ItemTemplate>
+                                                                    </ItemsControl>
+                                                                </ScrollViewer>
+                                                            </StackPanel>
+                                                            <!-- Wala pang png ng parameter: ang pinagsamang png (dating itsura) -->
+                                                            <StackPanel Visibility="{Binding NoMasterTrendMetrics, Converter={StaticResource B2V}}">
+                                                                <Image Source="{Binding MasterTrend.Source}" MaxHeight="520" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                                                                       Visibility="{Binding MasterTrend.HasSource, Converter={StaticResource B2V}}"/>
+                                                                <TextBlock Text="{Binding MasterTrend.Note}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                                                           Visibility="{Binding MasterTrend.HasNote, Converter={StaticResource B2V}}"/>
+                                                            </StackPanel>
                                                         </StackPanel>
                                                     </Border>
                                                 </Grid>
@@ -503,8 +561,49 @@
             </Grid>
         </Grid>
 
+        <!-- Bookmark: ang tab na BMWW lang ang nakalabas sa kaliwang gilid (walang background strip).
+             Pindot = dumudulas palabas ang sidebar at nagre-refresh pagkatapos ng slide; pindot ulit sa BMWW = sara.
+             Transform lang ang ina-animate (hindi lapad), kaya walang layout kada frame at smooth.
+             Ang susunod na bookmark (QST, CLO1A, CYCLE, BSL) ay idadagdag dito, bawat isa may sariling view. -->
+        <Grid x:Name="BookmarkRail" Grid.Column="0" Grid.ColumnSpan="2" HorizontalAlignment="Left" Panel.ZIndex="5">
+            <Border x:Name="RailPanelHost" Width="210" HorizontalAlignment="Left" Background="#0F1A2A" Padding="14,22" IsHitTestVisible="False">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="RailPanelShift" X="-210"/>
+                </Border.RenderTransform>
+        <DockPanel LastChildFill="True">
+                                            <StackPanel DockPanel.Dock="Bottom">
+                                                <Button x:Name="GamesBtn" Content="Games" Style="{StaticResource SideButton}" Click="Games_Click"/>
+                                                <Button x:Name="SettingsBtn" Content="Settings..." Style="{StaticResource SideButton}" Click="Settings_Click"/>
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal" Margin="8,0,0,22">
+                                                    <Border Width="34" Height="34" CornerRadius="9" Background="{StaticResource AccentBrush}" VerticalAlignment="Center">
+                                                        <TextBlock Text="TPC" Foreground="White" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <TextBlock Text="TDK-TPC" Foreground="White" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                                </StackPanel>
+                                                <RadioButton GroupName="Nav" Content="Machines" Tag="0" IsChecked="True" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                                                <RadioButton GroupName="Nav" Content="Master &amp; Calibration" Tag="1" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                                                <RadioButton GroupName="Nav" Content="Trend" Tag="2" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                                                <RadioButton GroupName="Nav" Content="Lot tracking" Tag="3" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                                                <RadioButton GroupName="Nav" Content="Endorsement" Tag="4" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                                                <RadioButton GroupName="Nav" Content="Data source" Tag="5" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                                            </StackPanel>
+                                        </DockPanel>
+            </Border>
+            <RadioButton x:Name="BookmarkBmww" GroupName="Bookmark" IsChecked="True" Style="{StaticResource BookmarkTab}"
+                         HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,22,0,0" ToolTip="BMWW (click to open / close)" Click="Bookmark_Click">
+                <RadioButton.RenderTransform>
+                    <TranslateTransform x:Name="BookmarkShift" X="0"/>
+                </RadioButton.RenderTransform>
+                <TextBlock Text="BMWW" HorizontalAlignment="Center">
+                    <TextBlock.LayoutTransform><RotateTransform Angle="270"/></TextBlock.LayoutTransform>
+                </TextBlock>
+            </RadioButton>
+        </Grid>
+
         <!-- Toast -->
-        <Border x:Name="ToastHost" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,24"
+        <Border x:Name="ToastHost" Grid.ColumnSpan="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,24"
                 Padding="18,11" CornerRadius="10" Opacity="0" IsHitTestVisible="False"
                 Background="{StaticResource InkBrush}">
             <TextBlock x:Name="ToastText" Foreground="White" FontWeight="SemiBold"/>

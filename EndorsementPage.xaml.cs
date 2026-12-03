@@ -52,7 +52,7 @@ public partial class EndorsementPage : UserControl
         e.Handled = true;
     }
 
-    private static void ShowChartDialog(Window? owner, string title, ImageSource source)
+    internal static void ShowChartDialog(Window? owner, string title, ImageSource source)
     {
         double zoom = 1;                                      // 1 = fit sa window
         var image = new Image { Source = source, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };

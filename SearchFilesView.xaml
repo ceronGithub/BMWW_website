@@ -123,35 +123,14 @@
                 <!-- Search bar first -->
                 <Border Style="{StaticResource Sheet}" BorderThickness="1" Padding="16,14">
                     <StackPanel>
-                        <!-- Saan hahanapin: laging naka-select ang dalawa -->
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                            <TextBlock Text="Searching in" Foreground="{StaticResource MutedBrush}"
-                                       VerticalAlignment="Center" Margin="0,0,12,4"/>
-                            <ItemsControl x:Name="SourceList" ItemTemplate="{StaticResource SourceRow}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                            </ItemsControl>
-                        </StackPanel>
-
+                        <!-- S3: malaking search box sa itaas, mode at source chips sa ibaba -->
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <RadioButton x:Name="ModeName" GroupName="SearchMode" IsChecked="True" Content="Name"
-                                             Style="{StaticResource SegButton}" Checked="SearchMode_Changed"/>
-                                <RadioButton x:Name="ModeDate" GroupName="SearchMode" Content="Date range"
-                                             Style="{StaticResource SegButton}" Margin="-1,0,0,0" Checked="SearchMode_Changed"/>
-                                <RadioButton x:Name="ModeLatest" GroupName="SearchMode" Content="Latest"
-                                             Style="{StaticResource SegButton}" Margin="-1,0,0,0" Checked="SearchMode_Changed"/>
-                            </StackPanel>
-
-                            <Grid Grid.Column="1" Margin="10,0" VerticalAlignment="Center">
-                                <TextBox x:Name="NameBox" MaxLength="100" KeyDown="NameBox_KeyDown" FontSize="14" Padding="8,8"/>
+                            <Grid Grid.Column="0" Margin="0,0,10,0" VerticalAlignment="Center">
+                                <TextBox x:Name="NameBox" MaxLength="100" KeyDown="NameBox_KeyDown" FontSize="16" Padding="12,11"/>
                                 <Grid x:Name="DatePanel" Visibility="Collapsed">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
@@ -165,8 +144,7 @@
                                 <TextBlock x:Name="LatestNote" Foreground="{StaticResource MutedBrush}"
                                            TextWrapping="Wrap" VerticalAlignment="Center" Visibility="Collapsed"/>
                             </Grid>
-
-                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                 <Button x:Name="SearchButton" Content="SEARCH" Style="{StaticResource PrimaryButton}"
                                         MinWidth="90" Padding="12,9" Click="Search_Click"/>
                                 <Button x:Name="StopButton" Content="STOP" Style="{StaticResource GhostButton}"
@@ -175,6 +153,22 @@
                                         MinWidth="70" Margin="8,0,0,0" Padding="12,9" Click="Clear_Click"/>
                             </StackPanel>
                         </Grid>
+                        <WrapPanel Margin="0,12,0,0">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <RadioButton x:Name="ModeName" GroupName="SearchMode" IsChecked="True" Content="Name"
+                                             Style="{StaticResource SegButton}" Checked="SearchMode_Changed"/>
+                                <RadioButton x:Name="ModeDate" GroupName="SearchMode" Content="Date range"
+                                             Style="{StaticResource SegButton}" Margin="-1,0,0,0" Checked="SearchMode_Changed"/>
+                                <RadioButton x:Name="ModeLatest" GroupName="SearchMode" Content="Latest"
+                                             Style="{StaticResource SegButton}" Margin="-1,0,0,0" Checked="SearchMode_Changed"/>
+                            </StackPanel>
+                            <TextBlock Text="Searching in" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="18,0,10,0"/>
+                            <ItemsControl x:Name="SourceList" ItemTemplate="{StaticResource SourceRow}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                        </WrapPanel>
 
                         <TextBlock x:Name="ModeHint" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,8,0,0"/>
                     </StackPanel>
@@ -203,6 +197,28 @@
                       ColumnHeaderStyle="{StaticResource ResultHeader}"
                       CellStyle="{StaticResource ResultCell}"
                       PreviewMouseWheel="ResultGrid_PreviewMouseWheel">
+                <DataGrid.GroupStyle>
+                    <GroupStyle>
+                        <GroupStyle.ContainerStyle>
+                            <Style TargetType="GroupItem">
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="GroupItem">
+                                            <StackPanel>
+                                                <Border Background="{StaticResource AccentSoftBrush}" Padding="12,6">
+                                                    <TextBlock FontWeight="Bold" Foreground="{StaticResource AccentBrush}">
+                                                        <Run Text="{Binding Name, Mode=OneWay}"/><Run Text="  -  "/><Run Text="{Binding ItemCount, Mode=OneWay}"/><Run Text=" file(s)"/>
+                                                    </TextBlock>
+                                                </Border>
+                                                <ItemsPresenter/>
+                                            </StackPanel>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </GroupStyle.ContainerStyle>
+                    </GroupStyle>
+                </DataGrid.GroupStyle>
                 <DataGrid.Columns>
                     <DataGridTemplateColumn Width="44" CanUserSort="False" CanUserResize="False">
                         <DataGridTemplateColumn.Header>

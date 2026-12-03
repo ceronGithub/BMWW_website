@@ -85,6 +85,44 @@ public partial class MainWindow : Window
 
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync(true);
 
+    // ---------- Bookmark rail (sidenav, parang sa w3schools: click para bumukas) ----------
+    // Pindot sa bookmark = dumudulas palabas; pagkatapos ng slide, saka mag-re-refresh (para hindi mauntal ang animation).
+    // Pindot ulit sa bookmark = sara. Transform lang ang ina-animate, kaya smooth kahit may laman ang dashboard.
+    private const double RailWidth = 210;
+    private bool _railOpen;
+
+    private Task SetRail(bool open)
+    {
+        if (_railOpen == open) return Task.CompletedTask;
+        _railOpen = open;
+
+        var done = new TaskCompletionSource();
+        var dur = TimeSpan.FromMilliseconds(420);
+        var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
+        var panel = new DoubleAnimation(open ? 0 : -RailWidth, dur) { EasingFunction = ease };
+        var tab = new DoubleAnimation(open ? RailWidth : 0, dur) { EasingFunction = ease };
+        tab.Completed += (_, _) => done.TrySetResult();
+        Timeline.SetDesiredFrameRate(panel, 60);
+        Timeline.SetDesiredFrameRate(tab, 60);
+
+        RailPanelHost.IsHitTestVisible = open;
+        RailPanelShift.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, panel);   // mula sa kasalukuyang posisyon, kaya smooth kahit pinindot habang gumagalaw
+        BookmarkShift.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, tab);
+        return done.Task;
+    }
+
+    private async void Bookmark_Click(object sender, RoutedEventArgs e)
+    {
+        bool open = !_railOpen;
+        var slide = SetRail(open);
+        if (!open) return;
+
+        await slide;                                                   // hintayin matapos ang slide bago ang mabigat na refresh
+        if (sender is FrameworkElement fe)
+            fe.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.55, TimeSpan.FromMilliseconds(260)) { AutoReverse = true });   // pulso habang nagre-refresh
+        await RefreshAsync(true);
+    }
+
     private async void Settings_Click(object sender, RoutedEventArgs e)
     {
         var dlg = new SettingsWindow(_settings) { Owner = this };
@@ -261,6 +299,12 @@ public partial class MainWindow : Window
             var vm = new MachineImagesVm { Title = m.Name };
             FillImage(vm.LatestTrend, m, ImgKeys.LatestTrend);
             FillImage(vm.MasterTrend, m, ImgKeys.MasterTrend);
+            vm.TrendMetrics = DashEndorsement.Metrics(m, ImgKeys.TrendMetricPrefix, _ => true);
+            vm.MasterTrendMetrics = DashEndorsement.Metrics(m, ImgKeys.MasterTrendMetricPrefix, _ => true);
+            var tNew = m.Images.Where(i => i.Caption.StartsWith(ImgKeys.TrendMetricPrefix)).Select(i => i.Time).Max();
+            var mNew = m.Images.Where(i => i.Caption.StartsWith(ImgKeys.MasterTrendMetricPrefix)).Select(i => i.Time).Max();
+            if (vm.HasTrendMetrics) vm.TrendMetricsCaption = "One chart per parameter  -  latest run" + (tNew.HasValue ? ", updated " + tNew.Value.ToString("yyyy-MM-dd hh:mm:ss tt", Inv) : "");
+            if (vm.HasMasterTrendMetrics) vm.MasterTrendMetricsCaption = "One chart per parameter  -  all Data source 1" + (mNew.HasValue ? ", updated " + mNew.Value.ToString("yyyy-MM-dd hh:mm:ss tt", Inv) : "");
             imageCards.Add(vm);
         }
         ImagesList.ItemsSource = imageCards;
@@ -283,6 +327,36 @@ public partial class MainWindow : Window
 
         EmptyText.Text = emptyMessage;
         EmptyText.Visibility = machines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // Pindot sa chart ng Trend tab: bubukas na malaki (parehong dialog ng Endorsement)
+    private void Chart_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (sender is not Image { Source: { } source } img) return;
+        try { Slider_lapping.EndorsementPage.ShowChartDialog(this, img.Tag as string ?? "Chart", source); }
+        catch (Exception ex)
+        {
+            DashLog.Error("Trend chart enlarge", ex);
+            MessageBox.Show(this, $"Cannot open the chart:\n{ex.Message}", "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        e.Handled = true;
+    }
+
+    // May sariling scroll ang listahan ng chart; kapag nasa dulo na, ipasa ang gulong sa labas (kapareho ng Endorsement)
+    private void Scroll_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+    {
+        if (sender is not ScrollViewer sv || e.Handled) return;
+        bool up = e.Delta > 0;
+        bool canMove = up ? sv.VerticalOffset > 0 : sv.VerticalOffset < sv.ScrollableHeight;
+        if (sv.ScrollableHeight > 0 && canMove) return;
+        e.Handled = true;
+        System.Windows.DependencyObject? parent = System.Windows.Media.VisualTreeHelper.GetParent(sv);
+        while (parent != null && parent is not ScrollViewer) parent = System.Windows.Media.VisualTreeHelper.GetParent(parent);
+        (parent as ScrollViewer)?.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
+        {
+            RoutedEvent = UIElement.MouseWheelEvent,
+            Source = sender
+        });
     }
 
     private static void FillImage(ImageItemVm item, DashMachine m, string caption)
