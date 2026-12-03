@@ -12,8 +12,17 @@ public class AppSettings
     public string DataSource2 { get; set; } = "";
     public string DataSource3 { get; set; } = "";
 
+    /// <summary>Data source 4: master unit files ([BARCODE]_[yyMMddHHmmss].csv at ..._Time.csv). Optional: kung blangko, walang master unit.</summary>
+    public string DataSource4 { get; set; } = "";
+
     /// <summary>Pangalan ng sender. Dito ginagawa ang subfolder sa Server path: [ServerPath]\sender\[PC machine name]\[SenderName].</summary>
     public string SenderName { get; set; } = "";
+
+    /// <summary>
+    /// Manual na under-maint ng machine na ito (galing sa Settings). Kapag naka-on, under-maint ang machine
+    /// kahit pass ang Master. Ang machine_status_detector (Sec 4) ang gagamit nito.
+    /// </summary>
+    public bool ManualUnderMaint { get; set; }
 
     /// <summary>Folder ng sender sa Server path (null kung kulang ang Server path o Sender name).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
@@ -24,6 +33,9 @@ public class AppSettings
 
     /// <summary>Global na oras ng shift (Day start/end, Night start/end).</summary>
     public ShiftTimes Shifts { get; set; } = new();
+
+    /// <summary>Sec 10 - cleanup ng lumang export files. Naka-off hanggang buksan ng user sa Settings.</summary>
+    public CleanupSettings Cleanup { get; set; } = new();
 
     /// <summary>
     /// Kinukumpleto ang trend/shift pagkatapos basahin ang file (lumang file na wala pa nito, o may null/mali):
@@ -44,6 +56,13 @@ public class AppSettings
             : TrendMetrics.Defaults();
 
         Shifts ??= new ShiftTimes();
+        Cleanup ??= new CleanupSettings();
+        Cleanup.Normalize();
+
+        // lumang default na hindi pa binago (07:30 / 18:30 / 19:30 / 06:30, may gap): gamitin ang bagong default
+        if (Shifts.DayStart == "07:30" && Shifts.DayEnd == "18:30" && Shifts.NightStart == "19:30" && Shifts.NightEnd == "06:30")
+            Shifts = new ShiftTimes();
+
         if (!SettingsRules.ValidateShift(Shifts, out _)) Shifts = new ShiftTimes();
     }
 
@@ -92,14 +111,39 @@ public class TrendLimit
     public double? Lcl { get; set; }
 }
 
+/// <summary>
+/// Sec 3.3 / 10: retention at frequency ng cleanup. Hiwalay ang araw para sa Saving path at Server path.
+/// Hindi bababa sa MinDays (mas mahaba sa 1 month na kailangan ng Trend + today).
+/// </summary>
+public class CleanupSettings
+{
+    public const int MinDays = 35;
+    public const int DefaultDays = 90;
+
+    public bool Enabled { get; set; }
+    public int SavingDays { get; set; } = DefaultDays;
+    public int ServerDays { get; set; } = DefaultDays;
+    public int EveryHours { get; set; } = 24;
+    public int LotDays { get; set; } = DefaultDays;     // DONE lot rows na mas luma rito ay inaalis sa lot tracking
+
+    public void Normalize()
+    {
+        if (SavingDays < MinDays) SavingDays = DefaultDays;
+        if (ServerDays < MinDays) ServerDays = DefaultDays;
+        if (LotDays < MinDays) LotDays = DefaultDays;
+        if (EveryHours < 1 || EveryHours > 168) EveryHours = 24;
+    }
+}
+
 /// <summary>Oras ng shift sa anyong "HH:MM" (ginagamit ng SettingsRules.ValidateShift).</summary>
 public class ShiftTimes
 {
     // default: kapareho ng DEFAULT_TIMES sa js/core/shift-times.js ng BMWW_website
-    public string DayStart { get; set; } = "07:30";
-    public string DayEnd { get; set; } = "18:30";
-    public string NightStart { get; set; } = "19:30";
-    public string NightEnd { get; set; } = "06:30";
+    // Morning 07:30:02 - 19:30:01, Night 19:30:02 - 07:30:01 (walang gap sa pagitan)
+    public string DayStart { get; set; } = "07:30:02";
+    public string DayEnd { get; set; } = "19:30:01";
+    public string NightStart { get; set; } = "19:30:02";
+    public string NightEnd { get; set; } = "07:30:01";
 }
 
 /// <summary>Resulta ng pag-check ng settings file sa isang Saving Path.</summary>
@@ -200,6 +244,9 @@ public static class SettingsService
         Directory.CreateDirectory(s.SavingPath);
         var path = Path.Combine(s.SavingPath, SettingsFileName);
         File.WriteAllText(path, JsonSerializer.Serialize(s, Opt));
+
+        // shift times din sa Server path (para mabasa ng Dashboard); hindi hadlang kung hindi maabot ang server
+        ServerShift.Write(s);
 
         // tandaan kung nasaan ang Saving Path para mahanap pag bukas ulit
         Directory.CreateDirectory(AppDataDir);

@@ -9,9 +9,28 @@ public partial class App : Application
     private const int ForceKillAfterMs = 3000;
 
     private bool _showing;
+    private Mutex? _monitorMutex;
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Sec 12: "--monitor" = project monitoring window (hiwalay sa main app; sariling single instance; read-only)
+        bool monitor = e.Args.Any(a => string.Equals(a, "--monitor", StringComparison.OrdinalIgnoreCase));
+        if (monitor)
+        {
+            _monitorMutex = new Mutex(true, @"Local\TDK-TPC.Monitor", out bool created);
+            if (!created) { Environment.Exit(0); return; }
+            StartupUri = null;                      // huwag buksan ang MainWindow
+        }
+
+        // isang instance lang: kung may tumatakbo na, ilabas iyon sa harap at lumabas dito
+        if (!monitor && !SingleInstance.TryAcquire())
+        {
+            SingleInstance.SignalExisting();
+            Environment.Exit(0);
+            return;
+        }
+        // (--auto: binuksan ng machine_status_detector.bat; ang detector sa loob ng app ang makakakita ng bagong file)
+
         // kapag isinara ang main window, titigil ang buong app (kahit may ibang bukas na window / dialog)
         ShutdownMode = ShutdownMode.OnMainWindowClose;
 
@@ -31,6 +50,12 @@ public partial class App : Application
             ErrorTrap.Log("Unhandled", args.ExceptionObject as Exception);
 
         base.OnStartup(e);
+
+        if (monitor)
+        {
+            MainWindow = new MonitorWindow();
+            MainWindow.Show();
+        }
     }
 
     /// <summary>

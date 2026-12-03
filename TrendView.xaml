@@ -117,8 +117,10 @@
                                     MinWidth="150" Padding="12,9" Click="Export_Click"/>
                             <Button x:Name="OpenButton" Content="OPEN FILE LOCATION" Style="{StaticResource GhostButton}"
                                     MinWidth="170" Padding="12,9" Margin="10,0,0,0" Click="Open_Click"/>
+                            <Button x:Name="DayOpenButton" Content="RECORDS OF THE DAY" Style="{StaticResource GhostButton}"
+                                    MinWidth="170" Padding="12,9" Margin="10,0,0,0" Click="DayOpen_Click"/>
                         </StackPanel>
-                        <TextBlock Text="Saves (1) an Excel file of the chosen date range (sheet Data, sheet Charts with real Excel charts) in the Saving path only (trend\machine name), and (2) master_trend.xlsx, the file for ALL data in Data source 1 (all dates, with the cantilever changes marked), in the Saving path AND in the Server path sender folder (sender\PC name\Sender name\trend). master_trend.xlsx is not recreated: each export only updates it. Also saves trend_latest.png and master_trend.png in both. OPEN FILE LOCATION opens both folders."
+                        <TextBlock Text="Saves (1) an Excel file of the chosen date range (sheet Data, sheet Charts with real Excel charts) in the Saving path only (trend\machine name), and (2) master_trend.xlsx, the file for ALL data in Data source 1 (all dates, with the cantilever changes marked), in the Saving path AND in the Server path sender folder (sender\PC name\Sender name\trend). master_trend.xlsx is not recreated: each export only updates it. Also saves trend_latest.png and master_trend.png in both, and one PNG per parameter (trend_MeanOffset.png, trend_Stdev.png, trend_CV.png, trend_Slope.png, trend_Intercept.png, trend_R2.png and the same with master_trend_). OPEN FILE LOCATION opens both folders."
                                    Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                         <TextBlock x:Name="ExportStatus" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12" Margin="0,6,0,0" Visibility="Collapsed"/>
                         </StackPanel>
@@ -129,7 +131,7 @@
                         <StackPanel>
                             <TextBlock x:Name="TrendChartsTitle" Text="Trend chart" FontWeight="SemiBold"/>
                             <TextBlock x:Name="ChangesText" TextWrapping="Wrap" Margin="0,6,0,0"/>
-                            <TextBlock Text="Click a point or a date under a chart to open the records of that date below. Scroll sideways inside a chart if it is wider than the window."
+                            <TextBlock Text="Click a point or a date under a chart to open the records of that date in a dialog. Use Zoom (- / + / 100%, or Ctrl + mouse wheel) on each chart. Scroll sideways inside a chart if it is wider than the window."
                                        Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                             <StackPanel x:Name="ChartHost"/>
                         </StackPanel>
@@ -142,7 +144,7 @@
             <TextBlock Text="master_trend" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
             <Border Style="{StaticResource Sheet}" BorderThickness="1" Padding="16,14">
                 <StackPanel>
-                    <TextBlock Text="The file for ALL data in Data source 1 (all dates, with the cantilever changes marked). It does not need Run Trend or a date range. The file is not recreated: each update only adds or replaces the dates and shifts found in Data source 1 and keeps the older ones. Your Set records are used. It is saved in the Saving path (trend\machine name\master_trend.xlsx) and in the Server path sender folder (sender\PC name\Sender name\trend\master_trend.xlsx). EXPORT TO EXCEL also updates it. master_trend.png (the charts) is saved beside it."
+                    <TextBlock Text="The file for ALL data in Data source 1 (all dates, with the cantilever changes marked). It does not need Run Trend or a date range. The file is not recreated: each update only adds or replaces the dates and shifts found in Data source 1 and keeps the older ones. Your Set records are used. It is saved in the Saving path (trend\machine name\master_trend\master_trend.xlsx) and in the Server path sender folder (sender\PC name\Sender name\trend\master_trend\master_trend.xlsx). The Trend files have their own folder (trend\trend). EXPORT TO EXCEL also updates it. master_trend.png (the charts) and one PNG per parameter (master_trend_MeanOffset.png and so on) are saved beside it. Set on any date (also in Records of the day) changes the Trend and the master trend, and both are updated automatically."
                                Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
                     <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                         <Button x:Name="MasterButton" Content="UPDATE MASTER_TREND" Style="{StaticResource PrimaryButton}"
@@ -158,7 +160,7 @@
                         <StackPanel>
                             <TextBlock x:Name="MasterChartTitle" Text="Master trend chart" FontWeight="SemiBold"/>
                             <TextBlock x:Name="MasterChartNote" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                            <TextBlock Text="The same charts are saved as master_trend.png next to master_trend.xlsx; every update only replaces both files. Scroll sideways inside a chart if it is wider than the window."
+                            <TextBlock Text="The same charts are saved as master_trend.png (and one PNG per parameter) next to master_trend.xlsx; every update only replaces the files. Click a point or a date to open Records of the day. Use Zoom on each chart. Scroll sideways inside a chart if it is wider than the window."
                                        Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                             <StackPanel x:Name="MasterChartHost"/>
                         </StackPanel>
@@ -171,7 +173,7 @@
             <Border x:Name="DayCard" Style="{StaticResource Sheet}" BorderThickness="1" Padding="16,14" Visibility="Collapsed">
                 <StackPanel>
                     <TextBlock x:Name="DayNote"
-                               Text="Choose a date to see the Master records of that day. Set replaces the point of that shift in the chart with the chosen record."
+                               Text="Choose a date to see the Master records of that day. Set replaces the point of that shift with the chosen record, in the Trend and in the master trend (the files are updated automatically)."
                                Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
                     <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                         <TextBlock Text="Date" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
@@ -181,7 +183,7 @@
 
                     <DataGrid x:Name="DayGrid" Style="{StaticResource TGrid}" RowStyle="{StaticResource TRow}"
                               ColumnHeaderStyle="{StaticResource THeader}" CellStyle="{StaticResource TCell}"
-                              PreviewMouseWheel="Grid_PreviewMouseWheel" Visibility="Collapsed">
+                              PreviewMouseWheel="DayGrid_PreviewMouseWheel" Visibility="Collapsed">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Time" Binding="{Binding Time}" Width="70"/>
                             <DataGridTextColumn Header="Shift" Binding="{Binding Shift}" Width="70"/>

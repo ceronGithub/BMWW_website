@@ -18,23 +18,26 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Ang Dashboard/ ay hiwalay na project (Dashboard.csproj). Huwag isama sa TDK-TPC,
-         kundi magkakaroon ng dalawang App.xaml, dalawang Main() at magkaparehong class. -->
+    <Resource Include="TDK-TPC.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Dashboard ay hiwalay na project (Dashboard\Dashboard.csproj): huwag isama ang mga file nito sa TDK-TPC -->
     <Compile Remove="Dashboard\**" />
     <Page Remove="Dashboard\**" />
     <ApplicationDefinition Remove="Dashboard\**" />
     <EmbeddedResource Remove="Dashboard\**" />
-    <Resource Remove="Dashboard\**" />
     <None Remove="Dashboard\**" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Resource Include="TDK-TPC.ico" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- Sender_Sync.bat: nakalagay katabi ng TDK-TPC.exe (build at publish) -->
     <None Include="Sender_Sync.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- machine_status_detector: binubuksan ang TDK-TPC kapag may bagong file sa Data source 1 / 4 at naka-close ang app -->
+    <None Include="machine_status_detector.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="machine_status_detector.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- slider_monitor.bat: binubuksan ang Monitor (Sec 12) -->
+    <None Include="slider_monitor.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

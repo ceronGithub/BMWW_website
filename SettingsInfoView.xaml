@@ -163,8 +163,11 @@
                     </Border>
                 </StackPanel>
             </Border>
-            <Button Content="Open Sender__Sync.bat location" Style="{StaticResource GhostButton}"
+            <Button Content="Open Sender_Sync.bat location" Style="{StaticResource GhostButton}"
                     HorizontalAlignment="Left" Margin="0,12,0,0" Click="SenderSync_Click"/>
+
+            <!-- Ang apat pang BAT (machine status detector, monitor, dashboard reader, Slider_lapping): ginagawa sa code, pareho ng Sender Sync -->
+            <StackPanel x:Name="BatSections"/>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

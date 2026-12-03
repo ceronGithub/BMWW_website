@@ -63,5 +63,10 @@
         <Border Style="{StaticResource Sheet}">
             <ItemsControl x:Name="ShiftList" ItemTemplate="{StaticResource ShiftInfoRow}"/>
         </Border>
+
+        <TextBlock Text="Machine status" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+        <Border Style="{StaticResource Sheet}">
+            <ItemsControl x:Name="StatusList" ItemTemplate="{StaticResource ShiftInfoRow}"/>
+        </Border>
     </StackPanel>
 </UserControl>
