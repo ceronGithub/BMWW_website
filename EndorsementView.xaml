@@ -8,7 +8,7 @@
         <BooleanToVisibilityConverter x:Key="B2V"/>
 
         <DataTemplate x:Key="MachineCard">
-            <Border Style="{StaticResource Card}" Padding="24,20" Margin="0,0,0,16">
+            <Border Style="{StaticResource Card}" Padding="20,18" Margin="6,0,6,16" VerticalAlignment="Top">
                 <StackPanel>
                     <!-- Machine + status -->
                     <Grid>
@@ -24,9 +24,12 @@
                     <TextBlock Text="{Binding StatusDetail}" Style="{StaticResource Caption}" Margin="0,4,0,0"/>
                     <Border Height="1" Background="{StaticResource RowLineBrush}" Margin="0,16,0,4"/>
 
-                    <!-- Master -->
-                    <Border Style="{StaticResource SubPanel}" Margin="0,12,0,0" Padding="0">
-                        <StackPanel>
+                    <!-- Reading and Chart (stacked inside the machine column) -->
+                    <StackPanel Margin="0,12,0,0">
+
+                        <!-- Reading -->
+                        <Border Style="{StaticResource SubPanel}" Margin="0,0,0,12" Padding="0">
+                            <StackPanel>
                             <Grid Margin="16,12,16,10">
                                 <TextBlock Text="MASTER" Style="{StaticResource CardLabel}" Margin="0"/>
                                 <TextBlock Text="{Binding MasterRecord}" Style="{StaticResource Caption}" HorizontalAlignment="Right"
@@ -95,49 +98,74 @@
                                         Padding="14,6" Tag="{Binding MasterFile}" Click="OpenFile_Click"/>
                             </Grid>
 
-                            <TextBlock Text="{Binding MasterImageNote}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap" Margin="16,12,16,0"
-                                       Visibility="{Binding HasMasterImageNote, Converter={StaticResource B2V}}"/>
-                            <Image Source="{Binding MasterImage}" MaxHeight="360" Stretch="Uniform" HorizontalAlignment="Left"
-                                   Margin="16,12,16,0" Visibility="{Binding HasMasterImage, Converter={StaticResource B2V}}"/>
-                            <Border Height="14"/>
-                        </StackPanel>
-                    </Border>
+                                <Border Height="14"/>
+                            </StackPanel>
+                        </Border>
 
-                    <!-- Trend: dalawang larawan -->
-                    <Border Style="{StaticResource SubPanel}" Margin="0,12,0,0">
-                        <StackPanel>
-                            <TextBlock Text="TREND" Style="{StaticResource CardLabel}"/>
-                            <TextBlock Text="{Binding TrendText}" Foreground="{StaticResource MutedBrush}"
-                                       Visibility="{Binding HasTrendText, Converter={StaticResource B2V}}"/>
-                            <TextBlock Text="{Binding TrendImageNote}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
-                                       Visibility="{Binding HasTrendImageNote, Converter={StaticResource B2V}}"/>
+                        <!-- Chart -->
+                        <Border Style="{StaticResource SubPanel}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="MASTER CHART" Style="{StaticResource CardLabel}"/>
+                                <TextBlock Text="{Binding MasterImageNote}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
+                                           Visibility="{Binding HasMasterImageNote, Converter={StaticResource B2V}}"/>
+                                <Image Source="{Binding MasterImage}" MaxHeight="360" Stretch="Uniform" HorizontalAlignment="Left"
+                                       Margin="0,4,0,0" Visibility="{Binding HasMasterImage, Converter={StaticResource B2V}}"/>
+                                <TextBlock Text="No data" Foreground="{StaticResource MutedBrush}"
+                                           Visibility="{Binding NoMasterImage, Converter={StaticResource B2V}}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
 
-                            <Grid Margin="0,2,0,0" Visibility="{Binding HasTrendFile, Converter={StaticResource B2V}}">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                    <TextBlock Text="EXCEL FILE" Style="{StaticResource CardLabel}" Margin="0,0,0,2"/>
-                                    <TextBlock Text="{Binding TrendFileName}" FontFamily="Consolas" TextTrimming="CharacterEllipsis"
-                                               ToolTip="{Binding TrendFile}"/>
+                    <!-- Trend and Master Trend (stacked inside the machine column) -->
+                    <StackPanel Margin="0,12,0,0">
+
+                        <!-- Trend (latest run) -->
+                        <Border Style="{StaticResource SubPanel}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="TREND" Style="{StaticResource CardLabel}"/>
+                                <TextBlock Text="{Binding TrendLatestNote}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
+                                           Visibility="{Binding HasTrendLatestNote, Converter={StaticResource B2V}}"/>
+                                <StackPanel Visibility="{Binding HasTrendLatestImage, Converter={StaticResource B2V}}">
+                                    <TextBlock Text="{Binding TrendLatestCaption}" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
+                                    <Image Source="{Binding TrendLatestImage}" MaxHeight="360" Stretch="Uniform" HorizontalAlignment="Left"/>
                                 </StackPanel>
-                                <Button Grid.Column="1" Content="Open Path Directory" Style="{StaticResource GhostButton}"
-                                        Padding="14,6" Tag="{Binding TrendFile}" Click="OpenFile_Click"/>
-                            </Grid>
-
-                            <StackPanel Visibility="{Binding HasTrendImage, Converter={StaticResource B2V}}">
-                                <TextBlock Text="{Binding TrendImageCaption}" Style="{StaticResource Caption}" Margin="0,14,0,6"/>
-                                <Image Source="{Binding TrendImage}" MaxHeight="360" Stretch="Uniform" HorizontalAlignment="Left"/>
+                                <TextBlock Text="No data" Foreground="{StaticResource MutedBrush}"
+                                           Visibility="{Binding NoTrendLatest, Converter={StaticResource B2V}}"/>
                             </StackPanel>
-                            <StackPanel Visibility="{Binding HasTrendLatestImage, Converter={StaticResource B2V}}">
-                                <TextBlock Text="{Binding TrendLatestCaption}" Style="{StaticResource Caption}" Margin="0,16,0,6"/>
-                                <Image Source="{Binding TrendLatestImage}" MaxHeight="360" Stretch="Uniform" HorizontalAlignment="Left"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
+                        </Border>
 
-                    <!-- Lot monitoring -->
+                        <!-- Master Trend (all Data source 1) -->
+                        <Border Style="{StaticResource SubPanel}" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="MASTER TREND" Style="{StaticResource CardLabel}"/>
+                                <TextBlock Text="{Binding MasterTrendNote}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
+                                           Visibility="{Binding HasMasterTrendNote, Converter={StaticResource B2V}}"/>
+
+                                <Grid Margin="0,2,0,0" Visibility="{Binding HasTrendFile, Converter={StaticResource B2V}}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                        <TextBlock Text="EXCEL FILE" Style="{StaticResource CardLabel}" Margin="0,0,0,2"/>
+                                        <TextBlock Text="{Binding TrendFileName}" FontFamily="Consolas" TextTrimming="CharacterEllipsis"
+                                                   ToolTip="{Binding TrendFile}"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="Open Path Directory" Style="{StaticResource GhostButton}"
+                                            Padding="14,6" Tag="{Binding TrendFile}" Click="OpenFile_Click"/>
+                                </Grid>
+
+                                <StackPanel Visibility="{Binding HasTrendImage, Converter={StaticResource B2V}}">
+                                    <TextBlock Text="{Binding TrendImageCaption}" Style="{StaticResource Caption}" Margin="0,14,0,6"/>
+                                    <Image Source="{Binding TrendImage}" MaxHeight="360" Stretch="Uniform" HorizontalAlignment="Left"/>
+                                </StackPanel>
+                                <TextBlock Text="No data" Foreground="{StaticResource MutedBrush}"
+                                           Visibility="{Binding NoMasterTrend, Converter={StaticResource B2V}}"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Footer = Lot monitoring (same columns as the Lot Tracking tab) -->
                     <Border Style="{StaticResource SubPanel}" Margin="0,12,0,0">
                         <StackPanel>
                             <Grid Margin="0,0,0,8">
@@ -173,8 +201,66 @@
                             </Grid>
                             <TextBlock Text="{Binding LotTags, StringFormat='Tags  -  {0}'}" Style="{StaticResource Caption}" Margin="0,10,0,0"
                                        Visibility="{Binding HasLotTags, Converter={StaticResource B2V}}"/>
-                            <TextBlock Text="{Binding LotNow, StringFormat='Ongoing now  -  {0}'}" Style="{StaticResource Caption}" Margin="0,4,0,0"
-                                       Visibility="{Binding HasLotNow, Converter={StaticResource B2V}}"/>
+
+                            <!-- rows: ONGOING first, then the latest -->
+                            <StackPanel Margin="0,12,0,0" Visibility="{Binding HasLotLines, Converter={StaticResource B2V}}">
+                                <Border Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource CardEdgeBrush}" BorderThickness="0,1,0,1">
+                                    <Grid Margin="12,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="1.5*"/>
+                                            <ColumnDefinition Width="0.7*"/>
+                                            <ColumnDefinition Width="0.6*"/>
+                                            <ColumnDefinition Width="0.5*"/>
+                                            <ColumnDefinition Width="0.6*"/>
+                                            <ColumnDefinition Width="1.5*"/>
+                                            <ColumnDefinition Width="1.5*"/>
+                                            <ColumnDefinition Width="90"/>
+                                            <ColumnDefinition Width="1.1*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="BARCODE" Style="{StaticResource FieldLabel}"/>
+                                        <TextBlock Grid.Column="1" Text="WAFER" Style="{StaticResource FieldLabel}"/>
+                                        <TextBlock Grid.Column="2" Text="ROWBAR" Style="{StaticResource FieldLabel}"/>
+                                        <TextBlock Grid.Column="3" Text="BLOCK" Style="{StaticResource FieldLabel}"/>
+                                        <TextBlock Grid.Column="4" Text="BAR TYPE" Style="{StaticResource FieldLabel}"/>
+                                        <TextBlock Grid.Column="5" Text="START" Style="{StaticResource FieldLabel}"/>
+                                        <TextBlock Grid.Column="6" Text="END" Style="{StaticResource FieldLabel}"/>
+                                        <TextBlock Grid.Column="7" Text="STATUS" Style="{StaticResource FieldLabel}"/>
+                                        <TextBlock Grid.Column="8" Text="TAG" Style="{StaticResource FieldLabel}"/>
+                                    </Grid>
+                                </Border>
+                                <ItemsControl ItemsSource="{Binding LotLines}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="{StaticResource RowLineBrush}" BorderThickness="0,0,0,1" Background="{StaticResource PanelBrush}">
+                                                <Grid Margin="12,7">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="1.5*"/>
+                                                        <ColumnDefinition Width="0.7*"/>
+                                                        <ColumnDefinition Width="0.6*"/>
+                                                        <ColumnDefinition Width="0.5*"/>
+                                                        <ColumnDefinition Width="0.6*"/>
+                                                        <ColumnDefinition Width="1.5*"/>
+                                                        <ColumnDefinition Width="1.5*"/>
+                                                        <ColumnDefinition Width="90"/>
+                                                        <ColumnDefinition Width="1.1*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Barcode}" FontFamily="Consolas" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Wafer}"/>
+                                                    <TextBlock Grid.Column="2" Text="{Binding Rowbar}"/>
+                                                    <TextBlock Grid.Column="3" Text="{Binding Block}"/>
+                                                    <TextBlock Grid.Column="4" Text="{Binding BarType}" FontFamily="Consolas"/>
+                                                    <TextBlock Grid.Column="5" Text="{Binding Start}" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Grid.Column="6" Text="{Binding End}" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Grid.Column="7" Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontWeight="SemiBold"/>
+                                                    <TextBlock Grid.Column="8" Text="{Binding Tag}" TextTrimming="CharacterEllipsis"/>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock Text="{Binding LotMore}" Style="{StaticResource Caption}" Margin="0,8,0,0"
+                                           Visibility="{Binding HasLotMore, Converter={StaticResource B2V}}"/>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -188,7 +274,13 @@
             <TextBlock Text="The latest from every machine, read from the Server path. Read-only."
                        Style="{StaticResource Caption}" Margin="0,4,0,0"/>
             <TextBlock x:Name="InfoText" Style="{StaticResource Caption}" Margin="0,2,0,18"/>
-            <ItemsControl x:Name="MachineList" ItemTemplate="{StaticResource MachineCard}"/>
+            <ItemsControl x:Name="MachineList" ItemTemplate="{StaticResource MachineCard}" Margin="-6,0">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <UniformGrid Columns="2"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

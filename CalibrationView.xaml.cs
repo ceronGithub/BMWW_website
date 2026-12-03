@@ -260,17 +260,29 @@ public partial class CalibrationView : UserControl
         // petsa ng nadetect na record (kung wala, ngayon); hindi puwedeng lampas ngayon
         var day = (recordDate ?? DateTime.Today).Date;
         if (day > DateTime.Today) day = DateTime.Today;
-        CorrelDatePicker.SelectedDate = day;
-        CorrelShift.SelectedIndex = 0;
-        await RunCorrelAsync();
-
-        // higit sa isang record: pinakabago ang piliin (nasa unahan ng listahan)
-        if (_pending != null && !_busy)
+        // ang Calibration file ay maaaring sinusulat o naka-lock pa ng machine pagkadetect: hanggang 3 subok (3 segundo ang pagitan)
+        for (int attempt = 0; attempt < 3; attempt++)
         {
-            SetBusy(true);
-            try { await BuildAndShow(_pending.Options[0], _pending, _pendingDate, _pendingShift); }
-            catch (Exception ex) { _latest = null; ResetCompare(); ShowStatus(CorrelStatus, ErrorText(ex), Res("BadBrush")); }
-            finally { SetBusy(false); }
+            if (attempt > 0)
+            {
+                await Task.Delay(3000);
+                if (_busy) break;                                   // may pinindot na ang user
+            }
+
+            CorrelDatePicker.SelectedDate = day;
+            CorrelShift.SelectedIndex = 0;
+            await RunCorrelAsync();
+
+            // higit sa isang record: pinakabago ang piliin (nasa unahan ng listahan)
+            if (_pending != null && !_busy)
+            {
+                SetBusy(true);
+                try { await BuildAndShow(_pending.Options[0], _pending, _pendingDate, _pendingShift); }
+                catch (Exception ex) { _latest = null; ResetCompare(); ShowStatus(CorrelStatus, ErrorText(ex), Res("BadBrush")); }
+                finally { SetBusy(false); }
+            }
+
+            if (_latest != null) break;
         }
 
         // Correl = auto na rin ang compare vs previous (kasama na sa export)

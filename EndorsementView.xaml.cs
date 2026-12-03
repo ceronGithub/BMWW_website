@@ -29,6 +29,7 @@ public class EndorsementCard
     public bool HasMasterImageNote => MasterImageNote.Length > 0;
     public ImageSource? MasterImage { get; set; }
     public bool HasMasterImage => MasterImage != null;
+    public bool NoMasterImage => MasterImage == null && !HasMasterImageNote;
     public string TrendText { get; set; } = "";
     public bool HasTrendText => TrendText.Length > 0;
     public ImageSource? TrendImage { get; set; }
@@ -42,6 +43,12 @@ public class EndorsementCard
     public bool HasTrendFile => TrendFile.Length > 0;
     public string TrendImageNote { get; set; } = "";
     public bool HasTrendImageNote => TrendImageNote.Length > 0;
+    public string TrendLatestNote { get; set; } = "";
+    public bool HasTrendLatestNote => TrendLatestNote.Length > 0;
+    public bool NoTrendLatest => TrendLatestImage == null && !HasTrendLatestNote;
+    public string MasterTrendNote { get; set; } = "";
+    public bool HasMasterTrendNote => MasterTrendNote.Length > 0;
+    public bool NoMasterTrend => TrendImage == null && !HasTrendFile && !HasMasterTrendNote;
     public string LotText { get; set; } = "";
     public bool HasLots { get; set; }
     public bool NoLots => !HasLots;
@@ -53,6 +60,25 @@ public class EndorsementCard
     public string LotNow { get; set; } = "";
     public bool HasLotNow => LotNow.Length > 0;
     public string LotUpdated { get; set; } = "";
+    public List<LotLine> LotLines { get; set; } = new();
+    public bool HasLotLines => LotLines.Count > 0;
+    public string LotMore { get; set; } = "";
+    public bool HasLotMore => LotMore.Length > 0;
+}
+
+/// <summary>Isang linya sa lot table ng footer (parehong column ng Lot Tracking tab).</summary>
+public class LotLine
+{
+    public string Barcode { get; set; } = "";
+    public string Wafer { get; set; } = "";
+    public string Rowbar { get; set; } = "";
+    public string Block { get; set; } = "";
+    public string BarType { get; set; } = "";
+    public string Start { get; set; } = "";
+    public string End { get; set; } = "";
+    public string Status { get; set; } = "";
+    public string Tag { get; set; } = "";
+    public Brush StatusBrush { get; set; } = Brushes.Gray;
 }
 
 /// <summary>Isang linya sa Master table ng card (may kulay ang Level).</summary>
@@ -282,6 +308,8 @@ public partial class EndorsementView : UserControl
         if (m.TrendImage != null && card.TrendImage == null) trendNotes.Add($"master_trend.png cannot be loaded ({Why(errors, m.TrendImage)}).");
         if (m.TrendLatestImage != null && card.TrendLatestImage == null) trendNotes.Add($"trend_latest.png cannot be loaded ({Why(errors, m.TrendLatestImage)}).");
         card.TrendImageNote = string.Join("  ", trendNotes);
+        if (m.TrendLatestImage != null && card.TrendLatestImage == null) card.TrendLatestNote = $"trend_latest.png cannot be loaded ({Why(errors, m.TrendLatestImage)}).";
+        if (m.TrendImage != null && card.TrendImage == null) card.MasterTrendNote = $"master_trend.png cannot be loaded ({Why(errors, m.TrendImage)}).";
         if (m.TrendFile != null) { card.TrendFile = m.TrendFile; card.TrendFileName = Path.GetFileName(m.TrendFile) + "   (updated " + Time(File.GetLastWriteTime(m.TrendFile)) + ")"; }
 
         // 11.4 lots
@@ -298,8 +326,15 @@ public partial class EndorsementView : UserControl
             card.LotUnknown = rows.Count(r => r.Unknown);
             card.LotTags = string.Join(",  ", rows.Where(r => !string.IsNullOrEmpty(r.Tag)).GroupBy(r => r.Tag)
                 .Select(g => $"{g.Key}: {g.Count()}"));
-            card.LotNow = string.Join(",  ", rows.Where(r => r.Status == LotConfig.Ongoing).OrderByDescending(r => r.Start)
-                .Select(r => $"{r.Barcode} ({r.Source})"));
+            const int maxLines = 10;
+            var ordered = rows.OrderByDescending(r => r.Status == LotConfig.Ongoing).ThenByDescending(r => r.Start).ToList();
+            card.LotLines = ordered.Take(maxLines).Select(r => new LotLine
+            {
+                Barcode = r.BarcodeText, Wafer = r.Wafer, Rowbar = r.RowbarNo, Block = r.Block, BarType = r.SliderText,
+                Start = r.StartText, End = r.EndText, Status = r.Status, Tag = r.Tag,
+                StatusBrush = Res(r.Status == LotConfig.Ongoing ? "WarnBrush" : "OkBrush")
+            }).ToList();
+            if (ordered.Count > maxLines) card.LotMore = $"+ {ordered.Count - maxLines} more lot(s). See the Lot Tracking tab for all of them.";
             card.LotUpdated = "Updated " + Time(m.Lots.UpdatedAt);
         }
         return card;
