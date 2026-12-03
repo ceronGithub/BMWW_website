@@ -36,6 +36,15 @@ public static class CleanupService
         TrendExport.MasterTrendName, TrendExport.MasterPictureName, TrendExport.PictureName,
     };
 
+    // PNG kada parameter (trend_MeanOffset.png, master_trend_MeanOffset.png, ...): hindi rin binubura
+    private static bool IsMetricPicture(string name)
+    {
+        for (int m = 0; m < TrendMetrics.List.Count; m++)
+            if (string.Equals(name, TrendExport.MetricPictureName("trend", m), StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(name, TrendExport.MetricPictureName("master_trend", m), StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
     private class State { public DateTime LastRun { get; set; } }
 
     private static string? StatePath(AppSettings s)
@@ -111,7 +120,7 @@ public static class CleanupService
                     try
                     {
                         var name = Path.GetFileName(file);
-                        if (Exempt.Contains(name) || name.StartsWith('~')) continue;
+                        if (Exempt.Contains(name) || IsMetricPicture(name) || name.StartsWith('~')) continue;
 
                         var info = new FileInfo(file);
                         if (info.LastWriteTime >= cutoff) continue;

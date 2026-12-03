@@ -29,6 +29,19 @@ public static class TrendExport
     public const string MasterTrendName = "master_trend.xlsx";
     public const string MasterPictureName = "master_trend.png";
 
+    /// <summary>PNG ng isang parameter: trend_MeanOffset.png / master_trend_MeanOffset.png (iisang file kada parameter, pinapalitan lang).</summary>
+    public static string MetricPictureName(string prefix, int metric) =>
+        $"{prefix}_{TrendMetrics.List[metric].Label.Replace(" ", "")}.png";
+
+    private static void WritePicture(string dir, string name, byte[] png, ExportResult result)
+    {
+        var path = Path.Combine(dir, name);
+        var temp = Path.Combine(dir, "~" + name);
+        File.WriteAllBytes(temp, png);
+        File.Move(temp, path, true);
+        result.Files.Add(path);
+    }
+
     // layout ng Data sheet (1-based na column)
     private const int ColPoint = 1, ColShiftDay = 2, ColShift = 3, ColTime = 4, ColCantilever = 5, ColChange = 6,
                       ColFile = 7, ColSet = 8, ColValue = 9;                    // ColValue + m = value ng metric m
@@ -54,7 +67,8 @@ public static class TrendExport
     //  EXPORT (saklaw ng Run Trend)
     // =====================================================================
 
-    public static ExportResult Export(AppSettings s, TrendRun run, IList<TrendPoint> points, IList<TrendChange> changes, byte[]? chartsPng)
+    public static ExportResult Export(AppSettings s, TrendRun run, IList<TrendPoint> points, IList<TrendChange> changes, byte[]? chartsPng,
+        IList<byte[]?>? metricPngs = null)
     {
         var result = new ExportResult();
         var targets = ExportService.Targets(s, result);
@@ -87,6 +101,15 @@ public static class TrendExport
                     File.WriteAllBytes(p, chartsPng);
                     result.Files.Add(p);
                 }
+
+                // isang PNG kada parameter (trend_MeanOffset.png, ...)
+                if (metricPngs != null)
+                {
+                    var folder = MachineFolder(target);
+                    Directory.CreateDirectory(folder);
+                    for (int m = 0; m < metricPngs.Count && m < TrendMetrics.List.Count; m++)
+                        if (metricPngs[m] != null) WritePicture(folder, MetricPictureName("trend", m), metricPngs[m]!, result);
+                }
             }
             catch (Exception ex) { result.Errors.Add($"{target.Base}: {ex.Message}"); }
         }
@@ -103,7 +126,8 @@ public static class TrendExport
     /// Ang master_trend.xlsx at master_trend.png ay inuupdate lang (iisang pangalan; pinapalitan ang laman, hindi nadadagdagan ng bagong file).
     /// </summary>
     /// <param name="renderPicture">gumagawa ng PNG ng 6 chart mula sa pinagsamang mga point (tinatawag sa UI thread ng tumatawag); null = walang PNG</param>
-    public static MasterTrendResult UpdateMasterTrend(AppSettings s, IList<TrendPoint> allPoints, Func<IList<TrendPoint>, byte[]?>? renderPicture = null)
+    public static MasterTrendResult UpdateMasterTrend(AppSettings s, IList<TrendPoint> allPoints, Func<IList<TrendPoint>, byte[]?>? renderPicture = null,
+        Func<IList<TrendPoint>, IList<byte[]?>>? renderMetricPictures = null)
     {
         var result = new MasterTrendResult();
         var targets = ExportService.Targets(s, result);
@@ -155,6 +179,18 @@ public static class TrendExport
                         }
                     }
                     catch (Exception ex) { result.Errors.Add($"{root}: master_trend.png: {ex.Message}"); }
+                }
+
+                // isang PNG kada parameter (master_trend_MeanOffset.png, ...)
+                if (renderMetricPictures != null && list.Count > 0)
+                {
+                    try
+                    {
+                        var pngs = renderMetricPictures(list);
+                        for (int m = 0; m < pngs.Count && m < TrendMetrics.List.Count; m++)
+                            if (pngs[m] != null) WritePicture(dir, MetricPictureName("master_trend", m), pngs[m]!, result);
+                    }
+                    catch (Exception ex) { result.Errors.Add($"{root}: master_trend parameter pictures: {ex.Message}"); }
                 }
             }
             catch (Exception ex) { result.Errors.Add($"{root}: master_trend: {ex.Message}"); }
