@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Media;
 
@@ -36,6 +37,8 @@ public class LotRowJson
     public string Group { get; set; } = "";
     public double? Average { get; set; }
     public int? Sliders { get; set; }                // slider count ng data file (bar type); para sa Endorsement
+    public string Operator { get; set; } = "";       // Lot Monitoring: manual input sa TDK-TPC
+    public string BarType { get; set; } = "";        // Lot Monitoring: manual LB / MB (blangko = galing sa slider count)
 }
 
 public class LotStateJson
@@ -224,10 +227,13 @@ public class ResultRow
 
 public class LotRowVm
 {
+    private static readonly Regex UnitName = new(@"^(?<w>[A-Za-z0-9]{5})(?<r>\d{2})(?<b>[A-Za-z])$", RegexOptions.Compiled);
+
     public string Machine { get; set; } = "";
     public string Source { get; set; } = "";
     public string Barcode { get; set; } = "";
     public string Status { get; set; } = "";
+    public string StatusText { get; set; } = "";
     public Brush StatusBrush { get; set; } = Brushes.Gray;
     public string Tag { get; set; } = "";
     public string Group { get; set; } = "";
@@ -237,24 +243,72 @@ public class LotRowVm
     public string Note { get; set; } = "";
     public DateTime StartTime { get; set; }
 
+    // Lot Monitoring header (kapareho ng TDK-TPC Lot Tracking)
+    public string Date { get; set; } = "";
+    public string LotUnit { get; set; } = "";
+    public string Wafer { get; set; } = "";
+    public string RowbarNo { get; set; } = "";
+    public string Block { get; set; } = "";
+    public string Operator { get; set; } = "";
+    public string BarType { get; set; } = "";
+    public string RawBarcode { get; set; } = "";
+
+    // Naka-merge na cell: ipinapakita lang sa unang row ng magkakasunod na pareho (ApplyMerge)
+    public string DateShow { get; set; } = "";
+    public string WaferShow { get; set; } = "";
+    public string BarcodeShow { get; set; } = "";
+    public string OperatorShow { get; set; } = "";
+
     public static LotRowVm From(DashMachine m, LotRowJson r)
     {
         var status = string.IsNullOrWhiteSpace(r.Status) ? "" : r.Status.Trim().ToUpperInvariant();
+        var unit = UnitName.Match((r.Barcode ?? "").Trim());
+        string wafer = unit.Success ? unit.Groups["w"].Value : "";
+        string rowbar = unit.Success ? unit.Groups["r"].Value : "";
+        string block = unit.Success ? unit.Groups["b"].Value : "";
+        // BAR TYPE: manual muna; kung wala, galing sa slider count: 90 = LB, 70 = MB (iba = ipakita ang bilang)
+        string barType = !string.IsNullOrWhiteSpace(r.BarType) ? r.BarType.Trim()
+            : r.Sliders == 90 ? "LB" : r.Sliders == 70 ? "MB" : r.Sliders?.ToString(CultureInfo.InvariantCulture) ?? "";
         return new LotRowVm
         {
             Machine = m.Name,
             Source = r.Source,
             Barcode = r.Unknown ? r.Barcode + "  (no barcode)" : r.Barcode,
+            RawBarcode = r.Barcode ?? "",
             Status = status,
+            StatusText = status == "ONGOING" ? "ONGOING MEASURE" : status,
             StatusBrush = Palette.ForStatus(status),
-            Tag = r.Tag,
+            Tag = string.IsNullOrEmpty(r.Tag) ? "NO TAG" : r.Tag,
             Group = r.Group,
             Start = Fmt.Time(r.Start),
             End = Fmt.Time(r.End),
             Average = Fmt.Num(r.Average),
             Note = r.Note,
             StartTime = r.Start,
+            Date = r.Start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            LotUnit = unit.Success ? wafer + rowbar + block : "",
+            Wafer = wafer,
+            RowbarNo = rowbar,
+            Block = block,
+            Operator = r.Operator ?? "",
+            BarType = barType,
         };
+    }
+
+    /// <summary>Merge ng DATE, WAFER, BARCODE at OPERATOR: ang halaga ay nasa unang row lang ng magkakasunod na pareho (nakaayos na ang rows).</summary>
+    public static void ApplyMerge(IList<LotRowVm> rows)
+    {
+        LotRowVm? p = null;
+        foreach (var r in rows)
+        {
+            bool sameDate = p != null && p.Date == r.Date;
+            bool sameLot = p != null && p.Machine == r.Machine && string.Equals(p.RawBarcode, r.RawBarcode, StringComparison.OrdinalIgnoreCase);
+            r.DateShow = sameDate ? "" : r.Date;
+            r.WaferShow = sameDate && r.Wafer.Length > 0 && p!.Wafer == r.Wafer ? "" : r.Wafer;
+            r.BarcodeShow = sameLot ? "" : r.Barcode;
+            r.OperatorShow = sameLot && p!.Operator == r.Operator ? "" : r.Operator;
+            p = r;
+        }
     }
 }
 

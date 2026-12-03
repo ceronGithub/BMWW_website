@@ -384,6 +384,7 @@ public partial class MainWindow : Window
     {
         var filter = LotFilter.SelectedItem as string ?? "All";
         var shown = filter == "All" ? _allLots : _allLots.Where(l => l.Status == filter).ToList();
+        LotRowVm.ApplyMerge(shown);          // DATE / WAFER / BARCODE / OPERATOR: naka-merge sa unang row ng magkakasunod na pareho
         LotsGrid.ItemsSource = shown;
         LotCountText.Text = $"{shown.Count} of {_allLots.Count} lots";
     }
