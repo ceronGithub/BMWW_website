@@ -42,6 +42,8 @@ public partial class LotView : UserControl
         InitializeComponent();
         TagBox.ItemsSource = LotConfig.Tags.Select(t => t.Length == 0 ? "(no tag)" : t).ToList();
         TagBox.SelectedIndex = 0;
+        BarTypeBox.ItemsSource = new[] { "(auto from slider count)", "LB (90)", "MB (70)" };
+        BarTypeBox.SelectedIndex = 0;
     }
 
     // ---------- simula / settings ----------
@@ -242,6 +244,7 @@ public partial class LotView : UserControl
             .Where(r => status == "All" || r.Status == status)
             .OrderByDescending(r => r.Start).ThenBy(r => r.Id).ToList();
 
+        LotFormat.ApplyMerge(rows);          // DATE / WAFER / BARCODE / OPERATOR: naka-merge sa unang row ng magkakasunod na pareho
         LotGrid.ItemsSource = rows;
         foreach (var r in rows)
             if (selected.Contains(r.Id)) LotGrid.SelectedItems.Add(r);
@@ -356,6 +359,8 @@ public partial class LotView : UserControl
         var one = LotGrid.SelectedItems.Count == 1 ? LotGrid.SelectedItem as LotRow : null;
         if (one == null) return;
         if (!NoteBox.IsKeyboardFocusWithin) NoteBox.Text = one.Note;      // huwag burahin ang tina-type
+        if (!OperatorBox.IsKeyboardFocusWithin) OperatorBox.Text = one.Operator;
+        BarTypeBox.SelectedIndex = one.BarType == "LB" ? 1 : one.BarType == "MB" ? 2 : 0;
         var idx = Array.IndexOf(LotConfig.Tags, one.Tag);
         TagBox.SelectedIndex = idx < 0 ? 0 : idx;
     }
@@ -392,6 +397,35 @@ public partial class LotView : UserControl
         await AfterEditAsync();
     }
 
+    private void OperatorBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        SetOperator_Click(sender, e);
+    }
+
+    private async void SetOperator_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = SelectedRows();
+        if (rows.Count == 0) { ShowEdit("Select at least one row first.", false); return; }
+
+        var op = OperatorBox.Text.Trim();
+        foreach (var r in rows) r.Operator = op;
+        ShowEdit(op.Length == 0 ? $"Operator cleared on {rows.Count} row(s)." : $"Operator \"{op}\" set on {rows.Count} row(s).", true);
+        await AfterEditAsync();
+    }
+
+    private async void SetBarType_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = SelectedRows();
+        if (rows.Count == 0) { ShowEdit("Select at least one row first.", false); return; }
+
+        var type = BarTypeBox.SelectedIndex == 1 ? "LB" : BarTypeBox.SelectedIndex == 2 ? "MB" : "";
+        foreach (var r in rows) r.BarType = type;
+        ShowEdit(type.Length == 0 ? $"Bar type set back to automatic on {rows.Count} row(s)." : $"Bar type {type} set on {rows.Count} row(s).", true);
+        await AfterEditAsync();
+    }
+
     private async void SetNote_Click(object sender, RoutedEventArgs e)
     {
         var rows = SelectedRows();
@@ -399,7 +433,7 @@ public partial class LotView : UserControl
 
         var note = NoteBox.Text.Trim();
         foreach (var r in rows) r.Note = note;
-        ShowEdit($"Note saved on {rows.Count} row(s).", true);
+        ShowEdit($"Remarks saved on {rows.Count} row(s).", true);
         await AfterEditAsync();
     }
 

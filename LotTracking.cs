@@ -29,7 +29,9 @@ public static class LotConfig
     public const int LookbackDays = 30;       // [ASSUMED] mga file na mas luma rito ay hindi na bagong row
     public const int MaxAverageTries = 3;
     public const string Incomplete = "Incomplete";
-    public static readonly int[] FullBars = { 90, 70 };   // kumpletong bar; kapag hindi umabot dito ang slider count = tinigil ang measure
+    public const int LbSliders = 90;          // BAR TYPE LB
+    public const int MbSliders = 70;          // BAR TYPE MB
+    public static readonly int[] FullBars = { LbSliders, MbSliders };   // kumpletong bar; kapag hindi umabot dito ang slider count = tinigil ang measure
 
     /// <summary>Mga tag sa dropdown. Blangko = walang tag.</summary>
     public static readonly string[] Tags =
@@ -57,6 +59,11 @@ public class LotRow
     public string DataPath { get; set; } = "";
     public string? TimePath { get; set; }
 
+    // Lot Monitoring header: OPERATOR (manual), BAR TYPE (manual: LB / MB; blangko = galing sa slider count), MACHINE NAME (PC)
+    public string Operator { get; set; } = "";
+    public string BarType { get; set; } = "";
+    public string Machine { get; set; } = "";
+
     [JsonIgnore] public string BarcodeText => Unknown ? Barcode + "  (no barcode)" : Barcode;
     [JsonIgnore] public string StartText => LotFormat.Time(Start);
     [JsonIgnore] public string EndText => End.HasValue ? LotFormat.Time(End.Value) : "";
@@ -66,6 +73,21 @@ public class LotRow
     [JsonIgnore] public string Wafer => LotFormat.Part(Barcode, "w");
     [JsonIgnore] public string RowbarNo => LotFormat.Part(Barcode, "r");
     [JsonIgnore] public string Block => LotFormat.Part(Barcode, "b");
+    [JsonIgnore] public string LotUnit => Wafer.Length == 0 ? "" : Wafer + RowbarNo + Block;
+    [JsonIgnore] public string DateText => Start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    [JsonIgnore] public string MachineText => Machine.Length > 0 ? Machine : SettingsRules.MachineFolderName;
+    // BAR TYPE: manual muna; kung wala, galing sa slider count ng file: 90 = LB, 70 = MB (iba = ipakita ang bilang, incomplete)
+    [JsonIgnore] public string BarTypeText => BarType.Length > 0 ? BarType
+        : Sliders == LotConfig.LbSliders ? "LB" : Sliders == LotConfig.MbSliders ? "MB" : SliderText;
+    [JsonIgnore] public string StatusText => IsOngoing ? "ONGOING MEASURE" : Status;
+    [JsonIgnore] public string TagText => Tag.Length == 0 ? "NO TAG" : Tag;
+
+    // Mga naka-merge na cell (DATE, WAFER, BARCODE, OPERATOR): ipinapakita lang sa unang row ng magkakasunod na pareho. Kinukuwenta sa LotFormat.ApplyMerge.
+    [JsonIgnore] public string DateShow { get; set; } = "";
+    [JsonIgnore] public string WaferShow { get; set; } = "";
+    [JsonIgnore] public string BarcodeShow { get; set; } = "";
+    [JsonIgnore] public string OperatorShow { get; set; } = "";
+
     [JsonIgnore] public string SliderText => Sliders.HasValue ? Sliders.Value.ToString(CultureInfo.InvariantCulture) : "";
 }
 
@@ -91,6 +113,25 @@ public class LotEntry
 public static class LotFormat
 {
     public static string Time(DateTime t) => t.ToString("yyyy-MM-dd hh:mm:ss tt", CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Merge ng mga cell (DATE, WAFER, BARCODE, OPERATOR): ang halaga ay nasa unang row lang ng magkakasunod na pareho.
+    /// Ang rows ay dapat nakaayos na (pinakabago muna). Hindi binabago ang data, display lang.
+    /// </summary>
+    public static void ApplyMerge(IList<LotRow> rows)
+    {
+        LotRow? p = null;
+        foreach (var r in rows)
+        {
+            bool sameDate = p != null && p.DateText == r.DateText;
+            bool sameBarcode = p != null && string.Equals(p.Barcode, r.Barcode, StringComparison.OrdinalIgnoreCase);
+            r.DateShow = sameDate ? "" : r.DateText;
+            r.WaferShow = sameDate && r.Wafer.Length > 0 && p!.Wafer == r.Wafer ? "" : r.Wafer;
+            r.BarcodeShow = sameBarcode ? "" : r.BarcodeText;
+            r.OperatorShow = sameBarcode && p!.Operator == r.Operator ? "" : r.Operator;
+            p = r;
+        }
+    }
 
     private static readonly Regex UnitName = new(
         @"^(?<w>[A-Za-z0-9]{5})(?<r>\d{2})(?<b>[A-Za-z])$", RegexOptions.Compiled);
@@ -285,7 +326,7 @@ public static class LotTracker
             var id = e.Source + "|" + e.Key;
             if (!byId.TryGetValue(id, out var row))
             {
-                row = new LotRow { Id = id, Source = e.Source, Start = e.Start };
+                row = new LotRow { Id = id, Source = e.Source, Start = e.Start, Machine = SettingsRules.MachineFolderName };
                 if (string.IsNullOrWhiteSpace(e.Barcode))
                 {
                     st.NextUnknown++;
@@ -394,13 +435,14 @@ public static class LotTracker
     public static string ToCsv(LotState st)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("Source,Barcode,NoBarcode,Start,End,Status,Tag,Group,Average,Note,Wafer,Rowbar,Block,Sliders");
+        sb.AppendLine("Source,Barcode,NoBarcode,Start,End,Status,Tag,Group,Average,Note,Wafer,Rowbar,Block,Sliders,Operator,BarType,Machine");
         foreach (var r in st.Rows.OrderByDescending(x => x.Start))
         {
             sb.AppendLine(string.Join(",",
                 Csv(r.Source), Csv(r.Barcode), r.Unknown ? "YES" : "", Csv(r.StartText), Csv(r.EndText),
                 Csv(r.Status), Csv(r.Tag), Csv(r.Group), Csv(r.AverageText), Csv(r.Note),
-                Csv(r.Wafer), Csv(r.RowbarNo), Csv(r.Block), Csv(r.SliderText)));
+                Csv(r.Wafer), Csv(r.RowbarNo), Csv(r.Block), Csv(r.SliderText),
+                Csv(r.Operator), Csv(r.BarTypeText), Csv(r.MachineText)));
         }
         return sb.ToString();
     }

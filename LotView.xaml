@@ -89,8 +89,27 @@
                           PreviewMouseLeftButtonDown="Grid_MouseDown" PreviewMouseMove="Grid_MouseMove"
                           SelectionChanged="Grid_SelectionChanged">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="SOURCE" Binding="{Binding Source}" Width="72"/>
-                        <DataGridTextColumn Header="BARCODE" Binding="{Binding BarcodeText}" Width="1.3*" MinWidth="130">
+                        <DataGridTextColumn Header="DATE" Binding="{Binding DateShow}" Width="92" CanUserSort="False">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="LOT UNIT" Binding="{Binding LotUnit}" Width="100" CanUserSort="False">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="FontFamily" Value="Consolas"/>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="WAFER" Binding="{Binding WaferShow}" Width="76" CanUserSort="False"/>
+                        <DataGridTextColumn Header="ROWBAR NO." Binding="{Binding RowbarNo}" Width="90" CanUserSort="False"/>
+                        <DataGridTextColumn Header="BLOCK" Binding="{Binding Block}" Width="64" CanUserSort="False"/>
+                        <DataGridTextColumn Header="MACHINE NAME" Binding="{Binding MachineText}" Width="1.1*" MinWidth="120" CanUserSort="False"/>
+                        <DataGridTextColumn Header="RECEIVE TIME" Binding="{Binding StartText}" Width="1.5*" MinWidth="165" CanUserSort="False"/>
+                        <DataGridTextColumn Header="END TIME" Binding="{Binding EndText}" Width="1.5*" MinWidth="165" CanUserSort="False"/>
+                        <DataGridTextColumn Header="BARCODE" Binding="{Binding BarcodeShow}" Width="1.3*" MinWidth="130" CanUserSort="False">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="FontFamily" Value="Consolas"/>
@@ -98,20 +117,17 @@
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
-                        <DataGridTextColumn Header="WAFER" Binding="{Binding Wafer}" Width="76"/>
-                        <DataGridTextColumn Header="ROWBAR" Binding="{Binding RowbarNo}" Width="70"/>
-                        <DataGridTextColumn Header="BLOCK" Binding="{Binding Block}" Width="64"/>
-                        <DataGridTextColumn Header="BAR TYPE" Binding="{Binding SliderText}" Width="80" SortMemberPath="Sliders">
+                        <DataGridTextColumn Header="OPERATOR" Binding="{Binding OperatorShow}" Width="*" MinWidth="100" CanUserSort="False"/>
+                        <DataGridTextColumn Header="BAR TYPE" Binding="{Binding BarTypeText}" Width="80" CanUserSort="False">
                             <DataGridTextColumn.ElementStyle>
                                 <Style TargetType="TextBlock">
-                                    <Setter Property="TextAlignment" Value="Right"/>
+                                    <Setter Property="TextAlignment" Value="Center"/>
                                     <Setter Property="FontFamily" Value="Consolas"/>
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
-                        <DataGridTextColumn Header="START" Binding="{Binding StartText}" Width="1.5*" MinWidth="165"/>
-                        <DataGridTextColumn Header="END" Binding="{Binding EndText}" Width="1.5*" MinWidth="165"/>
-                        <DataGridTemplateColumn Header="STATUS" Width="104" SortMemberPath="Status">
+                        <DataGridTextColumn Header="REMARKS" Binding="{Binding Note}" Width="1.5*" MinWidth="110" CanUserSort="False"/>
+                        <DataGridTemplateColumn Header="STATUS" Width="150" CanUserSort="False">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <Border CornerRadius="10" Padding="10,2" HorizontalAlignment="Left">
@@ -128,7 +144,7 @@
                                                 </Style.Triggers>
                                             </Style>
                                         </Border.Style>
-                                        <TextBlock Text="{Binding Status}" FontSize="11" FontWeight="SemiBold">
+                                        <TextBlock Text="{Binding StatusText}" FontSize="11" FontWeight="SemiBold">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock">
                                                     <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
@@ -147,17 +163,7 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
-                        <DataGridTextColumn Header="TAG" Binding="{Binding Tag}" Width="*" MinWidth="80"/>
-                        <DataGridTextColumn Header="GROUP" Binding="{Binding Group}" Width="*" MinWidth="90"/>
-                        <DataGridTextColumn Header="AVERAGE" Binding="{Binding AverageText}" Width="90">
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="TextAlignment" Value="Right"/>
-                                    <Setter Property="FontFamily" Value="Consolas"/>
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
-                        <DataGridTextColumn Header="NOTE" Binding="{Binding Note}" Width="1.5*" MinWidth="110"/>
+                        <DataGridTextColumn Header="TAG" Binding="{Binding TagText}" Width="*" MinWidth="80" CanUserSort="False"/>
                     </DataGrid.Columns>
                 </DataGrid>
             </Border>
@@ -179,6 +185,8 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <TextBlock Grid.Row="0" Text="BARCODE" Style="{StaticResource FieldLabel}"/>
@@ -193,14 +201,25 @@
                     <Button x:Name="TagButton" Grid.Row="1" Grid.Column="2" Content="SET TAG" Style="{StaticResource PrimaryButton}"
                             MinWidth="130" Height="34" Padding="12,0" Margin="0,0,0,12" Click="SetTag_Click"/>
 
-                    <TextBlock Grid.Row="2" Text="NOTE" Style="{StaticResource FieldLabel}"/>
-                    <TextBox x:Name="NoteBox" Grid.Row="2" Grid.Column="1" Height="34" Margin="0,0,12,0"/>
-                    <Button x:Name="NoteButton" Grid.Row="2" Grid.Column="2" Content="SET NOTE" Style="{StaticResource PrimaryButton}"
+                    <TextBlock Grid.Row="2" Text="OPERATOR" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="OperatorBox" Grid.Row="2" Grid.Column="1" Height="34" Margin="0,0,12,12"
+                             KeyDown="OperatorBox_KeyDown"/>
+                    <Button x:Name="OperatorButton" Grid.Row="2" Grid.Column="2" Content="SET OPERATOR" Style="{StaticResource PrimaryButton}"
+                            MinWidth="130" Height="34" Padding="12,0" Margin="0,0,0,12" Click="SetOperator_Click"/>
+
+                    <TextBlock Grid.Row="3" Text="BAR TYPE" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="BarTypeBox" Style="{StaticResource ModernCombo}" Grid.Row="3" Grid.Column="1" Margin="0,0,12,12"/>
+                    <Button x:Name="BarTypeButton" Grid.Row="3" Grid.Column="2" Content="SET BAR TYPE" Style="{StaticResource PrimaryButton}"
+                            MinWidth="130" Height="34" Padding="12,0" Margin="0,0,0,12" Click="SetBarType_Click"/>
+
+                    <TextBlock Grid.Row="4" Text="REMARKS" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="NoteBox" Grid.Row="4" Grid.Column="1" Height="34" Margin="0,0,12,0"/>
+                    <Button x:Name="NoteButton" Grid.Row="4" Grid.Column="2" Content="SET REMARKS" Style="{StaticResource PrimaryButton}"
                             MinWidth="130" Height="34" Padding="12,0" Click="SetNote_Click"/>
-                    <Button x:Name="ImageButton" Grid.Row="2" Grid.Column="3" Content="ATTACH IMAGE" Style="{StaticResource GhostButton}"
+                    <Button x:Name="ImageButton" Grid.Row="4" Grid.Column="3" Content="ATTACH IMAGE" Style="{StaticResource GhostButton}"
                             MinWidth="140" Height="34" Padding="12,0" Margin="10,0,0,0" Click="AttachImage_Click"/>
 
-                    <TextBlock x:Name="EditStatus" Grid.Row="3" Grid.ColumnSpan="4" TextWrapping="Wrap" FontWeight="SemiBold"
+                    <TextBlock x:Name="EditStatus" Grid.Row="5" Grid.ColumnSpan="4" TextWrapping="Wrap" FontWeight="SemiBold"
                                Margin="0,14,0,0" Visibility="Collapsed"/>
                 </Grid>
             </Border>
