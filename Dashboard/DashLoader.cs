@@ -51,7 +51,7 @@ public class DashLoader
             DashLog.Error("Load server", ex);
         }
 
-        snap.Signature = string.Join("\n", snap.Machines.Select(m => m.Signature));
+        snap.Signature = string.Join("\n", snap.Machines.Select(m => m.Signature + "|" + m.OngoingKind));     // nagbabago rin kapag nag-stale ang ongoing
         return snap;
     }
 
@@ -60,6 +60,7 @@ public class DashLoader
         var statusFile = new FileInfo(Path.Combine(senderDir, "machine_status", "machine_status.json"));
         var masterFile = Newest(Path.Combine(senderDir, "Correlation", "Master"));
         var calFile = Newest(Path.Combine(senderDir, "Correlation", "Calibration"));
+        var ongoingFile = new FileInfo(Path.Combine(senderDir, "machine_status", "ongoing.json"));
         var lotFile = new FileInfo(Path.Combine(senderDir, "lot_tracking", "lot_tracking.json"));
         var unitFile = new FileInfo(Path.Combine(senderDir, "master_unit", "master_unit.json"));
         var trendDir = Path.Combine(senderDir, "trend");
@@ -81,7 +82,7 @@ public class DashLoader
         }
 
         var sig = new StringBuilder(Path.GetFileName(pcDir) + "/" + Path.GetFileName(senderDir) + "=");
-        foreach (var f in new FileInfo?[] { statusFile, masterFile, calFile, lotFile, unitFile, trendXlsx }.Concat(imageFiles.Select(i => i.File)))
+        foreach (var f in new FileInfo?[] { statusFile, ongoingFile, masterFile, calFile, lotFile, unitFile, trendXlsx }.Concat(imageFiles.Select(i => i.File)))
             if (f != null && f.Exists) sig.Append(f.FullName).Append('|').Append(f.LastWriteTimeUtc.Ticks).Append(';');
         var signature = sig.ToString();
 
@@ -93,6 +94,7 @@ public class DashLoader
             Sender = Path.GetFileName(senderDir),
             Signature = signature,
             Status = ReadJson<StatusJson>(statusFile),
+            Ongoing = ReadJson<OngoingJson>(ongoingFile),
             Master = masterFile == null ? null : ReadResult(masterFile, "Master"),
             Calibration = calFile == null ? null : ReadResult(calFile, "Calibration"),
             Lots = ReadJson<LotStateJson>(lotFile),

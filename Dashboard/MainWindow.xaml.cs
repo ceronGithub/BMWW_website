@@ -21,7 +21,7 @@ public partial class MainWindow : Window
 
     private readonly DashSettings _settings = DashSettings.Load();
     private readonly DashLoader _loader = new();
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(10) };
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(3) };
 
     private bool _ready;
@@ -263,8 +263,10 @@ public partial class MainWindow : Window
         bool changed = manual || snap.Signature != _lastSignature || snap.Reachable != _lastReachable;
         if (!changed) return;
 
+        bool hadData = _lastSignature != "" && _lastReachable;
         _lastSignature = snap.Signature;
         _lastReachable = snap.Reachable;
+        if (!manual && hadData && snap.Reachable) Toast("Data updated.", ToastKind.Info);      // indication na may bagong data
         Render(snap, snap.Reachable
             ? "No machines found in the sender folder."
             : "Cannot find the sender folder in the Server path:\n" + snap.Root);

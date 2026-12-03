@@ -226,8 +226,8 @@
 
             <!-- Toolbar -->
             <StackPanel x:Name="ToolbarBar" Grid.Row="1" Orientation="Horizontal" Margin="28,16,28,0">
-                <Button x:Name="RefreshBtn" Content="Refresh" Style="{StaticResource GreenButton}" Click="Refresh_Click"/>
-                <CheckBox x:Name="AutoRefreshBox" Content="Auto-refresh (10 s)" VerticalAlignment="Center" Margin="18,0,0,0"
+                <Button x:Name="RefreshBtn" Content="&#x27F3;  Refresh" FontWeight="SemiBold" Padding="18,8" Style="{StaticResource GreenButton}" Click="Refresh_Click"/>
+                <CheckBox x:Name="AutoRefreshBox" Content="Auto-refresh (5 s)" VerticalAlignment="Center" Margin="18,0,0,0"
                           Foreground="{StaticResource MutedBrush}" Click="AutoRefresh_Click"/>
             </StackPanel>
 
@@ -313,6 +313,15 @@
                                         <DataTemplate>
                                             <Border Background="{Binding StateBrush}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left">
                                                 <TextBlock Text="{Binding State}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Measurement" Width="170">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{Binding MeasuringBrush}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left">
+                                                <TextBlock Text="{Binding Measuring}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
                                             </Border>
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>

@@ -23,6 +23,14 @@ public class StatusJson
     public DateTime UpdatedAt { get; set; }
 }
 
+/// <summary>Laman ng machine_status\ongoing.json (isinulat ng TDK-TPC). Kind blangko = walang ongoing.</summary>
+public class OngoingJson
+{
+    public string Kind { get; set; } = "";
+    public DateTime Since { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}
+
 /// <summary>Isang row ng lot_tracking.json.</summary>
 public class LotRowJson
 {
@@ -80,6 +88,12 @@ public class DashMachine
     public string Pc { get; set; } = "";
     public string Sender { get; set; } = "";
     public StatusJson? Status { get; set; }
+    public OngoingJson? Ongoing { get; set; }
+
+    /// <summary>Master / Calibration / Master Unit / Lot na kasalukuyang minemeasure; blangko kung wala o luma na ang heartbeat (TDK-TPC na-off).</summary>
+    public string OngoingKind =>
+        Ongoing != null && Ongoing.Kind.Length > 0 && (DateTime.Now - Ongoing.UpdatedAt).TotalSeconds < 180 ? Ongoing.Kind : "";
+
     public DashResult? Master { get; set; }
     public DashResult? Calibration { get; set; }
     public LotStateJson? Lots { get; set; }
@@ -141,6 +155,9 @@ public class MachineRow
     public string Name { get; set; } = "";
     public string State { get; set; } = "";
     public Brush StateBrush { get; set; } = Brushes.Gray;
+    /// <summary>"IDLE" (gray) o "ONGOING - Master" (red).</summary>
+    public string Measuring { get; set; } = "IDLE";
+    public Brush MeasuringBrush { get; set; } = Brushes.Gray;
     public string Reason { get; set; } = "";
     public string FailCount { get; set; } = "";
     public string LastMaster { get; set; } = "";
@@ -156,6 +173,8 @@ public class MachineRow
             Name = m.Name,
             State = state,
             StateBrush = Palette.ForStatus(state),
+            Measuring = m.OngoingKind.Length > 0 ? "ONGOING - " + m.OngoingKind : "IDLE",
+            MeasuringBrush = m.OngoingKind.Length > 0 ? Palette.Get("BadBrush") : Palette.Get("BarMutedBrush"),
             Reason = s == null ? "" : s.Reason + (s.Manual ? " (manual)" : ""),
             FailCount = s == null ? "" : s.FailCount.ToString(),
             LastMaster = s == null || string.IsNullOrWhiteSpace(s.LastMasterStatus) ? "" : s.LastMasterStatus + "  " + Fmt.Time(s.LastMasterDate),

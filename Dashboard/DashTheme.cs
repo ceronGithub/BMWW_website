@@ -4,7 +4,7 @@ using System.Windows.Media;
 namespace Dashboard;
 
 /// <summary>
-/// Ang look ng Dashboard: "Clean Console" (light, navy sidebar).
+/// Ang look ng Dashboard: "Dark Console" (madilim na console, navy sidebar). Ang dating "Clean Console" (light) ay nasa CleanColors pa rin.
 /// Kinukulayan lang ang mga brush ng Theme.xaml habang tumatakbo ang Dashboard (hindi binabago ang Theme.xaml,
 /// kaya hindi apektado ang TDK-TPC). 
 /// </summary>
@@ -21,11 +21,22 @@ public static class DashTheme
         ["WarnSoftBrush"] = "#FAEFD9", ["BadSoftBrush"] = "#FAE6E3", ["RowLineBrush"] = "#EEF1F5",
     };
 
+    // Dark console: malalim na itim-asul na background, malinaw na teksto, malinaw na kulay ng status (Ok/Warn/Bad).
+    private static readonly Dictionary<string, string> DarkColors = new()
+    {
+        ["PlateBrush"] = "#0B0F14", ["PanelBrush"] = "#131A22", ["InkBrush"] = "#E6EDF3", ["MutedBrush"] = "#8B98A8",
+        ["RuleBrush"] = "#243040", ["BarBrush"] = "#0A0E13", ["BarMutedBrush"] = "#5B6878", ["AccentBrush"] = "#3B82F6",
+        ["OkBrush"] = "#2EA043", ["WarnBrush"] = "#D29922", ["BadBrush"] = "#E5484D",
+        ["CanvasBrush"] = "#0B0F14", ["CardEdgeBrush"] = "#1F2A37", ["SubtleBrush"] = "#101720", ["HoverRowBrush"] = "#182230",
+        ["SelectRowBrush"] = "#17304F", ["AccentSoftBrush"] = "#14284A", ["OkSoftBrush"] = "#12301E",
+        ["WarnSoftBrush"] = "#3A2D10", ["BadSoftBrush"] = "#3C1A18", ["RowLineBrush"] = "#1B2531",
+    };
+
     public static void Apply()
     {
         try
         {
-            var set = CleanColors;
+            var set = DarkColors;
             var res = Application.Current.Resources;
 
             foreach (var (key, hex) in set)
@@ -36,8 +47,8 @@ public static class DashTheme
 
             if (res["HeaderGradientBrush"] is LinearGradientBrush g && !g.IsFrozen && g.GradientStops.Count >= 2)
             {
-                g.GradientStops[0].Color = (Color)ColorConverter.ConvertFromString("#0F1A2A");
-                g.GradientStops[1].Color = (Color)ColorConverter.ConvertFromString("#1E2D45");
+                g.GradientStops[0].Color = (Color)ColorConverter.ConvertFromString("#0A0E13");
+                g.GradientStops[1].Color = (Color)ColorConverter.ConvertFromString("#16202D");
             }
         }
         catch (Exception ex) { DashLog.Error("Apply theme", ex); }
