@@ -8,6 +8,10 @@ public class DetectorEvent
     public bool NewMaster { get; set; }
     public bool NewCalibration { get; set; }
     public bool NewMasterUnit { get; set; }
+
+    /// <summary>Petsa ng pinakabagong nadetect na Master / Calibration record (para sa auto correl).</summary>
+    public DateTime? NewMasterDate { get; set; }
+    public DateTime? NewCalibrationDate { get; set; }
     public bool StatusChanged { get; set; }
     public MachineStatusData Status { get; set; } = new();
     public bool Any => NewMaster || NewCalibration || NewMasterUnit;
@@ -137,7 +141,7 @@ public sealed class MachineStatusDetector : IDisposable
 
                 foreach (var o in fresh)
                     MachineStatusRules.ApplyMaster(status, o.Date, o.Status, ShiftAssigner.Assign(o.Date, shifts));
-                if (fresh.Count > 0) ev.NewMaster = true;
+                if (fresh.Count > 0) { ev.NewMaster = true; ev.NewMasterDate = fresh.Max(o => o.Date); }
             }
             catch (MasterError) { /* walang Master record pa */ }
             catch (Exception ex) { ErrorTrap.Log("Detector: Master", ex); }
@@ -151,6 +155,7 @@ public sealed class MachineStatusDetector : IDisposable
                 {
                     status.LastCalibrationDate = newest.Date;
                     ev.NewCalibration = true;
+                    ev.NewCalibrationDate = newest.Date;
                 }
                 // 5.1/5.2: ang pinakabagong Calibration ay PASS
                 status.LastCalibrationPass = newest.Status == "PASS";

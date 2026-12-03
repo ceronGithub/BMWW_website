@@ -252,12 +252,15 @@ public partial class CalibrationView : UserControl
     /// Sec 4.2 - auto correl: bagong measurement ang nadetect. Ginagamit ang petsa ngayon at lahat ng shift,
     /// pinipili ang pinakabagong record, at ina-update ang Export (saving at server) nang walang pindot ng user.
     /// </summary>
-    public async Task AutoCorrelAsync()
+    public async Task AutoCorrelAsync(DateTime? recordDate = null)
     {
         for (int i = 0; i < 30 && _busy; i++) await Task.Delay(500);     // hintayin ang tinatapos pa ng user
         if (_busy || !SourceOk) return;
 
-        CorrelDatePicker.SelectedDate = DateTime.Today;
+        // petsa ng nadetect na record (kung wala, ngayon); hindi puwedeng lampas ngayon
+        var day = (recordDate ?? DateTime.Today).Date;
+        if (day > DateTime.Today) day = DateTime.Today;
+        CorrelDatePicker.SelectedDate = day;
         CorrelShift.SelectedIndex = 0;
         await RunCorrelAsync();
 
@@ -270,10 +273,18 @@ public partial class CalibrationView : UserControl
             finally { SetBusy(false); }
         }
 
+        // Correl = auto na rin ang compare vs previous (kasama na sa export)
+        if (_latest != null && _compare == null) await RunCompareAsync();
+
         if (_latest != null) CorrelExport_Click(this, new RoutedEventArgs());
+        else ErrorTrap.Log("Auto calibration correl", new Exception("No result: " + CorrelStatus.Text));
     }
 
-    private async void Correl_Click(object sender, RoutedEventArgs e) => await RunCorrelAsync();
+    private async void Correl_Click(object sender, RoutedEventArgs e)
+    {
+        await RunCorrelAsync();
+        if (_latest != null) await RunCompareAsync();       // auto compare vs previous
+    }
 
     private async Task RunCorrelAsync()
     {
@@ -415,6 +426,20 @@ public partial class CalibrationView : UserControl
         {
             SetBusy(false);
         }
+        if (_latest != null) await RunCompareAsync();       // auto compare vs previous
+    }
+
+    /// <summary>Shift dropdown: kusang sumusunod sa kasalukuyang shift ayon sa shift settings (Morning / Night).</summary>
+    public void FollowCurrentShift()
+    {
+        var key = ShiftClock.KeyNow(_settings.Shifts);
+        int bar = key.IndexOf('|');
+        if (bar < 0) return;
+        var name = key[(bar + 1)..];
+        foreach (var box in new[] { CorrelShift, RangeShift })
+            for (int i = 0; i < box.Items.Count; i++)
+                if (box.Items[i] is ComboBoxItem it && string.Equals(it.Tag as string, name, StringComparison.OrdinalIgnoreCase))
+                { box.SelectedIndex = i; break; }
     }
 
     private void ShowCorrel(LatestResult r)

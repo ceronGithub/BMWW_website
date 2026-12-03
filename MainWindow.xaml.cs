@@ -43,6 +43,8 @@ public partial class MainWindow : Window
         Master.Refresh(_settings);
         Calibration.Refresh(_settings);
         Trend.Refresh(_settings);
+        Master.FollowCurrentShift();                // shift dropdown = kasalukuyang shift (Shift settings)
+        Calibration.FollowCurrentShift();
         NotifyShortcut();                           // kumpleto na ang paths -> shortcut sa Desktop
         StartPersistence();                         // ibalik ang result ng shift na ito + bantay sa bagong shift
         StartDetector();                            // machine status + auto focus + auto correl (Sec 4)
@@ -132,8 +134,8 @@ public partial class MainWindow : Window
         BringToFront();         // naka-close = binuksan na ng .bat; naka-minimize / naka-hide = ilalabas dito
 
         // pagkatapos mag-correl, ang export ay umaabot sa saving at server (master, calibration)
-        if (ev.NewMaster) { Navigate(1); await Master.AutoCorrelAsync(); }
-        if (ev.NewCalibration) { Navigate(2); await Calibration.AutoCorrelAsync(); }
+        if (ev.NewMaster) { Navigate(1); await Master.AutoCorrelAsync(ev.NewMasterDate); }
+        if (ev.NewCalibration) { Navigate(2); await Calibration.AutoCorrelAsync(ev.NewCalibrationDate); }
     }
 
     // bagong shift = linisin ang result sa screen (ang mga file ay hindi binubura)
@@ -147,6 +149,8 @@ public partial class MainWindow : Window
         Master.ClearResults();
         Calibration.ClearResults();
         Trend.ClearResults();
+        Master.FollowCurrentShift();                // bagong shift: sumunod ang shift dropdown
+        Calibration.FollowCurrentShift();
     }
 
     // ---------- change settings (popup dialog) ----------
@@ -163,6 +167,8 @@ public partial class MainWindow : Window
         Master.Refresh(_settings);                  // Master tab
         Calibration.Refresh(_settings);             // Calibration tab
         Trend.Refresh(_settings);                   // Trend tab
+        Master.FollowCurrentShift();                // baka nagbago ang Shift settings
+        Calibration.FollowCurrentShift();
         Lot.UpdateSettings(_settings);              // Lot Tracking tab
         Endorsement.UpdateSettings(_settings);      // Endorsement tab
         NotifyShortcut(afterSetup: true);           // kakatapos lang mag-setup -> gawin ang shortcut at laging may message
