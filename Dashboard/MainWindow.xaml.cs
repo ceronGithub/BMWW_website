@@ -303,6 +303,8 @@ public partial class MainWindow : Window
         foreach (var m in snap.Machines)
         {
             var vm = new MachineImagesVm { Title = m.Name };
+            vm.TrendFolder = TrendFolderOf(m, "trend");
+            vm.MasterTrendFolder = TrendFolderOf(m, "master_trend");
             FillImage(vm.LatestTrend, m, ImgKeys.LatestTrend);
             FillImage(vm.MasterTrend, m, ImgKeys.MasterTrend);
             vm.TrendMetrics = DashEndorsement.Metrics(m, ImgKeys.TrendMetricPrefix, _ => true);
@@ -349,6 +351,32 @@ public partial class MainWindow : Window
     }
 
     // May sariling scroll ang listahan ng chart; kapag nasa dulo na, ipasa ang gulong sa labas (kapareho ng Endorsement)
+    // trend\\trend at trend\\master_trend sa server; kung wala pa ang subfolder, ang trend\\ mismo
+    private static string TrendFolderOf(DashMachine m, string sub)
+    {
+        if (string.IsNullOrWhiteSpace(m.SenderDir)) return "";
+        var dir = System.IO.Path.Combine(m.SenderDir, "trend", sub);
+        return System.IO.Directory.Exists(dir) ? dir : System.IO.Path.Combine(m.SenderDir, "trend");
+    }
+
+    private void OpenTrendFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var dir = (sender as Button)?.Tag as string ?? "";
+        if (dir.Length == 0 || !System.IO.Directory.Exists(dir)) { Toast("The folder was not found on the server.", ToastKind.Warn); return; }
+        try { Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true }); }
+        catch (Exception ex) { DashLog.Error("Open trend folder", ex); Toast("Could not open the folder.", ToastKind.Bad); }
+    }
+
+    // master trend: ang mouse wheel ay gumagalaw pa-gilid; kapag dulo na, ang buong page ang gagalaw
+    private void HScroll_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+    {
+        if (sender is not ScrollViewer sv || sv.ScrollableWidth <= 0) return;
+        bool left = e.Delta > 0;
+        if (left ? sv.HorizontalOffset <= 0 : sv.HorizontalOffset >= sv.ScrollableWidth) return;
+        sv.ScrollToHorizontalOffset(sv.HorizontalOffset - e.Delta);
+        e.Handled = true;
+    }
+
     private void Scroll_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
     {
         if (sender is not ScrollViewer sv || e.Handled) return;

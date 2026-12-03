@@ -40,6 +40,9 @@ public static class ImgKeys
 public class MachineImagesVm
 {
     public string Title { get; set; } = "";
+    /// <summary>Folder ng mga png ng trend / master trend sa server (para sa Open folder button).</summary>
+    public string TrendFolder { get; set; } = "";
+    public string MasterTrendFolder { get; set; } = "";
     public ImageItemVm LatestTrend { get; set; } = new() { Caption = ImgKeys.LatestTrend };
     public ImageItemVm MasterTrend { get; set; } = new() { Caption = ImgKeys.MasterTrend };
 

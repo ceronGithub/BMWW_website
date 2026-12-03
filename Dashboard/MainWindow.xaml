@@ -415,26 +415,30 @@
                                             <StackPanel Margin="0,0,0,22">
                                                 <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
                                                 <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="14"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                    </Grid.ColumnDefinitions>
-                                                    <Border Grid.Column="0" Style="{StaticResource SubPanel}" Padding="14,12">
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto"/>
+                                                        <RowDefinition Height="Auto"/>
+                                                    </Grid.RowDefinitions>
+                                                    <Border Grid.Row="0" Style="{StaticResource SubPanel}" Padding="14,12">
                                                         <StackPanel>
-                                                            <TextBlock Text="{Binding LatestTrend.Caption}" Style="{StaticResource CardLabel}"/>
+                                                            <DockPanel>
+                                                                <Button DockPanel.Dock="Right" Content="Open folder" Style="{StaticResource GhostButton}" Padding="12,4"
+                                                                        Tag="{Binding TrendFolder}" Click="OpenTrendFolder_Click" ToolTip="Open the folder of these charts in File Explorer"/>
+                                                                <TextBlock Text="{Binding LatestTrend.Caption}" Style="{StaticResource CardLabel}" VerticalAlignment="Center"/>
+                                                            </DockPanel>
                                                             <!-- Isang png kada parameter (kapareho ng Endorsement) -->
                                                             <StackPanel Visibility="{Binding HasTrendMetrics, Converter={StaticResource B2V}}">
                                                                 <TextBlock Text="{Binding TrendMetricsCaption}" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
-                                                                <ScrollViewer MaxHeight="520" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                                                <ScrollViewer MaxHeight="680" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                                                                               PreviewMouseWheel="Scroll_PreviewMouseWheel">
                                                                     <ItemsControl ItemsSource="{Binding TrendMetrics}" Margin="0,0,8,0">
+                                                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                                                         <ItemsControl.ItemTemplate>
                                                                             <DataTemplate>
                                                                                 <StackPanel Margin="0,0,10,12">
                                                                                     <TextBlock Text="{Binding Label}" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
                                                                                     <Image Source="{Binding Source}" Tag="{Binding Label}" Cursor="Hand" ToolTip="Click to enlarge"
-                                                                                           MouseLeftButtonUp="Chart_Click" MaxHeight="240" Stretch="Uniform" HorizontalAlignment="Center"
+                                                                                           MouseLeftButtonUp="Chart_Click" MaxHeight="320" MaxWidth="620" Stretch="Uniform" HorizontalAlignment="Center"
                                                                                            RenderOptions.BitmapScalingMode="HighQuality"
                                                                                            Visibility="{Binding HasSource, Converter={StaticResource B2V}}"/>
                                                                                     <TextBlock Text="{Binding Note}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
@@ -454,21 +458,26 @@
                                                             </StackPanel>
                                                         </StackPanel>
                                                     </Border>
-                                                    <Border Grid.Column="2" Style="{StaticResource SubPanel}" Padding="14,12">
+                                                    <Border Grid.Row="1" Style="{StaticResource SubPanel}" Padding="14,12" Margin="0,14,0,0">
                                                         <StackPanel>
-                                                            <TextBlock Text="{Binding MasterTrend.Caption}" Style="{StaticResource CardLabel}"/>
+                                                            <DockPanel>
+                                                                <Button DockPanel.Dock="Right" Content="Open folder" Style="{StaticResource GhostButton}" Padding="12,4"
+                                                                        Tag="{Binding MasterTrendFolder}" Click="OpenTrendFolder_Click" ToolTip="Open the folder of these charts in File Explorer"/>
+                                                                <TextBlock Text="{Binding MasterTrend.Caption}" Style="{StaticResource CardLabel}" VerticalAlignment="Center"/>
+                                                            </DockPanel>
                                                             <!-- Isang png kada parameter (kapareho ng Endorsement) -->
                                                             <StackPanel Visibility="{Binding HasMasterTrendMetrics, Converter={StaticResource B2V}}">
                                                                 <TextBlock Text="{Binding MasterTrendMetricsCaption}" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
-                                                                <ScrollViewer MaxHeight="520" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
-                                                                              PreviewMouseWheel="Scroll_PreviewMouseWheel">
+                                                                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
+                                                                              PreviewMouseWheel="HScroll_PreviewMouseWheel">
                                                                     <ItemsControl ItemsSource="{Binding MasterTrendMetrics}" Margin="0,0,8,0">
+                                                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                                                         <ItemsControl.ItemTemplate>
                                                                             <DataTemplate>
                                                                                 <StackPanel Margin="0,0,10,12">
                                                                                     <TextBlock Text="{Binding Label}" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
                                                                                     <Image Source="{Binding Source}" Tag="{Binding Label}" Cursor="Hand" ToolTip="Click to enlarge"
-                                                                                           MouseLeftButtonUp="Chart_Click" MaxHeight="240" Stretch="Uniform" HorizontalAlignment="Center"
+                                                                                           MouseLeftButtonUp="Chart_Click" Height="380" Stretch="Uniform" HorizontalAlignment="Center"
                                                                                            RenderOptions.BitmapScalingMode="HighQuality"
                                                                                            Visibility="{Binding HasSource, Converter={StaticResource B2V}}"/>
                                                                                     <TextBlock Text="{Binding Note}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
