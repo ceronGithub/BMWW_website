@@ -1,0 +1,92 @@
+using System.IO;
+
+namespace Slider_lapping;
+
+/// <summary>Anong klase ng measurement ang kasalukuyang tumatakbo (ayon sa Data sources).</summary>
+public enum MeasureKind { None, Master, Calibration, MasterUnit, Lot }
+
+/// <summary>
+/// ONGOING MEASUREMENT: may CSV (o folder ng lot) na kasusulat pa lang ng machine, ibig sabihin tumatakbo pa ang measurement.
+///   Data source 1 -> Master o Calibration (tinitingnan ang title sa unang linya ng file)
+///   Data source 4 -> Master Unit
+///   Data source 2 / 3 -> Lot (indication lang)
+/// Walang binabago sa mga file; binabasa lang (FileShare.ReadWrite).
+/// </summary>
+public static class OngoingProbe
+{
+    /// <summary>Kung ang huling sulat sa file ay mas bago pa dito (segundo), ongoing pa. Mas matagal na = tapos na.</summary>
+    public const int ActiveSeconds = 60;
+
+    /// <summary>Master / Calibration / Master Unit ay nagla-lock ng tab at ng X button. Lot ay indication lang.</summary>
+    public static bool Locks(MeasureKind k) =>
+        k == MeasureKind.Master || k == MeasureKind.Calibration || k == MeasureKind.MasterUnit;
+
+    public static MeasureKind Detect(AppSettings s)
+    {
+        var best = MeasureKind.None;
+        var bestTime = DateTime.MinValue;
+
+        var f1 = NewestActiveCsv((s.DataSource1 ?? "").Trim());
+        if (f1 != null)
+        {
+            best = LooksLikeCalibration(f1.FullName) ? MeasureKind.Calibration : MeasureKind.Master;
+            bestTime = f1.LastWriteTimeUtc;
+        }
+
+        var f4 = NewestActiveCsv((s.DataSource4 ?? "").Trim());
+        if (f4 != null && f4.LastWriteTimeUtc > bestTime)
+        {
+            best = MeasureKind.MasterUnit;
+            bestTime = f4.LastWriteTimeUtc;
+        }
+
+        if (best == MeasureKind.None &&
+            (HasActiveLot((s.DataSource2 ?? "").Trim()) || HasActiveLot((s.DataSource3 ?? "").Trim())))
+            best = MeasureKind.Lot;
+
+        return best;
+    }
+
+    private static FileInfo? NewestActiveCsv(string folder)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) return null;
+            var limit = DateTime.UtcNow.AddSeconds(-ActiveSeconds);
+            FileInfo? best = null;
+            foreach (var f in new DirectoryInfo(folder).EnumerateFiles("*.csv"))
+                if (f.LastWriteTimeUtc >= limit && (best == null || f.LastWriteTimeUtc > best.LastWriteTimeUtc))
+                    best = f;
+            return best;
+        }
+        catch { return null; }
+    }
+
+    private static bool HasActiveLot(string folder)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) return false;
+            var limit = DateTime.UtcNow.AddSeconds(-ActiveSeconds);
+            var di = new DirectoryInfo(folder);
+            return di.EnumerateFiles("*.csv").Any(f => f.LastWriteTimeUtc >= limit)
+                || di.EnumerateDirectories().Any(d => d.LastWriteTimeUtc >= limit);
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Unang linya ng Calibration file ay nagsisimula sa "Calibration status" (CalibrationConfig.TitlePrefix).</summary>
+    private static bool LooksLikeCalibration(string path)
+    {
+        try
+        {
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var sr = new StreamReader(fs, true);
+            var buf = new char[200];
+            int n = sr.Read(buf, 0, buf.Length);
+            var head = new string(buf, 0, n).TrimStart('\uFEFF', '"', ' ').ToLowerInvariant();
+            return head.StartsWith(CalibrationConfig.TitlePrefix);
+        }
+        catch { return false; }
+    }
+}

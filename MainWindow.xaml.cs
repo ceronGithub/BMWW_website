@@ -1,6 +1,10 @@
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Shell;
 using System.Windows.Threading;
 
 namespace Slider_lapping;
@@ -20,6 +24,12 @@ public partial class MainWindow : Window
     private int _cleanupRunning;
     private DispatcherTimer? _shiftTimer;   // nagche-check kada segundo kung bagong shift na
     private string _shiftKey = "";
+
+    // ONGOING MEASUREMENT: naka-lock ang tab, naka-disable ang X, may indication sa tabs, taskbar at Endorsement
+    private MeasureKind _ongoing = MeasureKind.None;
+    private readonly Dictionary<Grid, Border> _overlays = new();
+    private Border? _endorsementBanner;
+    private TextBlock? _endorsementBannerText;
 
     public MainWindow()
     {
@@ -124,7 +134,170 @@ public partial class MainWindow : Window
             try { await OnDetectedAsync(ev); }
             catch (Exception ex) { ErrorTrap.Log("Auto correl", ex); }
         }));
+        _detector.OngoingChanged += kind => Dispatcher.BeginInvoke(new Action(() => SetOngoing(kind)));
         _detector.Start(_settings);
+    }
+
+    // ---------- ongoing measurement ----------
+
+    [DllImport("user32.dll")] private static extern IntPtr GetSystemMenu(IntPtr hWnd, bool bRevert);
+    [DllImport("user32.dll")] private static extern bool EnableMenuItem(IntPtr hMenu, uint uIDEnableItem, uint uEnable);
+    private const uint ScClose = 0xF060, MfByCommand = 0, MfEnabled = 0, MfGrayed = 1;
+
+    /// <summary>I-gray ang X button (title bar) habang may ongoing measurement. Puwede pa ring i-minimize.</summary>
+    private void SetCloseEnabled(bool on)
+    {
+        var h = new WindowInteropHelper(this).Handle;
+        if (h == IntPtr.Zero) return;
+        var menu = GetSystemMenu(h, false);
+        if (menu != IntPtr.Zero) EnableMenuItem(menu, ScClose, MfByCommand | (on ? MfEnabled : MfGrayed));
+    }
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        if (OngoingProbe.Locks(_ongoing))
+        {
+            e.Cancel = true;
+            MessageBox.Show(this, "A measurement is still ongoing. TDK-TPC can be minimized, but it cannot be closed until the measurement is done.",
+                "Ongoing measurement", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        base.OnClosing(e);
+    }
+
+    private Grid? HostFor(MeasureKind k) => k switch
+    {
+        MeasureKind.Master => MasterHost,
+        MeasureKind.Calibration => CalibrationHost,
+        MeasureKind.MasterUnit => MasterUnitHost,
+        _ => null,
+    };
+
+    private static string KindName(MeasureKind k) => k switch
+    {
+        MeasureKind.Master => "Master",
+        MeasureKind.Calibration => "Calibration",
+        MeasureKind.MasterUnit => "Master Unit",
+        MeasureKind.Lot => "Lot",
+        _ => "",
+    };
+
+    private Button? NavFor(MeasureKind k) => k switch
+    {
+        MeasureKind.Master => NavMaster,
+        MeasureKind.Calibration => NavCalibration,
+        MeasureKind.MasterUnit => NavMasterUnit,
+        MeasureKind.Lot => NavLot,
+        _ => null,
+    };
+
+    private static int PageFor(MeasureKind k) => k switch
+    {
+        MeasureKind.Master => 1,
+        MeasureKind.Calibration => 2,
+        MeasureKind.MasterUnit => 7,
+        _ => -1,
+    };
+
+    /// <summary>Dialog na nasa ibabaw ng tab page. Walang X: nawawala lang kapag tapos na ang measurement.</summary>
+    private Border BuildOverlay(string kindName)
+    {
+        var card = new StackPanel { Width = 420 };
+        card.Children.Add(new TextBlock
+        {
+            Text = "\u25CF  ONGOING MEASUREMENT",
+            FontSize = 20, FontWeight = FontWeights.SemiBold,
+            Foreground = (Brush)FindResource("BadBrush"),
+        });
+        card.Children.Add(new TextBlock
+        {
+            Text = $"{kindName} measurement is running. This tab is locked until it is finished; it will unlock and update by itself.",
+            Margin = new Thickness(0, 10, 0, 16), TextWrapping = TextWrapping.Wrap,
+            Foreground = (Brush)FindResource("InkBrush"),
+        });
+        card.Children.Add(new ProgressBar { IsIndeterminate = true, Height = 6 });
+
+        var overlay = new Border
+        {
+            Background = new SolidColorBrush(Color.FromArgb(205, 20, 24, 32)),
+            Visibility = Visibility.Collapsed,
+            Child = new Border
+            {
+                Background = Brushes.White, CornerRadius = new CornerRadius(10), Padding = new Thickness(28),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                Child = card,
+            },
+        };
+        Panel.SetZIndex(overlay, 100);
+        return overlay;
+    }
+
+    private void ClearOngoingUi()
+    {
+        foreach (var (host, overlay) in _overlays)
+        {
+            overlay.Visibility = Visibility.Collapsed;
+            if (host.Children.Count > 0 && host.Children[0] is FrameworkElement view) view.IsEnabled = true;
+        }
+        NavMaster.Content = "Master";
+        NavCalibration.Content = "Calibration";
+        NavLot.Content = "Lot Tracking";
+        NavMasterUnit.Content = "Master Unit";
+        if (_endorsementBanner != null) _endorsementBanner.Visibility = Visibility.Collapsed;
+        TaskbarItemInfo = null;
+        SetCloseEnabled(true);
+    }
+
+    private void SetOngoing(MeasureKind kind)
+    {
+        if (kind == _ongoing) return;
+        var wasIdle = _ongoing == MeasureKind.None;
+        _ongoing = kind;
+        ClearOngoingUi();
+        if (kind == MeasureKind.None) return;
+
+        var name = KindName(kind);
+
+        // tab indication
+        if (NavFor(kind) is { } nav) nav.Content = nav.Content + "  \u25CF";
+
+        // Endorsement indication
+        if (_endorsementBanner == null)
+        {
+            _endorsementBannerText = new TextBlock { Foreground = Brushes.White, FontWeight = FontWeights.SemiBold };
+            _endorsementBanner = new Border
+            {
+                Background = (Brush)FindResource("BadBrush"), CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 10, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top,
+                IsHitTestVisible = false, Child = _endorsementBannerText,
+            };
+            Panel.SetZIndex(_endorsementBanner, 100);
+            EndorsementHost.Children.Add(_endorsementBanner);
+        }
+        _endorsementBannerText!.Text = $"\u25CF ONGOING MEASUREMENT: {name}";
+        _endorsementBanner.Visibility = Visibility.Visible;
+
+        if (!OngoingProbe.Locks(kind)) return;      // Lot: indication lang
+
+        // lock ang tab page + dialog
+        var host = HostFor(kind)!;
+        if (!_overlays.TryGetValue(host, out var overlay))
+        {
+            overlay = BuildOverlay(name);
+            _overlays[host] = overlay;
+            host.Children.Add(overlay);
+        }
+        overlay.Visibility = Visibility.Visible;
+        if (host.Children[0] is FrameworkElement view) view.IsEnabled = false;
+
+        // X disabled, taskbar icon nagiging pula (puwede pa ring i-minimize)
+        SetCloseEnabled(false);
+        TaskbarItemInfo = new TaskbarItemInfo { ProgressState = TaskbarItemProgressState.Error, ProgressValue = 1.0 };
+
+        // pagbukas / pagsimula: ilabas at ituon sa tab na may measurement
+        if (wasIdle) BringToFront();
+        Navigate(PageFor(kind));
     }
 
     private void BringToFront() => SingleInstance.BringToFront(this);

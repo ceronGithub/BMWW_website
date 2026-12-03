@@ -39,6 +39,10 @@ public sealed class MachineStatusDetector : IDisposable
     /// <summary>Tinatawag sa background thread. Ang tumatanggap ang magpapasa sa UI thread.</summary>
     public event Action<DetectorEvent>? Detected;
 
+    /// <summary>Nagbago ang ongoing measurement (None = tapos na). Tinatawag sa background thread.</summary>
+    public event Action<MeasureKind>? OngoingChanged;
+    private MeasureKind _ongoing = MeasureKind.None;
+
     public void Start(AppSettings s)
     {
         _settings = s;
@@ -95,6 +99,10 @@ public sealed class MachineStatusDetector : IDisposable
             var ds4 = (s.DataSource4 ?? "").Trim();
             var fp1 = Fingerprint(ds1);
             var fp4 = Fingerprint(ds4);
+            // ONGOING MEASUREMENT: sinusuri kada scan, kahit walang bagong file (para malaman din kapag tapos na)
+            var kind = OngoingProbe.Detect(s);
+            if (kind != _ongoing) { _ongoing = kind; OngoingChanged?.Invoke(kind); }
+
             bool force = _force;
             if (!force && fp1 == _fp1 && fp4 == _fp4) return;
 
