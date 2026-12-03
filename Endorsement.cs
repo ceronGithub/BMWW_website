@@ -11,7 +11,8 @@ namespace Slider_lapping;
 ///   [Server path]\sender\[PC]\[Sender]\machine_status\machine_status.json      (11.1 status ng machine)
 ///   [Server path]\sender\[PC]\[Sender]\Correlation\Master\[petsa]-[Shift]-[Sender].png   (11.2 chart ng huling Master)
 ///   [Server path]\sender\[PC]\[Sender]\master_unit\master_unit.json            (11.2 standard reading)
-///   [Server path]\sender\[PC]\[Sender]\trend\master_trend.png                  (11.3 trend chart)
+///   [Server path]\sender\[PC]\[Sender]\trend\trend_[Parameter].png, master_trend_[Parameter].png   (11.3 isang png kada parameter;
+///                                                                          kung wala pa, ang pinagsamang master_trend.png / trend_latest.png)
 ///   [Server path]\sender\[PC]\[Sender]\lot_tracking\lot_tracking.json          (11.4 lot monitoring)
 /// Walang file = "No data" sa bahaging iyon.
 /// </summary>
@@ -23,6 +24,14 @@ public class MasterReadingRow
     public double? Master { get; set; }
     public double? Diff { get; set; }
     public string Level { get; set; } = "";
+}
+
+/// <summary>Isang png ng isang parameter (hal. Mean Offset) sa trend folder ng server.</summary>
+public class TrendMetricFile
+{
+    public string Label { get; set; } = "";
+    public string Path { get; set; } = "";
+    public DateTime Time { get; set; }
 }
 
 public class EndorsementMachine
@@ -42,6 +51,8 @@ public class EndorsementMachine
     public string? TrendLatestImage { get; set; }                   // trend_latest.png
     public DateTime? TrendLatestTime { get; set; }
     public string? TrendFile { get; set; }                          // master_trend.xlsx
+    public List<TrendMetricFile> TrendMetricFiles { get; set; } = new();        // trend_<Parameter>.png (latest run)
+    public List<TrendMetricFile> MasterTrendMetricFiles { get; set; } = new();  // master_trend_<Parameter>.png
     public LotState? Lots { get; set; }
 
     /// <summary>Pinagsamang pangalan + oras ng mga file; kapag nagbago, nagbago ang laman sa server.</summary>
@@ -137,6 +148,12 @@ public static class EndorsementLoader
             m.TrendLatestTime = latest.LastWriteTime;
             sig.Append(latest.FullName).Append('|').Append(latest.LastWriteTimeUtc.Ticks).Append(';');
         }
+        // isang png kada parameter (trend_MeanOffset.png, master_trend_MeanOffset.png, ...); ayon sa ayos ng TrendMetrics
+        for (int i = 0; i < TrendMetrics.List.Count; i++)
+        {
+            AddMetricFile(trendDir, "trend", i, m.TrendMetricFiles, sig);
+            AddMetricFile(trendDir, "master_trend", i, m.MasterTrendMetricFiles, sig);
+        }
         var trendXlsx = new FileInfo(Path.Combine(trendDir, TrendExport.MasterTrendName));
         if (trendXlsx.Exists)
         {
@@ -149,6 +166,15 @@ public static class EndorsementLoader
 
         m.Signature = m.Pc + "/" + m.Sender + "=" + sig;
         return m;
+    }
+
+    /// <summary>Idagdag ang png ng parameter kung umiiral (prefix: trend o master_trend). Walang file = hindi isinasama.</summary>
+    private static void AddMetricFile(string trendDir, string prefix, int metric, List<TrendMetricFile> target, StringBuilder sig)
+    {
+        var f = new FileInfo(Path.Combine(trendDir, TrendExport.MetricPictureName(prefix, metric)));
+        if (!f.Exists) return;
+        target.Add(new TrendMetricFile { Label = TrendMetrics.List[metric].Label, Path = f.FullName, Time = f.LastWriteTime });
+        sig.Append(f.FullName).Append('|').Append(f.LastWriteTimeUtc.Ticks).Append(';');
     }
 
     /// <summary>

@@ -18,6 +18,16 @@ public class EndorsementKpi
     public Brush Brush { get; set; } = Brushes.Black;
 }
 
+/// <summary>Isang png ng isang parameter (Mean Offset, Stdev, ...) sa Trend o Master trend ng card.</summary>
+public class EndorsementMetricImage
+{
+    public string Label { get; set; } = "";
+    public ImageSource? Source { get; set; }
+    public string Note { get; set; } = "";
+    public bool HasSource => Source != null;
+    public bool HasNote => Note.Length > 0;
+}
+
 /// <summary>Isang machine card sa Endorsement tab (mga text at larawan na handa nang ipakita).</summary>
 public class EndorsementCard
 {
@@ -65,10 +75,20 @@ public class EndorsementCard
     public bool HasTrendImageNote => TrendImageNote.Length > 0;
     public string TrendLatestNote { get; set; } = "";
     public bool HasTrendLatestNote => TrendLatestNote.Length > 0;
-    public bool NoTrendLatest => TrendLatestImage == null && !HasTrendLatestNote;
+    // Trend: isang png kada parameter; kapag wala pa ang mga iyon, ang pinagsamang trend_latest.png
+    public List<EndorsementMetricImage> TrendMetrics { get; set; } = new();
+    public bool HasTrendMetrics => TrendMetrics.Count > 0;
+    public string TrendMetricsCaption { get; set; } = "";
+    public bool ShowTrendLatestImage => !HasTrendMetrics && HasTrendLatestImage;
+    public bool NoTrendLatest => !HasTrendMetrics && TrendLatestImage == null && !HasTrendLatestNote;
     public string MasterTrendNote { get; set; } = "";
     public bool HasMasterTrendNote => MasterTrendNote.Length > 0;
-    public bool NoMasterTrend => TrendImage == null && !HasTrendFile && !HasMasterTrendNote;
+    // Master trend: isang png kada parameter; kapag wala pa ang mga iyon, ang pinagsamang master_trend.png
+    public List<EndorsementMetricImage> MasterTrendMetrics { get; set; } = new();
+    public bool HasMasterTrendMetrics => MasterTrendMetrics.Count > 0;
+    public string MasterTrendMetricsCaption { get; set; } = "";
+    public bool ShowMasterTrendImage => !HasMasterTrendMetrics && HasTrendImage;
+    public bool NoMasterTrend => !HasMasterTrendMetrics && TrendImage == null && !HasTrendFile && !HasMasterTrendNote;
     public string LotText { get; set; } = "";
     public bool HasLots { get; set; }
     public bool NoLots => !HasLots;
@@ -221,6 +241,7 @@ public partial class EndorsementView : UserControl
             if (m.MasterImage != null) images[m.MasterImage] = ImageLoader.ReadBytes(m.MasterImage);
             if (m.TrendImage != null) images[m.TrendImage] = ImageLoader.ReadBytes(m.TrendImage);
             if (m.TrendLatestImage != null) images[m.TrendLatestImage] = ImageLoader.ReadBytes(m.TrendLatestImage);
+            foreach (var f in m.TrendMetricFiles.Concat(m.MasterTrendMetricFiles)) images[f.Path] = ImageLoader.ReadBytes(f.Path);
         }
         return images;
     }
@@ -467,6 +488,24 @@ public partial class EndorsementView : UserControl
         return list;
     }
 
+    /// <summary>Gawing mga item ng grid ang mga png ng parameter; kapag hindi ma-load ang isa, may note sa lugar niya.</summary>
+    private static List<EndorsementMetricImage> MetricImages(List<TrendMetricFile> files, Dictionary<string, ImageSource?> images,
+        Dictionary<string, string> errors)
+    {
+        var list = new List<EndorsementMetricImage>();
+        foreach (var f in files)
+        {
+            images.TryGetValue(f.Path, out var src);
+            list.Add(new EndorsementMetricImage
+            {
+                Label = f.Label,
+                Source = src,
+                Note = src == null ? $"cannot be loaded ({Why(errors, f.Path)})" : ""
+            });
+        }
+        return list;
+    }
+
     /// <summary>
     /// Buuin ang pahina ng isang machine para sa shift na shiftKey. Malinis sa bagong shift: ang Master (reading, chart, Excel),
     /// Calibration, Trend (latest run) at DONE na lots ay kasama lang kung nasa shift na ito; ang master trend (lahat ng Data source 1)
@@ -539,6 +578,16 @@ public partial class EndorsementView : UserControl
             card.TrendLatestCaption = "trend_latest.png  -  latest run, updated " + Time(m.TrendLatestTime);
             if (images.TryGetValue(m.TrendLatestImage!, out var tl)) card.TrendLatestImage = tl;
         }
+        // isang png kada parameter: Trend (ng shift na ito lang) at Master trend (laging kasama)
+        var trendFiles = m.TrendMetricFiles.Where(f => InShift(f.Time)).ToList();
+        card.TrendMetrics = MetricImages(trendFiles, images, errors);
+        if (trendFiles.Count > 0)
+            card.TrendMetricsCaption = "One chart per parameter  -  latest run, updated " + Time(trendFiles.Max(f => f.Time));
+        card.MasterTrendMetrics = MetricImages(m.MasterTrendMetricFiles, images, errors);
+        if (m.MasterTrendMetricFiles.Count > 0)
+            card.MasterTrendMetricsCaption = "One chart per parameter  -  all Data source 1, updated " + Time(m.MasterTrendMetricFiles.Max(f => f.Time));
+        if (card.HasTrendMetrics || card.HasMasterTrendMetrics) card.TrendText = "";
+
         var trendNotes = new List<string>();
         if (m.TrendImage != null && card.TrendImage == null) trendNotes.Add($"master_trend.png cannot be loaded ({Why(errors, m.TrendImage)}).");
         if (latestIn && card.TrendLatestImage == null) trendNotes.Add($"trend_latest.png cannot be loaded ({Why(errors, m.TrendLatestImage!)}).");

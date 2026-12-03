@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Slider_lapping"
         Title="TDK-TPC" Icon="TDK-TPC.ico" Width="1200" Height="680" MinWidth="1000" MinHeight="560"
-        WindowStartupLocation="CenterScreen" Style="{StaticResource AppWindow}"
+        WindowState="Maximized" WindowStartupLocation="CenterScreen" Style="{StaticResource AppWindow}"
         Loaded="Window_Loaded">
 
     <Grid>

@@ -5,7 +5,8 @@
     <!--
         Isang pahina ng Endorsement para sa ISANG machine (design B: one-page summary).
         Ginagamit sa Endorsement tab at sa report na PDF / print (parehong itsura). DataContext = EndorsementCard.
-        Ayos: header / KPI strip / dalawang column (kaliwa: Master reading at Lot monitoring, kanan: Master chart, Trend, Master trend).
+        Ayos (laging ganito): row 1 header + KPI (1 col) / row 2 Master reading at Master chart (2 cols) /
+        row 3 Trend at Master trend (2 cols, isang png kada parameter) / row 4 footer: Lot monitoring (1 col).
     -->
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="B2V"/>
@@ -52,19 +53,16 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <!-- Katawan: dalawang column -->
+        <!-- ROW 2: Reading at Chart (2 cols) -->
         <Grid Margin="0,10,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="1.15*"/>
                 <ColumnDefinition Width="12"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-
-            <!-- KALIWA: Master reading at Lot monitoring -->
             <StackPanel Grid.Column="0">
-
                 <!-- Master reading -->
-                <Border Style="{StaticResource Card}" Margin="0,0,0,10">
+                <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <Grid Margin="16,14,16,8">
                             <TextBlock Text="MASTER READING" Style="{StaticResource CardLabel}" Margin="0"/>
@@ -137,7 +135,121 @@
                         <Border Height="14"/>
                     </StackPanel>
                 </Border>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <Border Style="{StaticResource Card}" Padding="16,14">
+                    <StackPanel>
+                        <TextBlock Text="MASTER CHART" Style="{StaticResource CardLabel}"/>
+                        <TextBlock Text="{Binding MasterImageNote}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
+                                   Visibility="{Binding HasMasterImageNote, Converter={StaticResource B2V}}"/>
+                        <Image Source="{Binding MasterImage}" MaxHeight="230" Stretch="Uniform" HorizontalAlignment="Center"
+                               Visibility="{Binding HasMasterImage, Converter={StaticResource B2V}}"/>
+                        <TextBlock Text="No data" Foreground="{StaticResource MutedBrush}"
+                                   Visibility="{Binding NoMasterImage, Converter={StaticResource B2V}}"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
 
+        <!-- ROW 3: Trend at Master trend (2 cols); isang png kada parameter -->
+        <Grid Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{StaticResource Card}" Padding="16,14">
+                <StackPanel>
+                    <TextBlock Text="TREND" Style="{StaticResource CardLabel}"/>
+                    <TextBlock Text="{Binding TrendLatestNote}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
+                               Visibility="{Binding HasTrendLatestNote, Converter={StaticResource B2V}}"/>
+                    <StackPanel Visibility="{Binding HasTrendMetrics, Converter={StaticResource B2V}}">
+                            <TextBlock Text="{Binding TrendMetricsCaption}" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
+                            <ItemsControl ItemsSource="{Binding TrendMetrics}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,0,10,12">
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
+                                            <Image Source="{Binding Source}" MaxHeight="150" Stretch="Uniform" HorizontalAlignment="Center"
+                                                   Visibility="{Binding HasSource, Converter={StaticResource B2V}}"/>
+                                            <TextBlock Text="{Binding Note}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
+                                                       Visibility="{Binding HasNote, Converter={StaticResource B2V}}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                    </StackPanel>
+                    <!-- Walang png ng parameter pa: ang pinagsamang trend_latest.png -->
+                    <StackPanel Visibility="{Binding ShowTrendLatestImage, Converter={StaticResource B2V}}">
+                        <TextBlock Text="{Binding TrendLatestCaption}" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
+                        <Image Source="{Binding TrendLatestImage}" MaxHeight="230" Stretch="Uniform" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="No data" Foreground="{StaticResource MutedBrush}"
+                               Visibility="{Binding NoTrendLatest, Converter={StaticResource B2V}}"/>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="16,14">
+                <StackPanel>
+                    <TextBlock Text="MASTER TREND" Style="{StaticResource CardLabel}"/>
+                    <TextBlock Text="{Binding MasterTrendNote}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
+                               Visibility="{Binding HasMasterTrendNote, Converter={StaticResource B2V}}"/>
+
+                        <!-- Excel file ng master trend (sa screen lang, wala sa report) -->
+                        <Grid Margin="0,2,0,0" Visibility="{Binding HasTrendFileUi, Converter={StaticResource B2V}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="EXCEL FILE" Style="{StaticResource CardLabel}" Margin="0,0,0,2"/>
+                                <TextBlock Text="{Binding TrendFileName}" FontFamily="Consolas" TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding TrendFile}"/>
+                            </StackPanel>
+                            <Button Grid.Column="1" Content="Open Path Directory" Style="{StaticResource GhostButton}"
+                                    Padding="14,6" Tag="{Binding TrendFile}" Click="OpenFile_Click"/>
+                        </Grid>
+
+                    <StackPanel Visibility="{Binding HasMasterTrendMetrics, Converter={StaticResource B2V}}" Margin="0,10,0,0">
+                            <TextBlock Text="{Binding MasterTrendMetricsCaption}" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
+                            <ItemsControl ItemsSource="{Binding MasterTrendMetrics}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Columns="2"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,0,10,12">
+                                            <TextBlock Text="{Binding Label}" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
+                                            <Image Source="{Binding Source}" MaxHeight="150" Stretch="Uniform" HorizontalAlignment="Center"
+                                                   Visibility="{Binding HasSource, Converter={StaticResource B2V}}"/>
+                                            <TextBlock Text="{Binding Note}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
+                                                       Visibility="{Binding HasNote, Converter={StaticResource B2V}}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                    </StackPanel>
+                    <!-- Walang png ng parameter pa: ang pinagsamang master_trend.png -->
+                    <StackPanel Visibility="{Binding ShowMasterTrendImage, Converter={StaticResource B2V}}">
+                        <TextBlock Text="{Binding TrendImageCaption}" Style="{StaticResource Caption}" Margin="0,10,0,6"/>
+                        <Image Source="{Binding TrendImage}" MaxHeight="230" Stretch="Uniform" HorizontalAlignment="Center"/>
+                    </StackPanel>
+                    <TextBlock Text="No data" Foreground="{StaticResource MutedBrush}"
+                               Visibility="{Binding NoMasterTrend, Converter={StaticResource B2V}}"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ROW 4: footer, Lot monitoring (1 col) -->
+        <StackPanel Margin="0,10,0,0">
                 <!-- Lot monitoring (parehong column ng Lot Tracking tab) -->
                 <Border Style="{StaticResource Card}" Padding="16,14">
                     <StackPanel>
@@ -211,68 +323,7 @@
                         </StackPanel>
                     </StackPanel>
                 </Border>
-            </StackPanel>
-
-            <!-- KANAN: Master chart, Trend, Master trend -->
-            <StackPanel Grid.Column="2">
-
-                <Border Style="{StaticResource Card}" Padding="16,14" Margin="0,0,0,10">
-                    <StackPanel>
-                        <TextBlock Text="MASTER CHART" Style="{StaticResource CardLabel}"/>
-                        <TextBlock Text="{Binding MasterImageNote}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
-                                   Visibility="{Binding HasMasterImageNote, Converter={StaticResource B2V}}"/>
-                        <Image Source="{Binding MasterImage}" MaxHeight="230" Stretch="Uniform" HorizontalAlignment="Center"
-                               Visibility="{Binding HasMasterImage, Converter={StaticResource B2V}}"/>
-                        <TextBlock Text="No data" Foreground="{StaticResource MutedBrush}"
-                                   Visibility="{Binding NoMasterImage, Converter={StaticResource B2V}}"/>
-                    </StackPanel>
-                </Border>
-
-                <Border Style="{StaticResource Card}" Padding="16,14" Margin="0,0,0,10">
-                    <StackPanel>
-                        <TextBlock Text="TREND" Style="{StaticResource CardLabel}"/>
-                        <TextBlock Text="{Binding TrendLatestNote}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
-                                   Visibility="{Binding HasTrendLatestNote, Converter={StaticResource B2V}}"/>
-                        <StackPanel Visibility="{Binding HasTrendLatestImage, Converter={StaticResource B2V}}">
-                            <TextBlock Text="{Binding TrendLatestCaption}" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
-                            <Image Source="{Binding TrendLatestImage}" MaxHeight="230" Stretch="Uniform" HorizontalAlignment="Center"/>
-                        </StackPanel>
-                        <TextBlock Text="No data" Foreground="{StaticResource MutedBrush}"
-                                   Visibility="{Binding NoTrendLatest, Converter={StaticResource B2V}}"/>
-                    </StackPanel>
-                </Border>
-
-                <Border Style="{StaticResource Card}" Padding="16,14">
-                    <StackPanel>
-                        <TextBlock Text="MASTER TREND" Style="{StaticResource CardLabel}"/>
-                        <TextBlock Text="{Binding MasterTrendNote}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
-                                   Visibility="{Binding HasMasterTrendNote, Converter={StaticResource B2V}}"/>
-
-                        <!-- Excel file ng master trend (sa screen lang, wala sa report) -->
-                        <Grid Margin="0,2,0,0" Visibility="{Binding HasTrendFileUi, Converter={StaticResource B2V}}">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                                <TextBlock Text="EXCEL FILE" Style="{StaticResource CardLabel}" Margin="0,0,0,2"/>
-                                <TextBlock Text="{Binding TrendFileName}" FontFamily="Consolas" TextTrimming="CharacterEllipsis"
-                                           ToolTip="{Binding TrendFile}"/>
-                            </StackPanel>
-                            <Button Grid.Column="1" Content="Open Path Directory" Style="{StaticResource GhostButton}"
-                                    Padding="14,6" Tag="{Binding TrendFile}" Click="OpenFile_Click"/>
-                        </Grid>
-
-                        <StackPanel Visibility="{Binding HasTrendImage, Converter={StaticResource B2V}}">
-                            <TextBlock Text="{Binding TrendImageCaption}" Style="{StaticResource Caption}" Margin="0,10,0,6"/>
-                            <Image Source="{Binding TrendImage}" MaxHeight="230" Stretch="Uniform" HorizontalAlignment="Center"/>
-                        </StackPanel>
-                        <TextBlock Text="No data" Foreground="{StaticResource MutedBrush}"
-                                   Visibility="{Binding NoMasterTrend, Converter={StaticResource B2V}}"/>
-                    </StackPanel>
-                </Border>
-            </StackPanel>
-        </Grid>
+        </StackPanel>
 
         <TextBlock Text="{Binding GeneratedText}" Style="{StaticResource Caption}" Margin="2,10,0,0"/>
     </StackPanel>
