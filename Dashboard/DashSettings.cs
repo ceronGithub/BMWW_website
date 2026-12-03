@@ -24,6 +24,9 @@ public class DashSettings
 
     public bool AutoRefresh { get; set; } = true;
 
+    /// <summary>Layout ng dashboard: 0 = Classic (dati), 1 hanggang 5 = bagong layout. Nasa sidebar ang button na nagpapalit.</summary>
+    public int Layout { get; set; } = 0;
+
     /// <summary>Ipakita ang Games button (Dama). Naka-on bilang default; puwedeng patayin sa Settings.</summary>
     public bool ShowGames { get; set; } = true;
 
@@ -66,6 +69,7 @@ public class DashSettings
         DataSource = (DataSource ?? "").Trim();
         GamesPasswordSalt ??= "";
         GamesPasswordHash ??= "";
+        if (Layout < 0 || Layout > 5) Layout = 0;
         if (ReaderIntervalSeconds < MinInterval || ReaderIntervalSeconds > MaxInterval) ReaderIntervalSeconds = 15;
         if (LookbackDays < MinLookback || LookbackDays > MaxLookback) LookbackDays = 7;
     }

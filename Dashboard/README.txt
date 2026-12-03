@@ -16,6 +16,8 @@ Ipinapakita:
   - Data source          : ang binabasa ng dashboard_reader.bat (mga run: [BARCODE]_[yyMMddHHmmss].csv at ..._Time.csv;
                            _Time = DONE, wala = ONGOING; Average = L18, L19, L20 ng data file), may status ng reader (Running / Not running / Not installed)
 
+Layout   : "Layout" button sa sidebar (sa itaas ng Games) - paikot: Classic (dati) > Compact Bar > Right Panel > Hero Banner > Tab Strip > Dark Console.
+           Hindi nagagalaw ang BMWW sliding bar. Naka-save ang napili sa dashboard_settings.json (Layout).
 Settings : Settings... button. Server path, Data source, reader interval, lookback days.
            %APPDATA%\Dashboard\dashboard_settings.json  (kung blangko ang Server path, kinukuha ang nasa Monitor ng TDK-TPC)
 Reader   : dashboard_reader.bat (menu: Install / Uninstall / Start / Stop / Status / Watch live) + dashboard_reader.ps1, katabi ng exe.

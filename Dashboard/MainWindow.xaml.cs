@@ -38,6 +38,7 @@ public partial class MainWindow : Window
 
         AutoRefreshBox.IsChecked = _settings.AutoRefresh;
         ApplyGamesButton();
+        InitLayouts();
         LotFilter.ItemsSource = new[] { "All", "ONGOING", "DONE" };
         LotFilter.SelectedIndex = 0;
         RunFilter.ItemsSource = new[] { "All", "ONGOING", "DONE" };

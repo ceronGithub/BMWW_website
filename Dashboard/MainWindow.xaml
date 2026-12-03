@@ -99,6 +99,34 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Tab Strip layout: pill tabs sa taas (naka-sync sa sidebar) -->
+        <Style x:Key="PillTab" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,0,4,0"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="bd" Background="Transparent" CornerRadius="8" Padding="14,7">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource AccentSoftBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource AccentBrush}"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
 
     <Window.Triggers>
@@ -159,16 +187,20 @@
             </Grid.ColumnDefinitions>
 
             <!-- Ang sidebar ay nasa bookmark rail na (tingnan ang BookmarkRail sa baba) -->
-            <Grid Grid.Column="1">
+            <Grid x:Name="ContentGrid" Grid.Column="1">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
+            <!-- Likod ng header / toolbar / KPI para sa Hero Banner at Dark Console (nakatago sa Classic) -->
+            <Border x:Name="BannerHost" Grid.Row="0" Grid.RowSpan="3" Visibility="Collapsed" IsHitTestVisible="False"/>
+
             <!-- Header -->
-            <Border Grid.Row="0" Padding="28,22,28,0">
+            <Border x:Name="HeaderBar" Grid.Row="0" Padding="28,22,28,0">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -193,14 +225,14 @@
             </Border>
 
             <!-- Toolbar -->
-            <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="28,16,28,0">
+            <StackPanel x:Name="ToolbarBar" Grid.Row="1" Orientation="Horizontal" Margin="28,16,28,0">
                 <Button x:Name="RefreshBtn" Content="Refresh" Style="{StaticResource GreenButton}" Click="Refresh_Click"/>
                 <CheckBox x:Name="AutoRefreshBox" Content="Auto-refresh (10 s)" VerticalAlignment="Center" Margin="18,0,0,0"
                           Foreground="{StaticResource MutedBrush}" Click="AutoRefresh_Click"/>
             </StackPanel>
 
             <!-- KPI cards -->
-            <Grid Grid.Row="2" Margin="28,16,28,0">
+            <Grid x:Name="KpiGrid" Grid.Row="2" Margin="28,16,28,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="*"/>
@@ -260,8 +292,14 @@
                 </Border>
             </Grid>
 
+            <!-- Tab Strip layout: pill tabs (nakatago sa ibang layout) -->
+            <Border x:Name="TopTabsHost" Grid.Row="3" Style="{StaticResource Card}" Padding="6" Margin="28,14,28,0"
+                    HorizontalAlignment="Left" Visibility="Collapsed">
+                <StackPanel x:Name="TopTabsPanel" Orientation="Horizontal"/>
+            </Border>
+
             <!-- Tabs -->
-            <Grid Grid.Row="3" Margin="28,18,28,24">
+            <Grid x:Name="TabsHost" Grid.Row="4" Margin="28,18,28,24">
                 <TabControl x:Name="MainTabs" Style="{StaticResource HiddenTabs}" Opacity="0" SelectionChanged="MainTabs_SelectionChanged">
                     <TabControl.RenderTransform><TranslateTransform Y="18"/></TabControl.RenderTransform>
                     <!-- Machine status -->
@@ -572,6 +610,7 @@
                 </Border.RenderTransform>
         <DockPanel LastChildFill="True">
                                             <StackPanel DockPanel.Dock="Bottom">
+                                                <Button x:Name="LayoutBtn" Content="Layout: Classic" ToolTip="Change the dashboard layout" Style="{StaticResource SideButton}" Click="Layout_Click"/>
                                                 <Button x:Name="GamesBtn" Content="Games" Style="{StaticResource SideButton}" Click="Games_Click"/>
                                                 <Button x:Name="SettingsBtn" Content="Settings..." Style="{StaticResource SideButton}" Click="Settings_Click"/>
                                             </StackPanel>
