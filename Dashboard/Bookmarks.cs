@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 
 namespace Dashboard;
 
@@ -165,12 +164,11 @@ public partial class MainWindow
 
         if (_railOpen)
         {
-            var dur = TimeSpan.FromMilliseconds(300);
-            var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
+            // bukas na ang rail: palitan lang ang panel nang walang animation (hindi dapat mag-slide ulit)
             old.PanelHost.IsHitTestVisible = false;
             target.PanelHost.IsHitTestVisible = true;
-            old.PanelShift.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-RailWidth, dur) { EasingFunction = ease });
-            target.PanelShift.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, dur) { EasingFunction = ease });
+            SetShiftNow(old.PanelShift, -RailWidth);
+            SetShiftNow(target.PanelShift, 0);
         }
         else
         {
@@ -178,5 +176,12 @@ public partial class MainWindow
         }
 
         if (target.View == null) await RefreshAsync(false);            // balik sa dashboard: i-update ang laman
+    }
+
+    /// <summary>Ilagay agad ang panel sa posisyon (itinitigil ang animation), para walang slide.</summary>
+    private static void SetShiftNow(TranslateTransform shift, double x)
+    {
+        shift.BeginAnimation(TranslateTransform.XProperty, null);
+        shift.X = x;
     }
 }
