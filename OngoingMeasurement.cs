@@ -1,6 +1,49 @@
 using System.IO;
+using System.Text.Json;
 
 namespace Slider_lapping;
+
+/// <summary>
+/// Isinusulat ang [Saving][Server]\machine_status\ongoing.json para makita ng Dashboard kung ano ang ongoing.
+/// Kinukumpirma ng UpdatedAt (heartbeat habang ongoing); kapag matagal na itong hindi na-update, hindi ito pinaniniwalaan ng Dashboard.
+/// </summary>
+public class OngoingData
+{
+    public string Machine { get; set; } = "";
+    public string Sender { get; set; } = "";
+    /// <summary>"" = wala; "Master", "Calibration", "Master Unit" o "Lot".</summary>
+    public string Kind { get; set; } = "";
+    public DateTime Since { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}
+
+public static class OngoingStore
+{
+    public const string FileName = "ongoing.json";
+    private static readonly JsonSerializerOptions Opt = new() { WriteIndented = true };
+
+    public static string KindText(MeasureKind k) => k switch
+    {
+        MeasureKind.Master => "Master",
+        MeasureKind.Calibration => "Calibration",
+        MeasureKind.MasterUnit => "Master Unit",
+        MeasureKind.Lot => "Lot",
+        _ => "",
+    };
+
+    public static void Save(AppSettings s, MeasureKind kind, DateTime since)
+    {
+        var d = new OngoingData
+        {
+            Machine = SettingsRules.MachineFolderName,
+            Sender = s.SenderName ?? "",
+            Kind = KindText(kind),
+            Since = since,
+            UpdatedAt = DateTime.Now,
+        };
+        Mirror.Write(s, MachineStatusStore.Folder, FileName, JsonSerializer.Serialize(d, Opt));
+    }
+}
 
 /// <summary>Anong klase ng measurement ang kasalukuyang tumatakbo (ayon sa Data sources).</summary>
 public enum MeasureKind { None, Master, Calibration, MasterUnit, Lot }

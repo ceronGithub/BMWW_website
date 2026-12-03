@@ -27,7 +27,7 @@ public class DetectorEvent
 /// </summary>
 public sealed class MachineStatusDetector : IDisposable
 {
-    private const int IntervalMs = 10_000;
+    private const int IntervalMs = 5_000;
 
     private AppSettings _settings = new();
     private Timer? _timer;
@@ -42,6 +42,7 @@ public sealed class MachineStatusDetector : IDisposable
     /// <summary>Nagbago ang ongoing measurement (None = tapos na). Tinatawag sa background thread.</summary>
     public event Action<MeasureKind>? OngoingChanged;
     private MeasureKind _ongoing = MeasureKind.None;
+    private DateTime _ongoingSince = DateTime.Now;
 
     public void Start(AppSettings s)
     {
@@ -101,7 +102,14 @@ public sealed class MachineStatusDetector : IDisposable
             var fp4 = Fingerprint(ds4);
             // ONGOING MEASUREMENT: sinusuri kada scan, kahit walang bagong file (para malaman din kapag tapos na)
             var kind = OngoingProbe.Detect(s);
-            if (kind != _ongoing) { _ongoing = kind; OngoingChanged?.Invoke(kind); }
+            bool ongoingChanged = kind != _ongoing;
+            if (ongoingChanged) { _ongoing = kind; _ongoingSince = DateTime.Now; }
+            if (ongoingChanged || kind != MeasureKind.None)         // heartbeat habang ongoing, para makita ng Dashboard
+            {
+                try { OngoingStore.Save(s, kind, _ongoingSince); }
+                catch (Exception ex) { ErrorTrap.Log("Ongoing file", ex); }
+            }
+            if (ongoingChanged) OngoingChanged?.Invoke(kind);
 
             bool force = _force;
             if (!force && fp1 == _fp1 && fp4 == _fp4) return;
