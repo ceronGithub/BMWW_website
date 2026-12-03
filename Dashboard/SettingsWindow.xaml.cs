@@ -39,8 +39,8 @@ public partial class SettingsWindow : Window
 
     private void UpdatePasswordText()
     {
-        PasswordText.Text = Result.HasGamesPassword ? "Games password: set" : "Games password: not set yet";
-        PasswordBtn.Content = Result.HasGamesPassword ? "Change password..." : "Create password...";
+        PasswordText.Text = "Games password: your Windows (SINET) password";
+        PasswordBtn.Visibility = Visibility.Collapsed;      // walang sine-save; ang Windows ang nagbe-verify
     }
 
     /// <summary>Palitan (hinihingi ang kasalukuyan) o gumawa ng password. Nasa Result lang ito; mase-save kapag pinindot ang Save.</summary>

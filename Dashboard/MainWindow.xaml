@@ -303,7 +303,10 @@
                 <TabControl x:Name="MainTabs" Style="{StaticResource HiddenTabs}" Opacity="0" SelectionChanged="MainTabs_SelectionChanged">
                     <TabControl.RenderTransform><TranslateTransform Y="18"/></TabControl.RenderTransform>
                     <!-- Machine status -->
-                    <TabItem Header="Machines">
+                    <!-- Dashboard: Machines, Master &amp; Calibration at Trend ay nasa isang tab (sub-tabs) -->
+                    <TabItem Header="Dashboard">
+                        <TabControl x:Name="DashboardTabs" Style="{StaticResource PillTabs}">
+                        <TabItem Header="Machines">
                         <Border Style="{StaticResource Card}" Padding="0,0,0,6" Margin="0,8,0,0">
 <DataGrid x:Name="MachinesGrid">
                             <DataGrid.Columns>
@@ -505,6 +508,8 @@
                             </ScrollViewer>
                         </Border>
                     </TabItem>
+                        </TabControl>
+                    </TabItem>
 
                     <!-- Lot tracking -->
                     <TabItem Header="Lot tracking">
@@ -653,12 +658,10 @@
                                                     </Border>
                                                     <TextBlock Text="TDK-TPC" Foreground="White" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0"/>
                                                 </StackPanel>
-                                                <RadioButton GroupName="Nav" Content="Machines" Tag="0" IsChecked="True" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
-                                                <RadioButton GroupName="Nav" Content="Master &amp; Calibration" Tag="1" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
-                                                <RadioButton GroupName="Nav" Content="Trend" Tag="2" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
-                                                <RadioButton GroupName="Nav" Content="Lot tracking" Tag="3" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
-                                                <RadioButton GroupName="Nav" Content="Endorsement" Tag="4" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
-                                                <RadioButton GroupName="Nav" Content="Data source" Tag="5" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                                                <RadioButton GroupName="Nav" Content="Dashboard" Tag="0" IsChecked="True" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                                                <RadioButton GroupName="Nav" Content="Lot tracking" Tag="1" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                                                <RadioButton GroupName="Nav" Content="Endorsement" Tag="2" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                                                <RadioButton GroupName="Nav" Content="Data source" Tag="3" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
                                             </StackPanel>
                                         </DockPanel>
             </Border>

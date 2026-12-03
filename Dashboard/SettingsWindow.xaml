@@ -48,7 +48,7 @@
             <TextBlock x:Name="PasswordText" VerticalAlignment="Center" Margin="0,0,12,0"/>
             <Button x:Name="PasswordBtn" Style="{StaticResource GhostButton}" Click="ChangePassword_Click"/>
         </StackPanel>
-        <TextBlock Text="Games asks for this password every time it is opened. Each game starts only after you click START."
+        <TextBlock Text="Games asks for your Windows (SINET) password every time it is opened. Each game starts only after you click START."
                    Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
 
         <TextBlock x:Name="ErrorText" Foreground="{StaticResource BadBrush}" FontWeight="SemiBold"

@@ -47,7 +47,7 @@ public sealed class StartOverlay : Border
 }
 
 /// <summary>
-/// Password ng Games. Tatlong mode: Unlock (may password na), Create (wala pa), Change (palitan; hinihingi ang kasalukuyan).
+/// Password ng Games = Windows (SINET) password ng user (Unlock). Ang Create at Change ay hindi na ginagamit; naiwan lang. Dating tatlong mode: Unlock (may password na), Create (wala pa), Change (palitan; hinihingi ang kasalukuyan).
 /// Ang password ay hindi sine-save mismo; hash lang (PBKDF2) sa dashboard_settings.json ng PC na ito.
 /// </summary>
 public sealed class GamesPasswordWindow : Window
@@ -85,7 +85,11 @@ public sealed class GamesPasswordWindow : Window
         if (mode == Mode.Create)
             panel.Children.Add(Note($"No Games password is set yet. Create one now ({MinLength} characters or more). It is asked every time Games is opened."));
 
-        if (mode == Mode.Unlock) AddField(panel, "Password", _cur);
+        if (mode == Mode.Unlock)
+        {
+            panel.Children.Add(Note("Enter your Windows (SINET) password to open Games."));
+            AddField(panel, "Windows password", _cur);
+        }
         if (mode == Mode.Change) AddField(panel, "Current password", _cur);
         if (mode != Mode.Unlock)
         {
@@ -129,7 +133,7 @@ public sealed class GamesPasswordWindow : Window
     {
         if (_mode == Mode.Unlock)
         {
-            if (_s.CheckGamesPassword(_cur.Password)) { DialogResult = true; return; }
+            if (WindowsLogin.Check(_cur.Password)) { DialogResult = true; return; }
             Fail("Wrong password.");
             _cur.Clear();
             _cur.Focus();
@@ -155,9 +159,7 @@ public sealed class GamesPasswordWindow : Window
     /// <summary>Hingin ang password bago buksan ang Games. Kung wala pang password, gagawa muna (at isi-save). True = puwede nang buksan.</summary>
     public static bool Unlock(Window owner, DashSettings settings)
     {
-        var mode = settings.HasGamesPassword ? Mode.Unlock : Mode.Create;
-        var ok = new GamesPasswordWindow(settings, mode) { Owner = owner }.ShowDialog() == true;
-        if (ok && mode == Mode.Create) settings.Save();
-        return ok;
+        // Ang password ng Games ay ang Windows (SINET) password ng user; walang sine-save (WindowsLogin).
+        return new GamesPasswordWindow(settings, Mode.Unlock) { Owner = owner }.ShowDialog() == true;
     }
 }
