@@ -34,6 +34,7 @@ public class OngoingJson
 /// <summary>Isang row ng lot_tracking.json.</summary>
 public class LotRowJson
 {
+    public string Id { get; set; } = "";             // [DS2|DS3]|[key]; para sa manual na group (group_overrides.json)
     public string Source { get; set; } = "";
     public string Barcode { get; set; } = "";
     public bool Unknown { get; set; }
@@ -99,6 +100,7 @@ public class DashMachine
     public DashResult? Master { get; set; }
     public DashResult? Calibration { get; set; }
     public LotStateJson? Lots { get; set; }
+    public Dictionary<string, string> GroupOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);   // manual na group (lot_tracking\group_overrides.json)
     public MasterUnitProgressJson? UnitProgress { get; set; }
     public List<DashImage> Images { get; set; } = new();     // Master, Calibration at Trend na larawan
 
@@ -283,6 +285,10 @@ public class LotRowVm
     public Brush StatusBrush { get; set; } = Brushes.Gray;
     public string Tag { get; set; } = "";
     public string Group { get; set; } = "";
+    public string Id { get; set; } = "";
+    public string SenderDir { get; set; } = "";
+    public bool GroupManual { get; set; }                // inilagay ng user sa group (may REMOVE sa ACTIONS)
+    public string Key => SenderDir + "|" + Id;
     public string Start { get; set; } = "";
     public string End { get; set; } = "";
     public string Average { get; set; } = "";
@@ -363,7 +369,10 @@ public class LotRowVm
             StatusText = status == "ONGOING" ? "ONGOING MEASURE" : status,
             StatusBrush = Palette.ForStatus(status),
             Tag = string.IsNullOrEmpty(r.Tag) ? "NO TAG" : r.Tag,
-            Group = r.Group,
+            Group = m.GroupOverrides.TryGetValue(r.Id ?? "", out var manualGroup) ? manualGroup : r.Group,
+            GroupManual = m.GroupOverrides.ContainsKey(r.Id ?? ""),
+            Id = r.Id ?? "",
+            SenderDir = m.SenderDir,
             Start = Fmt.Time(r.Start),
             End = Fmt.Time(r.End),
             Average = Fmt.Num(r.Average),
