@@ -43,7 +43,7 @@ public static class EndorsementUpdater
     private static void Tick()
     {
         Beat();
-        var s = AppSettings.Load();                 // kada tick, para masunod ang bagong Settings
+        var s = SettingsService.Load();               // kada tick, para masunod ang bagong Settings
         if (string.IsNullOrWhiteSpace(s.ServerPath) && string.IsNullOrWhiteSpace(s.SavingPath))
         {
             Log("Waiting: Saving path / Server path is not set in TDK-TPC Settings.", true);

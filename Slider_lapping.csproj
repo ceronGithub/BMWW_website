@@ -31,6 +31,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Guard: ang mga file na ito ay pag-aari ng Dashboard\ project. Kahit mapunta sa repo root (hal. na-extract ang zip sa ibabaw),
+         hindi sila kokompilahin ng TDK-TPC. -->
+    <Compile Remove="Bookmarks.cs;DamaView.xaml.cs;DashEndorsement.cs;DashImages.cs;DashLoader.cs;DashLog.cs;DashModels.cs;DashSettings.cs;DashTheme.cs;EndorsementTab.xaml.cs;GameStart.cs;GamesWindow.xaml.cs;LayoutVariants.cs;MiniGames.cs;ReaderFeed.cs;SettingsWindow.xaml.cs;WindowsLogin.cs" />
+    <Page Remove="DamaView.xaml;EndorsementTab.xaml;GamesWindow.xaml;SettingsWindow.xaml" />
+    <None Remove="dashboard_reader.bat;dashboard_reader.ps1" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Sender_Sync.bat: nakalagay katabi ng TDK-TPC.exe (build at publish) -->
     <None Include="Sender_Sync.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- machine_status_detector: binubuksan ang TDK-TPC kapag may bagong file sa Data source 1 / 4 at naka-close ang app -->
