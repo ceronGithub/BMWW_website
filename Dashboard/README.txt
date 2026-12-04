@@ -22,7 +22,7 @@ Reader   : INALIS na ang Data source at ang dashboard_reader.bat. Kung may PC na
            lumang dashboard_reader.bat > [2] Uninstall bago mag-update, o burahin ang "TDK-TPC Dashboard Reader.vbs" sa shell:startup.
 Games    : may password. Naka-save sa Server path, sa naka-lock na file: [Server path]\settings\games_password.lock (naka-encrypt gamit ang lock password).
            Default na password ng Games: CeronMatthewCalsena@123456789 (kusang ginagawa ng Dashboard ang lock file kapag wala pa).
-           Walang palitan ng password sa Settings: ang tanging paraan ay palitan ang lock file (games_lock.bat; hinihingi ang lock password).
+           Walang palitan ng password sa Dashboard: ang Slider_lapping (TDK-TPC) Settings lang ang makakapagpalit ng Games password at ng lock password (hinihingi ang lock password).
            Hinihingi tuwing bubuksan ang Games. Walang laro na kusang tumatakbo: kailangan i-click ang START sa bawat laro (pati pagkatapos ng game over). Humihinto ang Snake kapag umalis ang user sa window.
 Dashboard: isang tab na "Dashboard" ang Machines, Master & Calibration at Trend (sub-tabs sa loob). Sidebar: Dashboard, Lot tracking, Endorsement.
 Log      : %APPDATA%\Dashboard\dashboard.log
