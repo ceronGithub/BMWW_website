@@ -106,6 +106,7 @@
                         <DataGridTextColumn Header="WAFER" Binding="{Binding WaferShow}" Width="76" CanUserSort="False"/>
                         <DataGridTextColumn Header="ROWBAR NO." Binding="{Binding RowbarNo}" Width="90" CanUserSort="False"/>
                         <DataGridTextColumn Header="BLOCK" Binding="{Binding Block}" Width="64" CanUserSort="False"/>
+                        <DataGridTextColumn Header="MEAS. NO." Binding="{Binding MeasNoText}" Width="80" CanUserSort="False"/>
                         <DataGridTextColumn Header="MACHINE NAME" Binding="{Binding MachineText}" Width="1.1*" MinWidth="120" CanUserSort="False"/>
                         <DataGridTextColumn Header="RECEIVE TIME" Binding="{Binding StartText}" Width="1.5*" MinWidth="165" CanUserSort="False"/>
                         <DataGridTextColumn Header="END TIME" Binding="{Binding EndText}" Width="1.5*" MinWidth="165" CanUserSort="False"/>
@@ -225,19 +226,19 @@
             </Border>
 
             <!-- Groups -->
-            <TextBlock Text="Groups" Style="{StaticResource SectionTitle}" Margin="0,26,0,10"/>
-            <Border Style="{StaticResource Card}" Padding="18,12" Margin="0,0,0,12">
+            <TextBlock Text="Groups" Style="{StaticResource SectionTitle}" Margin="0,26,0,10" Visibility="Collapsed"/>
+            <Border Style="{StaticResource Card}" Padding="18,12" Margin="0,0,0,12" Visibility="Collapsed">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="NEW GROUP" Style="{StaticResource FieldLabel}" Margin="0,0,12,0"/>
                     <TextBox x:Name="GroupNameBox" Width="260" Height="34" Margin="0,0,10,0" KeyDown="GroupBox_KeyDown"/>
                     <Button Content="ADD GROUP" Style="{StaticResource PrimaryButton}" MinWidth="130" Height="34" Padding="12,0" Click="AddGroup_Click"/>
                 </StackPanel>
             </Border>
-            <ItemsControl x:Name="GroupList" ItemTemplate="{StaticResource GroupCard}"/>
+            <ItemsControl x:Name="GroupList" ItemTemplate="{StaticResource GroupCard}" Visibility="Collapsed"/>
 
             <!-- Per tag -->
-            <TextBlock Text="Per tag" Style="{StaticResource SectionTitle}" Margin="0,18,0,10"/>
-            <Border Style="{StaticResource Card}">
+            <TextBlock Text="Per tag" Style="{StaticResource SectionTitle}" Margin="0,18,0,10" Visibility="Collapsed"/>
+            <Border Style="{StaticResource Card}" Visibility="Collapsed">
                 <ItemsControl x:Name="TagList" ItemTemplate="{StaticResource TagRow}"/>
             </Border>
 

@@ -382,6 +382,7 @@ public partial class MainWindow : Window
                 foreach (var l in m.Lots.Rows) lots.Add(LotRowVm.From(m, l));
         }
         lots = lots.OrderByDescending(l => l.StartTime).ToList();
+        LotRowVm.ApplyMeasNo(lots);
         _allLots = lots;
 
         // Trend tab: latest trend + master trend ng bawat machine (i-decode dito sa UI thread)

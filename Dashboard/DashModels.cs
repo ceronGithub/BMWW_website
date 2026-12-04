@@ -287,6 +287,20 @@ public class LotRowVm
     public string BarcodeShow { get; set; } = "";
     public string OperatorShow { get; set; } = "";
 
+    /// <summary>Meas. No.: ilang beses nang nasukat ang lot unit sa machine na ito (1, 2, 3 ...).</summary>
+    public int MeasNo { get; set; }
+    public string MeasNoText => MeasNo > 0 ? MeasNo.ToString(CultureInfo.InvariantCulture) : "";
+
+    public static void ApplyMeasNo(IEnumerable<LotRowVm> all)
+    {
+        foreach (var g in all.GroupBy(r => r.Machine + "|" + r.LotUnit.ToUpperInvariant()))
+        {
+            int n = 0;
+            foreach (var r in g.OrderBy(x => x.StartTime))
+                r.MeasNo = r.LotUnit.Length == 0 ? 0 : ++n;
+        }
+    }
+
     public static LotRowVm From(DashMachine m, LotRowJson r)
     {
         var status = string.IsNullOrWhiteSpace(r.Status) ? "" : r.Status.Trim().ToUpperInvariant();

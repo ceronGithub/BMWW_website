@@ -212,6 +212,7 @@ public partial class LotView : UserControl
             var res = await Task.Run(() => LotTracker.Save(s, json, csv));
             var monitorRows = _state.Rows.ToList();                 // T14: Lot Monitoring sa sariling subfolder (lot_monitoring)
             await Task.Run(() => LotMonitoringExport.Save(s, monitorRows));
+            await Task.Run(() => LotTracker.SaveGroups(s, monitorRows));        // CSV kada wafer (group), sariling subfolder
             _serverPending = !res.ServerOk;
 
             var time = DateTime.Now.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture);
@@ -246,6 +247,7 @@ public partial class LotView : UserControl
             .Where(r => status == "All" || r.Status == status)
             .OrderByDescending(r => r.Start).ThenBy(r => r.Id).ToList();
 
+        LotFormat.ApplyMeasNo(_state.Rows);  // MEAS. NO.: kinukuwenta sa lahat ng rows, hindi sa naka-filter
         LotFormat.ApplyMerge(rows);          // DATE / WAFER / BARCODE / OPERATOR: naka-merge sa unang row ng magkakasunod na pareho
         LotGrid.ItemsSource = rows;
         foreach (var r in rows)

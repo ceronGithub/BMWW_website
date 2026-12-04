@@ -52,7 +52,7 @@ public class LotRow
     public string Tag { get; set; } = "";
     public string Note { get; set; } = "";
     public string? ImagePath { get; set; }
-    public string Group { get; set; } = LotConfig.Ungrouped;
+    public string Group { get; set; } = LotConfig.Ungrouped;      // awtomatiko: ang Wafer (LotTracker.AutoGroup)
     public double? Average { get; set; }
     public int? Sliders { get; set; }                  // Slider count ng DATA file (bar type)
     public int AverageTries { get; set; }
@@ -83,6 +83,9 @@ public class LotRow
     [JsonIgnore] public string TagText => Tag.Length == 0 ? "NO TAG" : Tag;
 
     // Mga naka-merge na cell (DATE, WAFER, BARCODE, OPERATOR): ipinapakita lang sa unang row ng magkakasunod na pareho. Kinukuwenta sa LotFormat.ApplyMerge.
+    // Meas. No.: ilang beses nang nasukat ang lot unit na ito sa machine (1, 2, 3 ...); kinukuwenta sa LotFormat.ApplyMeasNo, hindi sine-save
+    [JsonIgnore] public int MeasNo { get; set; }
+    [JsonIgnore] public string MeasNoText => MeasNo > 0 ? MeasNo.ToString(CultureInfo.InvariantCulture) : "";
     [JsonIgnore] public string DateShow { get; set; } = "";
     [JsonIgnore] public string WaferShow { get; set; } = "";
     [JsonIgnore] public string BarcodeShow { get; set; } = "";
@@ -113,6 +116,17 @@ public class LotEntry
 public static class LotFormat
 {
     public static string Time(DateTime t) => t.ToString("yyyy-MM-dd hh:mm:ss tt", CultureInfo.InvariantCulture);
+
+    /// <summary>Meas. No. kada lot unit (Wafer + Rowbar + Block) kada machine, ayon sa Start (pinakauna = 1). Walang lot unit = 0. Ipasa ang LAHAT ng rows (hindi ang naka-filter).</summary>
+    public static void ApplyMeasNo(IEnumerable<LotRow> all)
+    {
+        foreach (var g in all.GroupBy(r => r.MachineText + "|" + r.LotUnit.ToUpperInvariant()))
+        {
+            int n = 0;
+            foreach (var r in g.OrderBy(x => x.Start).ThenBy(x => x.Id))
+                r.MeasNo = r.LotUnit.Length == 0 ? 0 : ++n;
+        }
+    }
 
     /// <summary>
     /// Merge ng mga cell (DATE, WAFER, BARCODE, OPERATOR): ang halaga ay nasa unang row lang ng magkakasunod na pareho.
@@ -338,14 +352,25 @@ public static class LotTracker
                 byId[id] = row;
                 changed = true;
             }
+            if (AutoGroup(row)) changed = true;
             if (row.DataPath != e.DataPath) { row.DataPath = e.DataPath; changed = true; }
             if (e.TimePath != null && row.TimePath != e.TimePath) { row.TimePath = e.TimePath; changed = true; }
         }
 
+        foreach (var r in st.Rows) changed |= AutoGroup(r);            // existing rows
         if (ds2Reachable) changed |= UpdateStatus(st, LotConfig.Ds2, ends);
         if (ds3Reachable) changed |= UpdateStatus(st, LotConfig.Ds3, ends);
         if (changed) st.UpdatedAt = DateTime.Now;
         return changed;
+    }
+
+    /// <summary>Awtomatikong group = Wafer. Kapag may bagong wafer, may bagong group na agad (walang manual na gagawin).</summary>
+    public static bool AutoGroup(LotRow row)
+    {
+        var wafer = row.Wafer;
+        if (wafer.Length == 0 || string.Equals(row.Group, wafer, StringComparison.OrdinalIgnoreCase)) return false;
+        row.Group = wafer;
+        return true;
     }
 
     private static bool UpdateStatus(LotState st, string source, IReadOnlyDictionary<string, DateTime> ends)
@@ -432,23 +457,51 @@ public static class LotTracker
 
     public static string ToJson(LotState st) => JsonSerializer.Serialize(st, Opt);
 
-    public static string ToCsv(LotState st)
+    public static string ToCsv(LotState st) => ToCsv(st.Rows);
+
+    public static string ToCsv(IEnumerable<LotRow> rows)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("Source,Barcode,NoBarcode,Start,End,Status,Tag,Group,Average,Note,Wafer,Rowbar,Block,Sliders,Operator,BarType,Machine");
-        foreach (var r in st.Rows.OrderByDescending(x => x.Start))
+        sb.AppendLine("Source,Barcode,NoBarcode,Start,End,Status,Tag,Group,Average,Note,Wafer,Rowbar,Block,Sliders,Operator,BarType,Machine,MeasNo");
+        foreach (var r in rows.OrderByDescending(x => x.Start))
         {
             sb.AppendLine(string.Join(",",
                 Csv(r.Source), Csv(r.Barcode), r.Unknown ? "YES" : "", Csv(r.StartText), Csv(r.EndText),
                 Csv(r.Status), Csv(r.Tag), Csv(r.Group), Csv(r.AverageText), Csv(r.Note),
                 Csv(r.Wafer), Csv(r.RowbarNo), Csv(r.Block), Csv(r.SliderText),
-                Csv(r.Operator), Csv(r.BarTypeText), Csv(r.MachineText)));
+                Csv(r.Operator), Csv(r.BarTypeText), Csv(r.MachineText), r.MeasNoText));
         }
         return sb.ToString();
     }
 
     private static string Csv(string v) =>
         v.Contains(',') || v.Contains('"') || v.Contains('\n') ? "\"" + v.Replace("\"", "\"\"") + "\"" : v;
+
+    public const string GroupsFolder = "lot_groups";
+    private static readonly Dictionary<string, string> _groupCsvCache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Kada group (= wafer) ay may sariling subfolder at CSV: [Saving path]\lot_groups\[wafer]\[PC]\[wafer].csv at
+    /// [Server path]\sender\[PC]\[Sender]\lot_groups\[wafer]\[wafer].csv. Isinusulat lang kapag nagbago ang laman.
+    /// </summary>
+    public static MirrorResult SaveGroups(AppSettings s, IEnumerable<LotRow> rows)
+    {
+        bool savingOk = true, serverOk = true; string? error = null;
+        var invalid = Path.GetInvalidFileNameChars();
+        foreach (var g in rows.Where(r => r.Wafer.Length > 0).GroupBy(r => r.Wafer, StringComparer.OrdinalIgnoreCase))
+        {
+            var name = new string(g.Key.Select(c => invalid.Contains(c) ? '_' : c).ToArray());
+            var csv = ToCsv(g);
+            lock (_groupCsvCache)
+            {
+                if (_groupCsvCache.TryGetValue(name, out var old) && old == csv) continue;
+            }
+            var res = Mirror.Write(s, Path.Combine(GroupsFolder, name), name + ".csv", csv);
+            if (res.AllOk) lock (_groupCsvCache) _groupCsvCache[name] = csv;
+            savingOk &= res.SavingOk; serverOk &= res.ServerOk; error ??= res.Error;
+        }
+        return new MirrorResult(savingOk, serverOk, error);
+    }
 
     /// <summary>Isulat sa saving at server (golden rule). Tinatawag sa background thread.</summary>
     public static MirrorResult Save(AppSettings s, string json, string csv)

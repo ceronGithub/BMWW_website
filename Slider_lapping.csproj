@@ -41,6 +41,8 @@
   <ItemGroup>
     <!-- Sender_Sync.bat: nakalagay katabi ng TDK-TPC.exe (build at publish) -->
     <None Include="Sender_Sync.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Update_App.bat: isang click na update ng lahat (TDK-TPC at Dashboard) sa PC na iyon -->
+    <None Include="Update_App.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- machine_status_detector: binubuksan ang TDK-TPC kapag may bagong file sa Data source 1 / 4 at naka-close ang app -->
     <None Include="machine_status_detector.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="machine_status_detector.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
