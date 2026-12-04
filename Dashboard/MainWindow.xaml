@@ -613,7 +613,16 @@
                                     <DataGridTextColumn Header="OPERATOR" Binding="{Binding OperatorShow}" Width="1.1*" CanUserSort="False"/>
                                     <DataGridTextColumn Header="BAR TYPE" Binding="{Binding BarType}" Width="80" CanUserSort="False"/>
                                     <DataGridTextColumn Header="REMARKS" Binding="{Binding Note}" Width="1.4*" CanUserSort="False"/>
-                                    <DataGridTemplateColumn Header="STATUS" Width="150" CanUserSort="False">
+                                    <DataGridTemplateColumn Header="IMAGE" Width="86" CanUserSort="False">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Content="VIEW" Style="{StaticResource GhostButton}" Height="26" Padding="10,0" HorizontalAlignment="Left"
+                                                        Tag="{Binding ImagePath}" ToolTip="Open the image attached to this lot"
+                                                        Visibility="{Binding HasImage, Converter={StaticResource B2V}}" Click="LotImage_Click"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="STATUS" Width="170" CanUserSort="False">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <Border Background="{Binding StatusBrush}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left">

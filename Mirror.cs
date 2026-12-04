@@ -57,6 +57,14 @@ public static class Mirror
     public static MirrorResult Write(AppSettings s, string folder, string fileName, string text)
         => Apply(s, folder, fileName, p => File.WriteAllText(p, text, new UTF8Encoding(false)));
 
+    /// <summary>Ikopya ang isang file (hal. larawan) sa saving at server sa ilalim ng folder, sa ibinigay na pangalan.</summary>
+    public static MirrorResult CopyFile(AppSettings s, string folder, string fileName, string sourcePath)
+        => Apply(s, folder, fileName, p =>
+        {
+            if (string.Equals(Path.GetFullPath(p), Path.GetFullPath(sourcePath), StringComparison.OrdinalIgnoreCase)) return;
+            File.Copy(sourcePath, p, true);
+        });
+
     /// <summary>Dagdagan ng isang linya ang dulo ng file sa saving at server.</summary>
     public static MirrorResult AppendLine(AppSettings s, string folder, string fileName, string line)
         => Apply(s, folder, fileName, p => File.AppendAllText(p, line + Environment.NewLine, new UTF8Encoding(false)));

@@ -59,6 +59,14 @@ public class LotRow
     public string DataPath { get; set; } = "";
     public string? TimePath { get; set; }
 
+    // Editable Status / automatic Tag / larawan / updating (idinagdag; ang luma na JSON ay tuloy pa ring mababasa)
+    public bool StatusManual { get; set; }             // true = ang user ang nagtakda ng Status (hindi na babaguhin ng auto Method A / B)
+    public bool TagManual { get; set; }                // true = ang user ang nagtakda ng Tag (hindi na babaguhin ng automatic Tag)
+    public bool TagAuto { get; set; }                  // true = ang Tag ay awtomatiko (Incomplete); puwedeng tanggalin ng auto kapag kumpleto na pala
+    public string? ImageFile { get; set; }             // pangalan ng kopya ng larawan sa [Saving|Server]\lot_tracking\images (para mabasa ng Dashboard)
+    public DateTime? UpdatedAt { get; set; }           // huling pagbabago ng DATA file habang ONGOING ("updating" indicator sa Dashboard)
+    public bool SliderLive { get; set; }               // true = ang Sliders ay galing sa ONGOING (hindi pa pinal); babasahin ulit pagka-DONE
+
     // Lot Monitoring header: OPERATOR (manual), BAR TYPE (manual: LB / MB; blangko = galing sa slider count), MACHINE NAME (PC)
     public string Operator { get; set; } = "";
     public string BarType { get; set; } = "";
@@ -249,6 +257,19 @@ public static class LotScanner
         return list;
     }
 
+    /// <summary>Oras ng huling pagbabago ng file (o folder). Null kung wala o hindi mabasa.</summary>
+    public static DateTime? FileTime(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return null;
+        try
+        {
+            if (File.Exists(path)) return File.GetLastWriteTime(path);
+            if (Directory.Exists(path)) return Directory.GetLastWriteTime(path);
+        }
+        catch { /* hindi mabasa ngayon */ }
+        return null;
+    }
+
     private static DateTime SafeWriteTime(string path)
     {
         try { return File.GetLastWriteTime(path); } catch { return DateTime.Now; }
@@ -380,6 +401,7 @@ public static class LotTracker
         for (int i = 0; i < rows.Count; i++)
         {
             var row = rows[i];
+            if (row.StatusManual) continue;                       // itinakda ng user: hindi ginagalaw
             if (row.Status == LotConfig.Done) continue;           // nananatiling DONE
 
             DateTime? end = ends.TryGetValue(row.Id, out var found) ? found : null;   // nabasa na sa background
@@ -417,9 +439,25 @@ public static class LotTracker
         return old;
     }
 
+    /// <summary>
+    /// Automatic Tag: DONE na row na ang slider count ay hindi kumpleto (LB = 90, MB = 70; kung walang bar type, 90 o 70) = "Incomplete".
+    /// Hindi ginagalaw kapag ang user ang nagtakda ng tag (TagManual). Kapag kumpleto na pala, inaalis ang awtomatikong Incomplete.
+    /// Ibabalik kung may nagbago.
+    /// </summary>
+    public static bool AutoTag(LotRow row)
+    {
+        if (row.TagManual || row.Status != LotConfig.Done || !row.Sliders.HasValue || row.SliderLive) return false;
+        int? expected = row.BarType == "LB" ? LotConfig.LbSliders : row.BarType == "MB" ? LotConfig.MbSliders : null;
+        bool full = expected.HasValue ? row.Sliders.Value == expected.Value : LotConfig.FullBars.Contains(row.Sliders.Value);
+
+        if (!full && row.Tag.Length == 0) { row.Tag = LotConfig.Incomplete; row.TagAuto = true; return true; }
+        if (full && row.TagAuto && row.Tag == LotConfig.Incomplete) { row.Tag = ""; row.TagAuto = false; return true; }
+        return false;
+    }
+
     /// <summary>Mga row na kailangan pang basahin ang average (DONE, may data file, hindi pa umabot sa max na subok).</summary>
     public static List<LotRow> NeedAverage(LotState st) =>
-        st.Rows.Where(r => r.Status == LotConfig.Done && (r.Average == null || r.Sliders == null) && r.DataPath.Length > 0
+        st.Rows.Where(r => r.Status == LotConfig.Done && (r.Average == null || r.Sliders == null || r.SliderLive) && r.DataPath.Length > 0
                            && File.Exists(r.DataPath) && r.AverageTries < LotConfig.MaxAverageTries).ToList();
 
     // ---------- save / load ----------
@@ -476,6 +514,18 @@ public static class LotTracker
 
     private static string Csv(string v) =>
         v.Contains(',') || v.Contains('"') || v.Contains('\n') ? "\"" + v.Replace("\"", "\"\"") + "\"" : v;
+
+    /// <summary>Kopya ng mga larawang inattach ng user: [Saving]\lot_tracking\images\[PC] at [Sender folder]\lot_tracking\images (golden rule).</summary>
+    public const string ImagesFolder = "lot_tracking\\images";
+
+    /// <summary>Pangalan ng kopya ng larawan: galing sa Id ng row (ligtas sa file name) + extension ng orihinal.</summary>
+    public static string ImageName(LotRow r, string sourcePath)
+    {
+        var invalid = Path.GetInvalidFileNameChars();
+        var safe = new string(r.Id.Select(c => invalid.Contains(c) ? '_' : c).ToArray());
+        var ext = Path.GetExtension(sourcePath);
+        return safe + (ext.Length == 0 ? ".png" : ext.ToLowerInvariant());
+    }
 
     public const string GroupsFolder = "lot_groups";
     private static readonly Dictionary<string, string> _groupCsvCache = new(StringComparer.OrdinalIgnoreCase);

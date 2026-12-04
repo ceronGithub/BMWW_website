@@ -276,7 +276,14 @@ public partial class MainWindow : Window
         SetConnection(snap.Reachable ? "Server connected" : "Server not reachable", snap.Reachable ? "OkBrush" : "BadBrush");
 
         bool changed = manual || snap.Signature != _lastSignature || snap.Reachable != _lastReachable;
-        if (!changed) return;
+        if (!changed)
+        {
+            // walang bagong file: pero ang "UPDATING" ng ONGOING na lot ay mawawala kapag matagal nang walang pagbabago
+            bool flipped = false;
+            foreach (var l in _allLots) flipped |= l.RefreshUpdating();
+            if (flipped) ApplyLotFilter();
+            return;
+        }
 
         bool hadData = _lastSignature != "" && _lastReachable;
         var slowSig = string.Join("\n", snap.Machines.Select(m => m.SlowSignature));
@@ -503,6 +510,45 @@ public partial class MainWindow : Window
         FillImage(tmp, m, caption);
         row.Chart = tmp.Source;
         row.ChartNote = tmp.Note == "Not available yet." ? "" : tmp.Note;
+    }
+
+    /// <summary>VIEW sa Lot tracking: buksan ang larawang inattach ng user (nasa Server path). Binabasa sa background; Esc = isara.</summary>
+    private async void LotImage_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: string path } || path.Length == 0) return;
+
+        var img = await Task.Run(() => DashImageLoader.Read("Lot image", path));
+        System.Windows.Media.ImageSource? src = null;
+        string error = img.Error;
+        if (img.Data != null)
+        {
+            src = DashImageLoader.Decode(img.Data, out var decodeError);
+            if (src == null) error = decodeError;
+        }
+
+        UIElement content = src != null
+            ? new ScrollViewer
+            {
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Content = new Image { Source = src, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(12) },
+            }
+            : new TextBlock
+            {
+                Text = $"Cannot open the image.\n{error}\n{path}",
+                Foreground = Palette.Get("BadBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(20),
+            };
+
+        var win = new Window
+        {
+            Title = "Lot image  -  " + System.IO.Path.GetFileName(path),
+            Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Width = 900, Height = 650,
+            Background = Palette.Get("CanvasBrush"), Foreground = Palette.Get("InkBrush"),
+            Content = content,
+        };
+        win.KeyDown += (_, k) => { if (k.Key == System.Windows.Input.Key.Escape) win.Close(); };
+        win.Show();
     }
 
     private void LotSearch_TextChanged(object sender, TextChangedEventArgs e)

@@ -47,6 +47,8 @@ public class LotRowJson
     public int? Sliders { get; set; }                // slider count ng data file (bar type); para sa Endorsement
     public string Operator { get; set; } = "";       // Lot Monitoring: manual input sa TDK-TPC
     public string BarType { get; set; } = "";        // Lot Monitoring: manual LB / MB (blangko = galing sa slider count)
+    public string? ImageFile { get; set; }           // larawang inattach ng user: [Server]\sender\[PC]\[Sender]\lot_tracking\images\[ImageFile]
+    public DateTime? UpdatedAt { get; set; }         // huling pagbabago ng DATA file habang ONGOING ("updating" indicator)
 }
 
 public class LotStateJson
@@ -271,6 +273,27 @@ public class LotRowVm
     public string Note { get; set; } = "";
     public DateTime StartTime { get; set; }
 
+    // Larawang inattach sa Remarks (nasa server; binabasa lang kapag pinindot ang VIEW) at "updating" indicator
+    private const double UpdatingWindowSeconds = 45;     // ONGOING na may pagbabago sa data file sa loob nito = "UPDATING"
+    public string ImagePath { get; set; } = "";
+    public bool HasImage => ImagePath.Length > 0;
+    public DateTime? UpdatedAt { get; set; }
+    public bool UpdatingShown { get; set; }              // ang estado na ipinapakita ngayon sa screen
+
+    public bool Updating => Status == "ONGOING" && UpdatedAt.HasValue && (DateTime.Now - UpdatedAt.Value).TotalSeconds < UpdatingWindowSeconds;
+
+    public string StatusLabel() => Status == "ONGOING" ? (Updating ? "ONGOING \u00B7 UPDATING" : "ONGOING MEASURE") : Status;
+
+    /// <summary>Ayusin ang StatusText kung nagbago ang "updating". Ibabalik kung may nagbago.</summary>
+    public bool RefreshUpdating()
+    {
+        bool now = Updating;
+        if (now == UpdatingShown) return false;
+        UpdatingShown = now;
+        StatusText = StatusLabel();
+        return true;
+    }
+
     // Lot Monitoring header (kapareho ng TDK-TPC Lot Tracking)
     public string Date { get; set; } = "";
     public string LotUnit { get; set; } = "";
@@ -311,7 +334,10 @@ public class LotRowVm
         // BAR TYPE: manual muna; kung wala, galing sa slider count: 90 = LB, 70 = MB (iba = ipakita ang bilang)
         string barType = !string.IsNullOrWhiteSpace(r.BarType) ? r.BarType.Trim()
             : r.Sliders == 90 ? "LB" : r.Sliders == 70 ? "MB" : r.Sliders?.ToString(CultureInfo.InvariantCulture) ?? "";
-        return new LotRowVm
+        string image = "";
+        if (!string.IsNullOrWhiteSpace(r.ImageFile) && !string.IsNullOrWhiteSpace(m.SenderDir))
+            image = System.IO.Path.Combine(m.SenderDir, "lot_tracking", "images", System.IO.Path.GetFileName(r.ImageFile));
+        var vm = new LotRowVm
         {
             Machine = m.Name,
             Source = r.Source,
@@ -334,7 +360,12 @@ public class LotRowVm
             Block = block,
             Operator = r.Operator ?? "",
             BarType = barType,
+            ImagePath = image,
+            UpdatedAt = r.UpdatedAt,
         };
+        vm.UpdatingShown = vm.Updating;
+        vm.StatusText = vm.StatusLabel();
+        return vm;
     }
 
     /// <summary>Merge ng DATE, WAFER, BARCODE at OPERATOR: ang halaga ay nasa unang row lang ng magkakasunod na pareho (nakaayos na ang rows).</summary>

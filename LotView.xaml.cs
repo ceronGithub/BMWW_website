@@ -40,7 +40,9 @@ public partial class LotView : UserControl
     public LotView()
     {
         InitializeComponent();
-        TagBox.ItemsSource = LotConfig.Tags.Select(t => t.Length == 0 ? "(no tag)" : t).ToList();
+        TagBox.ItemsSource = LotConfig.Tags.Select(t => t.Length == 0 ? "(no tag / automatic)" : t).ToList();
+        StatusBox.ItemsSource = new[] { "(automatic)", LotConfig.Ongoing, LotConfig.Done };
+        StatusBox.SelectedIndex = 0;
         TagBox.SelectedIndex = 0;
         BarTypeBox.ItemsSource = new[] { "(auto from slider count)", "LB (90)", "MB (70)" };
         BarTypeBox.SelectedIndex = 0;
@@ -83,7 +85,12 @@ public partial class LotView : UserControl
     {
         try
         {
-            if (_serverPending) await SaveAsync();
+            if (_serverPending)
+            {
+                var s0 = _settings;
+                await Task.Run(() => Mirror.Resync(s0, LotTracker.ImagesFolder));      // ikopya sa server ang mga larawang hindi nakarating
+                await SaveAsync();
+            }
             await RefreshAsync();
         }
         catch (Exception ex) { ErrorTrap.Log("Lot tracking", ex); }
@@ -105,6 +112,11 @@ public partial class LotView : UserControl
                 .Where(r => r.Status != LotConfig.Done && !string.IsNullOrEmpty(r.TimePath))
                 .Select(r => (r.Id, r.TimePath, r.Start)).ToList();
 
+            // mga ONGOING na row: binabasa ang oras ng DATA file at slider count habang tumatakbo ("updating" at progress sa Dashboard)
+            var live = _state.Rows
+                .Where(r => r.Status == LotConfig.Ongoing && r.DataPath.Length > 0)
+                .Select(r => (r.Id, r.DataPath)).ToList();
+
             var scan = await Task.Run(() =>
             {
                 var list = LotScanner.Scan(ds2, LotConfig.Ds2, out var ok2);
@@ -122,12 +134,24 @@ public partial class LotView : UserControl
                     var end = LotScanner.ReadEnd(p.TimePath, p.Start);
                     if (end.HasValue) ends[p.Id] = end.Value;
                 }
-                return (list, ok2, ok3, ends);
+                var liveInfo = live.Select(l => (l.Id, Time: LotScanner.FileTime(l.DataPath), Sl: LotScanner.ReadSliderCount(l.DataPath))).ToList();
+                return (list, ok2, ok3, ends, liveInfo);
             });
 
             if (!ReferenceEquals(s, _settings)) return;         // nagbago ang settings habang nagbabasa
 
             bool changed = LotTracker.Merge(_state, scan.list, scan.ok2, scan.ok3, scan.ends);
+
+            if (scan.liveInfo.Count > 0)
+            {
+                var liveById = _state.Rows.ToDictionary(r => r.Id, StringComparer.OrdinalIgnoreCase);
+                foreach (var (id, time, sl) in scan.liveInfo)
+                {
+                    if (!liveById.TryGetValue(id, out var lr) || lr.Status != LotConfig.Ongoing) continue;
+                    if (time.HasValue && lr.UpdatedAt != time) { lr.UpdatedAt = time; changed = true; }
+                    if (sl.HasValue && (lr.Sliders != sl || !lr.SliderLive)) { lr.Sliders = sl; lr.SliderLive = true; changed = true; }
+                }
+            }
 
             // average ng mga DONE na wala pang average
             var need = LotTracker.NeedAverage(_state).Select(r => (r.Id, r.DataPath)).ToList();
@@ -144,10 +168,10 @@ public partial class LotView : UserControl
                     if (avg.HasValue) row.Average = avg;
                     if (sl.HasValue)
                     {
-                        // unang basa ng slider count: hindi 90/70 = incomplete measurement (tag lang kung blangko; puwedeng palitan ng user)
-                        if (row.Sliders == null && row.Tag.Length == 0 && !LotConfig.FullBars.Contains(sl.Value)) row.Tag = LotConfig.Incomplete;
-                        row.Sliders = sl;
+                        row.Sliders = sl;           // pinal na bilang (DONE na)
+                        row.SliderLive = false;
                     }
+                    LotTracker.AutoTag(row);        // automatic Tag: hindi 90/70 = Incomplete (hindi ginagalaw kung ang user ang nagtakda)
                     if (!avg.HasValue || !sl.HasValue) row.AverageTries++;
                     changed = true;
                 }
@@ -261,6 +285,8 @@ public partial class LotView : UserControl
     private void UpdateInfo()
     {
         var s = _settings;
+        string P(string? v) => string.IsNullOrWhiteSpace(v) ? "(not set)" : v.Trim();
+        PathText.Text = $"Data source 2: {P(s.DataSource2)}\nData source 3: {P(s.DataSource3)}";
         if (string.IsNullOrWhiteSpace(s.DataSource2) || string.IsNullOrWhiteSpace(s.DataSource3))
         {
             InfoText.Text = "Data source 2 and Data source 3 are not both set yet. Set them in Settings (Change) so lots can be tracked.";
@@ -365,6 +391,7 @@ public partial class LotView : UserControl
         if (!NoteBox.IsKeyboardFocusWithin) NoteBox.Text = one.Note;      // huwag burahin ang tina-type
         if (!OperatorBox.IsKeyboardFocusWithin) OperatorBox.Text = one.Operator;
         BarTypeBox.SelectedIndex = one.BarType == "LB" ? 1 : one.BarType == "MB" ? 2 : 0;
+        StatusBox.SelectedIndex = !one.StatusManual ? 0 : one.IsOngoing ? 1 : 2;
         var idx = Array.IndexOf(LotConfig.Tags, one.Tag);
         TagBox.SelectedIndex = idx < 0 ? 0 : idx;
     }
@@ -396,8 +423,14 @@ public partial class LotView : UserControl
         if (rows.Count == 0) { ShowEdit("Select at least one row first.", false); return; }
 
         var tag = TagBox.SelectedIndex >= 0 ? LotConfig.Tags[TagBox.SelectedIndex] : "";
-        foreach (var r in rows) r.Tag = tag;
-        ShowEdit(tag.Length == 0 ? $"Tag cleared on {rows.Count} row(s)." : $"Tag \"{tag}\" set on {rows.Count} row(s).", true);
+        foreach (var r in rows)
+        {
+            r.Tag = tag;
+            r.TagManual = tag.Length > 0;           // may pinili = ang user na ang masusunod; blangko = balik sa automatic
+            r.TagAuto = false;
+            if (tag.Length == 0) LotTracker.AutoTag(r);
+        }
+        ShowEdit(tag.Length == 0 ? $"Tag set back to automatic on {rows.Count} row(s)." : $"Tag \"{tag}\" set on {rows.Count} row(s).", true);
         await AfterEditAsync();
     }
 
@@ -425,8 +458,32 @@ public partial class LotView : UserControl
         if (rows.Count == 0) { ShowEdit("Select at least one row first.", false); return; }
 
         var type = BarTypeBox.SelectedIndex == 1 ? "LB" : BarTypeBox.SelectedIndex == 2 ? "MB" : "";
-        foreach (var r in rows) r.BarType = type;
+        foreach (var r in rows) { r.BarType = type; LotTracker.AutoTag(r); }
         ShowEdit(type.Length == 0 ? $"Bar type set back to automatic on {rows.Count} row(s)." : $"Bar type {type} set on {rows.Count} row(s).", true);
+        await AfterEditAsync();
+    }
+
+    private async void SetStatus_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = SelectedRows();
+        if (rows.Count == 0) { ShowEdit("Select at least one row first.", false); return; }
+
+        int pick = StatusBox.SelectedIndex;
+        foreach (var r in rows)
+        {
+            if (pick == 1)                                   // ONGOING (user)
+            {
+                r.Status = LotConfig.Ongoing; r.End = null; r.StatusManual = true;
+            }
+            else if (pick == 2)                              // DONE (user)
+            {
+                r.Status = LotConfig.Done; r.End ??= DateTime.Now; r.StatusManual = true;
+            }
+            else r.StatusManual = false;                     // automatic ulit (Method A / B ang magpapasya)
+            LotTracker.AutoTag(r);
+        }
+        ShowEdit(pick == 0 ? $"Status set back to automatic on {rows.Count} row(s)."
+                           : $"Status {(pick == 1 ? LotConfig.Ongoing : LotConfig.Done)} set on {rows.Count} row(s).", true);
         await AfterEditAsync();
     }
 
@@ -453,8 +510,16 @@ public partial class LotView : UserControl
         };
         if (dlg.ShowDialog() != true) return;
 
-        rows[0].ImagePath = dlg.FileName;
-        ShowEdit($"Image attached: {Path.GetFileName(dlg.FileName)}", true);
+        // kopyahin sa Saving path at Server path para mabasa ng Dashboard (hindi lang path ng orihinal)
+        var row = rows[0];
+        var name = LotTracker.ImageName(row, dlg.FileName);
+        var s = _settings;
+        var res = await Task.Run(() => Mirror.CopyFile(s, LotTracker.ImagesFolder, name, dlg.FileName));
+        row.ImagePath = dlg.FileName;
+        if (res.SavingOk || res.ServerOk) row.ImageFile = name;
+        if (!res.ServerOk) _serverPending = true;            // susubukan ulit ang pag-save; tingnan ang Resync sa ibaba
+        ShowEdit(res.AllOk ? $"Image attached: {Path.GetFileName(dlg.FileName)} (copied to Saving path and Server path)."
+                           : $"Image attached: {Path.GetFileName(dlg.FileName)}, but not copied everywhere: {res.Error}", res.AllOk);
         await AfterEditAsync();
     }
 
