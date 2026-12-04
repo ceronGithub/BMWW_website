@@ -269,7 +269,7 @@ public sealed class Connect4View : GameBase
         Draw();
     }
 
-    private void Drop(int c)
+    private new void Drop(int c)
     {
         if (c < 0 || c >= Cols) return;
         int r = Enumerable.Range(0, Rows).Reverse().FirstOrDefault(x => _b[x, c] == 0, -1);

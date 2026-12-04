@@ -78,3 +78,5 @@ Test ni Ceron sa PC: T01 (1 png kada row + scroll), T03 (Endorsement tab sa Dash
 [~] S2-02 Endorsement: Trend ay may Open Path Directory na rin; ang Master trend sa screen ay naka-zoom in (buong taas ng chart) na may horizontal scroll at nakatutok sa pinakabagong data. Sa PDF / print, kapareho ng dati (kasya sa pahina). Iisang code para sa TDK-TPC at Dashboard.
 [ ] S2-03 Dashboard: dark console theme, mas malaking chart, refresh button design, header (Lot tracking), bilis ng update ng Machines.
 [ ] S2-04 Endorsement xlsx (auto create), Dashboard Lot Tracking (groups, cards, tag filter, search wafer), Lot Tracking editable values, update-all, laro.
+[~] S2-05 (2026-12-04) Build errors/warnings sa Dashboard naayos (using Media, new keyword, null). Master & Calibration: ibinalik ang dating header (Machine, Type, Status, Record, Shift, R Square, Slope, Intercept, AVG); ang lot header (Date...Tag) ay nasa Lot tracking na, may Tag filter at Search wafer.
+[ ] S2-06 Hindi pa: create/add-to group, auto group + CSV kada wafer, machine cards + progress, editable lot values, update-all, laro (Dama/TTT/Bomber/Chess/Memory/Snake/Ctrl+I), dashboard-wide dark polish.

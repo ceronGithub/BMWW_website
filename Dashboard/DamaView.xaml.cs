@@ -105,7 +105,7 @@ public partial class DamaView : UserControl
 
     private static bool In(int r, int c) => r >= 0 && r < N && c >= 0 && c < N;
 
-    private static string Name(int owner) => owner == 1 ? "Player 1 (White)" : "Player 2 (Black)";
+    private static new string Name(int owner) => owner == 1 ? "Player 1 (White)" : "Player 2 (Black)";
 
     // ---------- mga legal na galaw ----------
 

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
@@ -410,13 +411,39 @@ public partial class MainWindow : Window
         row.ChartNote = tmp.Note == "Not available yet." ? "" : tmp.Note;
     }
 
+    private void LotSearch_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_ready) ApplyLotFilter();
+    }
+
     private void ApplyLotFilter()
     {
+        // Tag filter: ire-rebuild lang ang listahan kapag may bagong tag (hindi nawawala ang pinili)
+        const string AllTags = "All tags";
+        var tags = new List<string> { AllTags };
+        tags.AddRange(_allLots.Select(l => l.Tag).Where(t => t.Length > 0).Distinct().OrderBy(t => t));
+        var current = LotTagFilter.SelectedItem as string ?? AllTags;
+        if (!(LotTagFilter.ItemsSource is List<string> old && old.SequenceEqual(tags)))
+        {
+            LotTagFilter.SelectionChanged -= LotFilter_SelectionChanged;
+            LotTagFilter.ItemsSource = tags;
+            LotTagFilter.SelectedItem = tags.Contains(current) ? current : AllTags;
+            LotTagFilter.SelectionChanged += LotFilter_SelectionChanged;
+            current = LotTagFilter.SelectedItem as string ?? AllTags;
+        }
+
         var filter = LotFilter.SelectedItem as string ?? "All";
-        var shown = filter == "All" ? _allLots : _allLots.Where(l => l.Status == filter).ToList();
+        var search = LotSearchBox.Text.Trim();
+        IEnumerable<LotRowVm> q = _allLots;
+        if (filter != "All") q = q.Where(l => l.Status == filter);
+        if (current != AllTags) q = q.Where(l => l.Tag == current);
+        if (search.Length > 0)
+            q = q.Where(l => l.Wafer.Contains(search, StringComparison.OrdinalIgnoreCase)
+                          || l.RawBarcode.Contains(search, StringComparison.OrdinalIgnoreCase));
+        var shown = q.ToList();
         LotRowVm.ApplyMerge(shown);          // DATE / WAFER / BARCODE / OPERATOR: naka-merge sa unang row ng magkakasunod na pareho
         LotsGrid.ItemsSource = shown;
-        LotCountText.Text = $"{shown.Count} of {_allLots.Count} lots";
+        LotCountText.Text = $"{shown.Count} of {_allLots.Count} lots  -  updated {DateTime.Now:HH:mm:ss}";
     }
 
     // ---------- Data source (binabasa ng dashboard_reader.bat) ----------

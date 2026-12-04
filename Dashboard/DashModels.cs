@@ -292,7 +292,7 @@ public class LotRowVm
         {
             Machine = m.Name,
             Source = r.Source,
-            Barcode = r.Unknown ? r.Barcode + "  (no barcode)" : r.Barcode,
+            Barcode = r.Unknown ? r.Barcode + "  (no barcode)" : r.Barcode ?? "",
             RawBarcode = r.Barcode ?? "",
             Status = status,
             StatusText = status == "ONGOING" ? "ONGOING MEASURE" : status,
