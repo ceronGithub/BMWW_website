@@ -295,6 +295,7 @@ public partial class MasterView : UserControl
     // DataGrid sa loob ng ScrollViewer: ipasa ang wheel sa page
     private void Grid_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
+        if (GridScroll.GridConsumes(sender, e)) return;      // may sariling Y scroll ang table
         e.Handled = true;
         PageScroll.ScrollToVerticalOffset(PageScroll.VerticalOffset - e.Delta);
     }

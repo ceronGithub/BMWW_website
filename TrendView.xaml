@@ -21,8 +21,9 @@
             <Setter Property="BorderBrush" Value="{StaticResource CardEdgeBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="RowHeaderWidth" Value="0"/>
-            <Setter Property="VerticalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
             <Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
+            <Setter Property="MaxHeight" Value="480"/>
             <Setter Property="Margin" Value="0,12,0,0"/>
             <Setter Property="MinRowHeight" Value="36"/>
         </Style>
