@@ -198,6 +198,8 @@
 
             <!-- Likod ng header / toolbar / KPI para sa Hero Banner at Dark Console (nakatago sa Classic) -->
             <Border x:Name="BannerHost" Grid.Row="0" Grid.RowSpan="3" Visibility="Collapsed" IsHitTestVisible="False"/>
+            <!-- ONGOING MEASUREMENT: dialog na walang X, nasa ibabaw ng lahat; hindi nito hinaharang ang Dashboard -->
+            <Border x:Name="OngoingHost" Grid.Row="0" Grid.RowSpan="5" Visibility="Collapsed" IsHitTestVisible="False" Panel.ZIndex="100" VerticalAlignment="Top" HorizontalAlignment="Center"/>
 
             <!-- Header -->
             <Border x:Name="HeaderBar" Grid.Row="0" Padding="28,22,28,0">
@@ -212,6 +214,9 @@
                                    FontFamily="Consolas" FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border x:Name="UpdatedBadge" Visibility="Collapsed" CornerRadius="13" Padding="10,4" Margin="0,0,12,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="UpdatedBadgeText" Foreground="White" FontWeight="SemiBold" FontSize="12"/>
+                        </Border>
                         <TextBlock x:Name="LastRefreshText" Foreground="{StaticResource MutedBrush}"
                                    VerticalAlignment="Center" Margin="0,0,14,0"/>
                         <Border x:Name="ConnPill" Background="{StaticResource BarMutedBrush}" CornerRadius="13" Padding="12,5">
@@ -350,9 +355,15 @@
                             <Border Style="{StaticResource Card}" Padding="0,0,0,6" Grid.Row="0">
 <DataGrid x:Name="ResultsGrid" MaxHeight="260" SelectionChanged="ResultsGrid_SelectionChanged">
                                 <DataGrid.Columns>
+<<<<<<< HEAD
                                     <DataGridTextColumn Header="MACHINE" Binding="{Binding Machine}" Width="1.3*" CanUserSort="False"/>
                                     <DataGridTextColumn Header="TYPE" Binding="{Binding Kind}" Width="100" CanUserSort="False"/>
                                     <DataGridTemplateColumn Header="STATUS" Width="130" CanUserSort="False">
+=======
+                                    <DataGridTextColumn Header="Machine" Binding="{Binding Machine}" Width="1.3*"/>
+                                    <DataGridTextColumn Header="Type" Binding="{Binding Kind}" Width="100"/>
+                                    <DataGridTemplateColumn Header="Status" Width="110">
+>>>>>>> 309df396b698819b9dd88e163936f90a42dad8d0
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <Border Background="{Binding StatusBrush}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left">
@@ -361,6 +372,7 @@
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
+<<<<<<< HEAD
                                     <DataGridTextColumn Header="RECORD" Binding="{Binding Record}" Width="1.4*" CanUserSort="False"/>
                                     <DataGridTextColumn Header="SHIFT" Binding="{Binding Shift}" Width="90" CanUserSort="False"/>
                                     <DataGridTextColumn Header="R SQUARE" Binding="{Binding RSquare}" Width="90" CanUserSort="False"/>
@@ -368,6 +380,15 @@
                                     <DataGridTextColumn Header="INTERCEPT" Binding="{Binding Intercept}" Width="90" CanUserSort="False"/>
                                     <DataGridTextColumn Header="ACTUAL AVG" Binding="{Binding ActualAvg}" Width="100" CanUserSort="False"/>
                                     <DataGridTextColumn Header="MASTER AVG" Binding="{Binding MasterAvg}" Width="100" CanUserSort="False"/>
+=======
+                                    <DataGridTextColumn Header="Record" Binding="{Binding Record}" Width="1.4*"/>
+                                    <DataGridTextColumn Header="Shift" Binding="{Binding Shift}" Width="90"/>
+                                    <DataGridTextColumn Header="R Square" Binding="{Binding RSquare}" Width="90"/>
+                                    <DataGridTextColumn Header="Slope" Binding="{Binding Slope}" Width="90"/>
+                                    <DataGridTextColumn Header="Intercept" Binding="{Binding Intercept}" Width="90"/>
+                                    <DataGridTextColumn Header="Actual AVG" Binding="{Binding ActualAvg}" Width="100"/>
+                                    <DataGridTextColumn Header="Master AVG" Binding="{Binding MasterAvg}" Width="100"/>
+>>>>>>> 309df396b698819b9dd88e163936f90a42dad8d0
                                 </DataGrid.Columns>
                             </DataGrid>
 </Border>

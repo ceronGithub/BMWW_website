@@ -39,7 +39,8 @@ public partial class MainWindow
         {
             if (ReferenceEquals(e.OriginalSource, MainTabs)) SyncTopTabs();
         };
-        ApplyLayout(_settings.Layout);
+        LayoutBtn.Visibility = Visibility.Collapsed;      // inalis ang pagpapalit ng layout: isa na lang (Classic) + Dark Console theme
+        ApplyLayout(0);
     }
 
     /// <summary>Layout button sa sidebar: susunod na layout (paikot).</summary>
