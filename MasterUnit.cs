@@ -22,6 +22,7 @@ public static class MasterUnitConfig
     public const string Folder = "master_unit";
     public const string JsonFile = "master_unit.json";
     public const string CsvFile = "master_unit.csv";
+    public const string ProgressFile = "master_unit_progress.json";
     public const int ReadRetries = 3;
 }
 
@@ -51,6 +52,21 @@ public class MasterUnitData
     public DateTime UpdatedAt { get; set; }
     public double? StandardReading { get; set; }
     public List<MasterUnitItem> Items { get; set; } = new();
+}
+
+/// <summary>Progress ng bawat master slider sa Data source 4 (para sa machine card ng Dashboard): ilang run na ang tapos sa 5.</summary>
+public class MasterUnitProgressItem
+{
+    public string Barcode { get; set; } = "";
+    public int Complete { get; set; }          // kumpletong run (may _Time file) na hindi pa nagagamit sa compute
+    public bool Ongoing { get; set; }          // may run na tumatakbo pa (data file na wala pang _Time)
+    public DateTime Latest { get; set; }
+}
+
+public class MasterUnitProgress
+{
+    public int Needed { get; set; } = MasterUnitConfig.RunsNeeded;
+    public List<MasterUnitProgressItem> Items { get; set; } = new();
 }
 
 /// <summary>Mga run na nagamit na (para hindi ma-compute ulit). Local lang sa PC.</summary>
@@ -300,6 +316,40 @@ public static class MasterUnitProcessor
     }
 
     /// <summary>Isulat ang master_unit monitoring (json at csv) sa saving at server.</summary>
+    private static string _lastProgress = "";
+
+    /// <summary>
+    /// Isulat ang progress ng mga master slider (saving + server): ilang run na ang tapos sa 5 at kung may tumatakbo pa.
+    /// Binabasa ng Dashboard para sa progress bar ng machine card. Isinusulat lang kapag nagbago ang laman.
+    /// </summary>
+    public static void WriteProgress(AppSettings s)
+    {
+        try
+        {
+            var folder = (s.DataSource4 ?? "").Trim();
+            if (folder.Length == 0 || !Directory.Exists(folder)) return;
+
+            var used = new HashSet<string>(LoadState(s).UsedRuns, StringComparer.OrdinalIgnoreCase);
+            var items = new List<MasterUnitProgressItem>();
+            foreach (var g in Scan(folder).Where(r => !used.Contains(r.Key)).GroupBy(r => r.Barcode, StringComparer.OrdinalIgnoreCase))
+            {
+                var list = g.ToList();
+                items.Add(new MasterUnitProgressItem
+                {
+                    Barcode = g.Key,
+                    Complete = list.Count(r => r.Complete),
+                    Ongoing = list.Any(r => !r.Complete),
+                    Latest = list.Max(r => r.Time),
+                });
+            }
+            var json = JsonSerializer.Serialize(new MasterUnitProgress { Items = items.OrderByDescending(i => i.Latest).Take(20).ToList() }, Opt);
+            if (json == _lastProgress) return;
+            var res = Mirror.Write(s, MasterUnitConfig.Folder, MasterUnitConfig.ProgressFile, json);
+            if (res.AllOk) _lastProgress = json;
+        }
+        catch (Exception ex) { ErrorTrap.Log("Master unit progress", ex); }
+    }
+
     public static MirrorResult Write(AppSettings s, MasterUnitData data)
     {
         var json = Mirror.Write(s, MasterUnitConfig.Folder, MasterUnitConfig.JsonFile, JsonSerializer.Serialize(data, Opt));

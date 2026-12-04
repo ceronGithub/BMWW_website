@@ -193,6 +193,7 @@ public sealed class MachineStatusDetector : IDisposable
             {
                 var outcome = MasterUnitProcessor.Process(s, status.LastFullCalibrationPass);
                 if (outcome.Computed) ev.NewMasterUnit = true;
+                MasterUnitProcessor.WriteProgress(s);       // progress bar ng machine card sa Dashboard
             }
             catch (Exception ex) { ErrorTrap.Log("Detector: Master unit", ex); }
         }

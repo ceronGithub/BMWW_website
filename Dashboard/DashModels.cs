@@ -99,6 +99,7 @@ public class DashMachine
     public DashResult? Master { get; set; }
     public DashResult? Calibration { get; set; }
     public LotStateJson? Lots { get; set; }
+    public MasterUnitProgressJson? UnitProgress { get; set; }
     public List<DashImage> Images { get; set; } = new();     // Master, Calibration at Trend na larawan
 
     // para sa Endorsement tab
@@ -125,6 +126,21 @@ public class DashMachine
 public class MasterUnitJson
 {
     public double? StandardReading { get; set; }
+}
+
+/// <summary>master_unit\master_unit_progress.json (isinulat ng TDK-TPC): ilang run na ang tapos sa bawat master slider.</summary>
+public class MasterUnitProgressJson
+{
+    public int Needed { get; set; } = 5;
+    public List<MasterUnitProgressItemJson> Items { get; set; } = new();
+}
+
+public class MasterUnitProgressItemJson
+{
+    public string Barcode { get; set; } = "";
+    public int Complete { get; set; }
+    public bool Ongoing { get; set; }
+    public DateTime Latest { get; set; }
 }
 
 public class DashSnapshot
@@ -447,6 +463,24 @@ public class MachineCardVm
             vm.StatusText = "ONGOING MEASUREMENT";
             vm.StatusBrush = Palette.Get("BadBrush");
             vm.LotText = kind + " measurement is running.";
+
+            // Master unit: 5 run kada master slider; ipakita kung nasaan na (galing sa master_unit_progress.json)
+            var up = m.UnitProgress;
+            var cur = up?.Items.OrderByDescending(i => i.Ongoing).ThenByDescending(i => i.Latest).FirstOrDefault();
+            if (kind == "Master Unit" && up != null && cur != null && up.Needed > 0)
+            {
+                int done = Math.Min(cur.Complete, up.Needed);
+                int runNo = Math.Min(up.Needed, done + (cur.Ongoing ? 1 : 0));
+                vm.LotText = $"Master unit {cur.Barcode}\nRun {runNo} of {up.Needed}";
+                vm.HasProgress = true;
+                vm.Progress = done * 100.0 / up.Needed;
+                vm.ProgressText = $"{done} / {up.Needed} runs done  ({vm.Progress:0}%)";
+                if (done >= up.Needed - 1)
+                {
+                    vm.StatusText = "ALMOST DONE";
+                    vm.StatusBrush = Palette.Get("WarnBrush");
+                }
+            }
         }
         else
         {

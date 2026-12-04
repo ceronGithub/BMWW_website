@@ -66,11 +66,12 @@ public class DashLoader
         var ongoingFile = new FileInfo(Path.Combine(senderDir, "machine_status", "ongoing.json"));
         var lotFile = new FileInfo(Path.Combine(senderDir, "lot_tracking", "lot_tracking.json"));
         var unitFile = new FileInfo(Path.Combine(senderDir, "master_unit", "master_unit.json"));
+        var unitProgressFile = new FileInfo(Path.Combine(senderDir, "master_unit", "master_unit_progress.json"));
 
         // mabilis na bahagi: 4 maliliit na file lang
         var head = Path.GetFileName(pcDir) + "/" + Path.GetFileName(senderDir) + "=";
         var fastSb = new StringBuilder(head);
-        foreach (var f in new[] { statusFile, ongoingFile, lotFile, unitFile })
+        foreach (var f in new[] { statusFile, ongoingFile, lotFile, unitFile, unitProgressFile })
             if (f.Exists) fastSb.Append(f.FullName).Append('|').Append(f.LastWriteTimeUtc.Ticks).Append(';');
         var fast = fastSb.ToString();
 
@@ -117,6 +118,7 @@ public class DashLoader
             fresh.Ongoing = ReadJson<OngoingJson>(ongoingFile);
             fresh.Lots = ReadJson<LotStateJson>(lotFile);
             fresh.StandardReading = ReadJson<MasterUnitJson>(unitFile)?.StandardReading;
+            fresh.UnitProgress = ReadJson<MasterUnitProgressJson>(unitProgressFile);
             _cache[senderDir] = fresh;
             return fresh;
         }
@@ -136,6 +138,7 @@ public class DashLoader
             Lots = ReadJson<LotStateJson>(lotFile),
             SenderDir = senderDir,
             StandardReading = ReadJson<MasterUnitJson>(unitFile)?.StandardReading,
+            UnitProgress = ReadJson<MasterUnitProgressJson>(unitProgressFile),
             MasterTrendFile = trendXlsx.Exists ? trendXlsx.FullName : "",
         };
         foreach (var (caption, file) in imageFiles)

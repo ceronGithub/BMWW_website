@@ -591,7 +591,7 @@
                                 <TextBlock Text="Status" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                 <ComboBox x:Name="LotFilter" Style="{StaticResource ModernCombo}" Width="140" SelectionChanged="LotFilter_SelectionChanged"/>
                                 <TextBlock Text="Tag" VerticalAlignment="Center" Margin="14,0,8,0"/>
-                                <ComboBox x:Name="LotTagFilter" Style="{StaticResource ModernCombo}" Width="150" SelectionChanged="LotFilter_SelectionChanged"/>
+                                <ComboBox x:Name="LotTagFilter" Style="{StaticResource ModernCombo}" MinWidth="200" SelectionChanged="LotFilter_SelectionChanged"/>
                                 <TextBlock Text="Search wafer" VerticalAlignment="Center" Margin="14,0,8,0"/>
                                 <TextBox x:Name="LotSearchBox" Width="160" VerticalContentAlignment="Center" TextChanged="LotSearch_TextChanged"/>
                                 <TextBlock x:Name="LotCountText" VerticalAlignment="Center" Margin="14,0,0,0"
