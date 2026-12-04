@@ -17,9 +17,9 @@ public static class EndorsementXlsx
 {
     private const int Cols = 14;                    // lapad ng sheet (A..N)
     private const double ColWidth = 14;             // ~103 px bawat column
-    private const int PicsPerRow = 3;
-    private const int PicSpan = 5;                  // 5 columns kada trend chart (~515 px)
-    private const int PicWidth = 480;
+    private const int PicsPerRow = 1;                // 1 chart kada row (Trend at Master trend)
+    private const int PicSpan = 5;                  // lapad ng bawat chart slot, sa columns
+    private const int PicWidth = 1000;              // malaki at malinaw ang bawat chart (~1000 px)
     private const int CorrelPicWidth = 520;
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
@@ -197,9 +197,14 @@ public static class EndorsementXlsx
         row = CorrelSection(ws, row, "CALIBRATION CORREL", calIn, calRecord, calRows, null, "No Calibration in this shift.", images, calBytes);
 
         // ---- TREND (latest run, isang chart kada parameter) ----
+        // Kung walang trend na ginawa sa shift na ito, ipinapakita pa rin ang pinakabagong trend (may tala kung kailan ito huling na-update)
+        var trendFiles = m.TrendMetricFiles.Where(f => inShift(f.Time)).ToList();
+        bool trendInShift = trendFiles.Count > 0 || inShift(m.TrendLatestTime);
+        if (!trendInShift) trendFiles = m.TrendMetricFiles.ToList();
         row = TrendSection(ws, row, "TREND (latest run)",
-            m.TrendMetricFiles.Where(f => inShift(f.Time)).Select(f => (f.Label, Bytes(images, f.Path))).ToList(),
-            inShift(m.TrendLatestTime) ? Bytes(images, m.TrendLatestImage) : null, "No Trend in this shift.");
+            trendFiles.Select(f => (f.Label, Bytes(images, f.Path))).ToList(),
+            trendInShift || m.TrendLatestTime != null ? Bytes(images, m.TrendLatestImage) : null, "No Trend yet.",
+            !trendInShift && m.TrendLatestTime != null ? "Latest trend, updated " + m.TrendLatestTime.Value.ToString("yyyy-MM-dd hh:mm:ss tt", Inv) + " (none made in this shift yet)" : "");
 
         // ---- MASTER TREND (lahat ng Data source 1) ----
         row = TrendSection(ws, row, "MASTER TREND",
@@ -287,10 +292,16 @@ public static class EndorsementXlsx
     }
 
     private static int TrendSection(IXLWorksheet ws, int row, string title, List<(string Label, byte[]? Data)> metrics,
-        byte[]? combined, string emptyText)
+        byte[]? combined, string emptyText, string note = "")
     {
         Section(ws, row, title);
         row++;
+        if (note.Length > 0)
+        {
+            ws.Cell(row, 1).Value = note;
+            ws.Cell(row, 1).Style.Font.FontColor = Gray;
+            row++;
+        }
 
         var pics = metrics.Where(x => x.Data != null).ToList();
         if (pics.Count == 0 && combined != null) pics.Add(("", combined));
