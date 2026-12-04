@@ -38,6 +38,8 @@
     <None Include="machine_status_detector.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- slider_monitor.bat: binubuksan ang Monitor (Sec 12) -->
     <None Include="slider_monitor.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- endorsement_updater.bat: walang window; ina-update ang Endorsement xlsx kapag may nabago -->
+    <None Include="endorsement_updater.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

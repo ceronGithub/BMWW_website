@@ -10,6 +10,7 @@ public partial class App : Application
 
     private bool _showing;
     private Mutex? _monitorMutex;
+    private Mutex? _updaterMutex;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -22,8 +23,17 @@ public partial class App : Application
             StartupUri = null;                      // huwag buksan ang MainWindow
         }
 
+        // "--endorsement-updater" = walang window; binabantayan ang mga data source at ina-update ang Endorsement xlsx (endorsement_updater.bat)
+        bool updater = e.Args.Any(a => string.Equals(a, "--endorsement-updater", StringComparison.OrdinalIgnoreCase));
+        if (updater)
+        {
+            _updaterMutex = new Mutex(true, @"Local\TDK-TPC.EndorsementUpdater", out bool createdUpdater);
+            if (!createdUpdater) { Environment.Exit(0); return; }
+            StartupUri = null;                      // huwag buksan ang MainWindow
+        }
+
         // isang instance lang: kung may tumatakbo na, ilabas iyon sa harap at lumabas dito
-        if (!monitor && !SingleInstance.TryAcquire())
+        if (!monitor && !updater && !SingleInstance.TryAcquire())
         {
             SingleInstance.SignalExisting();
             Environment.Exit(0);
@@ -32,7 +42,7 @@ public partial class App : Application
         // (--auto: binuksan ng machine_status_detector.bat; ang detector sa loob ng app ang makakakita ng bagong file)
 
         // kapag isinara ang main window, titigil ang buong app (kahit may ibang bukas na window / dialog)
-        ShutdownMode = ShutdownMode.OnMainWindowClose;
+        ShutdownMode = updater ? ShutdownMode.OnExplicitShutdown : ShutdownMode.OnMainWindowClose;
 
         // safety net: kapag may error na hindi na-trap, mensahe ang lalabas (hindi biglang magsasara ang app)
         DispatcherUnhandledException += (_, args) =>
@@ -56,6 +66,7 @@ public partial class App : Application
             MainWindow = new MonitorWindow();
             MainWindow.Show();
         }
+        if (updater) EndorsementUpdater.Start();
     }
 
     /// <summary>
