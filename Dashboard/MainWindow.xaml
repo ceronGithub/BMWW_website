@@ -236,9 +236,18 @@
                         </Border>
                     </StackPanel>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-                        <Button x:Name="RefreshBtn" Content="&#x27F3;  Refresh" FontWeight="SemiBold" Padding="18,8" Style="{StaticResource GreenButton}" Click="Refresh_Click"/>
-                        <CheckBox x:Name="AutoRefreshBox" Content="Auto-refresh (5 s)" VerticalAlignment="Center" Margin="14,0,0,0"
-                                  Foreground="{StaticResource MutedBrush}" Click="AutoRefresh_Click"/>
+                        <Button x:Name="RefreshBtn" Style="{StaticResource RefreshButton}" Click="Refresh_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="RefreshIcon" Text="&#x27F3;" FontSize="16" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                    <TextBlock.RenderTransform>
+                                        <RotateTransform x:Name="RefreshSpin" Angle="0"/>
+                                    </TextBlock.RenderTransform>
+                                </TextBlock>
+                                <TextBlock Text="Refresh" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <CheckBox x:Name="AutoRefreshBox" Content="Auto-refresh (2 s)" VerticalAlignment="Center" Margin="16,0,0,0"
+                                  Style="{StaticResource SwitchCheck}" Click="AutoRefresh_Click"/>
                     </StackPanel>
                     </StackPanel>
                 </Grid>
@@ -441,9 +450,9 @@
                             <!-- 1 row, 2 columns: readings (kaliwa) | Master / Calibration png (kanan) -->
                             <Grid Grid.Row="2">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="0.8*"/>
                                 <ColumnDefinition Width="12"/>
-                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="1.7*"/>
                             </Grid.ColumnDefinitions>
                             <Border Style="{StaticResource Card}" Padding="0,0,0,6" Grid.Column="0">
 <DataGrid x:Name="ReadingsGrid">
@@ -456,9 +465,10 @@
                                 </DataGrid.Columns>
                             </DataGrid>
 </Border>
-                            <Border Style="{StaticResource Card}" Padding="12" Grid.Column="2">
+                            <Border Style="{StaticResource Card}" Padding="12" Grid.Column="2" MinHeight="420">
                                 <Grid>
-                                    <Image x:Name="ChartImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                    <Image x:Name="ChartImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                                           Cursor="Hand" ToolTip="Click to enlarge" MouseLeftButtonUp="Chart_Click"/>
                                     <TextBlock x:Name="ChartNoteText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
                                                HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"/>
                                 </Grid>
@@ -579,9 +589,9 @@
                             </Grid.RowDefinitions>
                             <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
                                 <TextBlock Text="Status" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                <ComboBox x:Name="LotFilter" Width="140" SelectionChanged="LotFilter_SelectionChanged"/>
+                                <ComboBox x:Name="LotFilter" Style="{StaticResource ModernCombo}" Width="140" SelectionChanged="LotFilter_SelectionChanged"/>
                                 <TextBlock Text="Tag" VerticalAlignment="Center" Margin="14,0,8,0"/>
-                                <ComboBox x:Name="LotTagFilter" Width="150" SelectionChanged="LotFilter_SelectionChanged"/>
+                                <ComboBox x:Name="LotTagFilter" Style="{StaticResource ModernCombo}" Width="150" SelectionChanged="LotFilter_SelectionChanged"/>
                                 <TextBlock Text="Search wafer" VerticalAlignment="Center" Margin="14,0,8,0"/>
                                 <TextBox x:Name="LotSearchBox" Width="160" VerticalContentAlignment="Center" TextChanged="LotSearch_TextChanged"/>
                                 <TextBlock x:Name="LotCountText" VerticalAlignment="Center" Margin="14,0,0,0"

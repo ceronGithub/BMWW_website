@@ -11,10 +11,83 @@
             <!-- Primary / important action = green (hindi gold o yellow) -->
             <Style x:Key="GreenButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
                 <Setter Property="Background" Value="{StaticResource OkBrush}"/>
+                <Setter Property="FontFamily" Value="Segoe UI Semibold"/>
+                <Setter Property="FontSize" Value="13"/>
             </Style>
 
-            <!-- Lahat ng table ng Dashboard: modern look galing sa Theme.xaml (ModernGrid) -->
-            <Style TargetType="DataGrid" BasedOn="{StaticResource ModernGrid}"/>
+            <!-- Refresh: pill na may outline; pumupuno ng kulay kapag hinover -->
+            <Style x:Key="RefreshButton" TargetType="Button">
+                <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
+                <Setter Property="Background" Value="{StaticResource AccentSoftBrush}"/>
+                <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="Padding" Value="18,7"/>
+                <Setter Property="FontSize" Value="13"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="17"
+                                    Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="bd" Property="Background" Value="{StaticResource AccentBrush}"/>
+                                    <Setter Property="Foreground" Value="White"/>
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Opacity" Value="0.6"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Auto-refresh: switch (hindi checkbox) -->
+            <Style x:Key="SwitchCheck" TargetType="CheckBox">
+                <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="CheckBox">
+                            <StackPanel Orientation="Horizontal" Background="Transparent">
+                                <Border x:Name="track" Width="36" Height="20" CornerRadius="10" Background="{StaticResource RuleBrush}" VerticalAlignment="Center">
+                                    <Ellipse x:Name="knob" Width="14" Height="14" Fill="White" HorizontalAlignment="Left" Margin="3,0,0,0"/>
+                                </Border>
+                                <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="track" Property="Background" Value="{StaticResource OkBrush}"/>
+                                    <Setter TargetName="knob" Property="HorizontalAlignment" Value="Right"/>
+                                    <Setter TargetName="knob" Property="Margin" Value="0,0,3,0"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Header ng table: maliit, semibold, mas malinis -->
+            <Style x:Key="DashGridHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource ModernHeader}">
+                <Setter Property="FontFamily" Value="Segoe UI Semibold"/>
+                <Setter Property="FontSize" Value="11"/>
+                <Setter Property="Padding" Value="14,11"/>
+            </Style>
+
+            <!-- Lahat ng table ng Dashboard: modern look galing sa Theme.xaml (ModernGrid), mas malinaw na font -->
+            <Style TargetType="DataGrid" BasedOn="{StaticResource ModernGrid}">
+                <Setter Property="FontFamily" Value="Segoe UI"/>
+                <Setter Property="FontSize" Value="13.5"/>
+                <Setter Property="MinRowHeight" Value="40"/>
+                <Setter Property="ColumnHeaderStyle" Value="{StaticResource DashGridHeader}"/>
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

@@ -22,6 +22,11 @@ public class DashLoader
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     private readonly Dictionary<string, DashMachine> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, DateTime> _slowAt = new(StringComparer.OrdinalIgnoreCase);   // kailan huling sinuri ang mabibigat na file
+
+    // Status / ongoing / lot ay sinusuri kada refresh (mabilis lumabas sa Dashboard);
+    // ang Master / Calibration xlsx, trend at larawan ay kada ilang segundo lang (mas mabigat sa network).
+    private const double SlowEverySeconds = 6;
 
     public DashSnapshot Load(string serverPath)
     {
@@ -58,11 +63,24 @@ public class DashLoader
     private DashMachine LoadOne(string pcDir, string senderDir)
     {
         var statusFile = new FileInfo(Path.Combine(senderDir, "machine_status", "machine_status.json"));
-        var masterFile = Newest(Path.Combine(senderDir, "Correlation", "Master"));
-        var calFile = Newest(Path.Combine(senderDir, "Correlation", "Calibration"));
         var ongoingFile = new FileInfo(Path.Combine(senderDir, "machine_status", "ongoing.json"));
         var lotFile = new FileInfo(Path.Combine(senderDir, "lot_tracking", "lot_tracking.json"));
         var unitFile = new FileInfo(Path.Combine(senderDir, "master_unit", "master_unit.json"));
+
+        // mabilis na bahagi: 4 maliliit na file lang
+        var head = Path.GetFileName(pcDir) + "/" + Path.GetFileName(senderDir) + "=";
+        var fastSb = new StringBuilder(head);
+        foreach (var f in new[] { statusFile, ongoingFile, lotFile, unitFile })
+            if (f.Exists) fastSb.Append(f.FullName).Append('|').Append(f.LastWriteTimeUtc.Ticks).Append(';');
+        var fast = fastSb.ToString();
+
+        _cache.TryGetValue(senderDir, out var cached);
+        _slowAt.TryGetValue(senderDir, out var lastSlow);
+        bool slowDue = cached == null || (DateTime.UtcNow - lastSlow).TotalSeconds >= SlowEverySeconds;
+        if (cached != null && !slowDue && cached.FastSignature == fast) return cached;      // walang nabago, hindi na sinuri ang mabibigat na file
+
+        var masterFile = Newest(Path.Combine(senderDir, "Correlation", "Master"));
+        var calFile = Newest(Path.Combine(senderDir, "Correlation", "Calibration"));
         var trendDir = Path.Combine(senderDir, "trend");
         var trendXlsx = new FileInfo(TrendPath(trendDir, "master_trend", "master_trend.xlsx"));
 
@@ -81,18 +99,36 @@ public class DashLoader
             imageFiles.Add((ImgKeys.MasterTrendMetricPrefix + label, new FileInfo(TrendPath(trendDir, "master_trend", DashTrendMetrics.FileName("master_trend", label)))));
         }
 
-        var sig = new StringBuilder(Path.GetFileName(pcDir) + "/" + Path.GetFileName(senderDir) + "=");
-        foreach (var f in new FileInfo?[] { statusFile, ongoingFile, masterFile, calFile, lotFile, unitFile, trendXlsx }.Concat(imageFiles.Select(i => i.File)))
+        var sig = new StringBuilder();
+        foreach (var f in new FileInfo?[] { masterFile, calFile, trendXlsx }.Concat(imageFiles.Select(i => i.File)))
             if (f != null && f.Exists) sig.Append(f.FullName).Append('|').Append(f.LastWriteTimeUtc.Ticks).Append(';');
-        var signature = sig.ToString();
+        var slow = sig.ToString();
+        _slowAt[senderDir] = DateTime.UtcNow;
 
-        if (_cache.TryGetValue(senderDir, out var cached) && cached.Signature == signature) return cached;
+        if (cached != null && cached.SlowSignature == slow)
+        {
+            if (cached.FastSignature == fast) return cached;
+
+            // ang mabibigat na file ay hindi nagbago: status, ongoing, lot at master unit lang ang muling babasahin
+            var fresh = cached.ShallowCopy();
+            fresh.FastSignature = fast;
+            fresh.Signature = fast + slow;
+            fresh.Status = ReadJson<StatusJson>(statusFile);
+            fresh.Ongoing = ReadJson<OngoingJson>(ongoingFile);
+            fresh.Lots = ReadJson<LotStateJson>(lotFile);
+            fresh.StandardReading = ReadJson<MasterUnitJson>(unitFile)?.StandardReading;
+            _cache[senderDir] = fresh;
+            return fresh;
+        }
+        var signature = fast + slow;
 
         var m = new DashMachine
         {
             Pc = Path.GetFileName(pcDir),
             Sender = Path.GetFileName(senderDir),
             Signature = signature,
+            FastSignature = fast,
+            SlowSignature = slow,
             Status = ReadJson<StatusJson>(statusFile),
             Ongoing = ReadJson<OngoingJson>(ongoingFile),
             Master = masterFile == null ? null : ReadResult(masterFile, "Master"),

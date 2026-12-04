@@ -27,7 +27,7 @@ public class DetectorEvent
 /// </summary>
 public sealed class MachineStatusDetector : IDisposable
 {
-    private const int IntervalMs = 5_000;
+    private const int IntervalMs = 3_000;      // 3 segundo (dati 5): mas mabilis lumabas sa Dashboard ang bagong measurement
 
     private AppSettings _settings = new();
     private Timer? _timer;

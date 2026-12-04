@@ -16,6 +16,8 @@
                     <Canvas x:Name="BoardCanvas" Width="512" Height="512" Background="Transparent" Cursor="Hand"/>
                     <!-- Hindi magsisimula ang laro hangga't hindi ini-click ang START -->
                     <local:StartOverlay x:Name="Gate"/>
+                    <!-- Fading na dialog: WHITE PLAYER / BLACK PLAYER -->
+                    <local:TurnToast x:Name="Toast"/>
                 </Grid>
             </Border>
 

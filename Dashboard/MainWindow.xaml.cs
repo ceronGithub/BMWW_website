@@ -13,7 +13,7 @@ public enum ToastKind { Info, Ok, Warn, Bad }
 
 /// <summary>
 /// Dashboard (read-only): machine status, Master / Calibration, at lot tracking ng lahat ng machine sa Server path.
-/// Kusang nagre-refresh kada 10 segundo; ang tables ay ina-update lang kapag may nabago.
+/// Kusang nagre-refresh kada 2 segundo (status, ongoing at lot ng mga machine); ang Master / Calibration, trend at larawan ay sinusuri kada ilang segundo. Ang tables ay ina-update lang kapag may nabago.
 /// </summary>
 public partial class MainWindow : Window
 {
@@ -21,19 +21,21 @@ public partial class MainWindow : Window
 
     private readonly DashSettings _settings = DashSettings.Load();
     private readonly DashLoader _loader = new();
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(5) };
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly DispatcherTimer _badgeTimer = new() { Interval = TimeSpan.FromSeconds(12) };     // gaano katagal makikita ang "Data updated" badge
 
     private bool _ready;
     private bool _loading;
     private string _lastSignature = "";
+    private string _lastSlowSignature = "";      // Master / Calibration / trend / larawan (ang mabigat na bahagi)
     private bool _lastReachable;
     private List<LotRowVm> _allLots = new();
 
     public MainWindow()
     {
         InitializeComponent();
+        PreviewKeyDown += MainWindow_PreviewKeyDown;
 
         AutoRefreshBox.IsChecked = _settings.AutoRefresh;
         ApplyGamesButton();
@@ -61,11 +63,41 @@ public partial class MainWindow : Window
         GamesBtn.Visibility = _settings.ShowGames ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    /// <summary>Games: bagong dialog (hindi tab).</summary>
-    private void Games_Click(object sender, RoutedEventArgs e)
+    private GamesWindow? _games;                         // bukas pero puwedeng nakatago (Ctrl + I)
+    private DateTime _lastCtrl = DateTime.MinValue;
+
+    /// <summary>Games: hiwalay na window (hindi tab).</summary>
+    private void Games_Click(object sender, RoutedEventArgs e) => OpenGames();
+
+    /// <summary>Buksan ang Games. Kapag nakatago lang (Ctrl + I), ibabalik nang hindi na humihingi ng password.</summary>
+    private void OpenGames()
     {
+        if (!_settings.ShowGames) return;
+        if (_games != null)
+        {
+            _games.Show();
+            _games.WindowState = WindowState.Maximized;
+            _games.Activate();
+            return;
+        }
         if (!GamesPasswordWindow.Unlock(this, _settings)) return;      // may password ang Games
-        new GamesWindow { Owner = this }.ShowDialog();
+        _games = new GamesWindow { Owner = this };
+        _games.Closed += (_, _) => _games = null;
+        _games.Show();
+    }
+
+    /// <summary>Dalawang beses na Ctrl (mabilis) = buksan ulit ang nakatagong Games. Anumang ibang key sa pagitan = hindi bibilangin.</summary>
+    private void MainWindow_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        var key = e.Key == System.Windows.Input.Key.System ? e.SystemKey : e.Key;
+        if (key is System.Windows.Input.Key.LeftCtrl or System.Windows.Input.Key.RightCtrl)
+        {
+            if (e.IsRepeat) return;
+            var now = DateTime.UtcNow;
+            if ((now - _lastCtrl).TotalMilliseconds < 500) { _lastCtrl = DateTime.MinValue; OpenGames(); }
+            else _lastCtrl = now;
+        }
+        else _lastCtrl = DateTime.MinValue;
     }
 
     // ---------- buttons ----------
@@ -157,6 +189,7 @@ public partial class MainWindow : Window
         ReadingsGrid.ItemsSource = row?.Readings;
         ReadingsTitle.Text = row == null ? "Readings" : $"Readings - {row.Machine} ({row.Kind})";
         ChartImage.Source = row?.Chart;
+        ChartImage.Tag = row == null ? "Chart" : $"{row.Machine} - {row.Kind}";
         ChartNoteText.Text = row == null ? "" : row.Chart != null ? "" : (row.ChartNote.Length > 0 ? row.ChartNote : $"No {row.Kind} image from this machine yet.");
     }
 
@@ -173,7 +206,7 @@ public partial class MainWindow : Window
 
         var server = (_settings.ServerPath ?? "").Trim();
         _loading = true;
-        if (manual) RefreshBtn.IsEnabled = false;
+        if (manual) { RefreshBtn.IsEnabled = false; SetRefreshSpin(true); }
         try
         {
             // background thread: ang Server path
@@ -206,7 +239,22 @@ public partial class MainWindow : Window
         {
             _loading = false;
             RefreshBtn.IsEnabled = true;
+            SetRefreshSpin(false);
         }
+    }
+
+    /// <summary>Umiikot ang ⟳ habang nagre-refresh (manual lang, para hindi laging gumagalaw kapag auto-refresh).</summary>
+    private void SetRefreshSpin(bool on)
+    {
+        try
+        {
+            if (on)
+                RefreshSpin.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty,
+                    new DoubleAnimation(0, 360, TimeSpan.FromSeconds(0.9)) { RepeatBehavior = RepeatBehavior.Forever });
+            else
+                RefreshSpin.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, null);
+        }
+        catch (Exception ex) { DashLog.Error("Refresh spin", ex); }
     }
 
     // ---------- Server path (machines, Master / Calibration, lots) ----------
@@ -231,7 +279,10 @@ public partial class MainWindow : Window
         if (!changed) return;
 
         bool hadData = _lastSignature != "" && _lastReachable;
+        var slowSig = string.Join("\n", snap.Machines.Select(m => m.SlowSignature));
+        bool light = !manual && hadData && snap.Reachable && slowSig == _lastSlowSignature;      // status / ongoing / lot lang ang nagbago
         _lastSignature = snap.Signature;
+        _lastSlowSignature = slowSig;
         _lastReachable = snap.Reachable;
         if (!manual && hadData && snap.Reachable)
         {
@@ -240,7 +291,7 @@ public partial class MainWindow : Window
         }
         Render(snap, snap.Reachable
             ? "No machines found in the sender folder."
-            : "Cannot find the sender folder in the Server path:\n" + snap.Root);
+            : "Cannot find the sender folder in the Server path:\n" + snap.Root, light);
         HandleOngoing(snap);
     }
 
@@ -306,7 +357,8 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Render(DashSnapshot snap, string emptyMessage)
+    /// <summary>light = true: ang machine cards, Machines table at lot lang ang ina-update (mabilis); hindi ginagalaw ang Master / Calibration at trend (napapanatili ang scroll at napili).</summary>
+    private void Render(DashSnapshot snap, string emptyMessage, bool light = false)
     {
         var machines = new List<MachineRow>();
         var results = new List<ResultRow>();
@@ -317,7 +369,7 @@ public partial class MainWindow : Window
         {
             machines.Add(MachineRow.From(m));
 
-            foreach (var r in new[] { m.Master, m.Calibration })
+            foreach (var r in light ? Array.Empty<DashResult?>() : new[] { m.Master, m.Calibration })
             {
                 if (r == null) continue;
                 var row = ResultRow.From(m, r);
@@ -334,7 +386,7 @@ public partial class MainWindow : Window
 
         // Trend tab: latest trend + master trend ng bawat machine (i-decode dito sa UI thread)
         var imageCards = new List<MachineImagesVm>();
-        foreach (var m in snap.Machines)
+        foreach (var m in light ? new List<DashMachine>() : snap.Machines)
         {
             var vm = new MachineImagesVm { Title = m.Name };
             vm.TrendFolder = TrendFolderOf(m, "trend");
@@ -349,13 +401,13 @@ public partial class MainWindow : Window
             if (vm.HasMasterTrendMetrics) vm.MasterTrendMetricsCaption = "One chart per parameter  -  all Data source 1" + (mNew.HasValue ? ", updated " + mNew.Value.ToString("yyyy-MM-dd hh:mm:ss tt", Inv) : "");
             imageCards.Add(vm);
         }
-        ImagesList.ItemsSource = imageCards;
+        if (!light) ImagesList.ItemsSource = imageCards;
 
         // KPI
         KpiMachines.Text = machines.Count.ToString(Inv);
         KpiOperational.Text = machines.Count(x => x.State == "OPERATIONAL").ToString(Inv);
         KpiUnderMaint.Text = machines.Count(x => x.State == "UNDER-MAINT").ToString(Inv);
-        KpiIssues.Text = issues.ToString(Inv);
+        if (!light) KpiIssues.Text = issues.ToString(Inv);
         KpiLots.Text = lots.Count(l => l.Status == "ONGOING").ToString(Inv);
 
         // Machine cards (sa taas): panatilihin ang scroll position kapag nag-refresh
@@ -366,9 +418,12 @@ public partial class MainWindow : Window
         // tables
         MachinesGrid.ItemsSource = machines;
 
-        var selectedKey = (ResultsGrid.SelectedItem as ResultRow)?.Key;
-        ResultsGrid.ItemsSource = results;
-        ResultsGrid.SelectedItem = results.FirstOrDefault(r => r.Key == selectedKey) ?? results.FirstOrDefault();
+        if (!light)
+        {
+            var selectedKey = (ResultsGrid.SelectedItem as ResultRow)?.Key;
+            ResultsGrid.ItemsSource = results;
+            ResultsGrid.SelectedItem = results.FirstOrDefault(r => r.Key == selectedKey) ?? results.FirstOrDefault();
+        }
 
         ApplyLotFilter();
 

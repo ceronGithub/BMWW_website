@@ -107,6 +107,15 @@ public class DashMachine
     /// <summary>Pangalan + oras ng mga file; kapag nagbago, nagbago ang laman sa server.</summary>
     public string Signature { get; set; } = "";
 
+    /// <summary>Signature ng maliliit na file (status, ongoing, lot, master unit): sinusuri kada refresh.</summary>
+    public string FastSignature { get; set; } = "";
+
+    /// <summary>Signature ng mabibigat na file (Master / Calibration xlsx, trend, larawan): sinusuri kada ilang segundo lang.</summary>
+    public string SlowSignature { get; set; } = "";
+
+    /// <summary>Kopya na may parehong Master / Calibration / larawan (hindi na binabasa ulit); ang status, ongoing at lot lang ang papalitan.</summary>
+    public DashMachine ShallowCopy() => (DashMachine)MemberwiseClone();
+
     public string Name => Pc + " / " + Sender;
 }
 

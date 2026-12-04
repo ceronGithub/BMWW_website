@@ -29,7 +29,7 @@ public static class DashTheme
         ["OkBrush"] = "#2EA043", ["WarnBrush"] = "#D29922", ["BadBrush"] = "#E5484D",
         ["CanvasBrush"] = "#0B0F14", ["CardEdgeBrush"] = "#1F2A37", ["SubtleBrush"] = "#101720", ["HoverRowBrush"] = "#182230",
         ["SelectRowBrush"] = "#17304F", ["AccentSoftBrush"] = "#14284A", ["OkSoftBrush"] = "#12301E",
-        ["WarnSoftBrush"] = "#3A2D10", ["BadSoftBrush"] = "#3C1A18", ["RowLineBrush"] = "#1B2531",
+        ["WarnSoftBrush"] = "#3A2D10", ["BadSoftBrush"] = "#3C1A18", ["RowLineBrush"] = "#1B2531", ["InputBrush"] = "#0E141B",
     };
 
     public static void Apply()

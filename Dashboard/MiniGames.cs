@@ -64,11 +64,18 @@ public abstract class GameBase : UserControl
     protected readonly TextBlock Info = new() { Margin = new Thickness(0, 10, 0, 0), TextWrapping = TextWrapping.Wrap };
 
     private readonly StartOverlay _start = new();
+    private readonly TurnToast _toast = new();
     private Button? _newBtn;
     private UIElement? _board;
 
     /// <summary>True kapag na-click na ang START (o NEW GAME) at tumatakbo na ang laro.</summary>
     protected bool Started { get; private set; }
+
+    /// <summary>Fading na dialog kung sino ang susunod na gagalaw (lumalabas lang habang naglalaro).</summary>
+    protected void ShowTurn(string text)
+    {
+        if (Started) _toast.Show(text);
+    }
 
     /// <summary>Tinatawag kapag na-click ang START. Dito sisimulan ang timer ng laro (halimbawa ang Snake).</summary>
     protected virtual void OnStart() { }
@@ -102,7 +109,7 @@ public abstract class GameBase : UserControl
         _board = board;
         board.IsHitTestVisible = false;                       // naka-lock hanggang i-click ang START
         _start.StartClicked += BeginPlay;
-        var boardHost = new Grid { Children = { board, _start } };
+        var boardHost = new Grid { Children = { board, _start, _toast } };
         var boardCard = new Border { Style = Res<Style>("Card"), Padding = new Thickness(14), VerticalAlignment = VerticalAlignment.Top, Child = boardHost };
 
         var btn = new Button
@@ -163,6 +170,9 @@ public sealed class TicTacToeView : GameBase
     private readonly Button[] _cells = new Button[9];
     private readonly char[] _b = new char[9];
     private char _turn = 'X';
+    private char _starter = 'X';          // ang unang gagalaw sa susunod na laro: ang huling nanalo
+    private char _streakWho;              // sino ang sunod-sunod na nananalo
+    private int _streak;                  // ilang sunod-sunod na panalo niya
     private bool _over;
     private int _x, _o, _draw;
 
@@ -181,18 +191,20 @@ public sealed class TicTacToeView : GameBase
             _cells[i] = b;
             grid.Children.Add(b);
         }
-        Build("Tic-Tac-Toe", grid, "Player 1 is X, Player 2 is O. Click an empty square.\n\nGet three in a row (across, down or diagonal) to win. If all nine squares are full and nobody has three, it is a draw.", NewGame);
+        Build("Tic-Tac-Toe", grid, "Player 1 is X, Player 2 is O. Click an empty square.\n\nGet three in a row (across, down or diagonal) to win. If all nine squares are full and nobody has three, it is a draw.\n\nThe last winner moves first. If the same player wins 5 games in a row, that player moves second in the next game.", NewGame);
         NewGame();
     }
 
     private void NewGame()
     {
         Array.Clear(_b);
-        _turn = 'X';
+        _turn = _starter;
         _over = false;
         foreach (var c in _cells) { c.Content = ""; c.Background = Hex("#EEF1F4"); }
         Refresh();
     }
+
+    protected override void OnStart() => ShowTurn(_turn + " MOVE");
 
     private void Play(int i)
     {
@@ -208,8 +220,19 @@ public sealed class TicTacToeView : GameBase
             foreach (var k in win) _cells[k].Background = Hex("#CFEBDA");
             if (_turn == 'X') _x++; else _o++;
             Status.Text = (_turn == 'X' ? "Player 1 (X)" : "Player 2 (O)") + " wins!";
+
+            if (_turn == _streakWho) _streak++; else { _streakWho = _turn; _streak = 1; }
+            _starter = _turn;                                                   // ang nanalo ang unang gagalaw sa susunod
+            string note = _starter + " moves first next game.";
+            if (_streak >= 5)
+            {
+                note = $"{_turn} won {_streak} in a row, so {(_turn == 'X' ? 'O' : 'X')} moves first next game.";
+                _starter = _turn == 'X' ? 'O' : 'X';                            // 5 sunod-sunod na panalo: ang winner ang pangalawang gagalaw
+                _streak = 0;
+                _streakWho = '\0';
+            }
             Refresh();
-            EndGame(Status.Text, $"Wins - X: {_x}   O: {_o}   Draws: {_draw}", NewGame);
+            EndGame(Status.Text, $"Wins - X: {_x}   O: {_o}   Draws: {_draw}\n{note}", NewGame);
             return;
         }
         else if (_b.All(c => c != '\0'))
@@ -224,6 +247,7 @@ public sealed class TicTacToeView : GameBase
         else
         {
             _turn = _turn == 'X' ? 'O' : 'X';
+            ShowTurn(_turn + " MOVE");
         }
         Refresh();
     }
@@ -231,7 +255,7 @@ public sealed class TicTacToeView : GameBase
     private void Refresh()
     {
         if (!_over) Status.Text = (_turn == 'X' ? "Player 1 (X)" : "Player 2 (O)") + "'s turn";
-        Info.Text = $"Wins - X: {_x}   O: {_o}   Draws: {_draw}";
+        Info.Text = $"Wins - X: {_x}   O: {_o}   Draws: {_draw}" + (_streak >= 2 ? $"\nWin streak: {_streakWho} x {_streak}" : "");
     }
 }
 
@@ -334,25 +358,32 @@ public sealed class Connect4View : GameBase
 
 public sealed class MemoryView : GameBase
 {
-    private static readonly string[] Symbols = { "★", "♥", "♦", "♣", "♠", "●", "▲", "■" };
+    private const int Cols = 6, Rows = 6, Count = Cols * Rows;     // mas maraming hulaan: 18 pares
+    private const int TurnSeconds = 30;                            // 30 segundo kada player
 
-    private readonly Button[] _cards = new Button[16];
-    private readonly string[] _face = new string[16];
-    private readonly bool[] _matched = new bool[16];
+    private static readonly string[] Symbols =
+    {
+        "★", "♥", "♦", "♣", "♠", "●", "▲", "■", "☀", "☂", "☎", "✈", "♫", "⚓", "✿", "☕", "⚑", "✚"
+    };
+
+    private readonly Button[] _cards = new Button[Count];
+    private readonly string[] _face = new string[Count];
+    private readonly bool[] _matched = new bool[Count];
     private readonly int[] _score = new int[2];
     private readonly DispatcherTimer _flip = new() { Interval = TimeSpan.FromMilliseconds(900) };
-    private int _first = -1, _second = -1, _turn;
+    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1) };
+    private int _first = -1, _second = -1, _turn, _left = TurnSeconds;
     private bool _busy, _over;
 
     public MemoryView()
     {
-        var grid = new UniformGrid { Rows = 4, Columns = 4, Width = 376, Height = 376 };
-        for (int i = 0; i < 16; i++)
+        var grid = new UniformGrid { Rows = Rows, Columns = Cols, Width = 468, Height = 468 };
+        for (int i = 0; i < Count; i++)
         {
             int idx = i;
             var b = new Button
             {
-                Margin = new Thickness(4), FontSize = 36, FontFamily = new FontFamily("Segoe UI Symbol"), Focusable = false, Cursor = Cursors.Hand,
+                Margin = new Thickness(3), FontSize = 28, FontFamily = new FontFamily("Segoe UI Symbol"), Focusable = false, Cursor = Cursors.Hand,
                 BorderBrush = Hex("#B8C2CC")
             };
             b.Click += (_, _) => Flip(idx);
@@ -360,17 +391,25 @@ public sealed class MemoryView : GameBase
             grid.Children.Add(b);
         }
         _flip.Tick += (_, _) => { _flip.Stop(); Unflip(); };
-        Unloaded += (_, _) => _flip.Stop();
-        Build("Memory Match", grid, "Players take turns flipping two cards.\n\nIf they match, you keep the pair and play again. If not, the cards flip back and it is the other player's turn.\n\nThe player with more pairs wins.", NewGame);
+        _clock.Tick += (_, _) => Tick();
+        Unloaded += (_, _) => { _flip.Stop(); _clock.Stop(); };
+        // umalis sa tab o nakatago ang Games: huminto ang oras; pagbalik, tuloy
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible) _clock.Stop();
+            else if (Started && !_over) _clock.Start();
+        };
+        Build("Memory Match", grid, "Players take turns flipping two cards. Each player has 30 seconds per turn.\n\nIf they match, you keep the pair and play again with a new 30 seconds. If not, or if time runs out, it is the other player's turn.\n\nThe player with more pairs wins.", NewGame);
         NewGame();
     }
 
     private void NewGame()
     {
         _flip.Stop();
+        _clock.Stop();
         var rnd = new Random();
         var deck = Symbols.Concat(Symbols).OrderBy(_ => rnd.Next()).ToArray();
-        for (int i = 0; i < 16; i++)
+        for (int i = 0; i < Count; i++)
         {
             _face[i] = deck[i];
             _matched[i] = false;
@@ -379,8 +418,17 @@ public sealed class MemoryView : GameBase
         _score[0] = _score[1] = 0;
         _first = _second = -1;
         _turn = 0;
+        _left = TurnSeconds;
         _busy = _over = false;
         Refresh();
+    }
+
+    protected override void OnStart()
+    {
+        _left = TurnSeconds;
+        _clock.Start();
+        Refresh();
+        ShowTurn($"PLAYER {_turn + 1} GUESS");
     }
 
     private void Show(int i, bool up)
@@ -404,7 +452,9 @@ public sealed class MemoryView : GameBase
             _score[_turn]++;
             Show(_first, true); Show(_second, true);
             _first = _second = -1;
+            _left = TurnSeconds;                                  // tama: tuloy ang player, bagong 30 segundo
             _over = _matched.All(m => m);
+            if (_over) _clock.Stop();
             Refresh();
             if (_over) EndGame(Status.Text, Info.Text, NewGame);
         }
@@ -419,8 +469,29 @@ public sealed class MemoryView : GameBase
     {
         Show(_first, false); Show(_second, false);
         _first = _second = -1;
-        _turn = 1 - _turn;
         _busy = false;
+        NextPlayer();
+    }
+
+    private void NextPlayer()
+    {
+        _turn = 1 - _turn;
+        _left = TurnSeconds;
+        Refresh();
+        ShowTurn($"PLAYER {_turn + 1} GUESS");
+    }
+
+    /// <summary>Kada segundo: bumababa ang oras ng kasalukuyang player; pagdating ng 0, ang kabilang player na.</summary>
+    private void Tick()
+    {
+        if (_over || _busy || !Started) return;
+        _left--;
+        if (_left <= 0)
+        {
+            if (_first >= 0) { Show(_first, false); _first = -1; }       // nakabukas na card: ibabalik
+            NextPlayer();
+            return;
+        }
         Refresh();
     }
 
@@ -430,7 +501,7 @@ public sealed class MemoryView : GameBase
             Status.Text = _score[0] == _score[1] ? "Draw." : (_score[0] > _score[1] ? "Player 1" : "Player 2") + " wins!";
         else
             Status.Text = $"Player {_turn + 1}'s turn";
-        Info.Text = $"Pairs - Player 1: {_score[0]}   Player 2: {_score[1]}";
+        Info.Text = $"Pairs - Player 1: {_score[0]}   Player 2: {_score[1]}" + (_over || !Started ? "" : $"\nTime left: {_left} s");
     }
 }
 
@@ -592,8 +663,8 @@ public sealed class MinesweeperView : GameBase
 
 public sealed class SnakeView : GameBase
 {
-    private const int N = 20;
-    private const double Cell = 24;
+    private const int N = 28;
+    private const double Cell = 22;
 
     private readonly Canvas _canvas = new() { Width = N * Cell, Height = N * Cell, Background = Brushes.Transparent };
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromMilliseconds(130) };
@@ -611,7 +682,7 @@ public sealed class SnakeView : GameBase
         _tick.Tick += (_, _) => Step();
         Unloaded += (_, _) => Pause();
         IsVisibleChanged += (_, _) => { if (!IsVisible) Pause(); };
-        Build("Snake", _canvas, "Click START, then steer with the arrow keys or W A S D.\n\nEat the red food to grow and score. You lose if you hit the wall or yourself. Space pauses and resumes.", NewGame);
+        Build("Snake", _canvas, "Click START, then steer with the arrow keys or W A S D.\n\nEat the red food to grow and score. The snake passes through the walls and comes out on the other side. You lose only if the head touches your own body. Space pauses and resumes.", NewGame);
         NewGame();
     }
 
@@ -681,12 +752,11 @@ public sealed class SnakeView : GameBase
     {
         _dir = _next;
         var head = _snake.First!.Value;
-        var nh = (X: head.X + _dir.X, Y: head.Y + _dir.Y);
+        var nh = (X: (head.X + _dir.X + N) % N, Y: (head.Y + _dir.Y + N) % N);      // tumatagos sa pader
         bool eat = nh == _food;
 
-        // ang buntot ay aalis maliban kung kumain, kaya hindi ito banggaan
-        bool hit = nh.X < 0 || nh.X >= N || nh.Y < 0 || nh.Y >= N ||
-                   _snake.Where((p, i) => eat || i < _snake.Count - 1).Contains(nh);
+        // ang buntot ay aalis maliban kung kumain, kaya hindi ito banggaan; sariling katawan lang ang ikamamatay
+        bool hit = _snake.Where((p, i) => eat || i < _snake.Count - 1).Contains(nh);
         if (hit)
         {
             _over = true;

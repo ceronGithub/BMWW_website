@@ -13,6 +13,8 @@
     <SolidColorBrush x:Key="OkBrush"          Color="#2E7D4F"/>
     <SolidColorBrush x:Key="WarnBrush"        Color="#B7791F"/>
     <SolidColorBrush x:Key="BadBrush"         Color="#B83227"/>
+    <!-- Background ng mga input (TextBox / ComboBox). Puti dito; ang Dashboard (dark console) ay kinukulayan ito ng DashTheme. -->
+    <SolidColorBrush x:Key="InputBrush"       Color="#FFFFFF"/>
 
     <!-- Hover overlays (alpha included) -->
     <SolidColorBrush x:Key="OverlayLightBrush" Color="#2EFFFFFF"/>
@@ -44,7 +46,7 @@
 
     <!-- TextBox: underline grows from the center when focused -->
     <Style TargetType="TextBox">
-        <Setter Property="Background" Value="White"/>
+        <Setter Property="Background" Value="{StaticResource InputBrush}"/>
         <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
         <Setter Property="CaretBrush" Value="{StaticResource InkBrush}"/>
         <Setter Property="BorderBrush" Value="#9AA5AF"/>
@@ -400,7 +402,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="bd" Background="White" BorderBrush="#9AA5AF" BorderThickness="1" CornerRadius="6">
+                    <Border x:Name="bd" Background="{StaticResource InputBrush}" BorderBrush="#9AA5AF" BorderThickness="1" CornerRadius="6">
                         <Path x:Name="arrow" Data="M0,0 L4,4 L8,0" Stroke="{StaticResource MutedBrush}" StrokeThickness="1.6"
                               HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0"/>
                     </Border>
@@ -457,7 +459,7 @@
                         <Popup IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True"
                                Focusable="False" PopupAnimation="Fade">
                             <Border MinWidth="{TemplateBinding ActualWidth}" MaxHeight="260" Margin="0,4,0,8"
-                                    Background="White" BorderBrush="{StaticResource CardEdgeBrush}" BorderThickness="1" CornerRadius="6">
+                                    Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource CardEdgeBrush}" BorderThickness="1" CornerRadius="6">
                                 <Border.Effect>
                                     <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.18"/>
                                 </Border.Effect>

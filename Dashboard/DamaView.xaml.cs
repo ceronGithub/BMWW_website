@@ -82,6 +82,7 @@ public partial class DamaView : UserControl
     {
         NewGame();
         if (!_started) BeginPlay();
+        Toast.Show("WHITE PLAYER");
     }
 
     private void NewGame()
@@ -224,6 +225,7 @@ public partial class DamaView : UserControl
             _overText = $"{Name(mover)} wins!";
         }
         Draw();
+        if (!_over) Toast.Show(_turn == 1 ? "WHITE PLAYER" : "BLACK PLAYER");
         if (_over) GameOver.Announce(this, _overText, "The other player has no piece or no move left.", () => { NewGame(); LockToStart(); });
     }
 
