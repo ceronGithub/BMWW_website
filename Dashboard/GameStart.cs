@@ -49,7 +49,7 @@ public sealed class StartOverlay : Border
 /// <summary>
 /// Password ng Games (Unlock) = ang nasa naka-lock na file sa Server path (GamesLock; default CeronMatthewCalsena@123456789).
 /// Ang Create at Change ay hindi na ginagamit; naiwan lang. Dating tatlong mode: Unlock (may password na), Create (wala pa), Change (palitan; hinihingi ang kasalukuyan).
-/// Ang pagpalit ng password ay sa Slider_lapping Settings lang (kailangan ang lock password).
+/// Ang pagpalit ng password ay sa pamamagitan lang ng pagpalit ng lock file (games_lock.bat).
 /// </summary>
 public sealed class GamesPasswordWindow : Window
 {

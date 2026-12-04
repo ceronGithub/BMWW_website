@@ -35,8 +35,6 @@ public static class CalibrationConfig
     public const double MinBarcodeOverlap = 0.5;
 
     public const string DailyCheckSuffix = " (Daily Check)";
-    public const string DailyCheckSkippedText =
-        "No Calibration record found. A Daily Check (Before) was skipped because it has a different number of barcodes than After. Check the file.";
 }
 
 /// <summary>Error ng Calibration analysis na may friendly na mensahe (code = kapareho ng JS).</summary>

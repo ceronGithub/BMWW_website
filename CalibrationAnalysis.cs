@@ -18,8 +18,6 @@ public class CalibrationLayout
     public int AfterAverageColumn { get; set; } = -1;
     public int BeforeAverageColumn { get; set; } = -1;
     public int MasterAverageColumn { get; set; } = -1;
-    /// <summary>true = may Before (Daily Check) group pero iba ang bilang ng barcode kaysa After, kaya nilaktawan ang Daily Check.</summary>
-    public bool BeforeMismatch { get; set; }
 }
 
 public class SkippedCalibrationFile
@@ -150,13 +148,11 @@ public static class CalibrationAnalysis
 
         // Before (para sa Daily Check record na blangko ang After); -1 kung wala o hindi tugma ang barcode
         int beforeGroup = FindGroupColumn(rows, CalibrationConfig.GroupBefore);
-        bool beforeMatches = beforeGroup >= 0 && ReadBarcodes(rows, beforeGroup + 1).Count == barcodes.Count;
-        int beforeStart = beforeMatches ? beforeGroup + 1 : -1;
+        int beforeStart = beforeGroup >= 0 && ReadBarcodes(rows, beforeGroup + 1).Count == barcodes.Count ? beforeGroup + 1 : -1;
 
         return new CalibrationLayout
         {
             AfterStart = afterStart, BeforeStart = beforeStart, MasterStart = masterStart, Barcodes = barcodes,
-            BeforeMismatch = beforeGroup >= 0 && !beforeMatches,
             Check = CheckBarcodes(barcodes),
             AfterAverageColumn = FindAverageColumn(rows, afterStart + barcodes.Count),
             BeforeAverageColumn = beforeStart >= 0 ? FindAverageColumn(rows, beforeStart + barcodes.Count) : -1,
@@ -229,7 +225,6 @@ public static class CalibrationAnalysis
         files = files.OrderByDescending(f => f.Modified).Take(CalibrationConfig.LatestMaxFiles).ToList();
 
         bool hasCalibrationFile = false;
-        bool dailyCheckSkipped = false;
         int unreadable = skipped;
 
         for (int fi = 0; fi < files.Count; fi++)
@@ -244,7 +239,6 @@ public static class CalibrationAnalysis
             var layout = LocateLayout(rows);
             if (layout == null) continue;
             hasCalibrationFile = true;
-            if (layout.BeforeMismatch) dailyCheckSkipped = true;
 
             // pinakabagong record ng araw na may laman (After o Before)
             int bestIndex = -1;
@@ -262,8 +256,6 @@ public static class CalibrationAnalysis
             if (!layout.Check.Ok) throw BarcodeError(layout.Check, item.Name);
             return BuildResult(rows, bestIndex, bestDate!.Value, item.Name, bestSource, layout, fi + 1, unreadable);
         }
-        if (hasCalibrationFile && dailyCheckSkipped)
-            throw new CalibrationError("noRecordToday", CalibrationConfig.DailyCheckSkippedText);
         throw new CalibrationError(hasCalibrationFile ? "noRecordToday" : "noCalibrationFile");
     }
 
@@ -558,7 +550,6 @@ public static class CalibrationAnalysis
         files = files.OrderByDescending(f => f.Modified).Take(MasterConfig.DayScanMaxFiles).ToList();
 
         bool hasCalibrationFile = false;
-        bool dailyCheckSkipped = false;
         int unreadable = skipped;
         var seen = new HashSet<(DateTime, ActualSource)>();
         var options = new List<RecordOption>();
@@ -579,7 +570,6 @@ public static class CalibrationAnalysis
             var layout = LocateLayout(rows);
             if (layout == null) continue;
             hasCalibrationFile = true;
-            if (layout.BeforeMismatch) dailyCheckSkipped = true;
             if (item.Modified < startDay.Date) continue;
 
             for (int r = CalibrationConfig.DataStartRow; r < rows.Count; r++)
@@ -602,8 +592,6 @@ public static class CalibrationAnalysis
             }
         }
 
-        if (options.Count == 0 && hasCalibrationFile && dailyCheckSkipped)
-            throw new CalibrationError("noRecordToday", CalibrationConfig.DailyCheckSkippedText);
         if (options.Count == 0) throw hasCalibrationFile ? NoRecordError(shift) : new CalibrationError("noCalibrationFile");
         return new RecordListResult
         {

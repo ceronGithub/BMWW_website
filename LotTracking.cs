@@ -53,7 +53,6 @@ public class LotRow
     public string Note { get; set; } = "";
     public string? ImagePath { get; set; }
     public string Group { get; set; } = LotConfig.Ungrouped;      // awtomatiko: ang Wafer (LotTracker.AutoGroup)
-    public bool GroupManual { get; set; }              // true = inilagay ng user sa Dashboard sa isang group (group_overrides.json); hindi na ginagalaw ng AutoGroup
     public double? Average { get; set; }
     public int? Sliders { get; set; }                  // Slider count ng DATA file (bar type)
     public int AverageTries { get; set; }
@@ -389,61 +388,10 @@ public static class LotTracker
     /// <summary>Awtomatikong group = Wafer. Kapag may bagong wafer, may bagong group na agad (walang manual na gagawin).</summary>
     public static bool AutoGroup(LotRow row)
     {
-        if (row.GroupManual) return false;                 // manual na group mula sa Dashboard
         var wafer = row.Wafer;
         if (wafer.Length == 0 || string.Equals(row.Group, wafer, StringComparison.OrdinalIgnoreCase)) return false;
         row.Group = wafer;
         return true;
-    }
-
-    /// <summary>
-    /// Manual na group galing sa Dashboard: [Sender folder]\lot_tracking\group_overrides.json  { "overrides": { "[row Id]": "[group]" } }.
-    /// Ibabalik ang null kung hindi maabot ang server / hindi mabasa ang file (walang babaguhin); walang file = walang override.
-    /// </summary>
-    public const string OverridesFile = "group_overrides.json";
-
-    public static Dictionary<string, string>? ReadGroupOverrides(AppSettings s)
-    {
-        try
-        {
-            var sender = s.SenderFolder;
-            if (string.IsNullOrWhiteSpace(sender) || !Directory.Exists(sender)) return null;
-            var path = Path.Combine(sender, LotConfig.Folder, OverridesFile);
-            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            if (!File.Exists(path)) return map;
-            using var doc = JsonDocument.Parse(File.ReadAllText(path, Encoding.UTF8));
-            foreach (var top in doc.RootElement.EnumerateObject())
-            {
-                if (!top.Name.Equals("overrides", StringComparison.OrdinalIgnoreCase) || top.Value.ValueKind != JsonValueKind.Object) continue;
-                foreach (var p in top.Value.EnumerateObject())
-                    if (p.Value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(p.Value.GetString()))
-                        map[p.Name] = p.Value.GetString()!.Trim();
-            }
-            return map;
-        }
-        catch (Exception ex) { ErrorTrap.Log("Lot group overrides", ex); return null; }
-    }
-
-    /// <summary>Ilapat ang manual na group ng Dashboard. Kapag inalis sa group (wala na sa overrides), balik sa awtomatikong group = Wafer.</summary>
-    public static bool ApplyGroupOverrides(LotState st, Dictionary<string, string>? over)
-    {
-        if (over == null) return false;
-        bool changed = false;
-        foreach (var r in st.Rows)
-        {
-            if (over.TryGetValue(r.Id, out var g) && g.Length > 0)
-            {
-                if (!r.GroupManual || !string.Equals(r.Group, g, StringComparison.Ordinal)) { r.Group = g; r.GroupManual = true; changed = true; }
-            }
-            else if (r.GroupManual)
-            {
-                r.GroupManual = false;
-                r.Group = LotConfig.Ungrouped;
-                AutoGroup(r);
-                changed = true;
-            }
-        }
-        return changed;
     }
 
     private static bool UpdateStatus(LotState st, string source, IReadOnlyDictionary<string, DateTime> ends)
@@ -590,10 +538,7 @@ public static class LotTracker
     {
         bool savingOk = true, serverOk = true; string? error = null;
         var invalid = Path.GetInvalidFileNameChars();
-        // group = Wafer (awtomatiko); kapag inilagay ng user sa Dashboard sa ibang group, ang pangalan ng group na iyon (sariling subfolder at CSV)
-        foreach (var g in rows.Select(r => (Row: r, Key: r.GroupManual && r.Group.Length > 0 ? r.Group : r.Wafer))
-                              .Where(x => x.Key.Length > 0)
-                              .GroupBy(x => x.Key, x => x.Row, StringComparer.OrdinalIgnoreCase))
+        foreach (var g in rows.Where(r => r.Wafer.Length > 0).GroupBy(r => r.Wafer, StringComparer.OrdinalIgnoreCase))
         {
             var name = new string(g.Key.Select(c => invalid.Contains(c) ? '_' : c).ToArray());
             var csv = ToCsv(g);

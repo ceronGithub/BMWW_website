@@ -26,8 +26,6 @@ public class MachineStatusData
 
     public DateTime? LastCalibrationDate { get; set; }
     public bool LastCalibrationPass { get; set; }
-    /// <summary>Ang pinakabagong BUONG Calibration (After, hindi Daily Check) ay PASS: ito ang kondisyon 5.2 ng Master unit.</summary>
-    public bool LastFullCalibrationPass { get; set; }
 
     public DateTime UpdatedAt { get; set; }
 }

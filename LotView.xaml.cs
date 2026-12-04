@@ -135,14 +135,12 @@ public partial class LotView : UserControl
                     if (end.HasValue) ends[p.Id] = end.Value;
                 }
                 var liveInfo = live.Select(l => (l.Id, Time: LotScanner.FileTime(l.DataPath), Sl: LotScanner.ReadSliderCount(l.DataPath))).ToList();
-                var groupOver = LotTracker.ReadGroupOverrides(s);          // manual na group galing sa Dashboard (null = hindi maabot)
-                return (list, ok2, ok3, ends, liveInfo, groupOver);
+                return (list, ok2, ok3, ends, liveInfo);
             });
 
             if (!ReferenceEquals(s, _settings)) return;         // nagbago ang settings habang nagbabasa
 
             bool changed = LotTracker.Merge(_state, scan.list, scan.ok2, scan.ok3, scan.ends);
-            changed |= LotTracker.ApplyGroupOverrides(_state, scan.groupOver);
 
             if (scan.liveInfo.Count > 0)
             {

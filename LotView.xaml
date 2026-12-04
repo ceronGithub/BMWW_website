@@ -178,7 +178,7 @@
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="90"/>
-                        <ColumnDefinition Width="320"/>
+                        <ColumnDefinition Width="260"/>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
@@ -193,7 +193,7 @@
                     </Grid.RowDefinitions>
 
                     <TextBlock Grid.Row="0" Text="BARCODE" Style="{StaticResource FieldLabel}"/>
-                    <TextBox x:Name="BarcodeBox" Grid.Row="0" Grid.Column="1" Height="34" Padding="10,0" VerticalContentAlignment="Center" Margin="0,0,12,12"
+                    <TextBox x:Name="BarcodeBox" Grid.Row="0" Grid.Column="1" Height="34" Margin="0,0,12,12"
                              ToolTip="Scan the barcode here or type it, then press Enter or SET BARCODE."
                              KeyDown="BarcodeBox_KeyDown"/>
                     <Button x:Name="BarcodeButton" Grid.Row="0" Grid.Column="2" Content="SET BARCODE" Style="{StaticResource PrimaryButton}"
@@ -205,7 +205,7 @@
                             MinWidth="130" Height="34" Padding="12,0" Margin="0,0,0,12" Click="SetTag_Click"/>
 
                     <TextBlock Grid.Row="2" Text="OPERATOR" Style="{StaticResource FieldLabel}"/>
-                    <TextBox x:Name="OperatorBox" Grid.Row="2" Grid.Column="1" Height="34" Padding="10,0" VerticalContentAlignment="Center" Margin="0,0,12,12"
+                    <TextBox x:Name="OperatorBox" Grid.Row="2" Grid.Column="1" Height="34" Margin="0,0,12,12"
                              KeyDown="OperatorBox_KeyDown"/>
                     <Button x:Name="OperatorButton" Grid.Row="2" Grid.Column="2" Content="SET OPERATOR" Style="{StaticResource PrimaryButton}"
                             MinWidth="130" Height="34" Padding="12,0" Margin="0,0,0,12" Click="SetOperator_Click"/>
@@ -222,7 +222,7 @@
                             MinWidth="130" Height="34" Padding="12,0" Margin="0,0,0,12" Click="SetStatus_Click"/>
 
                     <TextBlock Grid.Row="5" Text="REMARKS" Style="{StaticResource FieldLabel}"/>
-                    <TextBox x:Name="NoteBox" Grid.Row="5" Grid.Column="1" Height="34" Padding="10,0" VerticalContentAlignment="Center" Margin="0,0,12,0"/>
+                    <TextBox x:Name="NoteBox" Grid.Row="5" Grid.Column="1" Height="34" Margin="0,0,12,0"/>
                     <Button x:Name="NoteButton" Grid.Row="5" Grid.Column="2" Content="SET REMARKS" Style="{StaticResource PrimaryButton}"
                             MinWidth="130" Height="34" Padding="12,0" Click="SetNote_Click"/>
                     <Button x:Name="ImageButton" Grid.Row="5" Grid.Column="3" Content="ATTACH IMAGE" Style="{StaticResource GhostButton}"
@@ -238,7 +238,7 @@
             <Border Style="{StaticResource Card}" Padding="18,12" Margin="0,0,0,12" Visibility="Collapsed">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="NEW GROUP" Style="{StaticResource FieldLabel}" Margin="0,0,12,0"/>
-                    <TextBox x:Name="GroupNameBox" Width="260" Height="34" Padding="10,0" VerticalContentAlignment="Center" Margin="0,0,10,0" KeyDown="GroupBox_KeyDown"/>
+                    <TextBox x:Name="GroupNameBox" Width="260" Height="34" Margin="0,0,10,0" KeyDown="GroupBox_KeyDown"/>
                     <Button Content="ADD GROUP" Style="{StaticResource PrimaryButton}" MinWidth="130" Height="34" Padding="12,0" Click="AddGroup_Click"/>
                 </StackPanel>
             </Border>

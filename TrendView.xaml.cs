@@ -545,7 +545,6 @@ public partial class TrendView : UserControl
     // gulong ng mouse sa DataGrid: ipasa sa scroll ng dialog
     private void DayGrid_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
     {
-        if (GridScroll.GridConsumes(sender, e)) return;      // may sariling Y scroll ang table
         e.Handled = true;
         _dayScroll?.ScrollToVerticalOffset(_dayScroll.VerticalOffset - e.Delta);
     }

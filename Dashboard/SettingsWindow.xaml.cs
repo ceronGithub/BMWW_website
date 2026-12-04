@@ -34,7 +34,7 @@ public partial class SettingsWindow : Window
     private void UpdatePasswordText()
     {
         PasswordText.Text = "Games password: saved in the Server path (locked file)";
-        PasswordBtn.Visibility = Visibility.Collapsed;      // walang palitan dito; ang Slider_lapping Settings lang ang makakapagpalit
+        PasswordBtn.Visibility = Visibility.Collapsed;      // walang palitan dito; palitan ang lock file (games_lock.bat)
     }
 
     /// <summary>Palitan (hinihingi ang kasalukuyan) o gumawa ng password. Nasa Result lang ito; mase-save kapag pinindot ang Save.</summary>
