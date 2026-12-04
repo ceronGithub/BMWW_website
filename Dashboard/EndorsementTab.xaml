@@ -22,6 +22,9 @@
                     <Button x:Name="FolderButton" Content="Reports folder" Style="{StaticResource GhostButton}"
                             Padding="14,7" Margin="0,0,8,0" Click="Folder_Click"
                             ToolTip="Open the folder of the saved shift reports (PDF) in the Server path."/>
+                    <Button x:Name="ExcelButton" Content="Open Excel" Style="{StaticResource GhostButton}"
+                            Padding="14,7" Margin="0,0,8,0" Click="Excel_Click"
+                            ToolTip="Open the latest saved report (Excel) from the Server path."/>
                     <Button x:Name="EmailButton" Content="EMAIL" Style="{StaticResource PrimaryButton}" Background="{StaticResource OkBrush}"
                             Padding="18,7" Margin="0,0,8,0" Click="Email_Click"
                             ToolTip="Open a new email with the latest saved report (PDF) attached.">

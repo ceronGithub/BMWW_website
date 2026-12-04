@@ -360,6 +360,26 @@ public static class DashReport
         }
     }
 
+    /// <summary>Pinakabagong Endorsement_*.xlsx (gawa ng TDK-TPC kasabay ng PDF); null kung wala pa. Hindi isinasama ang temp file ng Excel (~$).</summary>
+    public static string? LatestXlsx(string serverPath)
+    {
+        var root = Root(serverPath);
+        try
+        {
+            if (root == null || !Directory.Exists(root)) return null;
+            return Directory.EnumerateFiles(root, "Endorsement_*.xlsx", SearchOption.AllDirectories)
+                .Select(f => new FileInfo(f))
+                .Where(f => !f.Name.StartsWith("~$", StringComparison.Ordinal))
+                .OrderByDescending(f => f.LastWriteTimeUtc)
+                .FirstOrDefault()?.FullName;
+        }
+        catch (Exception ex)
+        {
+            DashLog.Error("Latest endorsement xlsx", ex);
+            return null;
+        }
+    }
+
     /// <summary>"Endorsement_2026-12-03-Morning.pdf" -> "2026-12-03-Morning".</summary>
     public static string LabelOf(string pdf)
     {

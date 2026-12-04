@@ -82,6 +82,7 @@ public partial class EndorsementTab : UserControl
         PrintButton.IsEnabled = has;
         EmailButton.IsEnabled = has;
         FolderButton.IsEnabled = has;
+        ExcelButton.IsEnabled = has;
     }
 
     private void ShowAction(string text, bool bad)
@@ -91,6 +92,23 @@ public partial class EndorsementTab : UserControl
     }
 
     private const string NoReport = "There is no saved report yet. TDK-TPC creates it at the shift change, or with SAVE PDF in its Endorsement tab.";
+
+    /// <summary>Binubuksan ang pinakabagong Endorsement_*.xlsx (gawa ng TDK-TPC). Binubuksan lang; walang binabago.</summary>
+    private void Excel_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var xlsx = DashReport.LatestXlsx(_server);
+            if (xlsx == null) { ShowAction("There is no saved Excel report yet. TDK-TPC creates it at the shift change, together with the PDF.", true); return; }
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(xlsx) { UseShellExecute = true });
+            ShowAction($"Opened {Path.GetFileName(xlsx)}.", false);
+        }
+        catch (Exception ex)
+        {
+            DashLog.Error("Endorsement excel", ex);
+            ShowAction("Cannot open the Excel report: " + ex.Message, true);
+        }
+    }
 
     private void Print_Click(object sender, RoutedEventArgs e)
     {
