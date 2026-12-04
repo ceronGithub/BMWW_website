@@ -198,6 +198,8 @@
 
             <!-- Likod ng header / toolbar / KPI para sa Hero Banner at Dark Console (nakatago sa Classic) -->
             <Border x:Name="BannerHost" Grid.Row="0" Grid.RowSpan="3" Visibility="Collapsed" IsHitTestVisible="False"/>
+            <!-- ONGOING MEASUREMENT: dialog na walang X, nasa ibabaw ng lahat; hindi nito hinaharang ang Dashboard -->
+            <Border x:Name="OngoingHost" Grid.Row="0" Grid.RowSpan="5" Visibility="Collapsed" IsHitTestVisible="False" Panel.ZIndex="100" VerticalAlignment="Top" HorizontalAlignment="Center"/>
 
             <!-- Header -->
             <Border x:Name="HeaderBar" Grid.Row="0" Padding="28,22,28,0">
@@ -212,6 +214,9 @@
                                    FontFamily="Consolas" FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border x:Name="UpdatedBadge" Visibility="Collapsed" CornerRadius="13" Padding="10,4" Margin="0,0,12,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="UpdatedBadgeText" Foreground="White" FontWeight="SemiBold" FontSize="12"/>
+                        </Border>
                         <TextBlock x:Name="LastRefreshText" Foreground="{StaticResource MutedBrush}"
                                    VerticalAlignment="Center" Margin="0,0,14,0"/>
                         <Border x:Name="ConnPill" Background="{StaticResource BarMutedBrush}" CornerRadius="13" Padding="12,5">
@@ -350,28 +355,24 @@
                             <Border Style="{StaticResource Card}" Padding="0,0,0,6" Grid.Row="0">
 <DataGrid x:Name="ResultsGrid" MaxHeight="260" SelectionChanged="ResultsGrid_SelectionChanged">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="DATE" Binding="{Binding DateShow}" Width="92" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="LOT UNIT" Binding="{Binding LotUnit}" Width="100" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="WAFER" Binding="{Binding WaferShow}" Width="76" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="ROWBAR NO." Binding="{Binding RowbarNo}" Width="90" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="BLOCK" Binding="{Binding Block}" Width="64" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="MACHINE NAME" Binding="{Binding Machine}" Width="1.2*" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="RECEIVE TIME" Binding="{Binding Start}" Width="1.5*" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="END TIME" Binding="{Binding End}" Width="1.5*" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="BARCODE" Binding="{Binding BarcodeShow}" Width="1.3*" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="OPERATOR" Binding="{Binding OperatorShow}" Width="1.1*" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="BAR TYPE" Binding="{Binding BarType}" Width="80" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="REMARKS" Binding="{Binding Note}" Width="1.4*" CanUserSort="False"/>
-                                    <DataGridTemplateColumn Header="STATUS" Width="150" CanUserSort="False">
+                                    <DataGridTextColumn Header="Machine" Binding="{Binding Machine}" Width="1.3*"/>
+                                    <DataGridTextColumn Header="Type" Binding="{Binding Kind}" Width="100"/>
+                                    <DataGridTemplateColumn Header="Status" Width="110">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <Border Background="{Binding StatusBrush}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left">
-                                                    <TextBlock Text="{Binding StatusText}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
+                                                    <TextBlock Text="{Binding Status}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
                                                 </Border>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTextColumn Header="TAG" Binding="{Binding Tag}" Width="1.1*" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="Record" Binding="{Binding Record}" Width="1.4*"/>
+                                    <DataGridTextColumn Header="Shift" Binding="{Binding Shift}" Width="90"/>
+                                    <DataGridTextColumn Header="R Square" Binding="{Binding RSquare}" Width="90"/>
+                                    <DataGridTextColumn Header="Slope" Binding="{Binding Slope}" Width="90"/>
+                                    <DataGridTextColumn Header="Intercept" Binding="{Binding Intercept}" Width="90"/>
+                                    <DataGridTextColumn Header="Actual AVG" Binding="{Binding ActualAvg}" Width="100"/>
+                                    <DataGridTextColumn Header="Master AVG" Binding="{Binding MasterAvg}" Width="100"/>
                                 </DataGrid.Columns>
                             </DataGrid>
 </Border>
@@ -527,24 +528,28 @@
                             <Border Style="{StaticResource Card}" Padding="0,0,0,6" Grid.Row="1">
 <DataGrid x:Name="LotsGrid">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Machine" Binding="{Binding Machine}" Width="1.2*"/>
-                                    <DataGridTextColumn Header="Source" Binding="{Binding Source}" Width="70"/>
-                                    <DataGridTextColumn Header="Barcode" Binding="{Binding Barcode}" Width="1.3*"/>
-                                    <DataGridTemplateColumn Header="Status" Width="110">
+                                    <DataGridTextColumn Header="DATE" Binding="{Binding DateShow}" Width="92" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="LOT UNIT" Binding="{Binding LotUnit}" Width="100" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="WAFER" Binding="{Binding WaferShow}" Width="76" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="ROWBAR NO." Binding="{Binding RowbarNo}" Width="90" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="BLOCK" Binding="{Binding Block}" Width="64" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="MACHINE NAME" Binding="{Binding Machine}" Width="1.2*" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="RECEIVE TIME" Binding="{Binding Start}" Width="1.5*" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="END TIME" Binding="{Binding End}" Width="1.5*" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="BARCODE" Binding="{Binding BarcodeShow}" Width="1.3*" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="OPERATOR" Binding="{Binding OperatorShow}" Width="1.1*" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="BAR TYPE" Binding="{Binding BarType}" Width="80" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="REMARKS" Binding="{Binding Note}" Width="1.4*" CanUserSort="False"/>
+                                    <DataGridTemplateColumn Header="STATUS" Width="150" CanUserSort="False">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <Border Background="{Binding StatusBrush}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left">
-                                                    <TextBlock Text="{Binding Status}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
+                                                    <TextBlock Text="{Binding StatusText}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
                                                 </Border>
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTextColumn Header="Tag" Binding="{Binding Tag}" Width="1.1*"/>
-                                    <DataGridTextColumn Header="Group" Binding="{Binding Group}" Width="1.1*"/>
-                                    <DataGridTextColumn Header="Start" Binding="{Binding Start}" Width="1.5*"/>
-                                    <DataGridTextColumn Header="End" Binding="{Binding End}" Width="1.5*"/>
-                                    <DataGridTextColumn Header="Average" Binding="{Binding Average}" Width="90"/>
-                                    <DataGridTextColumn Header="Note" Binding="{Binding Note}" Width="1.4*"/>
+                                    <DataGridTextColumn Header="TAG" Binding="{Binding Tag}" Width="1.1*" CanUserSort="False"/>
                                 </DataGrid.Columns>
                             </DataGrid>
 </Border>

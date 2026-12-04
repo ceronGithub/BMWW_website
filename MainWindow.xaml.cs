@@ -170,6 +170,7 @@ public partial class MainWindow : Window
         MeasureKind.Master => MasterHost,
         MeasureKind.Calibration => CalibrationHost,
         MeasureKind.MasterUnit => MasterUnitHost,
+        MeasureKind.Lot => LotHost,
         _ => null,
     };
 
@@ -196,6 +197,7 @@ public partial class MainWindow : Window
         MeasureKind.Master => 1,
         MeasureKind.Calibration => 2,
         MeasureKind.MasterUnit => 7,
+        MeasureKind.Lot => 4,
         _ => -1,
     };
 
@@ -278,7 +280,7 @@ public partial class MainWindow : Window
         _endorsementBannerText!.Text = $"\u25CF ONGOING MEASUREMENT: {name}";
         _endorsementBanner.Visibility = Visibility.Visible;
 
-        if (!OngoingProbe.Locks(kind)) return;      // Lot: indication lang
+        if (!OngoingProbe.Locks(kind)) return;
 
         // lock ang tab page + dialog
         var host = HostFor(kind)!;

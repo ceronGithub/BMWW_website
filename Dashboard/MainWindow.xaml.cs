@@ -23,6 +23,7 @@ public partial class MainWindow : Window
     private readonly DashLoader _loader = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private readonly DispatcherTimer _badgeTimer = new() { Interval = TimeSpan.FromSeconds(12) };     // gaano katagal makikita ang "Data updated" badge
 
     private bool _ready;
     private bool _loading;
@@ -47,6 +48,7 @@ public partial class MainWindow : Window
 
         _timer.Tick += async (_, _) => { if (_settings.AutoRefresh) await RefreshAsync(false); };
         _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); FadeToast(0); };
+        _badgeTimer.Tick += (_, _) => { _badgeTimer.Stop(); UpdatedBadge.Visibility = Visibility.Collapsed; };
 
         Loaded += async (_, _) =>
         {
@@ -266,10 +268,77 @@ public partial class MainWindow : Window
         bool hadData = _lastSignature != "" && _lastReachable;
         _lastSignature = snap.Signature;
         _lastReachable = snap.Reachable;
-        if (!manual && hadData && snap.Reachable) Toast("Data updated.", ToastKind.Info);      // indication na may bagong data
+        if (!manual && hadData && snap.Reachable)
+        {
+            Toast("Data updated.", ToastKind.Info);      // indication na may bagong data
+            ShowUpdatedBadge();                          // nananatili ng ilang segundo sa header
+        }
         Render(snap, snap.Reachable
             ? "No machines found in the sender folder."
             : "Cannot find the sender folder in the Server path:\n" + snap.Root);
+        HandleOngoing(snap);
+    }
+
+    // ---------- ongoing measurement (indication lang; hindi nila nila-lock ang Dashboard dahil lahat ng machine ang mino-monitor) ----------
+
+    private string _ongoingKey = "";
+    private HashSet<string> _ongoingSet = new();
+
+    private void HandleOngoing(DashSnapshot snap)
+    {
+        var current = snap.Machines.Where(m => m.OngoingKind.Length > 0)
+            .Select(m => (Name: m.Name, Kind: m.OngoingKind)).ToList();
+        var key = string.Join("|", current.Select(c => c.Name + ":" + c.Kind).OrderBy(x => x));
+        if (key == _ongoingKey) return;
+        _ongoingKey = key;
+
+        var now = current.Select(c => c.Name + ":" + c.Kind).ToHashSet();
+        var started = current.Where(c => !_ongoingSet.Contains(c.Name + ":" + c.Kind)).ToList();
+        _ongoingSet = now;
+
+        if (current.Count == 0) { OngoingHost.Visibility = Visibility.Collapsed; OngoingHost.Child = null; return; }
+
+        // dialog (walang X): nananatili hangga't may ongoing; nawawala kapag tapos na
+        var card = new StackPanel();
+        card.Children.Add(new TextBlock { Text = "\u25CF  ONGOING MEASUREMENT", FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White });
+        foreach (var c in current)
+            card.Children.Add(new TextBlock { Text = c.Name + "  -  " + c.Kind, Foreground = Brushes.White, Margin = new Thickness(0, 4, 0, 0) });
+        OngoingHost.Child = new Border
+        {
+            Background = Palette.Get("BadBrush"), CornerRadius = new CornerRadius(8), Padding = new Thickness(18, 10, 18, 12),
+            Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top,
+            Child = card,
+        };
+        Panel.SetZIndex(OngoingHost, 100);
+        OngoingHost.Visibility = Visibility.Visible;
+
+        // ituon sa tab na may bagong ongoing
+        if (started.Count > 0) FocusTabFor(started[0].Kind);
+    }
+
+    private void FocusTabFor(string kind)
+    {
+        if (kind == "Lot") { MainTabs.SelectedIndex = 1; SyncNav("1"); return; }
+        MainTabs.SelectedIndex = 0; SyncNav("0");
+        DashboardTabs.SelectedIndex = kind == "Master" || kind == "Calibration" ? 1 : 0;      // Master Unit = Machines
+    }
+
+    /// <summary>I-check ang sidebar item na tugma sa tab (para sumunod ang highlight).</summary>
+    private void SyncNav(string tag)
+    {
+        foreach (var rb in FindVisual<RadioButton>(this))
+            if (rb.GroupName == "Nav" && rb.Tag as string == tag) { rb.IsChecked = true; break; }
+    }
+
+    private static IEnumerable<T> FindVisual<T>(DependencyObject root) where T : DependencyObject
+    {
+        int n = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < n; i++)
+        {
+            var c = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if (c is T t) yield return t;
+            foreach (var d in FindVisual<T>(c)) yield return d;
+        }
     }
 
     private void Render(DashSnapshot snap, string emptyMessage)
@@ -477,6 +546,16 @@ public partial class MainWindow : Window
     {
         var p = (_settings.ServerPath ?? "").Trim();
         ServerPathText.Text = p.Length == 0 ? "No Server path set" : p;
+    }
+
+    /// <summary>Berdeng "Data updated hh:mm:ss" sa header; nawawala pagkalipas ng ilang segundo.</summary>
+    private void ShowUpdatedBadge()
+    {
+        UpdatedBadge.Background = Palette.Get("OkBrush");
+        UpdatedBadgeText.Text = "\u25CF  Data updated " + DateTime.Now.ToString("hh:mm:ss tt", Inv);
+        UpdatedBadge.Visibility = Visibility.Visible;
+        _badgeTimer.Stop();
+        _badgeTimer.Start();
     }
 
     private void SetConnection(string text, string brushKey)

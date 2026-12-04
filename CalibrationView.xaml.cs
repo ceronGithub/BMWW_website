@@ -472,6 +472,9 @@ public partial class CalibrationView : UserControl
         CorrelStatPanel.Children.Clear();
         AddStat(CorrelStatPanel, "Status", r.Status, StatusBrush(r.Status));
         AddStat(CorrelStatPanel, "R Square", r.Regression.RSquared.ToString("F4", CultureInfo.InvariantCulture));
+        AddStat(CorrelStatPanel, "Slope", r.Regression.Slope.ToString("F4", CultureInfo.InvariantCulture));
+        AddStat(CorrelStatPanel, "Intercept", r.Regression.Intercept.ToString("F4", CultureInfo.InvariantCulture));
+        AddStat(CorrelStatPanel, "Mean Offset", r.ActualAverage.HasValue && r.MasterAverage.HasValue ? N(r.ActualAverage.Value - r.MasterAverage.Value, 4) : "-");
         AddStat(CorrelStatPanel, "Record", MasterCsv.FormatDateTime(r.RecordDate, true));
         AddStat(CorrelStatPanel, "Shift", MasterAnalysis.GetShiftOf(r.RecordDate, Shifts)?.Name ?? "Outside shift");
         AddStat(CorrelStatPanel, "File", r.FileName);
