@@ -219,14 +219,17 @@ public static class DashEndorsement
         // trend: master_trend.png (laging kasama), trend_latest.png (ng shift na ito lang), isang png kada parameter
         var mt = m.Images.FirstOrDefault(i => i.Caption == ImgKeys.MasterTrend);
         var tl = m.Images.FirstOrDefault(i => i.Caption == ImgKeys.LatestTrend);
-        bool latestIn = tl != null && InShift(tl.Time);
+        // Sa screen ng Dashboard, ipinapakita ang pinakabagong Trend kahit hindi ito galing sa shift na ito
+        // (may paalala sa caption). Ang PDF / print ay gawa ng TDK-TPC at shift lang ang laman, kaya hindi ito apektado.
+        bool latestIn = tl != null;
+        const string NotThisShift = "  (not in this shift)";
 
-        card.TrendMetrics = Metrics(m, ImgKeys.TrendMetricPrefix, InShift);
+        card.TrendMetrics = Metrics(m, ImgKeys.TrendMetricPrefix, _ => true);
         card.MasterTrendMetrics = Metrics(m, ImgKeys.MasterTrendMetricPrefix, _ => true);
         if (card.TrendMetrics.Count > 0)
         {
-            var newest = m.Images.Where(i => i.Caption.StartsWith(ImgKeys.TrendMetricPrefix) && InShift(i.Time)).Max(i => i.Time);
-            card.TrendMetricsCaption = "One chart per parameter  -  latest run, updated " + Time(newest);
+            var newest = m.Images.Where(i => i.Caption.StartsWith(ImgKeys.TrendMetricPrefix)).Max(i => i.Time);
+            card.TrendMetricsCaption = "One chart per parameter  -  latest run, updated " + Time(newest) + (InShift(newest) ? "" : NotThisShift);
         }
         if (card.MasterTrendMetrics.Count > 0)
         {
@@ -242,7 +245,7 @@ public static class DashEndorsement
         }
         if (latestIn)
         {
-            card.TrendLatestCaption = "trend_latest.png  -  latest run, updated " + Time(tl!.Time);
+            card.TrendLatestCaption = "trend_latest.png  -  latest run, updated " + Time(tl!.Time) + (InShift(tl.Time) ? "" : NotThisShift);
             card.TrendLatestImage = Img(tl, out var n2);
             if (card.TrendLatestImage == null) card.TrendLatestNote = "trend_latest.png " + n2 + ".";
         }

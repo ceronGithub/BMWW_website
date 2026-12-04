@@ -142,7 +142,7 @@
                         <TextBlock Text="MASTER CHART" Style="{StaticResource CardLabel}"/>
                         <TextBlock Text="{Binding MasterImageNote}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
                                    Visibility="{Binding HasMasterImageNote, Converter={StaticResource B2V}}"/>
-                        <Image Source="{Binding MasterImage}" Tag="Master chart" Cursor="Hand" ToolTip="Click to enlarge" MouseLeftButtonUp="Chart_Click" MaxHeight="230" Stretch="Uniform" HorizontalAlignment="Center"
+                        <Image Source="{Binding MasterImage}" Tag="Master chart" Cursor="Hand" ToolTip="Click to enlarge" MouseLeftButtonUp="Chart_Click" MaxHeight="{Binding MasterChartMaxHeight}" Stretch="Uniform" HorizontalAlignment="Center"
                                Visibility="{Binding HasMasterImage, Converter={StaticResource B2V}}"/>
                         <TextBlock Text="No data" Foreground="{StaticResource MutedBrush}"
                                    Visibility="{Binding NoMasterImage, Converter={StaticResource B2V}}"/>
@@ -151,15 +151,32 @@
             </StackPanel>
         </Grid>
 
-        <!-- ROW 3: Trend at Master trend (2 cols); isang png kada parameter -->
+        <!-- ROW 3: Trend at Master trend; isang png kada parameter.
+             Screen (ShowActions): magkahiwalay na row, buong lapad (Trend sa itaas, Master trend sa ilalim).
+             Report (PDF / print): 2 cols para kasya sa isang pahina. -->
         <Grid Margin="0,10,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="12"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
 
-            <Border Grid.Column="0" Style="{StaticResource Card}" Padding="16,14">
+            <Border Padding="16,14">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                        <Setter Property="Grid.Row" Value="0"/>
+                        <Setter Property="Grid.Column" Value="0"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ShowActions}" Value="True">
+                                <Setter Property="Grid.ColumnSpan" Value="3"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <StackPanel>
                     <TextBlock Text="TREND" Style="{StaticResource CardLabel}"/>
                     <!-- Trend: folder ng mga png (sa screen lang, wala sa report) -->
@@ -213,7 +230,21 @@
                 </StackPanel>
             </Border>
 
-            <Border Grid.Column="2" Style="{StaticResource Card}" Padding="16,14">
+            <Border Padding="16,14">
+                <Border.Style>
+                    <Style TargetType="Border" BasedOn="{StaticResource Card}">
+                        <Setter Property="Grid.Row" Value="0"/>
+                        <Setter Property="Grid.Column" Value="2"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ShowActions}" Value="True">
+                                <Setter Property="Grid.Row" Value="1"/>
+                                <Setter Property="Grid.Column" Value="0"/>
+                                <Setter Property="Grid.ColumnSpan" Value="3"/>
+                                <Setter Property="Margin" Value="0,10,0,0"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <StackPanel>
                     <TextBlock Text="MASTER TREND" Style="{StaticResource CardLabel}"/>
                     <TextBlock Text="{Binding MasterTrendNote}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
@@ -253,7 +284,7 @@
                                                               Loaded="MasterTrendScroll_Loaded" PreviewMouseWheel="Scroll_PreviewMouseWheel"
                                                               Visibility="{Binding DataContext.ShowActions, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource B2V}}">
                                                     <Image Source="{Binding Source}" Tag="{Binding Label}" Cursor="Hand" ToolTip="Click to enlarge" MouseLeftButtonUp="Chart_Click" Stretch="Uniform" HorizontalAlignment="Left"
-                                                           Height="{Binding DataContext.MetricImageMaxHeight, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                           Height="{Binding DataContext.MasterTrendImageHeight, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                            Visibility="{Binding HasSource, Converter={StaticResource B2V}}"/>
                                                 </ScrollViewer>
                                                 <!-- Report (PDF / print): kapareho ng dati, kasya sa pahina -->

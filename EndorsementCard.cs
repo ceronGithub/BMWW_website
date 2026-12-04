@@ -81,9 +81,14 @@ public class EndorsementCard
     // Layout ng Trend at Master trend: sa screen, 1 png kada row at may scroll bar; sa report (PDF / print, ShowActions = false)
     // walang scroll bar, kaya compact na 2 column para magkasya sa isang A4 na pahina.
     public int MetricColumns => ShowActions ? 1 : 2;
-    public double MetricMaxHeight => ShowActions ? 520 : double.PositiveInfinity;
+    // Sa screen, buong lapad ang Trend at Master trend (magkahiwalay na row) kaya mas malaki ang mga png; sa report, kapareho ng dati.
+    public double MetricMaxHeight => ShowActions ? 700 : double.PositiveInfinity;
     public ScrollBarVisibility MetricScroll => ShowActions ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
-    public double MetricImageMaxHeight => ShowActions ? 240 : 150;
+    public double MetricImageMaxHeight => ShowActions ? 340 : 150;
+    /// <summary>Taas ng bawat Master trend png sa screen (naka-zoom in; may horizontal scroll). Sa report: kapareho ng MetricImageMaxHeight.</summary>
+    public double MasterTrendImageHeight => ShowActions ? 420 : 150;
+    /// <summary>Taas ng Master chart: mas malaki sa screen; sa report, 230 para kasya sa pahina.</summary>
+    public double MasterChartMaxHeight => ShowActions ? 380 : 230;
 
     public List<EndorsementMetricImage> TrendMetrics { get; set; } = new();
     public bool HasTrendMetrics => TrendMetrics.Count > 0;
