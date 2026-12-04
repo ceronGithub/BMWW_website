@@ -91,7 +91,7 @@ public partial class EndorsementTab : UserControl
         ActionText.Foreground = (System.Windows.Media.Brush)FindResource(bad ? "BadBrush" : "MutedBrush");
     }
 
-    private const string NoReport = "There is no saved report yet. TDK-TPC creates it at the shift change, or with SAVE PDF in its Endorsement tab.";
+    private const string NoReport = "There is no saved report yet. TDK-TPC creates it at the shift change, or with Create Report in its Endorsement tab.";
 
     /// <summary>Binubuksan ang pinakabagong Endorsement_*.xlsx (gawa ng TDK-TPC). Binubuksan lang; walang binabago.</summary>
     private void Excel_Click(object sender, RoutedEventArgs e)

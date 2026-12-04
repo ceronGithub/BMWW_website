@@ -18,4 +18,4 @@ PAANO I-TEST
   1. TDK-TPC > Endorsement: Trend at Master trend, 1 png kada row; gumagana ang mouse wheel sa loob, at sa labas kapag nasa dulo na.
   2. Tingnan na may [Server path]\settings\shift_times.json.
   3. Dashboard > Endorsement: kapareho ng layout; PRINT / EMAIL ay gumagamit ng pinakabagong PDF.
-  4. SAVE PDF sa TDK-TPC: ang PDF ay compact pa rin (2 col, walang scroll).
+  4. Create Report sa TDK-TPC: ang PDF ay compact pa rin (2 col, walang scroll).

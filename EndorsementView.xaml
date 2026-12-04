@@ -24,9 +24,9 @@
                     <Button x:Name="FolderButton" Content="Reports folder" Style="{StaticResource GhostButton}"
                             Padding="14,7" Margin="0,0,8,0" Click="Folder_Click"
                             ToolTip="Open the folder of the saved shift reports (PDF)."/>
-                    <Button x:Name="SaveButton" Content="SAVE PDF" Style="{StaticResource GhostButton}"
+                    <Button x:Name="SaveButton" Content="Create Report" Style="{StaticResource GhostButton}"
                             Padding="14,7" Margin="0,0,8,0" Click="SavePdf_Click"
-                            ToolTip="Save the report as it is now (one page per machine) as a PDF in the Saving path and the Server path."/>
+                            ToolTip="Create the report of this shift now: a PDF (one page per machine) and an Excel file, saved in the Saving path and the Server path."/>
                     <Button x:Name="EmailButton" Content="EMAIL" Style="{StaticResource PrimaryButton}" Background="{StaticResource OkBrush}"
                             Padding="18,7" Margin="0,0,8,0" Click="Email_Click"
                             ToolTip="Open a new email with the latest saved report (PDF) attached.">

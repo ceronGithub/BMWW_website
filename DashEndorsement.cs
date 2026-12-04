@@ -11,7 +11,7 @@ namespace Dashboard;
 // =====================================================================
 //  Endorsement ng Dashboard (A-lite): kapareho ng pahina ng TDK-TPC (EndorsementPage.xaml, naka-link),
 //  pero READ-ONLY: binabasa lang ang Server path. Hindi ito nagre-render o nagsusulat ng PDF;
-//  ang PDF ay ginagawa ng TDK-TPC (kusa sa palitan ng shift, o SAVE PDF) at binabasa lang dito para sa PRINT at EMAIL.
+//  ang PDF ay ginagawa ng TDK-TPC (kusa sa palitan ng shift, o Create Report) at binabasa lang dito para sa PRINT at EMAIL.
 // =====================================================================
 
 /// <summary>Shift times na isinulat ng TDK-TPC: [Server path]\settings\shift_times.json</summary>
