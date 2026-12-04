@@ -178,6 +178,9 @@ public sealed class MachineStatusDetector : IDisposable
                 }
                 // 5.1/5.2: ang pinakabagong Calibration ay PASS
                 status.LastCalibrationPass = newest.Status == "PASS";
+                // Daily Check (Before lang) ay hindi kumpletong calibration: hindi ito ang batayan ng Master unit (5.2)
+                var newestFull = list.Options.Where(o => o.Source == ActualSource.After).OrderByDescending(o => o.Date).FirstOrDefault();
+                if (newestFull != null) status.LastFullCalibrationPass = newestFull.Status == "PASS";
             }
             catch (CalibrationError) { /* walang Calibration record pa */ }
             catch (Exception ex) { ErrorTrap.Log("Detector: Calibration", ex); }
@@ -188,7 +191,7 @@ public sealed class MachineStatusDetector : IDisposable
         {
             try
             {
-                var outcome = MasterUnitProcessor.Process(s, status.LastCalibrationPass);
+                var outcome = MasterUnitProcessor.Process(s, status.LastFullCalibrationPass);
                 if (outcome.Computed) ev.NewMasterUnit = true;
             }
             catch (Exception ex) { ErrorTrap.Log("Detector: Master unit", ex); }
