@@ -1,0 +1,218 @@
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using ClosedXML.Excel;
+
+namespace Dashboard;
+
+/// <summary>
+/// Binabasa ang lahat ng machine sa SERVER PATH (read-only; walang sinusulat o binabago sa server):
+///   [Server]\sender\[PC]\[Sender]\machine_status\machine_status.json
+///   [Server]\sender\[PC]\[Sender]\Correlation\Master\*.xlsx        (pinakabago)
+///   [Server]\sender\[PC]\[Sender]\Correlation\Calibration\*.xlsx   (pinakabago)
+///   [Server]\sender\[PC]\[Sender]\lot_tracking\lot_tracking.json
+/// Walang file = walang data sa bahaging iyon (hindi nagka-crash). Tinatawag sa background thread.
+/// Ang mga machine na walang nabago (parehong signature) ay hindi binabasa ulit, para magaan ang auto-refresh.
+/// </summary>
+public class DashLoader
+{
+    private const string SenderFolder = "sender";
+    private static readonly JsonSerializerOptions Opt = new() { PropertyNameCaseInsensitive = true };
+    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+    private readonly Dictionary<string, DashMachine> _cache = new(StringComparer.OrdinalIgnoreCase);
+
+    public DashSnapshot Load(string serverPath)
+    {
+        var snap = new DashSnapshot { Root = Path.Combine(serverPath.Trim(), SenderFolder) };
+        try
+        {
+            if (!Directory.Exists(snap.Root)) return snap;
+            snap.Reachable = true;
+
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var pcDir in Directory.EnumerateDirectories(snap.Root).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
+                foreach (var senderDir in Directory.EnumerateDirectories(pcDir).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
+                {
+                    try
+                    {
+                        snap.Machines.Add(LoadOne(pcDir, senderDir));
+                        seen.Add(senderDir);
+                    }
+                    catch (Exception ex) { DashLog.Error("Load " + senderDir, ex); }
+                }
+
+            foreach (var key in _cache.Keys.Where(k => !seen.Contains(k)).ToList()) _cache.Remove(key);
+        }
+        catch (Exception ex)
+        {
+            snap.Reachable = false;
+            DashLog.Error("Load server", ex);
+        }
+
+        snap.Signature = string.Join("\n", snap.Machines.Select(m => m.Signature + "|" + m.OngoingKind));     // nagbabago rin kapag nag-stale ang ongoing
+        return snap;
+    }
+
+    private DashMachine LoadOne(string pcDir, string senderDir)
+    {
+        var statusFile = new FileInfo(Path.Combine(senderDir, "machine_status", "machine_status.json"));
+        var masterFile = Newest(Path.Combine(senderDir, "Correlation", "Master"));
+        var calFile = Newest(Path.Combine(senderDir, "Correlation", "Calibration"));
+        var ongoingFile = new FileInfo(Path.Combine(senderDir, "machine_status", "ongoing.json"));
+        var lotFile = new FileInfo(Path.Combine(senderDir, "lot_tracking", "lot_tracking.json"));
+        var unitFile = new FileInfo(Path.Combine(senderDir, "master_unit", "master_unit.json"));
+        var trendDir = Path.Combine(senderDir, "trend");
+        var trendXlsx = new FileInfo(TrendPath(trendDir, "master_trend", "master_trend.xlsx"));
+
+        // mga larawan: huling png ng Master at Calibration, at ang dalawang trend png
+        var imageFiles = new List<(string Caption, FileInfo? File)>
+        {
+            (ImgKeys.MasterChart, NewestPng(Path.Combine(senderDir, "Correlation", "Master"))),
+            (ImgKeys.CalibrationChart, NewestPng(Path.Combine(senderDir, "Correlation", "Calibration"))),
+            (ImgKeys.MasterTrend, new FileInfo(TrendPath(trendDir, "master_trend", "master_trend.png"))),
+            (ImgKeys.LatestTrend, new FileInfo(TrendPath(trendDir, "trend", "trend_latest.png"))),
+        };
+        // Endorsement: isang png kada parameter ng trend at ng master trend
+        foreach (var label in DashTrendMetrics.Labels)
+        {
+            imageFiles.Add((ImgKeys.TrendMetricPrefix + label, new FileInfo(TrendPath(trendDir, "trend", DashTrendMetrics.FileName("trend", label)))));
+            imageFiles.Add((ImgKeys.MasterTrendMetricPrefix + label, new FileInfo(TrendPath(trendDir, "master_trend", DashTrendMetrics.FileName("master_trend", label)))));
+        }
+
+        var sig = new StringBuilder(Path.GetFileName(pcDir) + "/" + Path.GetFileName(senderDir) + "=");
+        foreach (var f in new FileInfo?[] { statusFile, ongoingFile, masterFile, calFile, lotFile, unitFile, trendXlsx }.Concat(imageFiles.Select(i => i.File)))
+            if (f != null && f.Exists) sig.Append(f.FullName).Append('|').Append(f.LastWriteTimeUtc.Ticks).Append(';');
+        var signature = sig.ToString();
+
+        if (_cache.TryGetValue(senderDir, out var cached) && cached.Signature == signature) return cached;
+
+        var m = new DashMachine
+        {
+            Pc = Path.GetFileName(pcDir),
+            Sender = Path.GetFileName(senderDir),
+            Signature = signature,
+            Status = ReadJson<StatusJson>(statusFile),
+            Ongoing = ReadJson<OngoingJson>(ongoingFile),
+            Master = masterFile == null ? null : ReadResult(masterFile, "Master"),
+            Calibration = calFile == null ? null : ReadResult(calFile, "Calibration"),
+            Lots = ReadJson<LotStateJson>(lotFile),
+            SenderDir = senderDir,
+            StandardReading = ReadJson<MasterUnitJson>(unitFile)?.StandardReading,
+            MasterTrendFile = trendXlsx.Exists ? trendXlsx.FullName : "",
+        };
+        foreach (var (caption, file) in imageFiles)
+            if (file != null && file.Exists) m.Images.Add(DashImageLoader.Read(caption, file.FullName));
+        _cache[senderDir] = m;
+        return m;
+    }
+
+    // Trend at Master trend ay may sariling subfolder (trend\trend, trend\master_trend); kung wala pa roon, ang dating lugar (trend\).
+    private static string TrendPath(string trendDir, string subFolder, string fileName)
+    {
+        var p = Path.Combine(trendDir, subFolder, fileName);
+        return File.Exists(p) ? p : Path.Combine(trendDir, fileName);
+    }
+
+    private static FileInfo? NewestPng(string dir)
+    {
+        if (!Directory.Exists(dir)) return null;
+        return new DirectoryInfo(dir).EnumerateFiles("*.png")
+            .Where(f => !f.Name.EndsWith("-compare.png", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(f => f.LastWriteTimeUtc)
+            .FirstOrDefault();
+    }
+
+    private static FileInfo? Newest(string dir)
+    {
+        if (!Directory.Exists(dir)) return null;
+        return new DirectoryInfo(dir).EnumerateFiles("*.xlsx")
+            .Where(f => !f.Name.StartsWith("~$", StringComparison.Ordinal))      // ~$ = temp file ng Excel
+            .OrderByDescending(f => f.LastWriteTimeUtc)
+            .FirstOrDefault();
+    }
+
+    private static T? ReadJson<T>(FileInfo file) where T : class
+    {
+        try
+        {
+            if (!file.Exists) return null;
+            using var fs = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return JsonSerializer.Deserialize<T>(fs, Opt);
+        }
+        catch (Exception ex)
+        {
+            DashLog.Error("Read json " + file.FullName, ex);       // naka-lock o sira ang file: susubukan ulit sa susunod na refresh
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Basahin ang sheet "Correlation": mga linyang Record / Shift / Status / R Square / Slope... sa itaas,
+    /// at ang table na may header Barcode | Actual | Master | Diff | Level. Kinokopya muna sa memory para hindi makandado ang file.
+    /// </summary>
+    private static DashResult ReadResult(FileInfo file, string kind)
+    {
+        var r = new DashResult { Kind = kind, FileName = file.Name, FilePath = file.FullName, FileTime = file.LastWriteTime };
+        try
+        {
+            var ms = new MemoryStream();
+            using (var fs = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                fs.CopyTo(ms);
+            ms.Position = 0;
+
+            using var wb = new XLWorkbook(ms);
+            if (!wb.TryGetWorksheet("Correlation", out var ws)) return r;
+
+            int last = ws.LastRowUsed()?.RowNumber() ?? 0;
+            int header = 0;
+            for (int row = 1; row <= last; row++)
+            {
+                var key = ws.Cell(row, 1).GetString().Trim();
+                var val = ws.Cell(row, 2).GetString().Trim();
+                if (key == "Barcode" && val == "Actual") { header = row; break; }
+
+                switch (key)
+                {
+                    case "Record" when r.Record.Length == 0: r.Record = val; break;
+                    case "Shift" when r.Shift.Length == 0: r.Shift = val; break;
+                    case "Status" when r.Status.Length == 0: r.Status = val; break;
+                    case "R Square": r.RSquare = val; break;
+                    case "Slope": r.Slope = val; break;
+                    case "Intercept": r.Intercept = val; break;
+                    case "Actual AVG": r.ActualAvg = val; break;
+                    case "Master AVG": r.MasterAvg = val; break;
+                }
+            }
+
+            if (header == 0) return r;
+            for (int row = header + 1; row <= last; row++)
+            {
+                var barcode = ws.Cell(row, 1).GetString().Trim();
+                if (barcode.Length == 0) break;
+                r.Rows.Add(new DashReading
+                {
+                    Barcode = barcode,
+                    Actual = CellNumber(ws.Cell(row, 2)),
+                    Master = CellNumber(ws.Cell(row, 3)),
+                    Diff = CellNumber(ws.Cell(row, 4)),
+                    Level = ws.Cell(row, 5).GetString().Trim(),
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            r.Rows.Clear();
+            DashLog.Error("Read xlsx " + file.FullName, ex);
+        }
+        return r;
+    }
+
+    private static double? CellNumber(IXLCell cell)
+    {
+        if (cell.IsEmpty()) return null;
+        if (cell.TryGetValue<double>(out var d)) return d;
+        return double.TryParse(cell.GetString(), NumberStyles.Float, Inv, out d) ? d : null;
+    }
+}
