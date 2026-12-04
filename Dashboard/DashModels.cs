@@ -361,3 +361,93 @@ public class RunRow
         };
     }
 }
+
+/// <summary>Isang card kada machine sa taas ng Dashboard: pangalan, status (gray IDLE, red ONGOING, yellow ALMOST DONE, green DONE),
+/// lot na minemeasure at progress (slider count ng data file / bar type: LB = 90, MB = 70).</summary>
+public class MachineCardVm
+{
+    private const double AlmostDonePercent = 90;                  // dilaw kapag umabot na rito (%)
+    private static readonly TimeSpan DoneShowFor = TimeSpan.FromMinutes(15);   // gaano katagal nakaberde ang DONE bago maging IDLE
+
+    public string Name { get; set; } = "";
+    public string State { get; set; } = "";
+    public string StatusText { get; set; } = "IDLE";
+    public Brush StatusBrush { get; set; } = Brushes.Gray;
+    public string LotText { get; set; } = "";
+    public double Progress { get; set; }
+    public string ProgressText { get; set; } = "";
+    public bool HasProgress { get; set; }
+
+    public static MachineCardVm From(DashMachine m)
+    {
+        var s = m.Status;
+        var vm = new MachineCardVm
+        {
+            Name = m.Name,
+            State = s == null || string.IsNullOrWhiteSpace(s.State) ? "NO DATA" : s.State.Trim().ToUpperInvariant(),
+            StatusBrush = Palette.Get("BarMutedBrush"),
+            LotText = "No measurement right now.",
+        };
+
+        var rows = m.Lots?.Rows ?? new List<LotRowJson>();
+        bool Is(LotRowJson r, string st) => string.Equals((r.Status ?? "").Trim(), st, StringComparison.OrdinalIgnoreCase);
+        var ongoing = rows.Where(r => Is(r, "ONGOING")).OrderByDescending(r => r.Start).FirstOrDefault();
+        var kind = m.OngoingKind;
+
+        if (ongoing != null)
+        {
+            var lot = LotRowVm.From(m, ongoing);
+            vm.LotText = Details(lot);
+            int? target = lot.BarType.Equals("LB", StringComparison.OrdinalIgnoreCase) ? 90
+                        : lot.BarType.Equals("MB", StringComparison.OrdinalIgnoreCase) ? 70
+                        : ongoing.Sliders is > 0 ? (ongoing.Sliders <= 70 ? 70 : 90) : null;
+            int done = ongoing.Sliders ?? 0;
+            if (target != null)
+            {
+                vm.HasProgress = true;
+                vm.Progress = Math.Min(100, done * 100.0 / target.Value);
+                vm.ProgressText = $"{done} / {target} sliders  ({vm.Progress:0}%)";
+            }
+            bool almost = vm.HasProgress && vm.Progress >= AlmostDonePercent;
+            vm.StatusText = almost ? "ALMOST DONE" : "ONGOING MEASUREMENT";
+            vm.StatusBrush = Palette.Get(almost ? "WarnBrush" : "BadBrush");
+            if (kind.Length > 0) vm.LotText += "\n+ " + kind + " measuring";
+        }
+        else if (kind.Length > 0)
+        {
+            vm.StatusText = "ONGOING MEASUREMENT";
+            vm.StatusBrush = Palette.Get("BadBrush");
+            vm.LotText = kind + " measurement is running.";
+        }
+        else
+        {
+            var last = rows.Where(r => Is(r, "DONE") && r.End.HasValue).OrderByDescending(r => r.End).FirstOrDefault();
+            if (last != null && DateTime.Now - last.End!.Value < DoneShowFor)
+            {
+                vm.StatusText = "DONE MEASUREMENT";
+                vm.StatusBrush = Palette.Get("OkBrush");
+                vm.LotText = Details(LotRowVm.From(m, last)) + "\nDone " + Fmt.Time(last.End);
+                vm.HasProgress = true;
+                vm.Progress = 100;
+                vm.ProgressText = "Measurement finished";
+            }
+        }
+        return vm;
+    }
+
+    private static string Details(LotRowVm l)
+    {
+        var lines = new List<string> { "Lot " + (l.LotUnit.Length > 0 ? l.LotUnit : l.RawBarcode) };
+        var parts = new List<string>();
+        if (l.Wafer.Length > 0) parts.Add("Wafer " + l.Wafer);
+        if (l.RowbarNo.Length > 0) parts.Add("Rowbar " + l.RowbarNo);
+        if (l.Block.Length > 0) parts.Add("Block " + l.Block);
+        if (parts.Count > 0) lines.Add(string.Join("  |  ", parts));
+        var more = new List<string>();
+        if (l.BarType.Length > 0) more.Add("Bar type " + l.BarType);
+        if (l.Operator.Length > 0) more.Add("Operator " + l.Operator);
+        if (l.Start.Length > 0) more.Add("Received " + l.Start);
+        if (more.Count > 0) lines.Add(string.Join("  |  ", more));
+        return string.Join("\n", lines);
+    }
+}

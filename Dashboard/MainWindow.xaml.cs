@@ -394,6 +394,11 @@ public partial class MainWindow : Window
         KpiIssues.Text = issues.ToString(Inv);
         KpiLots.Text = lots.Count(l => l.Status == "ONGOING").ToString(Inv);
 
+        // Machine cards (sa taas): panatilihin ang scroll position kapag nag-refresh
+        var cardOffset = MachineCardsScroll.VerticalOffset;
+        MachineCards.ItemsSource = snap.Machines.Select(MachineCardVm.From).ToList();
+        MachineCardsScroll.ScrollToVerticalOffset(cardOffset);
+
         // tables
         MachinesGrid.ItemsSource = machines;
 
