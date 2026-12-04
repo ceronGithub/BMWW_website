@@ -130,7 +130,7 @@ public static class DashEndorsement
         return src;
     }
 
-    public static List<EndorsementMetricImage> Metrics(DashMachine m, string prefix, Func<DateTime?, bool> include)
+    public static List<EndorsementMetricImage> Metrics(DashMachine m, string prefix, Func<DateTime?, bool> include, string namePrefix = "")
     {
         var list = new List<EndorsementMetricImage>();
         foreach (var label in DashTrendMetrics.Labels)
@@ -138,7 +138,7 @@ public static class DashEndorsement
             var img = m.Images.FirstOrDefault(i => i.Caption == prefix + label);
             if (img == null || !include(img.Time)) continue;
             var src = Img(img, out var note);
-            list.Add(new EndorsementMetricImage { Label = label, Source = src, Note = src == null ? note : "" });
+            list.Add(new EndorsementMetricImage { Label = namePrefix + label, Source = src, Note = src == null ? note : "" });
         }
         return list;
     }
@@ -224,7 +224,8 @@ public static class DashEndorsement
         bool latestIn = tl != null;
         const string NotThisShift = "  (not in this shift)";
 
-        card.TrendMetrics = Metrics(m, ImgKeys.TrendMetricPrefix, _ => true);
+        // Pangalan ng Trend chart: ang Sender name na naka-set sa Slider_lapping Settings + ang pangalan ng value (Trend limits)
+        card.TrendMetrics = Metrics(m, ImgKeys.TrendMetricPrefix, _ => true, string.IsNullOrWhiteSpace(m.Sender) ? "" : m.Sender.Trim() + "  -  ");
         card.MasterTrendMetrics = Metrics(m, ImgKeys.MasterTrendMetricPrefix, _ => true);
         if (card.TrendMetrics.Count > 0)
         {

@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
@@ -84,7 +85,9 @@ public class EndorsementCard
     // Sa screen, buong lapad ang Trend at Master trend (magkahiwalay na row) kaya mas malaki ang mga png; sa report, kapareho ng dati.
     public double MetricMaxHeight => ShowActions ? 700 : double.PositiveInfinity;
     public ScrollBarVisibility MetricScroll => ShowActions ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
-    public double MetricImageMaxHeight => ShowActions ? 340 : 150;
+    // Sa screen: walang limit sa taas, kaya ang bawat Trend chart ay buong lapad (kapareho ng Master trend) at nasa kaliwa. Sa report: kapareho ng dati.
+    public double MetricImageMaxHeight => ShowActions ? double.PositiveInfinity : 150;
+    public HorizontalAlignment MetricImageAlign => ShowActions ? HorizontalAlignment.Left : HorizontalAlignment.Center;
     /// <summary>Taas ng bawat Master trend png sa screen (naka-zoom in; may horizontal scroll). Sa report: kapareho ng MetricImageMaxHeight.</summary>
     public double MasterTrendImageHeight => ShowActions ? 420 : 150;
     /// <summary>Taas ng Master chart: mas malaki sa screen; sa report, 230 para kasya sa pahina.</summary>

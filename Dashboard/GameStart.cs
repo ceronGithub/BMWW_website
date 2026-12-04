@@ -47,8 +47,9 @@ public sealed class StartOverlay : Border
 }
 
 /// <summary>
-/// Password ng Games = Windows (SINET) password ng user (Unlock). Ang Create at Change ay hindi na ginagamit; naiwan lang. Dating tatlong mode: Unlock (may password na), Create (wala pa), Change (palitan; hinihingi ang kasalukuyan).
-/// Ang password ay hindi sine-save mismo; hash lang (PBKDF2) sa dashboard_settings.json ng PC na ito.
+/// Password ng Games (Unlock) = ang nasa naka-lock na file sa Server path (GamesLock; default CeronMatthewCalsena@123456789).
+/// Ang Create at Change ay hindi na ginagamit; naiwan lang. Dating tatlong mode: Unlock (may password na), Create (wala pa), Change (palitan; hinihingi ang kasalukuyan).
+/// Ang pagpalit ng password ay sa pamamagitan lang ng pagpalit ng lock file (games_lock.bat).
 /// </summary>
 public sealed class GamesPasswordWindow : Window
 {
@@ -87,8 +88,8 @@ public sealed class GamesPasswordWindow : Window
 
         if (mode == Mode.Unlock)
         {
-            panel.Children.Add(Note("Enter your Windows (SINET) password to open Games."));
-            AddField(panel, "Windows password", _cur);
+            panel.Children.Add(Note("Enter the Games password to open Games."));
+            AddField(panel, "Games password", _cur);
         }
         if (mode == Mode.Change) AddField(panel, "Current password", _cur);
         if (mode != Mode.Unlock)
@@ -133,8 +134,8 @@ public sealed class GamesPasswordWindow : Window
     {
         if (_mode == Mode.Unlock)
         {
-            if (WindowsLogin.Check(_cur.Password)) { DialogResult = true; return; }
-            Fail("Wrong password.");
+            if (GamesLock.TryUnlock(_s.ServerPath, _cur.Password, out var why)) { DialogResult = true; return; }
+            Fail(why);
             _cur.Clear();
             _cur.Focus();
             return;
@@ -159,7 +160,7 @@ public sealed class GamesPasswordWindow : Window
     /// <summary>Hingin ang password bago buksan ang Games. Kung wala pang password, gagawa muna (at isi-save). True = puwede nang buksan.</summary>
     public static bool Unlock(Window owner, DashSettings settings)
     {
-        // Ang password ng Games ay ang Windows (SINET) password ng user; walang sine-save (WindowsLogin).
+        // Ang password ng Games ay nasa naka-lock na file sa Server path (GamesLock).
         return new GamesPasswordWindow(settings, Mode.Unlock) { Owner = owner }.ShowDialog() == true;
     }
 }

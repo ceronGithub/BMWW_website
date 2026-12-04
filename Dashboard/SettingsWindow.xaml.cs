@@ -33,8 +33,8 @@ public partial class SettingsWindow : Window
 
     private void UpdatePasswordText()
     {
-        PasswordText.Text = "Games password: your Windows (SINET) password";
-        PasswordBtn.Visibility = Visibility.Collapsed;      // walang sine-save; ang Windows ang nagbe-verify
+        PasswordText.Text = "Games password: saved in the Server path (locked file)";
+        PasswordBtn.Visibility = Visibility.Collapsed;      // walang palitan dito; palitan ang lock file (games_lock.bat)
     }
 
     /// <summary>Palitan (hinihingi ang kasalukuyan) o gumawa ng password. Nasa Result lang ito; mase-save kapag pinindot ang Save.</summary>

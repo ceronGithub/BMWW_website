@@ -209,7 +209,8 @@
                                         <DataTemplate>
                                             <StackPanel Margin="0,0,10,12">
                                                 <TextBlock Text="{Binding Label}" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
-                                                <Image Source="{Binding Source}" Tag="{Binding Label}" Cursor="Hand" ToolTip="Click to enlarge" MouseLeftButtonUp="Chart_Click" Stretch="Uniform" HorizontalAlignment="Center"
+                                                <Image Source="{Binding Source}" Tag="{Binding Label}" Cursor="Hand" ToolTip="Click to enlarge" MouseLeftButtonUp="Chart_Click" Stretch="Uniform"
+                                                       HorizontalAlignment="{Binding DataContext.MetricImageAlign, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                        MaxHeight="{Binding DataContext.MetricImageMaxHeight, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                        Visibility="{Binding HasSource, Converter={StaticResource B2V}}"/>
                                                 <TextBlock Text="{Binding Note}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"

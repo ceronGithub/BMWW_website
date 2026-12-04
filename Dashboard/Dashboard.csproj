@@ -29,6 +29,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- games_lock: pamalit ng lock file ng password ng Games (katabi ng exe) -->
+    <None Include="games_lock.bat;games_lock.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- binabasa ang .xlsx ng Master / Calibration (read-only, galing sa Server path) -->
     <PackageReference Include="ClosedXML" Version="0.104.2" />
   </ItemGroup>

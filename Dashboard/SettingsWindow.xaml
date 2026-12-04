@@ -26,7 +26,7 @@
             <TextBlock x:Name="PasswordText" VerticalAlignment="Center" Margin="0,0,12,0"/>
             <Button x:Name="PasswordBtn" Style="{StaticResource GhostButton}" Click="ChangePassword_Click"/>
         </StackPanel>
-        <TextBlock Text="Games asks for your Windows (SINET) password every time it is opened. Each game starts only after you click START."
+        <TextBlock Text="Games asks for the Games password every time it is opened. The password is saved in the Server path (settings\games_password.lock) and the file is locked: the only way to change it is to change that lock file (run games_lock.bat). Each game starts only after you click START."
                    Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
 
         <TextBlock x:Name="ErrorText" Foreground="{StaticResource BadBrush}" FontWeight="SemiBold"
