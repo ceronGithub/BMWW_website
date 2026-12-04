@@ -6,126 +6,162 @@
         WindowState="Maximized" WindowStartupLocation="CenterScreen" Style="{StaticResource AppWindow}"
         Loaded="Window_Loaded">
 
+    <Window.Resources>
+        <!-- Sidebar nav item: icon glyph (galing sa Tag) + label. Ang Content (text) ay ginagalawan pa rin ng code (ongoing indicator). -->
+        <Style x:Key="SideNavItem" TargetType="Button">
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Height" Value="44"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="6" Margin="8,0,8,0">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                                <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="Segoe UI Symbol" FontSize="16"
+                                           Width="26" VerticalAlignment="Center"/>
+                                <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource NavOverlayBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="212"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
 
-        <!-- Header: title on the left, tabs on the right with a sliding underline -->
-        <Border Background="{StaticResource BarBrush}" Height="76">
+        <!-- Sidebar: brand sa taas, tabs sa ilalim, may sliding highlight -->
+        <Border Background="{StaticResource BarBrush}">
             <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
 
-                <TextBlock Text="TDK-TPC" FontSize="22" FontWeight="SemiBold" Foreground="White"
-                           VerticalAlignment="Center" Margin="28,0,0,0"/>
+                <StackPanel Margin="24,26,16,22">
+                    <TextBlock Text="TDK-TPC" FontSize="22" FontWeight="SemiBold" Foreground="White"/>
+                    <TextBlock Text="Slider lapping" FontSize="11" Foreground="{StaticResource BarMutedBrush}" Margin="0,2,0,0"/>
+                </StackPanel>
 
-                <Grid Grid.Column="1" Width="960">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="120"/>
-                        <ColumnDefinition Width="120"/>
-                        <ColumnDefinition Width="120"/>
-                        <ColumnDefinition Width="120"/>
-                        <ColumnDefinition Width="120"/>
-                        <ColumnDefinition Width="120"/>
-                        <ColumnDefinition Width="120"/>
-                        <ColumnDefinition Width="120"/>
-                    </Grid.ColumnDefinitions>
+                <Border Grid.Row="1" Height="1" Background="#2E3944" Margin="16,0,16,12"/>
 
-                    <Button x:Name="NavHome" Content="Search Files" Style="{StaticResource NavButton}"
-                            Opacity="1" Click="NavHome_Click"/>
-                    <Button x:Name="NavMaster" Grid.Column="1" Content="Master" Style="{StaticResource NavButton}"
-                            Opacity="0.6" Click="NavMaster_Click"/>
-                    <Button x:Name="NavCalibration" Grid.Column="2" Content="Calibration" Style="{StaticResource NavButton}"
-                            Opacity="0.6" Click="NavCalibration_Click"/>
-                    <Button x:Name="NavTrend" Grid.Column="3" Content="Trend" Style="{StaticResource NavButton}"
-                            Opacity="0.6" Click="NavTrend_Click"/>
-                    <Button x:Name="NavLot" Grid.Column="4" Content="Lot Tracking" Style="{StaticResource NavButton}"
-                            Opacity="0.6" Click="NavLot_Click"/>
-                    <Button x:Name="NavSettings" Grid.Column="5" Content="Settings" Style="{StaticResource NavButton}"
-                            Opacity="0.6" Click="NavSettings_Click"/>
-
-                    <Button x:Name="NavEndorsement" Grid.Column="6" Content="Endorsement" Style="{StaticResource NavButton}"
-                            Opacity="0.6" Click="NavEndorsement_Click"/>
-
-                    <Button x:Name="NavMasterUnit" Grid.Column="7" Content="Master Unit" Style="{StaticResource NavButton}"
-                            Opacity="0.6" Click="NavMasterUnit_Click"/>
-
-                    <Border Grid.ColumnSpan="8" Width="120" Height="3" HorizontalAlignment="Left"
-                            VerticalAlignment="Bottom" Background="{StaticResource AccentBrush}"
-                            IsHitTestVisible="False">
-                        <Border.RenderTransform>
+                <Grid Grid.Row="2" VerticalAlignment="Top" Height="352">
+                    <!-- sliding highlight (index * 44) -->
+                    <Grid Height="44" VerticalAlignment="Top" IsHitTestVisible="False">
+                        <Grid.RenderTransform>
                             <TranslateTransform x:Name="IndicatorShift"/>
-                        </Border.RenderTransform>
-                    </Border>
+                        </Grid.RenderTransform>
+                        <Border Background="#2B3947" CornerRadius="6" Margin="8,0,8,0"/>
+                        <Border Width="3" HorizontalAlignment="Left" Margin="0,9,0,9" CornerRadius="0,2,2,0"
+                                Background="{StaticResource AccentBrush}"/>
+                    </Grid>
+
+                    <StackPanel>
+                        <Button x:Name="NavHome" Content="Search Files" Tag="&#x2315;" Style="{StaticResource SideNavItem}"
+                                Opacity="1" Click="NavHome_Click"/>
+                        <Button x:Name="NavMaster" Content="Master" Tag="&#x25C9;" Style="{StaticResource SideNavItem}"
+                                Opacity="0.6" Click="NavMaster_Click"/>
+                        <Button x:Name="NavCalibration" Content="Calibration" Tag="&#x2696;" Style="{StaticResource SideNavItem}"
+                                Opacity="0.6" Click="NavCalibration_Click"/>
+                        <Button x:Name="NavTrend" Content="Trend" Tag="&#x2197;" Style="{StaticResource SideNavItem}"
+                                Opacity="0.6" Click="NavTrend_Click"/>
+                        <Button x:Name="NavLot" Content="Lot Tracking" Tag="&#x25A4;" Style="{StaticResource SideNavItem}"
+                                Opacity="0.6" Click="NavLot_Click"/>
+                        <Button x:Name="NavSettings" Content="Settings" Tag="&#x2699;" Style="{StaticResource SideNavItem}"
+                                Opacity="0.6" Click="NavSettings_Click"/>
+                        <Button x:Name="NavEndorsement" Content="Endorsement" Tag="&#x2714;" Style="{StaticResource SideNavItem}"
+                                Opacity="0.6" Click="NavEndorsement_Click"/>
+                        <Button x:Name="NavMasterUnit" Content="Master Unit" Tag="&#x25A3;" Style="{StaticResource SideNavItem}"
+                                Opacity="0.6" Click="NavMasterUnit_Click"/>
+                    </StackPanel>
                 </Grid>
             </Grid>
         </Border>
 
-        <!-- Views slide in and out of this area -->
-        <Grid Grid.Row="1" ClipToBounds="True">
-            <Grid x:Name="HomeView">
-                <Grid.RenderTransform>
-                    <TranslateTransform x:Name="HomeShift"/>
-                </Grid.RenderTransform>
-                <local:SearchFilesView x:Name="Search"/>
+        <!-- Content column: views + footer -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- Views slide in and out of this area -->
+            <Grid Grid.Row="0" ClipToBounds="True">
+                <Grid x:Name="HomeView">
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="HomeShift"/>
+                    </Grid.RenderTransform>
+                    <local:SearchFilesView x:Name="Search"/>
+                </Grid>
+
+                <Grid x:Name="MasterHost" Visibility="Collapsed">
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="MasterShift"/>
+                    </Grid.RenderTransform>
+                    <local:MasterView x:Name="Master"/>
+                </Grid>
+
+                <Grid x:Name="CalibrationHost" Visibility="Collapsed">
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="CalibrationShift"/>
+                    </Grid.RenderTransform>
+                    <local:CalibrationView x:Name="Calibration"/>
+                </Grid>
+
+                <Grid x:Name="TrendHost" Visibility="Collapsed">
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="TrendShift"/>
+                    </Grid.RenderTransform>
+                    <local:TrendView x:Name="Trend"/>
+                </Grid>
+
+                <Grid x:Name="LotHost" Visibility="Collapsed">
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="LotShift"/>
+                    </Grid.RenderTransform>
+                    <local:LotView x:Name="Lot"/>
+                </Grid>
+
+                <Grid x:Name="SettingsHost" Visibility="Collapsed">
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="SettingsShift"/>
+                    </Grid.RenderTransform>
+                    <local:SettingsInfoView x:Name="SettingsInfo"/>
+                </Grid>
+
+                <Grid x:Name="EndorsementHost" Visibility="Collapsed">
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="EndorsementShift"/>
+                    </Grid.RenderTransform>
+                    <local:EndorsementView x:Name="Endorsement"/>
+                </Grid>
+
+                <Grid x:Name="MasterUnitHost" Visibility="Collapsed">
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="MasterUnitShift"/>
+                    </Grid.RenderTransform>
+                    <local:MasterUnitView x:Name="MasterUnit"/>
+                </Grid>
             </Grid>
 
-            <Grid x:Name="MasterHost" Visibility="Collapsed">
-                <Grid.RenderTransform>
-                    <TranslateTransform x:Name="MasterShift"/>
-                </Grid.RenderTransform>
-                <local:MasterView x:Name="Master"/>
-            </Grid>
-
-            <Grid x:Name="CalibrationHost" Visibility="Collapsed">
-                <Grid.RenderTransform>
-                    <TranslateTransform x:Name="CalibrationShift"/>
-                </Grid.RenderTransform>
-                <local:CalibrationView x:Name="Calibration"/>
-            </Grid>
-
-            <Grid x:Name="TrendHost" Visibility="Collapsed">
-                <Grid.RenderTransform>
-                    <TranslateTransform x:Name="TrendShift"/>
-                </Grid.RenderTransform>
-                <local:TrendView x:Name="Trend"/>
-            </Grid>
-
-            <Grid x:Name="LotHost" Visibility="Collapsed">
-                <Grid.RenderTransform>
-                    <TranslateTransform x:Name="LotShift"/>
-                </Grid.RenderTransform>
-                <local:LotView x:Name="Lot"/>
-            </Grid>
-
-            <Grid x:Name="SettingsHost" Visibility="Collapsed">
-                <Grid.RenderTransform>
-                    <TranslateTransform x:Name="SettingsShift"/>
-                </Grid.RenderTransform>
-                <local:SettingsInfoView x:Name="SettingsInfo"/>
-            </Grid>
-
-            <Grid x:Name="EndorsementHost" Visibility="Collapsed">
-                <Grid.RenderTransform>
-                    <TranslateTransform x:Name="EndorsementShift"/>
-                </Grid.RenderTransform>
-                <local:EndorsementView x:Name="Endorsement"/>
-            </Grid>
-
-            <Grid x:Name="MasterUnitHost" Visibility="Collapsed">
-                <Grid.RenderTransform>
-                    <TranslateTransform x:Name="MasterUnitShift"/>
-                </Grid.RenderTransform>
-                <local:MasterUnitView x:Name="MasterUnit"/>
-            </Grid>
+            <TextBlock x:Name="FooterText" Grid.Row="1" Margin="28,8,28,14" FontSize="11"
+                       Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
         </Grid>
-
-        <TextBlock x:Name="FooterText" Grid.Row="2" Margin="28,8,28,14" FontSize="11"
-                   Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
     </Grid>
 </Window>

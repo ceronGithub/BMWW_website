@@ -11,7 +11,7 @@ namespace Slider_lapping;
 
 public partial class MainWindow : Window
 {
-    private const double NavWidth = 120;   // dapat pareho sa Width ng nav columns sa XAML
+    private const double NavHeight = 44;   // dapat pareho sa Height ng SideNavItem sa XAML
     private const double SlideDistance = 40;
 
     private AppSettings _settings = new();
@@ -417,8 +417,8 @@ public partial class MainWindow : Window
 
     private void MoveNav(int index)
     {
-        IndicatorShift.BeginAnimation(TranslateTransform.XProperty,
-            new DoubleAnimation(index * NavWidth, TimeSpan.FromMilliseconds(380)) { EasingFunction = Motion.EaseOut });
+        IndicatorShift.BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(index * NavHeight, TimeSpan.FromMilliseconds(380)) { EasingFunction = Motion.EaseOut });
 
         NavHome.BeginAnimation(OpacityProperty,
             new DoubleAnimation(index == 0 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));

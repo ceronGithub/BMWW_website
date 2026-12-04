@@ -1,7 +1,8 @@
 <UserControl x:Class="Slider_lapping.SettingsInfoView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:Slider_lapping">
+             xmlns:local="clr-namespace:Slider_lapping"
+             Background="{StaticResource CanvasBrush}">
 
     <!-- Settings page: read-only lang. Para mag-edit, pindutin ang "Change settings" (popup dialog). -->
     <UserControl.Resources>
@@ -54,8 +55,9 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                    <TextBlock Text="Settings" Style="{StaticResource PageTitle}"/>
                     <TextBlock x:Name="HeadText" Text="Current settings. Press Change settings to edit them."
-                               FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                               Style="{StaticResource Caption}" Margin="0,4,0,0"/>
                     <!-- Resulta ng path checker -->
                     <TextBlock x:Name="SummaryText" FontWeight="SemiBold" TextWrapping="Wrap"
                                Margin="0,6,0,0" Visibility="Collapsed"/>
@@ -70,19 +72,19 @@
             </Grid>
 
             <TextBlock Text="Server and output" Style="{StaticResource SectionTitle}"/>
-            <Border Style="{StaticResource Sheet}">
+            <Border Style="{StaticResource Card}">
                 <ItemsControl x:Name="LocationList" ItemTemplate="{StaticResource PathInfoRow}"/>
             </Border>
 
             <TextBlock Text="Data sources" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
-            <Border Style="{StaticResource Sheet}">
+            <Border Style="{StaticResource Card}">
                 <ItemsControl x:Name="SourceList" ItemTemplate="{StaticResource PathInfoRow}"/>
             </Border>
 
             <local:TrendShiftView x:Name="TrendShift" Margin="0,24,0,0"/>
 
             <TextBlock Text="Sender Sync (BAT)" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
-            <Border Style="{StaticResource Sheet}">
+            <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,13">
                         <Grid>
