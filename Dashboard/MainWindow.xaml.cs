@@ -572,9 +572,24 @@ public partial class MainWindow : Window
             current = LotTagFilter.SelectedItem as string ?? AllTags;
         }
 
+        // Machine filter: hiwalay ang lot tracking ng bawat machine (ire-rebuild lang kapag may bagong machine)
+        const string AllMachines = "All machines";
+        var machines = new List<string> { AllMachines };
+        machines.AddRange(_allLots.Select(l => l.Machine).Where(t => t.Length > 0).Distinct().OrderBy(t => t));
+        var curMachine = LotMachineFilter.SelectedItem as string ?? AllMachines;
+        if (!(LotMachineFilter.ItemsSource is List<string> oldM && oldM.SequenceEqual(machines)))
+        {
+            LotMachineFilter.SelectionChanged -= LotFilter_SelectionChanged;
+            LotMachineFilter.ItemsSource = machines;
+            LotMachineFilter.SelectedItem = machines.Contains(curMachine) ? curMachine : AllMachines;
+            LotMachineFilter.SelectionChanged += LotFilter_SelectionChanged;
+            curMachine = LotMachineFilter.SelectedItem as string ?? AllMachines;
+        }
+
         var filter = LotFilter.SelectedItem as string ?? "All";
         var search = LotSearchBox.Text.Trim();
         IEnumerable<LotRowVm> q = _allLots;
+        if (curMachine != AllMachines) q = q.Where(l => l.Machine == curMachine);
         if (filter != "All") q = q.Where(l => l.Status == filter);
         if (current != AllTags) q = q.Where(l => l.Tag == current);
         if (search.Length > 0)

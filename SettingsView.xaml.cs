@@ -367,6 +367,52 @@ public partial class SettingsView : UserControl
         Motion.FadeIn(CheckText);
     }
 
+    // ---------- Dashboard Games password (settings\games_password.lock sa Server path) ----------
+
+    private void GamesResult(string text, string brushKey)
+    {
+        GamesResultText.Text = text;
+        GamesResultText.Foreground = (Brush)FindResource(brushKey);
+        GamesResultText.Visibility = Visibility.Visible;
+    }
+
+    private void GamesApply_Click(object sender, RoutedEventArgs e)
+    {
+        var newPw = GamesNewBox.Password;
+        if (newPw.Length < GamesLockFile.MinLength) { GamesResult($"The new Games password needs at least {GamesLockFile.MinLength} characters.", "BadBrush"); return; }
+        if (newPw != GamesConfirmBox.Password) { GamesResult("The two passwords do not match.", "BadBrush"); return; }
+        ApplyGamesPassword(newPw);
+    }
+
+    private void GamesReset_Click(object sender, RoutedEventArgs e) => ApplyGamesPassword(GamesLockFile.DefaultGamesPassword);
+
+    private void ApplyGamesPassword(string password)
+    {
+        var server = (_items.Count > 0 ? _items[0].Value : "")?.Trim() ?? "";
+        if (server.Length == 0 || !Directory.Exists(server)) { GamesResult("The Server path was not found. Set the Server path above first.", "BadBrush"); return; }
+
+        // dapat ang lock password ay ang nasa file (Dashboard ang bumabasa nito gamit ang parehong lock password)
+        if (GamesLockBox.Password != GamesLockFile.LockPassword) { GamesResult("Wrong lock password. Nothing was changed.", "BadBrush"); return; }
+        try
+        {
+            var current = GamesLockFile.Read(server, GamesLockBox.Password);
+            if (current.Exists && !current.Unlocked)
+            {
+                GamesResult("The existing lock file was not made with this lock password. Nothing was changed.", "BadBrush");
+                return;
+            }
+            GamesLockFile.Write(server, password, GamesLockBox.Password);
+            GamesNewBox.Clear(); GamesConfirmBox.Clear(); GamesLockBox.Clear();
+            GamesResult(password == GamesLockFile.DefaultGamesPassword
+                ? "Done. The Games password is the default password again."
+                : "Done. The Games password was changed. The Dashboard uses it the next time Games is opened.", "OkBrush");
+        }
+        catch (Exception ex)
+        {
+            GamesResult("Cannot save the Games password: " + ex.Message, "BadBrush");
+        }
+    }
+
     private void Cancel_Click(object sender, RoutedEventArgs e) => Cancelled?.Invoke(this, EventArgs.Empty);
 
     /// <summary>Sec 10: retention at frequency ng cleanup. Mali = mensahe at hindi ise-save.</summary>

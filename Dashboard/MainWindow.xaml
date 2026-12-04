@@ -588,7 +588,9 @@
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
                             <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
-                                <TextBlock Text="Status" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBlock Text="Machine" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ComboBox x:Name="LotMachineFilter" Style="{StaticResource ModernCombo}" MinWidth="170" SelectionChanged="LotFilter_SelectionChanged"/>
+                                <TextBlock Text="Status" VerticalAlignment="Center" Margin="14,0,8,0"/>
                                 <ComboBox x:Name="LotFilter" Style="{StaticResource ModernCombo}" Width="140" SelectionChanged="LotFilter_SelectionChanged"/>
                                 <TextBlock Text="Tag" VerticalAlignment="Center" Margin="14,0,8,0"/>
                                 <ComboBox x:Name="LotTagFilter" Style="{StaticResource ModernCombo}" MinWidth="200" SelectionChanged="LotFilter_SelectionChanged"/>
@@ -632,6 +634,7 @@
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
                                     <DataGridTextColumn Header="TAG" Binding="{Binding Tag}" Width="1.1*" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="GROUP" Binding="{Binding Group}" Width="1*" CanUserSort="False"/>
                                 </DataGrid.Columns>
                             </DataGrid>
 </Border>
