@@ -34,6 +34,7 @@ public class OngoingJson
 /// <summary>Isang row ng lot_tracking.json.</summary>
 public class LotRowJson
 {
+    public string Id { get; set; } = "";             // [DS2|DS3]|[key]; para sa manual na group (group_overrides.json)
     public string Source { get; set; } = "";
     public string Barcode { get; set; } = "";
     public bool Unknown { get; set; }
@@ -99,6 +100,8 @@ public class DashMachine
     public DashResult? Master { get; set; }
     public DashResult? Calibration { get; set; }
     public LotStateJson? Lots { get; set; }
+    public Dictionary<string, string> GroupOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);   // manual na group (lot_tracking\group_overrides.json)
+    public MasterUnitProgressJson? UnitProgress { get; set; }
     public List<DashImage> Images { get; set; } = new();     // Master, Calibration at Trend na larawan
 
     // para sa Endorsement tab
@@ -125,6 +128,21 @@ public class DashMachine
 public class MasterUnitJson
 {
     public double? StandardReading { get; set; }
+}
+
+/// <summary>master_unit\master_unit_progress.json (isinulat ng TDK-TPC): ilang run na ang tapos sa bawat master slider.</summary>
+public class MasterUnitProgressJson
+{
+    public int Needed { get; set; } = 5;
+    public List<MasterUnitProgressItemJson> Items { get; set; } = new();
+}
+
+public class MasterUnitProgressItemJson
+{
+    public string Barcode { get; set; } = "";
+    public int Complete { get; set; }
+    public bool Ongoing { get; set; }
+    public DateTime Latest { get; set; }
 }
 
 public class DashSnapshot
@@ -267,6 +285,10 @@ public class LotRowVm
     public Brush StatusBrush { get; set; } = Brushes.Gray;
     public string Tag { get; set; } = "";
     public string Group { get; set; } = "";
+    public string Id { get; set; } = "";
+    public string SenderDir { get; set; } = "";
+    public bool GroupManual { get; set; }                // inilagay ng user sa group (may REMOVE sa ACTIONS)
+    public string Key => SenderDir + "|" + Id;
     public string Start { get; set; } = "";
     public string End { get; set; } = "";
     public string Average { get; set; } = "";
@@ -347,7 +369,10 @@ public class LotRowVm
             StatusText = status == "ONGOING" ? "ONGOING MEASURE" : status,
             StatusBrush = Palette.ForStatus(status),
             Tag = string.IsNullOrEmpty(r.Tag) ? "NO TAG" : r.Tag,
-            Group = r.Group,
+            Group = m.GroupOverrides.TryGetValue(r.Id ?? "", out var manualGroup) ? manualGroup : r.Group,
+            GroupManual = m.GroupOverrides.ContainsKey(r.Id ?? ""),
+            Id = r.Id ?? "",
+            SenderDir = m.SenderDir,
             Start = Fmt.Time(r.Start),
             End = Fmt.Time(r.End),
             Average = Fmt.Num(r.Average),
@@ -413,6 +438,11 @@ public class MachineCardVm
         };
 
         var rows = m.Lots?.Rows ?? new List<LotRowJson>();
+        // Meas. No. ng lot unit sa machine na ito (1x, 2x, 3x ...): kapareho ng Lot tracking
+        var vms = rows.Select(r => LotRowVm.From(m, r)).ToList();
+        LotRowVm.ApplyMeasNo(vms);
+        var measOf = new Dictionary<LotRowJson, int>();
+        for (int i = 0; i < rows.Count; i++) measOf[rows[i]] = vms[i].MeasNo;
         bool Is(LotRowJson r, string st) => string.Equals((r.Status ?? "").Trim(), st, StringComparison.OrdinalIgnoreCase);
         var ongoing = rows.Where(r => Is(r, "ONGOING")).OrderByDescending(r => r.Start).FirstOrDefault();
         var kind = m.OngoingKind;
@@ -420,6 +450,7 @@ public class MachineCardVm
         if (ongoing != null)
         {
             var lot = LotRowVm.From(m, ongoing);
+            lot.MeasNo = measOf.TryGetValue(ongoing, out var mn) ? mn : 0;
             vm.LotText = Details(lot);
             int? target = lot.BarType.Equals("LB", StringComparison.OrdinalIgnoreCase) ? 90
                         : lot.BarType.Equals("MB", StringComparison.OrdinalIgnoreCase) ? 70
@@ -441,6 +472,24 @@ public class MachineCardVm
             vm.StatusText = "ONGOING MEASUREMENT";
             vm.StatusBrush = Palette.Get("BadBrush");
             vm.LotText = kind + " measurement is running.";
+
+            // Master unit: 5 run kada master slider; ipakita kung nasaan na (galing sa master_unit_progress.json)
+            var up = m.UnitProgress;
+            var cur = up?.Items.OrderByDescending(i => i.Ongoing).ThenByDescending(i => i.Latest).FirstOrDefault();
+            if (kind == "Master Unit" && up != null && cur != null && up.Needed > 0)
+            {
+                int done = Math.Min(cur.Complete, up.Needed);
+                int runNo = Math.Min(up.Needed, done + (cur.Ongoing ? 1 : 0));
+                vm.LotText = $"Master unit {cur.Barcode}\nRun {runNo} of {up.Needed}";
+                vm.HasProgress = true;
+                vm.Progress = done * 100.0 / up.Needed;
+                vm.ProgressText = $"{done} / {up.Needed} runs done  ({vm.Progress:0}%)";
+                if (done >= up.Needed - 1)
+                {
+                    vm.StatusText = "ALMOST DONE";
+                    vm.StatusBrush = Palette.Get("WarnBrush");
+                }
+            }
         }
         else
         {
@@ -449,7 +498,9 @@ public class MachineCardVm
             {
                 vm.StatusText = "DONE MEASUREMENT";
                 vm.StatusBrush = Palette.Get("OkBrush");
-                vm.LotText = Details(LotRowVm.From(m, last)) + "\nDone " + Fmt.Time(last.End);
+                var doneLot = LotRowVm.From(m, last);
+                doneLot.MeasNo = measOf.TryGetValue(last, out var dn) ? dn : 0;
+                vm.LotText = Details(doneLot) + "\nDone " + Fmt.Time(last.End);
                 vm.HasProgress = true;
                 vm.Progress = 100;
                 vm.ProgressText = "Measurement finished";
@@ -467,6 +518,7 @@ public class MachineCardVm
         if (l.Block.Length > 0) parts.Add("Block " + l.Block);
         if (parts.Count > 0) lines.Add(string.Join("  |  ", parts));
         var more = new List<string>();
+        if (l.MeasNo > 0) more.Add("Measurement " + l.MeasNo.ToString(CultureInfo.InvariantCulture) + "x");
         if (l.BarType.Length > 0) more.Add("Bar type " + l.BarType);
         if (l.Operator.Length > 0) more.Add("Operator " + l.Operator);
         if (l.Start.Length > 0) more.Add("Received " + l.Start);

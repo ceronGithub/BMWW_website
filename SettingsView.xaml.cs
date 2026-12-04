@@ -367,6 +367,68 @@ public partial class SettingsView : UserControl
         Motion.FadeIn(CheckText);
     }
 
+    // ---------- Dashboard Games password at lock password (settings\games_password.lock sa Server path) ----------
+
+    private void GamesResult(string text, string brushKey)
+    {
+        GamesResultText.Text = text;
+        GamesResultText.Foreground = (Brush)FindResource(brushKey);
+        GamesResultText.Visibility = Visibility.Visible;
+    }
+
+    private void GamesApply_Click(object sender, RoutedEventArgs e)
+    {
+        var newGames = GamesNewBox.Password;
+        var newLock = GamesNewLockBox.Password;
+        if (newGames.Length == 0 && newLock.Length == 0) { GamesResult("Type a new Games password and / or a new lock password.", "BadBrush"); return; }
+        if (newGames.Length > 0)
+        {
+            if (newGames.Length < GamesLockFile.MinLength) { GamesResult($"The new Games password needs at least {GamesLockFile.MinLength} characters.", "BadBrush"); return; }
+            if (newGames != GamesConfirmBox.Password) { GamesResult("The two Games passwords do not match.", "BadBrush"); return; }
+        }
+        if (newLock.Length > 0)
+        {
+            if (newLock.Length < GamesLockFile.MinLength) { GamesResult($"The new lock password needs at least {GamesLockFile.MinLength} characters.", "BadBrush"); return; }
+            if (newLock != GamesConfirmLockBox.Password) { GamesResult("The two lock passwords do not match.", "BadBrush"); return; }
+        }
+        ApplyGamesLock(newGames.Length > 0 ? newGames : null, newLock.Length > 0 ? newLock : null);
+    }
+
+    private void GamesReset_Click(object sender, RoutedEventArgs e) => ApplyGamesLock(GamesLockFile.DefaultGamesPassword, null);
+
+    /// <summary>games = bagong Games password (null = huwag palitan), newLock = bagong lock password (null = huwag palitan). Kailangan ang kasalukuyang lock password.</summary>
+    private void ApplyGamesLock(string? games, string? newLock)
+    {
+        var server = (_items.Count > 0 ? _items[0].Value : "")?.Trim() ?? "";
+        if (server.Length == 0 || !Directory.Exists(server)) { GamesResult("The Server path was not found. Set the Server path above first.", "BadBrush"); return; }
+        try
+        {
+            var current = GamesLockFile.Read(server);
+            if (current.Exists && !current.Valid)
+            {
+                GamesResult("The existing lock file is not valid (it was not made by this page). Nothing was changed.", "BadBrush");
+                return;
+            }
+            if (!GamesLockFile.CheckLock(current, GamesLockBox.Password))
+            {
+                GamesResult("Wrong lock password. Nothing was changed.", "BadBrush");
+                return;
+            }
+            GamesLockFile.Write(server, games ?? current.Password, newLock ?? GamesLockBox.Password);
+            GamesNewBox.Clear(); GamesConfirmBox.Clear(); GamesNewLockBox.Clear(); GamesConfirmLockBox.Clear();
+            if (newLock != null) GamesLockBox.Clear();           // bagong lock password na ang gagamitin sa susunod
+            var what = games != null && newLock != null ? "The Games password and the lock password were changed."
+                     : newLock != null ? "The lock password was changed. Use the new lock password next time."
+                     : games == GamesLockFile.DefaultGamesPassword ? "The Games password is the default password again."
+                     : "The Games password was changed. The Dashboard uses it the next time Games is opened.";
+            GamesResult("Done. " + what, "OkBrush");
+        }
+        catch (Exception ex)
+        {
+            GamesResult("Cannot save: " + ex.Message, "BadBrush");
+        }
+    }
+
     private void Cancel_Click(object sender, RoutedEventArgs e) => Cancelled?.Invoke(this, EventArgs.Empty);
 
     /// <summary>Sec 10: retention at frequency ng cleanup. Mali = mensahe at hindi ise-save.</summary>

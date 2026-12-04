@@ -261,6 +261,54 @@
                                    Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"/>
                     </StackPanel>
                 </Border>
+
+                <!-- Dashboard Games password -->
+                <TextBlock Text="Dashboard Games password" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
+                <TextBlock Text="The Dashboard asks for the Games password every time Games is opened. It is saved in the Server path (settings\games_password.lock). Only this Settings page can change the Games password and the lock password. To change either one, enter the current lock password first."
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <Border Style="{StaticResource Sheet}">
+                    <StackPanel Margin="16,12">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Default Games password" Width="230" VerticalAlignment="Center"/>
+                            <TextBox Text="CeronMatthewCalsena@123456789" IsReadOnly="True" Width="300" FontFamily="Consolas"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Text="Default lock password" Width="230" VerticalAlignment="Center"/>
+                            <TextBox Text="M@y121997" IsReadOnly="True" Width="300" FontFamily="Consolas"/>
+                        </StackPanel>
+                        <TextBlock Text="The default lock password is used until you set a new lock password below."
+                                   Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,12,0,0">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Current lock password" Width="230" VerticalAlignment="Center"/>
+                                    <PasswordBox x:Name="GamesLockBox" Width="300" MaxLength="60"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <TextBlock Text="New Games password" Width="230" VerticalAlignment="Center"/>
+                                    <PasswordBox x:Name="GamesNewBox" Width="300" MaxLength="60"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <TextBlock Text="Confirm new Games password" Width="230" VerticalAlignment="Center"/>
+                                    <PasswordBox x:Name="GamesConfirmBox" Width="300" MaxLength="60"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <TextBlock Text="New lock password (optional)" Width="230" VerticalAlignment="Center"/>
+                                    <PasswordBox x:Name="GamesNewLockBox" Width="300" MaxLength="60"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <TextBlock Text="Confirm new lock password" Width="230" VerticalAlignment="Center"/>
+                                    <PasswordBox x:Name="GamesConfirmLockBox" Width="300" MaxLength="60"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                    <Button Content="Apply" Style="{StaticResource PrimaryButton}" Click="GamesApply_Click"/>
+                                    <Button Content="Reset Games password to default" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="GamesReset_Click"/>
+                                </StackPanel>
+                                <TextBlock x:Name="GamesResultText" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
 

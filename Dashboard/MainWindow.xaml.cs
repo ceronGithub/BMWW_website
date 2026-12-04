@@ -572,9 +572,24 @@ public partial class MainWindow : Window
             current = LotTagFilter.SelectedItem as string ?? AllTags;
         }
 
+        // Machine filter: hiwalay ang lot tracking ng bawat machine (ire-rebuild lang kapag may bagong machine)
+        const string AllMachines = "All machines";
+        var machines = new List<string> { AllMachines };
+        machines.AddRange(_allLots.Select(l => l.Machine).Where(t => t.Length > 0).Distinct().OrderBy(t => t));
+        var curMachine = LotMachineFilter.SelectedItem as string ?? AllMachines;
+        if (!(LotMachineFilter.ItemsSource is List<string> oldM && oldM.SequenceEqual(machines)))
+        {
+            LotMachineFilter.SelectionChanged -= LotFilter_SelectionChanged;
+            LotMachineFilter.ItemsSource = machines;
+            LotMachineFilter.SelectedItem = machines.Contains(curMachine) ? curMachine : AllMachines;
+            LotMachineFilter.SelectionChanged += LotFilter_SelectionChanged;
+            curMachine = LotMachineFilter.SelectedItem as string ?? AllMachines;
+        }
+
         var filter = LotFilter.SelectedItem as string ?? "All";
         var search = LotSearchBox.Text.Trim();
         IEnumerable<LotRowVm> q = _allLots;
+        if (curMachine != AllMachines) q = q.Where(l => l.Machine == curMachine);
         if (filter != "All") q = q.Where(l => l.Status == filter);
         if (current != AllTags) q = q.Where(l => l.Tag == current);
         if (search.Length > 0)
@@ -582,8 +597,86 @@ public partial class MainWindow : Window
                           || l.RawBarcode.Contains(search, StringComparison.OrdinalIgnoreCase));
         var shown = q.ToList();
         LotRowVm.ApplyMerge(shown);          // DATE / WAFER / BARCODE / OPERATOR: naka-merge sa unang row ng magkakasunod na pareho
+        // napapanatili ang napiling rows habang nagre-refresh (para magamit ang Add to group / Remove)
+        var selected = LotsGrid.SelectedItems.OfType<LotRowVm>().Select(x => x.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         LotsGrid.ItemsSource = shown;
+        if (selected.Count > 0)
+            foreach (var r in shown.Where(r => selected.Contains(r.Key))) LotsGrid.SelectedItems.Add(r);
         LotCountText.Text = $"{shown.Count} of {_allLots.Count} lots  -  updated {DateTime.Now:HH:mm:ss}";
+    }
+
+    // ---------- manual na group (Create / Add / Remove) ----------
+
+    private List<string> GroupChoices()
+    {
+        var list = GroupOverrideStore.ReadTitles(_settings.ServerPath);
+        foreach (var g in _allLots.Where(l => l.GroupManual).Select(l => l.Group).Distinct())
+            if (!list.Contains(g, StringComparer.OrdinalIgnoreCase)) list.Add(g);
+        return list.OrderBy(t => t, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private void LotGroupPick_DropDownOpened(object? sender, EventArgs e)
+    {
+        var current = LotGroupPick.SelectedItem as string;
+        LotGroupPick.ItemsSource = GroupChoices();
+        if (current != null) LotGroupPick.SelectedItem = current;
+    }
+
+    private void LotActionMessage(string text) => LotActionText.Text = text;
+
+    private void LotCreateGroup_Click(object sender, RoutedEventArgs e)
+    {
+        var server = (_settings.ServerPath ?? "").Trim();
+        if (server.Length == 0 || !System.IO.Directory.Exists(server)) { LotActionMessage("The Server path was not found."); return; }
+        var dlg = new GroupTitleWindow { Owner = this };
+        if (dlg.ShowDialog() != true) return;
+        try
+        {
+            GroupOverrideStore.AddTitle(server, dlg.Title_);
+            LotGroupPick.ItemsSource = GroupChoices();
+            LotGroupPick.SelectedItem = LotGroupPick.Items.OfType<string>().FirstOrDefault(t => string.Equals(t, dlg.Title_, StringComparison.OrdinalIgnoreCase));
+            LotActionMessage($"Group \"{dlg.Title_}\" created. Select lots, then press ADD.");
+        }
+        catch (Exception ex) { DashLog.Error("Create group", ex); LotActionMessage("Cannot create the group: " + ex.Message); }
+    }
+
+    private void LotAddToGroup_Click(object sender, RoutedEventArgs e)
+    {
+        var group = LotGroupPick.SelectedItem as string;
+        var rows = LotsGrid.SelectedItems.OfType<LotRowVm>().Where(r => r.Id.Length > 0 && r.SenderDir.Length > 0).ToList();
+        if (string.IsNullOrWhiteSpace(group)) { LotActionMessage("Choose a group first (or press Create group)."); return; }
+        if (rows.Count == 0) { LotActionMessage("Select one or more lots in the table first."); return; }
+        ApplyGroup(rows, group);
+    }
+
+    private void LotRemoveFromGroup_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = LotsGrid.SelectedItems.OfType<LotRowVm>().Where(r => r.GroupManual).ToList();
+        if (rows.Count == 0) { LotActionMessage("Select one or more lots that are in a group you added."); return; }
+        ApplyGroup(rows, null);
+    }
+
+    private void LotRowRemove_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is LotRowVm row) ApplyGroup(new List<LotRowVm> { row }, null);
+    }
+
+    /// <summary>Isulat ang group (o alisin kapag group = null) sa group_overrides.json ng bawat machine ng mga napiling row. Kusang nilalapat ito ng TDK-TPC.</summary>
+    private void ApplyGroup(List<LotRowVm> rows, string? group)
+    {
+        try
+        {
+            foreach (var byMachine in rows.GroupBy(r => r.SenderDir))
+                GroupOverrideStore.Set(byMachine.Key, byMachine.Select(r => r.Id), group);
+            foreach (var r in rows)
+            {
+                r.GroupManual = group != null;
+                if (group != null) r.Group = group;
+            }
+            LotActionMessage(group == null ? $"{rows.Count} lot(s) removed from their group." : $"{rows.Count} lot(s) added to \"{group}\".");
+            _ = RefreshAsync(true);          // basahin ulit mula sa server (ang Group ay mula sa group_overrides.json)
+        }
+        catch (Exception ex) { DashLog.Error("Lot group", ex); LotActionMessage("Cannot save the group: " + ex.Message); }
     }
 
     // ---------- header helpers ----------

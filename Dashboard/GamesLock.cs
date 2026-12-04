@@ -1,3 +1,4 @@
+using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -9,14 +10,16 @@ namespace Dashboard;
 ///   [Server path]\settings\games_password.lock
 /// Ang laman ng file ay naka-encrypt (AES-256-CBC + HMAC-SHA256) gamit ang lock password, kaya hindi ito mababasa o mapapalitan ng kamay.
 /// Kapag palitan ng ibang file na hindi gawa gamit ang lock password, hindi ito tatanggapin (hindi mabubuksan ang Games).
-/// Ang tanging paraan para palitan ang password ng Games ay palitan ang lock file (games_lock.bat, hinihingi ang lock password).
+/// Ang Slider_lapping (TDK-TPC) Settings lang ang makakapag-set ng Games password at ng lock password (kailangan ang lock password).
+/// Ang Dashboard ay bumabasa lang: wala itong lock password; ang AppKey ay panloob na susi lang para mabasa ang file (hindi ang lock password).
+/// V2 ng file: may LockSalt / LockHash (hash ng lock password; para sa Slider_lapping lang) na kasama sa MAC.
 /// Kapag wala pang lock file, ginagawa ito ng Dashboard gamit ang default password.
 /// Paalala: nasa code ang lock password, kaya proteksyon ito laban sa kusang pagpalit / pagbasa, hindi laban sa taong may access sa source code.
 /// </summary>
 public static class GamesLock
 {
     public const string DefaultPassword = "CeronMatthewCalsena@123456789";
-    private const string LockPassword = "M@y121997";
+    private const string AppKey = "M@y121997";       // panloob na susi ng file (hindi ang lock password; pareho sa Slider_lapping\GamesLockFile.AppKey)
 
     public const string Folder = "settings";
     public const string FileName = "games_password.lock";
@@ -51,7 +54,7 @@ public static class GamesLock
             {
                 if (!TryRead(path, out stored))
                 {
-                    error = "The Games password lock file is not valid (it was not made with the lock password). Games stays locked until the lock file is replaced.";
+                    error = "The Games password lock file is not valid (it was not made by Slider_lapping Settings). Games stays locked until the lock file is replaced.";
                     return false;
                 }
             }
@@ -77,7 +80,7 @@ public static class GamesLock
 
     private static (byte[] Enc, byte[] Mac) Keys(byte[] salt)
     {
-        var k = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(LockPassword), salt, Rounds, HashAlgorithmName.SHA256, 64);
+        var k = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(AppKey), salt, Rounds, HashAlgorithmName.SHA256, 64);
         return (k[..32], k[32..]);
     }
 
@@ -88,6 +91,8 @@ public static class GamesLock
         public string Iv { get; set; } = "";
         public string Data { get; set; } = "";
         public string Mac { get; set; } = "";
+        public string LockSalt { get; set; } = "";     // V2: salt ng lock password hash
+        public string LockHash { get; set; } = "";     // V2: PBKDF2 hash ng lock password (ang Slider_lapping lang ang gumagamit)
     }
 
     private static readonly JsonSerializerOptions Opt = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
@@ -123,14 +128,16 @@ public static class GamesLock
         try
         {
             var f = JsonSerializer.Deserialize<LockFile>(File.ReadAllText(path), Opt);
-            if (f == null || f.V != 1) return false;
+            if (f == null || (f.V != 1 && f.V != 2)) return false;
             var salt = Convert.FromBase64String(f.Salt);
             var iv = Convert.FromBase64String(f.Iv);
             var data = Convert.FromBase64String(f.Data);
             var mac = Convert.FromBase64String(f.Mac);
             var (encKey, macKey) = Keys(salt);
 
-            var expected = HMACSHA256.HashData(macKey, iv.Concat(data).ToArray());
+            var signed = iv.Concat(data);
+            if (f.V == 2) signed = signed.Concat(Encoding.UTF8.GetBytes(f.LockSalt + "|" + f.LockHash));
+            var expected = HMACSHA256.HashData(macKey, signed.ToArray());
             if (!CryptographicOperations.FixedTimeEquals(expected, mac)) return false;
 
             using var aes = Aes.Create();
