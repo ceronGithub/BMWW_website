@@ -358,14 +358,8 @@ public partial class SettingsInfoView : UserControl
             new() { Label = "Sender name",   Value = Or(s.SenderName), ShowStatus = false },
             new() { Label = "Sender folder", Value = Or(folder),        CheckPath = folder },
         };
-        // Master unit tab: awtomatiko ang result; ipakita kung saan ito nase-save (Saving path at Server path)
-        var masterUnitSaving = Mirror.SavingDir(s, MasterUnitConfig.Folder);
-        var masterUnitServer = Mirror.ServerDir(s, MasterUnitConfig.Folder);
-        var masterUnit = new List<CheckedPathVm>
-        {
-            new() { Label = "Saving path", Value = Or(masterUnitSaving), CheckPath = masterUnitSaving },
-            new() { Label = "Server path", Value = Or(masterUnitServer), CheckPath = masterUnitServer },
-        };
+        // master_unit subfolder: gawin agad sa Saving path at Server path (Sender folder); wala nang hiwalay na row sa Settings
+        Mirror.EnsureFolders(s, MasterUnitConfig.Folder);
         var sources = new List<CheckedPathVm>
         {
             new() { Label = "Data source 1", Value = Or(s.DataSource1), CheckPath = s.DataSource1 },
@@ -376,12 +370,9 @@ public partial class SettingsInfoView : UserControl
 
         Motion.FadeIn(HeadText, baseDelayMs);
         Motion.Reload(LocationList, locations, baseDelayMs);
-        Motion.Reload(MasterUnitList, masterUnit, baseDelayMs + 3 * 55);
         Motion.Reload(SourceList, sources, baseDelayMs + 5 * 55);
         TrendShift.Show(s, baseDelayMs + 8 * 55);
 
-        // ang master_unit folder ay ginagawa lang pag may unang result: hindi ito kasama sa "need attention" na bilang
-        foreach (var r in masterUnit) _ = r.RecheckAsync();
         _ = RunChecksAsync(locations.Concat(sources).Where(r => r.ShowStatus).ToList());
     }
 

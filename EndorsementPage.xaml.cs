@@ -110,6 +110,17 @@ public partial class EndorsementPage : UserControl
         win.Show();                                           // hindi modal: pwedeng magbukas ng marami at ihambing
     }
 
+    /// <summary>Master trend sa screen: nakatutok sa kanan (pinakabagong data); puwedeng i-scroll pakaliwa para sa dati.</summary>
+    private void MasterTrendScroll_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ScrollViewer sv) return;
+        void Go() => sv.ScrollToRightEnd();
+        Go();
+        if (sv.Content is Image img && img.Source is System.Windows.Media.Imaging.BitmapSource bs && bs.IsDownloading)
+            bs.DownloadCompleted += (_, _) => Go();
+        sv.Dispatcher.BeginInvoke(new Action(Go), System.Windows.Threading.DispatcherPriority.ContextIdle);
+    }
+
     /// <summary>
     /// Ang scroll bar ng Trend / Master trend ay nasa loob ng pahina na may sarili ring scroll. Habang may mapupuntahan pa sa loob,
     /// ang gulong ng mouse ay sa loob; kapag nasa dulo na, ipapasa sa labas para hindi ma-stuck ang pahina.

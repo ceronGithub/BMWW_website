@@ -74,12 +74,6 @@
                 <ItemsControl x:Name="LocationList" ItemTemplate="{StaticResource PathInfoRow}"/>
             </Border>
 
-            <!-- Master unit: awtomatiko ang result (walang pindutan); dito makikita kung saan ito nase-save -->
-            <TextBlock Text="Master unit (automatic)" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
-            <Border Style="{StaticResource Sheet}">
-                <ItemsControl x:Name="MasterUnitList" ItemTemplate="{StaticResource PathInfoRow}"/>
-            </Border>
-
             <TextBlock Text="Data sources" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
             <Border Style="{StaticResource Sheet}">
                 <ItemsControl x:Name="SourceList" ItemTemplate="{StaticResource PathInfoRow}"/>

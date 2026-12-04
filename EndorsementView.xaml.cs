@@ -523,6 +523,10 @@ public partial class EndorsementView : UserControl
         card.TrendImageNote = string.Join("  ", trendNotes);
         if (latestIn && card.TrendLatestImage == null) card.TrendLatestNote = $"trend_latest.png cannot be loaded ({Why(errors, m.TrendLatestImage!)}).";
         if (m.TrendImage != null && card.TrendImage == null) card.MasterTrendNote = $"master_trend.png cannot be loaded ({Why(errors, m.TrendImage)}).";
+        {
+            var openFile = m.TrendLatestImage ?? m.TrendMetricFiles.Select(f => f.Path).FirstOrDefault();
+            if (!string.IsNullOrEmpty(openFile)) { card.TrendOpenFile = openFile; card.TrendOpenName = Path.GetFileName(openFile); }
+        }
         if (m.TrendFile != null) { card.TrendFile = m.TrendFile; card.TrendFileName = Path.GetFileName(m.TrendFile) + "   (updated " + Time(File.GetLastWriteTime(m.TrendFile)) + ")"; }
 
         // 11.4 lots: ONGOING na lahat, at ang DONE na natapos sa shift na ito

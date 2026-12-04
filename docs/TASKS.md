@@ -72,3 +72,9 @@ Test ni Ceron sa PC: T01 (1 png kada row + scroll), T03 (Endorsement tab sa Dash
 - T03: hindi na kailangang bukas ang Dashboard sa palitan ng shift (ang TDK-TPC ang gumagawa ng PDF).
 - T03: hindi napatunayan ang build (walang dotnet sa pinagbuuan). Ang GitHub Actions (publish.yml) ang unang makakapag-check.
 - Sheet2 ng xlsx: MWW 1 at MWW 2, "madaming data" (walang detalye pa).
+
+## SHEET 2 (improvement.xlsx, simula sa taas pababa)
+[~] S2-01 Ongoing measurement (TDK-TPC): nasa code na (X button disabled, taskbar icon pula, dialog + lock ng tab, banner sa Endorsement). Detection: Data source 1 = Master / Calibration, Data source 4 = Master Unit, Data source 2/3 = Lot (indication lang). Hinihintay ang test.
+[~] S2-02 Endorsement: Trend ay may Open Path Directory na rin; ang Master trend sa screen ay naka-zoom in (buong taas ng chart) na may horizontal scroll at nakatutok sa pinakabagong data. Sa PDF / print, kapareho ng dati (kasya sa pahina). Iisang code para sa TDK-TPC at Dashboard.
+[ ] S2-03 Dashboard: dark console theme, mas malaking chart, refresh button design, header (Lot tracking), bilis ng update ng Machines.
+[ ] S2-04 Endorsement xlsx (auto create), Dashboard Lot Tracking (groups, cards, tag filter, search wafer), Lot Tracking editable values, update-all, laro.

@@ -246,6 +246,10 @@ public static class DashEndorsement
             card.TrendLatestImage = Img(tl, out var n2);
             if (card.TrendLatestImage == null) card.TrendLatestNote = "trend_latest.png " + n2 + ".";
         }
+        {
+            var open = tl ?? m.Images.FirstOrDefault(i => i.Caption.StartsWith(ImgKeys.TrendMetricPrefix));
+            if (open != null && open.Path.Length > 0) { card.TrendOpenFile = open.Path; card.TrendOpenName = System.IO.Path.GetFileName(open.Path); }
+        }
         if (m.MasterTrendFile.Length > 0)
         {
             card.TrendFile = m.MasterTrendFile;

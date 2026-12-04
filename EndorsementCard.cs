@@ -68,6 +68,11 @@ public class EndorsementCard
     public string TrendFileName { get; set; } = "";
     public bool HasTrendFile => TrendFile.Length > 0;
     public bool HasTrendFileUi => ShowActions && HasTrendFile;
+    // Trend (latest run): Open Path Directory (folder ng trend png), sa screen lang
+    public string TrendOpenFile { get; set; } = "";
+    public string TrendOpenName { get; set; } = "";
+    public bool HasTrendOpenUi => ShowActions && TrendOpenFile.Length > 0;
+    public bool NotShowActions => !ShowActions;
     public string TrendImageNote { get; set; } = "";
     public bool HasTrendImageNote => TrendImageNote.Length > 0;
     public string TrendLatestNote { get; set; } = "";

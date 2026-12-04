@@ -29,6 +29,30 @@ public static class Mirror
         return string.IsNullOrWhiteSpace(sender) ? null : Path.Combine(sender, folder);
     }
 
+    /// <summary>
+    /// Gumawa agad ng subfolder (hal. master_unit) sa Saving path at sa Sender folder ng Server path, kahit wala pang result.
+    /// Gumagawa lang kapag naka-set ang path; hindi nagbabago ng laman. Ibabalik ang mga folder na bagong ginawa.
+    /// </summary>
+    public static int EnsureFolders(AppSettings s, params string[] folders)
+    {
+        int made = 0;
+        foreach (var folder in folders)
+        {
+            foreach (var dir in new[] { SavingDir(s, folder), ServerDir(s, folder) })
+            {
+                if (string.IsNullOrWhiteSpace(dir)) continue;
+                try
+                {
+                    if (Directory.Exists(dir)) continue;
+                    Directory.CreateDirectory(dir);
+                    made++;
+                }
+                catch { /* hindi maabot ngayon (hal. offline ang server): susubukan ulit sa susunod na scan */ }
+            }
+        }
+        return made;
+    }
+
     /// <summary>Isulat ang buong text sa saving at server (papalitan ang laman).</summary>
     public static MirrorResult Write(AppSettings s, string folder, string fileName, string text)
         => Apply(s, folder, fileName, p => File.WriteAllText(p, text, new UTF8Encoding(false)));

@@ -88,6 +88,9 @@ public sealed class MachineStatusDetector : IDisposable
             var s = _settings;
             if (string.IsNullOrWhiteSpace(s.SavingPath)) return;
 
+            // master_unit subfolder: ginagawa agad sa Saving path at Server path (Sender folder), hindi na hinihintay ang unang result
+            Mirror.EnsureFolders(s, MasterUnitConfig.Folder);
+
             // Sec 1.4: kung hindi umabot sa server dati, ikopya na ngayon
             if (_serverPending)
             {
