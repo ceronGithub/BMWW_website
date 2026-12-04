@@ -24,6 +24,9 @@ public partial class EndorsementView : UserControl
     private DispatcherTimer? _timer;
     private List<EndorsementCard> _cards = new();
 
+    /// <summary>True sa Monitor window (--monitor): read-only. Walang isinusulat sa Server path / Saving path (shift times, live Excel).</summary>
+    public bool ReadOnly { get; set; }
+
     public EndorsementView()
     {
         InitializeComponent();
@@ -35,7 +38,7 @@ public partial class EndorsementView : UserControl
         _settings = s;
         _started = true;
         _signature = "\u0001";
-        _ = Task.Run(() => ServerShift.Write(s));        // shift times sa Server path para sa Dashboard
+        if (!ReadOnly) _ = Task.Run(() => ServerShift.Write(s));        // shift times sa Server path para sa Dashboard
         _timer?.Stop();
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
         _timer.Tick += async (_, _) => await RefreshAsync();
@@ -123,6 +126,7 @@ public partial class EndorsementView : UserControl
     private void QueueLiveXlsx(AppSettings s, string shiftKey, List<EndorsementMachine> machines,
         Dictionary<string, (byte[]? Data, string Error)> images)
     {
+        if (ReadOnly) return;                            // Monitor: read-only, hindi sumusulat ng Excel
         if (machines.Count == 0 || string.IsNullOrWhiteSpace(shiftKey)) return;
         if (string.IsNullOrWhiteSpace(s.SavingPath) && string.IsNullOrWhiteSpace(s.ServerPath)) return;
 

@@ -47,6 +47,7 @@ public partial class MonitorWindow : Window
     public MonitorWindow()
     {
         InitializeComponent();
+        Board.ReadOnly = true;        // Monitor = read-only: walang isusulat sa server
     }
 
     private void Window_Loaded(object sender, RoutedEventArgs e)

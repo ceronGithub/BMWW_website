@@ -1,6 +1,7 @@
 @echo off
 setlocal EnableExtensions
 title TDK-TPC - Monitor
+cd /d "%~dp0"
 
 rem ============================================================
 rem  slider_monitor.bat
