@@ -331,37 +331,6 @@ public class LotRowVm
     }
 }
 
-/// <summary>Isang run sa tab na "Data source" (galing sa feed.json ng reader).</summary>
-public class RunRow
-{
-    public string Barcode { get; set; } = "";
-    public string Status { get; set; } = "";
-    public Brush StatusBrush { get; set; } = Brushes.Gray;
-    public string Started { get; set; } = "";
-    public string Average { get; set; } = "";
-    public string File { get; set; } = "";
-    public string Size { get; set; } = "";
-    public string Modified { get; set; } = "";
-    public DateTime SortTime { get; set; }
-
-    public static RunRow From(FeedEntryJson e)
-    {
-        var status = e.Complete ? "DONE" : "ONGOING";
-        return new RunRow
-        {
-            Barcode = e.Barcode,
-            Status = status,
-            StatusBrush = Palette.ForStatus(status),
-            Started = Fmt.Time(e.Time),
-            Average = Fmt.Num(e.Average),
-            File = e.File,
-            Size = e.SizeKb > 0 ? e.SizeKb.ToString("0.0", CultureInfo.InvariantCulture) : "",
-            Modified = Fmt.Time(e.Modified),
-            SortTime = e.Time ?? e.Modified ?? DateTime.MinValue,
-        };
-    }
-}
-
 /// <summary>Isang card kada machine sa taas ng Dashboard: pangalan, status (gray IDLE, red ONGOING, yellow ALMOST DONE, green DONE),
 /// lot na minemeasure at progress (slider count ng data file / bar type: LB = 90, MB = 70).</summary>
 public class MachineCardVm

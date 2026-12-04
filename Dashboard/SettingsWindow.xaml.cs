@@ -18,17 +18,11 @@ public partial class SettingsWindow : Window
         InitializeComponent();
 
         ServerBox.Text = current.ServerPath;
-        DataSourceBox.Text = current.DataSource;
-        IntervalBox.Text = current.ReaderIntervalSeconds.ToString();
-        LookbackBox.Text = current.LookbackDays.ToString();
         ShowGamesBox.IsChecked = current.ShowGames;
 
         Result = new DashSettings
         {
             ServerPath = current.ServerPath,
-            DataSource = current.DataSource,
-            ReaderIntervalSeconds = current.ReaderIntervalSeconds,
-            LookbackDays = current.LookbackDays,
             AutoRefresh = current.AutoRefresh,
             ShowGames = current.ShowGames,
             GamesPasswordSalt = current.GamesPasswordSalt,
@@ -52,8 +46,6 @@ public partial class SettingsWindow : Window
 
     private void BrowseServer_Click(object sender, RoutedEventArgs e) => Browse(ServerBox, "Choose the Server path");
 
-    private void BrowseDataSource_Click(object sender, RoutedEventArgs e) => Browse(DataSourceBox, "Choose the Data source folder");
-
     private void Browse(System.Windows.Controls.TextBox box, string title)
     {
         var dlg = new OpenFolderDialog { Title = title };
@@ -66,27 +58,10 @@ public partial class SettingsWindow : Window
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         var server = ServerBox.Text.Trim();
-        var source = DataSourceBox.Text.Trim();
 
-        if (!CheckFolder(server, "Server path") || !CheckFolder(source, "Data source")) return;
-
-        if (!int.TryParse(IntervalBox.Text.Trim(), out var interval) ||
-            interval < DashSettings.MinInterval || interval > DashSettings.MaxInterval)
-        {
-            ShowError($"Check every must be a number from {DashSettings.MinInterval} to {DashSettings.MaxInterval} seconds.");
-            return;
-        }
-        if (!int.TryParse(LookbackBox.Text.Trim(), out var days) ||
-            days < DashSettings.MinLookback || days > DashSettings.MaxLookback)
-        {
-            ShowError($"Keep files must be a number from {DashSettings.MinLookback} to {DashSettings.MaxLookback} days.");
-            return;
-        }
+        if (!CheckFolder(server, "Server path")) return;
 
         Result.ServerPath = server;
-        Result.DataSource = source;
-        Result.ReaderIntervalSeconds = interval;
-        Result.LookbackDays = days;
         Result.ShowGames = ShowGamesBox.IsChecked == true;
         DialogResult = true;
     }

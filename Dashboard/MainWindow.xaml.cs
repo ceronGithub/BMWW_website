@@ -12,8 +12,7 @@ namespace Dashboard;
 public enum ToastKind { Info, Ok, Warn, Bad }
 
 /// <summary>
-/// Dashboard (read-only): machine status, Master / Calibration, at lot tracking ng lahat ng machine sa Server path,
-/// at ang binabasa ng dashboard_reader.bat sa Data source (tab "Data source").
+/// Dashboard (read-only): machine status, Master / Calibration, at lot tracking ng lahat ng machine sa Server path.
 /// Kusang nagre-refresh kada 10 segundo; ang tables ay ina-update lang kapag may nabago.
 /// </summary>
 public partial class MainWindow : Window
@@ -30,9 +29,7 @@ public partial class MainWindow : Window
     private bool _loading;
     private string _lastSignature = "";
     private bool _lastReachable;
-    private string _lastFeedSignature = "";
     private List<LotRowVm> _allLots = new();
-    private List<RunRow> _allRuns = new();
 
     public MainWindow()
     {
@@ -44,8 +41,6 @@ public partial class MainWindow : Window
         InitBookmarks();
         LotFilter.ItemsSource = new[] { "All", "ONGOING", "DONE" };
         LotFilter.SelectedIndex = 0;
-        RunFilter.ItemsSource = new[] { "All", "ONGOING", "DONE" };
-        RunFilter.SelectedIndex = 0;
 
         _timer.Tick += async (_, _) => { if (_settings.AutoRefresh) await RefreshAsync(false); };
         _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); FadeToast(0); };
@@ -137,9 +132,6 @@ public partial class MainWindow : Window
 
         var r = dlg.Result;
         _settings.ServerPath = r.ServerPath;
-        _settings.DataSource = r.DataSource;
-        _settings.ReaderIntervalSeconds = r.ReaderIntervalSeconds;
-        _settings.LookbackDays = r.LookbackDays;
         _settings.ShowGames = r.ShowGames;
         _settings.GamesPasswordSalt = r.GamesPasswordSalt;
         _settings.GamesPasswordHash = r.GamesPasswordHash;
@@ -148,30 +140,8 @@ public partial class MainWindow : Window
         if (_settings.Save()) Toast("Settings saved.", ToastKind.Ok);
         else Toast("Could not save the settings. See the log.", ToastKind.Bad);
 
-        _lastFeedSignature = "";
         UpdatePathText();
         await RefreshAsync(true);
-    }
-
-    private void OpenReader_Click(object sender, RoutedEventArgs e)
-    {
-        var bat = ReaderFeed.ReaderBat;
-        if (!File.Exists(bat))
-        {
-            Toast("dashboard_reader.bat was not found next to the Dashboard.", ToastKind.Bad);
-            return;
-        }
-
-        try
-        {
-            // binubuksan ang menu ng reader (Install / Start / Stop / Status); ang file lang na katabi ng exe ang pinapatakbo
-            Process.Start(new ProcessStartInfo(bat) { UseShellExecute = true, WorkingDirectory = AppContext.BaseDirectory });
-        }
-        catch (Exception ex)
-        {
-            DashLog.Error("Open reader", ex);
-            Toast("Could not open the reader. See the log.", ToastKind.Bad);
-        }
     }
 
     private void AutoRefresh_Click(object sender, RoutedEventArgs e)
@@ -195,11 +165,6 @@ public partial class MainWindow : Window
         if (_ready) ApplyLotFilter();
     }
 
-    private void RunFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_ready) ApplyRunFilter();
-    }
-
     // ---------- refresh ----------
 
     private async Task RefreshAsync(bool manual)
@@ -211,19 +176,18 @@ public partial class MainWindow : Window
         if (manual) RefreshBtn.IsEnabled = false;
         try
         {
-            // parehong background thread: ang Server path at ang feed.json ng reader
+            // background thread: ang Server path
             var work = await Task.Run(() =>
             {
                 var snap = server.Length == 0 ? new DashSnapshot() : _loader.Load(server);
                 bool shiftFound = false;
                 var shifts = server.Length == 0 ? new ShiftTimesJson() : DashShift.Load(server, out shiftFound);   // isinulat ng TDK-TPC
-                return (Snap: snap, Feed: ReaderFeed.Load(), Shifts: shifts, ShiftFound: shiftFound);
+                return (Snap: snap, Shifts: shifts, ShiftFound: shiftFound);
             });
 
             LastRefreshText.Text = "Last refresh " + DateTime.Now.ToString("hh:mm:ss tt", Inv);
             ApplyServer(work.Snap, server, manual);
             EndorsementHost.Update(work.Snap, work.Shifts, work.ShiftFound, server, manual);   // muling iginuguhit lang kapag may nabago o nagpalit ang shift
-            ApplyReader(work.Feed, manual);
 
             if (manual)
             {
@@ -518,58 +482,6 @@ public partial class MainWindow : Window
         LotRowVm.ApplyMerge(shown);          // DATE / WAFER / BARCODE / OPERATOR: naka-merge sa unang row ng magkakasunod na pareho
         LotsGrid.ItemsSource = shown;
         LotCountText.Text = $"{shown.Count} of {_allLots.Count} lots  -  updated {DateTime.Now:HH:mm:ss}";
-    }
-
-    // ---------- Data source (binabasa ng dashboard_reader.bat) ----------
-
-    private void ApplyReader(ReaderSnapshot reader, bool manual)
-    {
-        string text, brush;
-        switch (reader.State)
-        {
-            case ReaderState.Running: text = "Reader: Running"; brush = "OkBrush"; break;
-            case ReaderState.NotRunning: text = "Reader: Not running"; brush = "BadBrush"; break;
-            default: text = "Reader: Not installed"; brush = "BarMutedBrush"; break;
-        }
-        ReaderText.Text = text;
-        ReaderPill.Background = Palette.Get(brush);
-
-        var source = (_settings.DataSource ?? "").Trim();
-        DataSourceText.Text = source.Length == 0
-            ? "No Data source set. Open Settings and choose the folder to read."
-            : "Data source: " + source;
-
-        if (!manual && reader.Signature == _lastFeedSignature) return;
-        _lastFeedSignature = reader.Signature;
-
-        // ang feed ay para sa kasalukuyang Data source lang (kapag nagpalit, hintayin muna ang reader)
-        var feed = reader.Feed;
-        bool sameSource = feed != null &&
-            string.Equals((feed.DataSource ?? "").Trim(), source, StringComparison.OrdinalIgnoreCase);
-
-        var runs = sameSource
-            ? feed!.Entries.Select(RunRow.From).OrderByDescending(x => x.SortTime).ToList()
-            : new List<RunRow>();
-        _allRuns = runs;
-
-        FeedUpdatedText.Text = sameSource && feed!.UpdatedAt.HasValue
-            ? "Feed updated " + feed.UpdatedAt.Value.ToString("hh:mm:ss tt", Inv)
-            : "";
-        ApplyRunFilter();
-
-        if (source.Length == 0) RunsEmptyText.Text = "Set the Data source in Settings.";
-        else if (!sameSource) RunsEmptyText.Text = "Waiting for the reader.\nOpen the reader, then press Install or Start.";
-        else if (!feed!.Reachable) RunsEmptyText.Text = "The reader cannot reach the Data source folder.";
-        else RunsEmptyText.Text = "No files in the Data source for the last " + _settings.LookbackDays + " days.";
-        RunsEmptyText.Visibility = runs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private void ApplyRunFilter()
-    {
-        var filter = RunFilter.SelectedItem as string ?? "All";
-        var shown = filter == "All" ? _allRuns : _allRuns.Where(r => r.Status == filter).ToList();
-        RunsGrid.ItemsSource = shown;
-        RunCountText.Text = $"{shown.Count} of {_allRuns.Count} runs";
     }
 
     // ---------- header helpers ----------

@@ -29,12 +29,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- dashboard_reader: nakalagay katabi ng exe; tuloy-tuloy na binabasa ang Data source at isinusulat ang feed.json -->
-    <None Include="dashboard_reader.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="dashboard_reader.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-  </ItemGroup>
-
-  <ItemGroup>
     <!-- binabasa ang .xlsx ng Master / Calibration (read-only, galing sa Server path) -->
     <PackageReference Include="ClosedXML" Version="0.104.2" />
   </ItemGroup>

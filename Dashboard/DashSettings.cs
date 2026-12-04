@@ -13,15 +13,6 @@ public class DashSettings
 {
     public string ServerPath { get; set; } = "";
 
-    /// <summary>Folder na tuloy-tuloy na binabasa ng dashboard_reader.bat ([BARCODE]_[yyMMddHHmmss].csv at ..._Time.csv).</summary>
-    public string DataSource { get; set; } = "";
-
-    /// <summary>Gaano kadalas (segundo) tumitingin ang reader sa Data source. 5 hanggang 120.</summary>
-    public int ReaderIntervalSeconds { get; set; } = 15;
-
-    /// <summary>Mga file na mas luma rito (araw) ay hindi na isinasama ng reader. 1 hanggang 90.</summary>
-    public int LookbackDays { get; set; } = 7;
-
     public bool AutoRefresh { get; set; } = true;
 
     /// <summary>Layout ng dashboard: 0 = Classic (dati), 1 hanggang 5 = bagong layout. Nasa sidebar ang button na nagpapalit.</summary>
@@ -60,18 +51,13 @@ public class DashSettings
         catch { return false; }
     }
 
-    public const int MinInterval = 5, MaxInterval = 120, MinLookback = 1, MaxLookback = 90;
-
     /// <summary>Ayusin ang mga value na wala sa saklaw (lumang file, o sinira ng kamay).</summary>
     public void Normalize()
     {
         ServerPath = (ServerPath ?? "").Trim();
-        DataSource = (DataSource ?? "").Trim();
         GamesPasswordSalt ??= "";
         GamesPasswordHash ??= "";
         if (Layout < 0 || Layout > 5) Layout = 0;
-        if (ReaderIntervalSeconds < MinInterval || ReaderIntervalSeconds > MaxInterval) ReaderIntervalSeconds = 15;
-        if (LookbackDays < MinLookback || LookbackDays > MaxLookback) LookbackDays = 7;
     }
 
     private static readonly string FilePath =

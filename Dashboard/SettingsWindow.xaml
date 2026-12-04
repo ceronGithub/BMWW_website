@@ -5,7 +5,7 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Style="{StaticResource AppWindow}">
 
-    <!-- Settings ng Dashboard: Server path, Data source, at ang takbo ng reader (dashboard_reader.bat). -->
+    <!-- Settings ng Dashboard: Server path at Games. -->
     <StackPanel Margin="24">
 
         <TextBlock Text="Server path" Style="{StaticResource SectionTitle}"/>
@@ -19,28 +19,6 @@
             <TextBox x:Name="ServerBox"/>
             <Button Grid.Column="1" Content="Browse..." Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="BrowseServer_Click"/>
         </Grid>
-
-        <TextBlock Text="Data source" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
-        <TextBlock Text="The folder that dashboard_reader.bat keeps reading ([BARCODE]_[yyMMddHHmmss].csv and ..._Time.csv). The result is shown in the Data source tab."
-                   Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <TextBox x:Name="DataSourceBox"/>
-            <Button Grid.Column="1" Content="Browse..." Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="BrowseDataSource_Click"/>
-        </Grid>
-
-        <TextBlock Text="Reader" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
-        <StackPanel Orientation="Horizontal">
-            <TextBlock Text="Check every (seconds)" VerticalAlignment="Center" Margin="0,0,8,0"/>
-            <TextBox x:Name="IntervalBox" Width="70"/>
-            <TextBlock Text="Keep files from the last (days)" VerticalAlignment="Center" Margin="24,0,8,0"/>
-            <TextBox x:Name="LookbackBox" Width="70"/>
-        </StackPanel>
-        <TextBlock Text="Changes apply to the running reader on its next check. No restart needed."
-                   Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0"/>
 
         <TextBlock Text="Games" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
         <CheckBox x:Name="ShowGamesBox" Content="Show the Games button (Dama, Tic-Tac-Toe, Connect 4, Memory Match, Minesweeper, Snake)"/>
