@@ -1,25 +1,105 @@
+using System.Diagnostics;
 using System.Windows;
 
-namespace Dashboard;
+namespace Slider_lapping;
 
 public partial class App : Application
 {
+    /// <summary>Gaano katagal maghihintay (ms) sa normal na paglabas bago patayin ang process.</summary>
+    private const int ForceKillAfterMs = 3000;
+
+    private bool _showing;
+    private Mutex? _monitorMutex;
+    private Mutex? _updaterMutex;
+
     protected override void OnStartup(StartupEventArgs e)
     {
+        // Sec 12: "--monitor" = project monitoring window (hiwalay sa main app; sariling single instance; read-only)
+        bool monitor = e.Args.Any(a => string.Equals(a, "--monitor", StringComparison.OrdinalIgnoreCase));
+        if (monitor)
+        {
+            _monitorMutex = new Mutex(true, @"Local\TDK-TPC.Monitor", out bool created);
+            if (!created) { Environment.Exit(0); return; }
+            StartupUri = null;                      // huwag buksan ang MainWindow
+        }
+
+        // "--endorsement-updater" = walang window; binabantayan ang mga data source at ina-update ang Endorsement xlsx (endorsement_updater.bat)
+        bool updater = e.Args.Any(a => string.Equals(a, "--endorsement-updater", StringComparison.OrdinalIgnoreCase));
+        if (updater)
+        {
+            _updaterMutex = new Mutex(true, @"Local\TDK-TPC.EndorsementUpdater", out bool createdUpdater);
+            if (!createdUpdater) { Environment.Exit(0); return; }
+            StartupUri = null;                      // huwag buksan ang MainWindow
+        }
+
+        // isang instance lang: kung may tumatakbo na, ilabas iyon sa harap at lumabas dito
+        if (!monitor && !updater && !SingleInstance.TryAcquire())
+        {
+            SingleInstance.SignalExisting();
+            Environment.Exit(0);
+            return;
+        }
+        // (--auto: binuksan ng machine_status_detector.bat; ang detector sa loob ng app ang makakakita ng bagong file)
+
+        // kapag isinara ang main window, titigil ang buong app (kahit may ibang bukas na window / dialog)
+        ShutdownMode = updater ? ShutdownMode.OnExplicitShutdown : ShutdownMode.OnMainWindowClose;
+
         // safety net: kapag may error na hindi na-trap, mensahe ang lalabas (hindi biglang magsasara ang app)
         DispatcherUnhandledException += (_, args) =>
         {
             args.Handled = true;
-            DashLog.Error("UI", args.Exception);
-            MessageBox.Show("Something went wrong: " + args.Exception.Message + "\n\nSee the log: " + DashLog.FilePath,
-                "TDK-TPC Dashboard", MessageBoxButton.OK, MessageBoxImage.Warning);
+            ErrorTrap.Log("UI", args.Exception);
+            ShowError(args.Exception);
         };
         TaskScheduler.UnobservedTaskException += (_, args) =>
         {
             args.SetObserved();
-            DashLog.Error("Background task", args.Exception);
+            ErrorTrap.Log("Background task", args.Exception);
         };
-        DashTheme.Apply();
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            ErrorTrap.Log("Unhandled", args.ExceptionObject as Exception);
+
         base.OnStartup(e);
+
+        if (monitor)
+        {
+            MainWindow = new MonitorWindow();
+            MainWindow.Show();
+        }
+        if (updater) EndorsementUpdater.Start();
+    }
+
+    /// <summary>
+    /// Pagsara ng app: siguraduhing tuluyang mawawala ang TDK-TPC.exe sa Task Manager.
+    /// Ang mga background task (pagbabasa ng CSV / network path) ay hindi dapat makapigil sa paglabas.
+    /// Ang mga program na binuksan ng app (halimbawa Excel) ay hindi isinasara.
+    /// </summary>
+    protected override void OnExit(ExitEventArgs e)
+    {
+        base.OnExit(e);
+
+        // bantay: kung hindi pa tapos ang normal na paglabas pagkatapos ng ilang segundo, patayin ang process
+        var watchdog = new Thread(() =>
+        {
+            Thread.Sleep(ForceKillAfterMs);
+            Process.GetCurrentProcess().Kill();
+        }) { IsBackground = true };
+        watchdog.Start();
+
+        Environment.Exit(e.ApplicationExitCode);
+    }
+
+    private void ShowError(Exception ex)
+    {
+        if (_showing) return;                       // iwas paulit-ulit na popup
+        _showing = true;
+        try
+        {
+            string text = ex is MasterError or CalibrationError
+                ? ex.Message
+                : $"Something unexpected happened: {ex.Message}\n\nDetails were saved in:\n{ErrorTrap.LogFile}";
+            MessageBox.Show(text, "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally { _showing = false; }
     }
 }
