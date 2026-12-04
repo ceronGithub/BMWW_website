@@ -58,11 +58,11 @@ public enum MeasureKind { None, Master, Calibration, MasterUnit, Lot }
 public static class OngoingProbe
 {
     /// <summary>Kung ang huling sulat sa file ay mas bago pa dito (segundo), ongoing pa. Mas matagal na = tapos na.</summary>
-    public const int ActiveSeconds = 60;
+    public const int ActiveSeconds = 20;
 
-    /// <summary>Master / Calibration / Master Unit ay nagla-lock ng tab at ng X button. Lot ay indication lang.</summary>
+    /// <summary>Master / Calibration / Master Unit / Lot ay nagla-lock ng tab at ng X button.</summary>
     public static bool Locks(MeasureKind k) =>
-        k == MeasureKind.Master || k == MeasureKind.Calibration || k == MeasureKind.MasterUnit;
+        k == MeasureKind.Master || k == MeasureKind.Calibration || k == MeasureKind.MasterUnit || k == MeasureKind.Lot;
 
     public static MeasureKind Detect(AppSettings s)
     {

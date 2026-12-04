@@ -198,6 +198,8 @@
 
             <!-- Likod ng header / toolbar / KPI para sa Hero Banner at Dark Console (nakatago sa Classic) -->
             <Border x:Name="BannerHost" Grid.Row="0" Grid.RowSpan="3" Visibility="Collapsed" IsHitTestVisible="False"/>
+            <!-- ONGOING MEASUREMENT: dialog na walang X, nasa ibabaw ng lahat; hindi nito hinaharang ang Dashboard -->
+            <Border x:Name="OngoingHost" Grid.Row="0" Grid.RowSpan="5" Visibility="Collapsed" IsHitTestVisible="False" Panel.ZIndex="100" VerticalAlignment="Top" HorizontalAlignment="Center"/>
 
             <!-- Header -->
             <Border x:Name="HeaderBar" Grid.Row="0" Padding="28,22,28,0">
@@ -212,6 +214,9 @@
                                    FontFamily="Consolas" FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border x:Name="UpdatedBadge" Visibility="Collapsed" CornerRadius="13" Padding="10,4" Margin="0,0,12,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="UpdatedBadgeText" Foreground="White" FontWeight="SemiBold" FontSize="12"/>
+                        </Border>
                         <TextBlock x:Name="LastRefreshText" Foreground="{StaticResource MutedBrush}"
                                    VerticalAlignment="Center" Margin="0,0,14,0"/>
                         <Border x:Name="ConnPill" Background="{StaticResource BarMutedBrush}" CornerRadius="13" Padding="12,5">
