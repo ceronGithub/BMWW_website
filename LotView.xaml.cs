@@ -210,6 +210,8 @@ public partial class LotView : UserControl
             var json = LotTracker.ToJson(_state);
             var csv = LotTracker.ToCsv(_state);
             var res = await Task.Run(() => LotTracker.Save(s, json, csv));
+            var monitorRows = _state.Rows.ToList();                 // T14: Lot Monitoring sa sariling subfolder (lot_monitoring)
+            await Task.Run(() => LotMonitoringExport.Save(s, monitorRows));
             _serverPending = !res.ServerOk;
 
             var time = DateTime.Now.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture);
