@@ -95,7 +95,7 @@ public class DashMachine
 
     /// <summary>Master / Calibration / Master Unit / Lot na kasalukuyang minemeasure; blangko kung wala o luma na ang heartbeat (TDK-TPC na-off).</summary>
     public string OngoingKind =>
-        Ongoing != null && Ongoing.Kind.Length > 0 && (DateTime.Now - Ongoing.UpdatedAt).TotalSeconds < 180 ? Ongoing.Kind : "";
+        Ongoing != null && Ongoing.Kind.Length > 0 && (DateTime.Now - Ongoing.UpdatedAt).TotalSeconds < 60 ? Ongoing.Kind : "";
 
     public DashResult? Master { get; set; }
     public DashResult? Calibration { get; set; }

@@ -53,6 +53,8 @@ public static class LotMonitoringExport
             }
         }
         catch (Exception ex) { ErrorTrap.Log("Lot monitoring export", ex); }
+
+        GroupLotMonitoringExport.Save(s, rows);         // Sheet 3: isang table / Excel file kada group (hiwalay; hindi ginagalaw ang nasa itaas)
     }
 
     /// <summary>Isulat sa temp muna, saka palitan ang file (hindi makakakita ang Excel o ibang program ng kalahating file).</summary>
@@ -123,5 +125,145 @@ public static class LotMonitoringExport
             }
             start = i;
         }
+    }
+}
+
+/// <summary>
+/// Sheet 3 (BA682): isang Excel file kada GROUP, awtomatiko. Ang group ay ang apat na header (SHIFT | LOT UNIT | MACHINE | DATE):
+///   SHIFT = shift ng Receive Time ng unang lot sa group (Settings shift times, ShiftAssigner; read-only, hindi hinahawakan ng user)
+///   LOT UNIT = wafer (hal. 5B144); DATE = araw ng shift (ang Night na lumampas ng hatinggabi ay nasa araw ng pagsisimula)
+/// Kapag nagbago ang isa sa apat (hal. nagpalit ang shift), bagong group at bagong file agad.
+///   Saving: [Saving path]\group_lot_monitoring\[PC]\[key].xlsx
+///   Server: [Server path]\sender\[PC]\[Sender]\group_lot_monitoring\[key].xlsx   (kasama ang names.json ng Dashboard)
+/// Ang Excel ay ina-update lang kapag may nagbago sa laman ng group (hindi ire-recreate kung pareho). Hindi nagta-throw.
+/// names.json = { "[key]": "[display name]" } mula sa Dashboard (rename); ang key ay hindi nagbabago kapag pinalitan ang pangalan.
+/// </summary>
+public static class GroupLotMonitoringExport
+{
+    public const string Folder = "group_lot_monitoring";
+    public const string NamesFile = "names.json";
+
+    public static readonly string[] Headers =
+    {
+        "ROWBAR NO.", "BLOCK", "RECEIVE TIME", "END TIME", "BARCODE", "OPERATOR", "BAR TYPE", "REMARKS", "STATUS", "TAG",
+    };
+
+    private static readonly Dictionary<string, string> _cache = new(StringComparer.OrdinalIgnoreCase);
+
+    private static string[] Values(LotRow r) => new[]
+    {
+        r.RowbarNo, r.Block, r.StartText, r.EndText, r.BarcodeText, r.Operator, r.BarTypeText, r.Note, r.StatusText, r.TagText,
+    };
+
+    /// <summary>Key ng group: "yyyy-MM-dd_Shift_LotUnit_Machine" (ligtas sa filename).</summary>
+    public static string KeyOf(string date, string shift, string lotUnit, string machine) =>
+        Clean(date + "_" + shift + "_" + (lotUnit.Length == 0 ? "UNKNOWN" : lotUnit) + "_" + machine);
+
+    private static string Clean(string t)
+    {
+        foreach (var c in Path.GetInvalidFileNameChars()) t = t.Replace(c, '-');
+        return t.Replace(' ', '_').Replace('/', '-').Trim('_', '-');
+    }
+
+    private sealed record Grp(string Key, string Shift, string LotUnit, string Machine, string Date, List<LotRow> Rows);
+
+    private static List<Grp> BuildGroups(AppSettings s, IReadOnlyList<LotRow> rows)
+    {
+        var map = new Dictionary<string, Grp>(StringComparer.OrdinalIgnoreCase);
+        foreach (var r in rows.OrderBy(x => x.Start))
+        {
+            var a = ShiftAssigner.Assign(r.Start, s.Shifts);
+            var lot = r.Wafer;                                         // UNKNOWN-n: walang wafer, sama-sama sa "UNKNOWN"
+            var key = KeyOf(a.DayKey, a.Name, lot, r.MachineText);
+            if (!map.TryGetValue(key, out var g))
+                map[key] = g = new Grp(key, a.Name, lot.Length == 0 ? "UNKNOWN" : lot, r.MachineText, a.DayKey, new List<LotRow>());
+            g.Rows.Add(r);
+        }
+        return map.Values.ToList();
+    }
+
+    public static void Save(AppSettings s, IReadOnlyList<LotRow> rows)
+    {
+        try
+        {
+            var groups = BuildGroups(s, rows);
+            var dirs = new[] { Mirror.SavingDir(s, Folder), Mirror.ServerDir(s, Folder) };
+            foreach (var g in groups)
+            {
+                var names = ReadNames(Mirror.ServerDir(s, Folder));
+                names.TryGetValue(g.Key, out var display);
+                var sig = (display ?? "") + "#" + string.Join("\n", g.Rows.OrderBy(r => r.Start).Select(r => string.Join("|", Values(r))));
+                foreach (var dir in dirs)
+                {
+                    if (string.IsNullOrWhiteSpace(dir)) continue;
+                    var cacheKey = dir + "|" + g.Key;
+                    lock (_cache) { if (_cache.TryGetValue(cacheKey, out var old) && old == sig) continue; }
+                    try
+                    {
+                        Directory.CreateDirectory(dir);
+                        var path = Path.Combine(dir, g.Key + ".xlsx");
+                        var tmp = path + ".tmp";
+                        File.WriteAllBytes(tmp, BuildXlsx(g, display));
+                        File.Move(tmp, path, true);
+                        lock (_cache) _cache[cacheKey] = sig;
+                    }
+                    catch (Exception ex) { ErrorTrap.Log("Group lot monitoring " + g.Key, ex); }   // naka-bukas sa Excel: susubukan ulit
+                }
+            }
+        }
+        catch (Exception ex) { ErrorTrap.Log("Group lot monitoring export", ex); }
+    }
+
+    private static Dictionary<string, string> ReadNames(string? dir)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(dir)) return new(StringComparer.OrdinalIgnoreCase);
+            var path = Path.Combine(dir, NamesFile);
+            if (!File.Exists(path)) return new(StringComparer.OrdinalIgnoreCase);
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var d = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(fs);
+            return d == null ? new(StringComparer.OrdinalIgnoreCase) : new(d, StringComparer.OrdinalIgnoreCase);
+        }
+        catch { return new(StringComparer.OrdinalIgnoreCase); }
+    }
+
+    private static byte[] BuildXlsx(Grp g, string? display)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.Worksheets.Add("Group");
+
+        // apat na header sa itaas
+        var head = new[] { ("SHIFT", g.Shift), ("LOT UNIT", g.LotUnit), ("MACHINE", g.Machine), ("DATE", g.Date) };
+        for (int i = 0; i < head.Length; i++)
+        {
+            ws.Cell(i + 1, 1).Value = head[i].Item1;
+            ws.Cell(i + 1, 1).Style.Font.Bold = true;
+            ws.Cell(i + 1, 2).Value = head[i].Item2;
+        }
+        if (!string.IsNullOrWhiteSpace(display)) { ws.Cell(5, 1).Value = "NAME"; ws.Cell(5, 1).Style.Font.Bold = true; ws.Cell(5, 2).Value = display; }
+
+        const int top = 7;
+        for (int c = 0; c < Headers.Length; c++) ws.Cell(top, c + 1).Value = Headers[c];
+        var hr = ws.Range(top, 1, top, Headers.Length);
+        hr.Style.Font.Bold = true;
+        hr.Style.Fill.BackgroundColor = XLColor.FromHtml("#E4E8EE");
+        hr.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+        var list = g.Rows.OrderByDescending(r => r.Start).ToList();
+        for (int i = 0; i < list.Count; i++)
+        {
+            var vals = Values(list[i]);
+            for (int c = 0; c < vals.Length; c++) ws.Cell(top + 1 + i, c + 1).Value = vals[c];
+            var line = ws.Range(top + 1 + i, 1, top + 1 + i, Headers.Length);
+            line.Style.Fill.BackgroundColor = list[i].IsOngoing ? XLColor.FromHtml("#F8D7D3") : XLColor.FromHtml("#D9EEDF");   // red = ongoing, green = done
+        }
+
+        ws.SheetView.FreezeRows(top);
+        ws.Columns().AdjustToContents();
+        foreach (var col in ws.ColumnsUsed()) if (col.Width > 40) col.Width = 40;
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        return ms.ToArray();
     }
 }

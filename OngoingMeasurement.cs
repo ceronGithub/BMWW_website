@@ -110,13 +110,24 @@ public static class OngoingProbe
         try
         {
             if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) return false;
+            // Sheet 3 (AF66, AF119, AF172, E715): dating nagiging "Lot ongoing" kahit ang LastWriteTime lang ng isang FOLDER ang nagbago
+            // (nagbabago ito sa kahit anong kopya / paglikha / antivirus), at kahit anong CSV (pati _Time file). Ngayon: DATA csv lang
+            // (hindi _Time) na talagang isinulat sa loob ng ActiveSeconds, sa folder mismo o sa loob ng folder ng lot.
             var limit = DateTime.UtcNow.AddSeconds(-ActiveSeconds);
             var di = new DirectoryInfo(folder);
-            return di.EnumerateFiles("*.csv").Any(f => f.LastWriteTimeUtc >= limit)
-                || di.EnumerateDirectories().Any(d => d.LastWriteTimeUtc >= limit);
+            if (di.EnumerateFiles("*.csv").Any(f => IsRecentData(f, limit))) return true;
+            foreach (var d in di.EnumerateDirectories())
+            {
+                if (d.LastWriteTimeUtc < limit) continue;          // pang-filter lang: hindi sapat na ebidensya mag-isa
+                if (d.EnumerateFiles("*.csv").Any(f => IsRecentData(f, limit))) return true;
+            }
+            return false;
         }
         catch { return false; }
     }
+
+    private static bool IsRecentData(FileInfo f, DateTime limitUtc) =>
+        f.LastWriteTimeUtc >= limitUtc && !Path.GetFileNameWithoutExtension(f.Name).EndsWith("_Time", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Ang Master at Calibration ay parehong "Calibration Status List" (parehong title sa unang linya),
@@ -134,7 +145,9 @@ public static class OngoingProbe
             var rows = MasterCsv.Parse(new string(buf, 0, n));
             if (!CalibrationAnalysis.IsCalibrationFile(rows)) return false;
             int count = CalibrationAnalysis.HeaderBarcodeCount(rows);
-            return !(count >= MasterConfig.BarcodeMin && count <= MasterConfig.BarcodeMax);
+            // Sheet 3 (A416): ang Master na kasusulat pa lang ay kulang pa ang barcode sa header, kaya dating napagkakamalang Calibration.
+            // Calibration lang kapag umabot na sa minimum ng Calibration (27); mas kaunti doon = Master.
+            return count >= CalibrationConfig.BarcodeMin;
         }
         catch { return false; }
     }

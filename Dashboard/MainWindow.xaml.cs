@@ -31,6 +31,10 @@ public partial class MainWindow : Window
     private string _lastSlowSignature = "";      // Master / Calibration / trend / larawan (ang mabigat na bahagi)
     private bool _lastReachable;
     private List<LotRowVm> _allLots = new();
+    private List<LotRowVm> _shownLots = new();                     // naka-filter (para sa mga table ng group)
+    private readonly LotGroupsView _groupsView = new();
+    private ShiftTimesJson _shiftTimes = new();
+    private string _groupsSig = "";
 
     public MainWindow()
     {
@@ -219,6 +223,7 @@ public partial class MainWindow : Window
             });
 
             LastRefreshText.Text = "Last refresh " + DateTime.Now.ToString("hh:mm:ss tt", Inv);
+            _shiftTimes = work.Shifts;
             ApplyServer(work.Snap, server, manual);
             EndorsementHost.Update(work.Snap, work.Shifts, work.ShiftFound, server, manual);   // muling iginuguhit lang kapag may nabago o nagpalit ang shift
 
@@ -233,7 +238,7 @@ public partial class MainWindow : Window
         {
             DashLog.Error("Refresh", ex);
             SetConnection("Error", "BadBrush");
-            if (manual) Toast("Could not refresh. See the log.", ToastKind.Bad);
+            if (manual) Toast("Could not refresh: " + ex.Message + "  (log: " + DashLog.FilePath + ")", ToastKind.Bad);
         }
         finally
         {
@@ -604,15 +609,55 @@ public partial class MainWindow : Window
         var shown = q.ToList();
         LotRowVm.ApplyMerge(shown);          // DATE / WAFER / BARCODE / OPERATOR: naka-merge sa unang row ng magkakasunod na pareho
         // napapanatili ang napiling rows habang nagre-refresh (para magamit ang Add to group / Remove)
-        var selected = LotsGrid.SelectedItems.OfType<LotRowVm>().Select(x => x.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Search wafer: "Can only change SelectedItems collection in multiple selection modes" ang error kapag ginalaw ang
+        // SelectedItems habang nagbabago ang laman ng grid. Lahat ng galaw sa selection ay nasa try; kapag pumalpak, walang piniling row lang.
+        var selected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try { foreach (var x in LotsGrid.SelectedItems.OfType<LotRowVm>()) selected.Add(x.Key); }
+        catch (Exception ex) { DashLog.Error("Read selection", ex); }
         LotsGrid.ItemsSource = shown;
         if (selected.Count > 0)
         {
-            try { foreach (var r in shown.Where(r => selected.Contains(r.Key))) LotsGrid.SelectedItems.Add(r); }
-            catch (Exception ex) { DashLog.Error("Restore selection", ex); }      // hindi dapat masira ang refresh dahil sa selection
+            try
+            {
+                if (LotsGrid.SelectionMode == DataGridSelectionMode.Extended)
+                    foreach (var r in shown.Where(r => selected.Contains(r.Key))) LotsGrid.SelectedItems.Add(r);
+            }
+            catch (Exception ex)
+            {
+                DashLog.Error("Restore selection", ex);      // hindi dapat masira ang refresh dahil sa selection
+                try { LotsGrid.UnselectAll(); } catch { /* wala nang magagawa */ }
+            }
         }
         LotCountText.Text = $"{shown.Count} of {_allLots.Count} lots  -  updated {DateTime.Now:HH:mm:ss}";
+
+        _shownLots = shown;
+        RenderGroups(false);
     }
+
+    // ---------- mga table ng group (Sheet 3, BA682) ----------
+
+    private void RenderGroups(bool force)
+    {
+        try
+        {
+            // huwag muling iguhit kung walang nagbago (mabigat kapag marami ang group)
+            var sig = string.Join("|", _shownLots.Select(r => r.Key + r.Status + r.StatusText + r.End + r.Tag + r.Note + r.Operator + r.RawBarcode + r.BarType));
+            if (!force && sig == _groupsSig) { UpdateGroupChip(); return; }
+            _groupsSig = sig;
+            _groupsView.Render(LotGroupsHost, _allLots, _shownLots, _shiftTimes, this, () => RenderGroups(true));
+            UpdateGroupChip();
+        }
+        catch (Exception ex) { DashLog.Error("Group tables", ex); }       // hindi dapat masira ang Lot tracking dahil dito
+    }
+
+    private void UpdateGroupChip()
+    {
+        int n = _groupsView.NewCount;
+        NewGroupChip.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (n > 0) NewGroupChip.Content = n == 1 ? "1 new group \u2193" : n + " new groups \u2193";
+    }
+
+    private void NewGroupChip_Click(object sender, RoutedEventArgs e) => _groupsView.ScrollToNew();
 
     // ---------- manual na group (Create / Add / Remove) ----------
 
