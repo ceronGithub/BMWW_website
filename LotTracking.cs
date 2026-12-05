@@ -28,6 +28,7 @@ public static class LotConfig
     public const string Ds3 = "DS3";
     public const int LookbackDays = 30;       // [ASSUMED] mga file na mas luma rito ay hindi na bagong row
     public const int MaxAverageTries = 3;
+    public const int StaleMinutes = 30;       // ONGOING na walang END TIME at hindi na nagbabago ang data file nang ganito katagal = DONE na
     public const string Incomplete = "Incomplete";
     public const int LbSliders = 90;          // BAR TYPE LB
     public const int MbSliders = 70;          // BAR TYPE MB
@@ -469,6 +470,12 @@ public static class LotTracker
             {
                 row.Status = LotConfig.Done;
                 row.End = end;
+                changed = true;
+            }
+            else if ((DateTime.Now - (row.UpdatedAt ?? row.Start)).TotalMinutes > LotConfig.StaleMinutes)
+            {
+                row.Status = LotConfig.Done;                       // Method C: matagal nang walang bagong sulat, hindi na ito ongoing
+                row.End = row.UpdatedAt ?? row.Start;
                 changed = true;
             }
         }

@@ -84,6 +84,13 @@ public static class CalibrationAnalysis
         return list;
     }
 
+    /// <summary>Bilang ng barcode sa After group ng header: 15 = Master, 27 hanggang 30 = Calibration (0 = wala pa o hindi nabasa).</summary>
+    public static int HeaderBarcodeCount(List<string[]> rows)
+    {
+        int group = FindGroupColumn(rows, CalibrationConfig.GroupAfter);
+        return group < 0 ? 0 : ReadBarcodes(rows, group + 1).Count;
+    }
+
     private static int FindAverageColumn(List<string[]> rows, int fromColumn)
     {
         for (int offset = 0; offset < CalibrationConfig.AverageScanColumns; offset++)

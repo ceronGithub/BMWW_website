@@ -607,7 +607,7 @@
                                 <TextBlock x:Name="LotActionText" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{StaticResource MutedBrush}"/>
                             </WrapPanel>
                             <Border Style="{StaticResource Card}" Padding="0,0,0,6" Grid.Row="1">
-<DataGrid x:Name="LotsGrid">
+<DataGrid x:Name="LotsGrid" SelectionMode="Extended">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="DATE" Binding="{Binding DateShow}" Width="92" CanUserSort="False"/>
                                     <DataGridTextColumn Header="LOT UNIT" Binding="{Binding LotUnit}" Width="100" CanUserSort="False"/>

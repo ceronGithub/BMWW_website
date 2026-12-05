@@ -296,10 +296,16 @@ public partial class MainWindow : Window
             Toast("Data updated.", ToastKind.Info);      // indication na may bagong data
             ShowUpdatedBadge();                          // nananatili ng ilang segundo sa header
         }
-        Render(snap, snap.Reachable
-            ? "No machines found in the sender folder."
-            : "Cannot find the sender folder in the Server path:\n" + snap.Root, light);
-        HandleOngoing(snap);
+        try
+        {
+            Render(snap, snap.Reachable
+                ? "No machines found in the sender folder."
+                : "Cannot find the sender folder in the Server path:\n" + snap.Root, light);
+        }
+        finally
+        {
+            HandleOngoing(snap);      // kahit may error sa pag-render, naa-update pa rin ang ONGOING banner
+        }
     }
 
     // ---------- ongoing measurement (indication lang; hindi nila nila-lock ang Dashboard dahil lahat ng machine ang mino-monitor) ----------
@@ -601,7 +607,10 @@ public partial class MainWindow : Window
         var selected = LotsGrid.SelectedItems.OfType<LotRowVm>().Select(x => x.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         LotsGrid.ItemsSource = shown;
         if (selected.Count > 0)
-            foreach (var r in shown.Where(r => selected.Contains(r.Key))) LotsGrid.SelectedItems.Add(r);
+        {
+            try { foreach (var r in shown.Where(r => selected.Contains(r.Key))) LotsGrid.SelectedItems.Add(r); }
+            catch (Exception ex) { DashLog.Error("Restore selection", ex); }      // hindi dapat masira ang refresh dahil sa selection
+        }
         LotCountText.Text = $"{shown.Count} of {_allLots.Count} lots  -  updated {DateTime.Now:HH:mm:ss}";
     }
 

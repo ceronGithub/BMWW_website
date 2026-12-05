@@ -118,17 +118,23 @@ public static class OngoingProbe
         catch { return false; }
     }
 
-    /// <summary>Unang linya ng Calibration file ay nagsisimula sa "Calibration status" (CalibrationConfig.TitlePrefix).</summary>
+    /// <summary>
+    /// Ang Master at Calibration ay parehong "Calibration Status List" (parehong title sa unang linya),
+    /// kaya ang bilang ng barcode sa header ang batayan: 15 = Master, iba (27 hanggang 30) = Calibration.
+    /// </summary>
     private static bool LooksLikeCalibration(string path)
     {
         try
         {
             using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             using var sr = new StreamReader(fs, true);
-            var buf = new char[200];
-            int n = sr.Read(buf, 0, buf.Length);
-            var head = new string(buf, 0, n).TrimStart('\uFEFF', '"', ' ').ToLowerInvariant();
-            return head.StartsWith(CalibrationConfig.TitlePrefix);
+            var buf = new char[65536];                      // sapat para sa unang mga linya (title, group, barcode header)
+            int n = 0, got;
+            while (n < buf.Length && (got = sr.Read(buf, n, buf.Length - n)) > 0) n += got;
+            var rows = MasterCsv.Parse(new string(buf, 0, n));
+            if (!CalibrationAnalysis.IsCalibrationFile(rows)) return false;
+            int count = CalibrationAnalysis.HeaderBarcodeCount(rows);
+            return !(count >= MasterConfig.BarcodeMin && count <= MasterConfig.BarcodeMax);
         }
         catch { return false; }
     }

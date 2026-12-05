@@ -444,7 +444,9 @@ public class MachineCardVm
         var measOf = new Dictionary<LotRowJson, int>();
         for (int i = 0; i < rows.Count; i++) measOf[rows[i]] = vms[i].MeasNo;
         bool Is(LotRowJson r, string st) => string.Equals((r.Status ?? "").Trim(), st, StringComparison.OrdinalIgnoreCase);
-        var ongoing = rows.Where(r => Is(r, "ONGOING")).OrderByDescending(r => r.Start).FirstOrDefault();
+        // ONGOING na matagal nang walang bagong sulat ang data file (30 min) ay hindi na binibilang (naiwan lang ang status)
+        var ongoing = rows.Where(r => Is(r, "ONGOING") && (DateTime.Now - (r.UpdatedAt ?? r.Start)).TotalMinutes <= 30)
+            .OrderByDescending(r => r.Start).FirstOrDefault();
         var kind = m.OngoingKind;
 
         if (ongoing != null)
