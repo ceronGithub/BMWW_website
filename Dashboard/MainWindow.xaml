@@ -460,18 +460,28 @@
                             <!-- 1 row, 2 columns: readings (kaliwa) | Master / Calibration png (kanan) -->
                             <Grid Grid.Row="2">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="0.8*"/>
+                                <ColumnDefinition Width="1.15*"/>
                                 <ColumnDefinition Width="12"/>
-                                <ColumnDefinition Width="1.7*"/>
+                                <ColumnDefinition Width="1.55*"/>
                             </Grid.ColumnDefinitions>
                             <Border Style="{StaticResource Card}" Padding="0,0,0,6" Grid.Column="0">
 <DataGrid x:Name="ReadingsGrid">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Barcode" Binding="{Binding Barcode}" Width="1.5*" MinWidth="110"/>
+                                    <DataGridTextColumn Header="Barcode" Binding="{Binding Barcode}" Width="1.6*" MinWidth="140"/>
                                     <DataGridTextColumn Header="Actual" Binding="{Binding Actual}" Width="*" MinWidth="80"/>
                                     <DataGridTextColumn Header="Master" Binding="{Binding Master}" Width="*" MinWidth="80"/>
                                     <DataGridTextColumn Header="Diff" Binding="{Binding Diff}" Width="*" MinWidth="80"/>
-                                    <DataGridTextColumn Header="Level" Binding="{Binding Level}" Width="*" MinWidth="80"/>
+                                    <!-- Level: hugis + kulay + salita (hindi kulay lang): Green = bilog, Yellow = tatsulok, Red = parisukat -->
+                                    <DataGridTemplateColumn Header="Level" Width="*" MinWidth="110">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding LevelShape}" Foreground="{Binding LevelBrush}" FontSize="15" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding Level}" Foreground="{Binding LevelBrush}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
                                 </DataGrid.Columns>
                             </DataGrid>
 </Border>

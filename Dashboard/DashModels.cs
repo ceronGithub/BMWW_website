@@ -223,6 +223,21 @@ public class ReadingRow
     public string Master { get; set; } = "";
     public string Diff { get; set; } = "";
     public string Level { get; set; } = "";
+
+    private string LevelKey => (Level ?? "").Trim().ToLowerInvariant();
+
+    /// <summary>Hugis ng Level (hindi kulay lang ang palatandaan): Green = bilog, Yellow = tatsulok, Red = parisukat, iba = diamond.</summary>
+    public string LevelShape =>
+        LevelKey.StartsWith("green") ? "\u25CF" :
+        LevelKey.StartsWith("yellow") ? "\u25B2" :
+        LevelKey.StartsWith("red") ? "\u25A0" :
+        LevelKey.Length > 0 ? "\u25C6" : "";
+
+    /// <summary>Kulay ng Level, galing sa Theme (OkBrush / WarnBrush / BadBrush) kaya sumusunod sa dark theme.</summary>
+    public Brush LevelBrush =>
+        LevelKey.StartsWith("green") ? Palette.Get("OkBrush") :
+        LevelKey.StartsWith("yellow") ? Palette.Get("WarnBrush") :
+        LevelKey.StartsWith("red") ? Palette.Get("BadBrush") : Palette.Get("MutedBrush");
 }
 
 public class ResultRow
