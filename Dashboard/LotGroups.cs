@@ -195,13 +195,13 @@ public sealed class LotGroupsView
             grid.Columns.Add(new DataGridTextColumn { Header = header, Binding = new Binding(path), Width = new DataGridLength(1, DataGridLengthUnitType.Star), MinWidth = minWidth, CanUserSort = false });
         Col("ROWBAR NO.", nameof(LotRowVm.RowbarNo), 90);
         Col("BLOCK", nameof(LotRowVm.Block), 64);
-        Col("RECEIVE TIME", nameof(LotRowVm.Start), 165);
-        Col("END TIME", nameof(LotRowVm.End), 165);
+        Col("RECEIVE TIME", nameof(LotRowVm.Start), 205);
+        Col("END TIME", nameof(LotRowVm.End), 205);
         Col("BARCODE", nameof(LotRowVm.RawBarcode), 130);
         Col("OPERATOR", nameof(LotRowVm.Operator), 110);
         Col("BAR TYPE", nameof(LotRowVm.BarType), 80);
         Col("REMARKS", nameof(LotRowVm.Note), 140);
-        Col("STATUS", nameof(LotRowVm.StatusText), 150);
+        Col("STATUS", nameof(LotRowVm.StatusText), 110);
         Col("TAG", nameof(LotRowVm.Tag), 110);
         // green = DONE, red = ONGOING (kapareho ng main table)
         grid.LoadingRow += (_, e) =>

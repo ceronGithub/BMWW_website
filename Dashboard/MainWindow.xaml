@@ -649,8 +649,8 @@
                                     <DataGridTextColumn Header="BLOCK" Binding="{Binding Block}" Width="64" CanUserSort="False"/>
                                     <DataGridTextColumn Header="MEAS. NO." Binding="{Binding MeasNoText}" Width="80" CanUserSort="False"/>
                                     <DataGridTextColumn Header="MACHINE NAME" Binding="{Binding Machine}" Width="1.2*" MinWidth="150" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="RECEIVE TIME" Binding="{Binding Start}" Width="1.5*" MinWidth="165" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="END TIME" Binding="{Binding End}" Width="1.5*" MinWidth="165" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="RECEIVE TIME" Binding="{Binding Start}" Width="1.5*" MinWidth="205" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="END TIME" Binding="{Binding End}" Width="1.5*" MinWidth="205" CanUserSort="False"/>
                                     <DataGridTextColumn Header="BARCODE" Binding="{Binding BarcodeShow}" Width="1.3*" MinWidth="130" CanUserSort="False"/>
                                     <DataGridTextColumn Header="OPERATOR" Binding="{Binding OperatorShow}" Width="1.1*" MinWidth="110" CanUserSort="False"/>
                                     <DataGridTextColumn Header="BAR TYPE" Binding="{Binding BarType}" Width="80" CanUserSort="False"/>
@@ -664,7 +664,7 @@
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="STATUS" Width="170" CanUserSort="False">
+                                    <DataGridTemplateColumn Header="STATUS" Width="120" MinWidth="110" CanUserSort="False">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <Border Background="{Binding StatusBrush}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left">

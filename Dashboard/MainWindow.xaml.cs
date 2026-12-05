@@ -111,6 +111,7 @@ public partial class MainWindow : Window
     {
         if (MainTabs == null || sender is not RadioButton rb || !int.TryParse(rb.Tag as string, out var i)) return;
         if (i >= 0 && i < MainTabs.Items.Count) MainTabs.SelectedIndex = i;
+        if (_railOpen) _ = SetRail(false);      // sumasara ang sidenav pagkatapos pumili ng page, para hindi matakpan ang kaliwang bahagi ng table
     }
 
     private void MainTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -407,7 +408,12 @@ public partial class MainWindow : Window
         var started = current.Where(c => !_ongoingSet.Contains(c.Name + ":" + c.Kind)).ToList();
         _ongoingSet = now;
 
-        if (current.Count == 0) { OngoingHost.Visibility = Visibility.Collapsed; OngoingHost.Child = null; return; }
+        if (current.Count == 0)
+        {
+            OngoingHost.Visibility = Visibility.Collapsed; OngoingHost.Child = null;
+            TaskbarItemInfo = null;                          // tapos na ang measurement: bumabalik sa normal ang taskbar icon
+            return;
+        }
 
         // dialog (walang X): nananatili hangga't may ongoing; nawawala kapag tapos na
         var card = new StackPanel();
@@ -422,6 +428,12 @@ public partial class MainWindow : Window
         };
         Panel.SetZIndex(OngoingHost, 100);
         OngoingHost.Visibility = Visibility.Visible;
+
+        // taskbar icon nagiging pula habang may ongoing (kapareho ng TDK-TPC; puwede pa ring i-minimize, hindi naka-lock ang Dashboard)
+        TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo
+        {
+            ProgressState = System.Windows.Shell.TaskbarItemProgressState.Error, ProgressValue = 1.0,
+        };
 
         // ituon sa tab na may bagong ongoing
         if (started.Count > 0) FocusTabFor(started[0].Kind);
