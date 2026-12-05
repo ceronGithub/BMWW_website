@@ -1,11 +1,14 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Windows;
+using System.Windows.Threading;
 using Microsoft.Win32;
 
 namespace Dashboard;
 
 /// <summary>
-/// Settings ng Dashboard. Walang sinusulat dito: ibinabalik lang ang bagong settings (Result);
+/// Settings ng Dashboard (Server path, Games, Server reader BAT na may status). Walang sinusulat dito: ibinabalik lang ang bagong settings (Result);
 /// ang MainWindow ang nagse-save. Tinitiyak na tama ang mga path at saklaw ng mga numero bago isara.
 /// </summary>
 public partial class SettingsWindow : Window
@@ -29,6 +32,81 @@ public partial class SettingsWindow : Window
             GamesPasswordHash = current.GamesPasswordHash,
         };
         UpdatePasswordText();
+
+        // Status ng dashboard_server_reader.bat: lokal na file lang ang tinitingnan (magaan), kada 2 segundo habang bukas ang window
+        RefreshReaderStatus();
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        timer.Tick += (_, _) => RefreshReaderStatus();
+        timer.Start();
+        Closed += (_, _) => timer.Stop();
+    }
+
+    /// <summary>Berde = tumatakbo ang reader; amber = naghihintay / walang abot sa server; pula = hindi tumatakbo o hindi naka-install.</summary>
+    private void RefreshReaderStatus()
+    {
+        string brush, text;
+        try
+        {
+            var info = ServerCache.Check(ServerBox.Text.Trim());
+            var last = info.Status?.LastOkAt?.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture) ?? "-";
+            switch (info.State)
+            {
+                case ServerReaderState.Running when info.UseCache && info.Status is { Reachable: false }:
+                    brush = "WarnBrush"; text = $"Running, but the server cannot be reached now. The Dashboard shows the last data (copied {last}).";
+                    break;
+                case ServerReaderState.Running when info.UseCache:
+                    brush = "OkBrush"; text = $"Running. The Dashboard reads its local copy (last full copy {last}).";
+                    break;
+                case ServerReaderState.Running:
+                    brush = "WarnBrush"; text = "Running, waiting for the first copy (or the reader uses a different Server path than the one above).";
+                    break;
+                case ServerReaderState.NotRunning:
+                    brush = "BadBrush"; text = "Installed but NOT running. Press Open BAT and choose [3] Start.";
+                    break;
+                default:
+                    brush = "BadBrush"; text = "NOT installed. Press Open BAT and choose [1] Install.";
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            DashLog.Error("Settings reader status", ex);
+            brush = "WarnBrush"; text = "Cannot read the reader status: " + ex.Message;
+        }
+        ReaderDot.Fill = Palette.Get(brush);
+        ReaderStatusText.Text = text;
+    }
+
+    /// <summary>Buksan ang menu ng dashboard_server_reader.bat (Install / Uninstall / Start / Stop / Status / Watch live).</summary>
+    private void OpenReaderBat_Click(object sender, RoutedEventArgs e)
+    {
+        var bat = ServerCache.ReaderBat;
+        try
+        {
+            if (!File.Exists(bat)) { ShowError("dashboard_server_reader.bat was not found next to the Dashboard: " + bat); return; }
+            Process.Start(new ProcessStartInfo(bat) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(bat)! });
+        }
+        catch (Exception ex)
+        {
+            DashLog.Error("Open reader bat (settings)", ex);
+            ShowError("Cannot open the reader BAT: " + ex.Message);
+        }
+    }
+
+    /// <summary>Ipakita ang BAT sa File Explorer (para makopya sa ibang PC).</summary>
+    private void OpenReaderLocation_Click(object sender, RoutedEventArgs e)
+    {
+        var bat = ServerCache.ReaderBat;
+        try
+        {
+            if (!File.Exists(bat)) { ShowError("dashboard_server_reader.bat was not found next to the Dashboard: " + bat); return; }
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{bat}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            DashLog.Error("Open reader bat location", ex);
+            ShowError("Cannot open the folder: " + ex.Message);
+        }
     }
 
     private void UpdatePasswordText()

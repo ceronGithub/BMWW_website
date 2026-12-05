@@ -94,6 +94,7 @@ public partial class SettingsView : UserControl
         Motion.FadeIn(ShiftSheet, baseDelayMs + 12 * 55);                         // shift
 
         if (highlightLabel != null) ScrollToHighlight();
+        RefreshGamesLockState();
     }
 
     /// <summary>Ipakita sa screen ang naka-highlight na row (pagkatapos mabuo ang list).</summary>
@@ -275,6 +276,7 @@ public partial class SettingsView : UserControl
             _ = item.RecheckAsync();
             UpdateSenderFolderText();
             if (item.IsSavingPath) CheckSavingPath();
+            if (ReferenceEquals(item, _items[0])) RefreshGamesLockState();      // ibang Server path = ibang lock file
         }
     }
 
@@ -376,6 +378,51 @@ public partial class SettingsView : UserControl
         GamesResultText.Visibility = Visibility.Visible;
     }
 
+    /// <summary>
+    /// Ipinapakita kung DEFAULT pa o CUSTOM na ang lock password (galing sa games_password.lock sa Server path), para hindi mag-type
+    /// ng default na hindi na tama. Kapag custom, itinatago ang default na lock password at sinasabi kung paano bumalik sa default.
+    /// </summary>
+    private void RefreshGamesLockState()
+    {
+        var server = (_items.Count > 0 ? _items[0].Value : "")?.Trim() ?? "";
+        DefaultLockRow.Visibility = Visibility.Visible;
+        string brush = "MutedBrush", text;
+        try
+        {
+            if (server.Length == 0 || !Directory.Exists(server))
+            {
+                text = "Set the Server path first. The lock password is saved in the Server path.";
+            }
+            else
+            {
+                var state = GamesLockFile.Read(server);
+                var path = GamesLockFile.FilePath(server);
+                if (!state.Exists)
+                    text = "Lock password: DEFAULT (no lock file yet). Type the default lock password shown above as the current lock password.";
+                else if (!state.Valid)
+                {
+                    brush = "BadBrush";
+                    text = $"The lock file is not valid (it was not made by this page, or it was changed). Delete it to start again with the defaults:\n{path}";
+                }
+                else if (state.LockHash.Length == 0)
+                    text = "Lock password: DEFAULT. Type the default lock password shown above as the current lock password.";
+                else
+                {
+                    brush = "WarnBrush";
+                    DefaultLockRow.Visibility = Visibility.Collapsed;
+                    text = $"Lock password: CUSTOM (a new lock password was set before). The default lock password does not work anymore. If the lock password is forgotten, delete this file to go back to the defaults:\n{path}";
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            text = "Cannot read the lock file now: " + ex.Message;
+            brush = "WarnBrush";
+        }
+        GamesLockStateText.Text = text;
+        GamesLockStateText.Foreground = (Brush)FindResource(brush);
+    }
+
     private void GamesApply_Click(object sender, RoutedEventArgs e)
     {
         var newGames = GamesNewBox.Password;
@@ -411,7 +458,9 @@ public partial class SettingsView : UserControl
             }
             if (!GamesLockFile.CheckLock(current, GamesLockBox.Password))
             {
-                GamesResult("Wrong lock password. Nothing was changed.", "BadBrush");
+                GamesResult(current.LockHash.Length > 0
+                    ? "Wrong lock password. A custom lock password was set before, so the default one does not work anymore. Nothing was changed."
+                    : "Wrong lock password. The lock password is still the default shown above. Nothing was changed.", "BadBrush");
                 return;
             }
             GamesLockFile.Write(server, games ?? current.Password, newLock ?? GamesLockBox.Password);
@@ -422,6 +471,7 @@ public partial class SettingsView : UserControl
                      : games == GamesLockFile.DefaultGamesPassword ? "The Games password is the default password again."
                      : "The Games password was changed. The Dashboard uses it the next time Games is opened.";
             GamesResult("Done. " + what, "OkBrush");
+            RefreshGamesLockState();
         }
         catch (Exception ex)
         {

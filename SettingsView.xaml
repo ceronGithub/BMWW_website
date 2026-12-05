@@ -272,11 +272,11 @@
                             <TextBlock Text="Default Games password" Width="230" VerticalAlignment="Center"/>
                             <TextBox Text="CeronMatthewCalsena@123456789" IsReadOnly="True" Width="300" FontFamily="Consolas"/>
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <StackPanel x:Name="DefaultLockRow" Orientation="Horizontal" Margin="0,8,0,0">
                             <TextBlock Text="Default lock password" Width="230" VerticalAlignment="Center"/>
                             <TextBox Text="M@y121997" IsReadOnly="True" Width="300" FontFamily="Consolas"/>
                         </StackPanel>
-                        <TextBlock Text="The default lock password is used until you set a new lock password below."
+                        <TextBlock x:Name="GamesLockStateText" Text="The default lock password is used until you set a new lock password below."
                                    Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                         <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,12,0,0">
                             <StackPanel>

@@ -5,7 +5,7 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Style="{StaticResource AppWindow}">
 
-    <!-- Settings ng Dashboard: Server path at Games. -->
+    <!-- Settings ng Dashboard: Server path, Games at Server reader (BAT). -->
     <StackPanel Margin="24">
 
         <TextBlock Text="Server path" Style="{StaticResource SectionTitle}"/>
@@ -28,6 +28,18 @@
         </StackPanel>
         <TextBlock Text="Games asks for the Games password every time it is opened. The password is saved in the Server path (settings\games_password.lock) and the file is locked: only Slider_lapping Settings can change it (it asks for the lock password). Each game starts only after you click START."
                    Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+
+        <TextBlock Text="Server reader (BAT)" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
+        <StackPanel Orientation="Horizontal">
+            <Ellipse x:Name="ReaderDot" Width="10" Height="10" VerticalAlignment="Center"/>
+            <TextBlock x:Name="ReaderStatusText" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="540" Margin="8,0,0,0" VerticalAlignment="Center"/>
+        </StackPanel>
+        <TextBlock Text="dashboard_server_reader.bat keeps reading the Server path in the background and keeps a local copy of the small files the Dashboard needs, so a slow or broken network cannot make the Dashboard lag. Press Open BAT, then choose [1] Install (it starts now, hidden, and again at every Windows login). [3] Start / [4] Stop are for this session only, [2] Uninstall removes it. It only reads the server; it never writes or deletes anything there. This status refreshes every 2 seconds."
+                   Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+            <Button Content="Open BAT" Style="{StaticResource GhostButton}" Click="OpenReaderBat_Click"/>
+            <Button Content="Open BAT location" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="OpenReaderLocation_Click"/>
+        </StackPanel>
 
         <TextBlock x:Name="ErrorText" Foreground="{StaticResource BadBrush}" FontWeight="SemiBold"
                    TextWrapping="Wrap" Margin="0,16,0,0" Visibility="Collapsed"/>
