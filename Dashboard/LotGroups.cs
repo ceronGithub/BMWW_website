@@ -25,6 +25,7 @@ public sealed class LotGroupsView
     private readonly HashSet<string> _known = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DateTime> _newSince = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, FrameworkElement> _cards = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, bool> _open = new(StringComparer.OrdinalIgnoreCase);   // bukas/sara na pinili ng user (nananatili kahit mag-refresh)
     private bool _initialized;
 
     public sealed record Grp(string Key, string Shift, string LotUnit, string Machine, string Date, string SenderDir, List<LotRowVm> Rows);
@@ -190,24 +191,67 @@ public sealed class LotGroupsView
         open.Click += (_, _) => OpenGroupLocation(g, owner);
         head.Children.Add(open);
 
+        // Collapsible: ang NEW at ONGOING na group lang ang bukas sa umpisa; ang pinili ng user ang nananatili. Ang table ay ginagawa lang kapag binuksan.
+        int done = g.Rows.Count(r => r.Status == "DONE");
+        int ongoing = g.Rows.Count(r => r.Status == "ONGOING");
+        bool isOpen = _open.TryGetValue(g.Key, out var chosen) ? chosen : (isNew || ongoing > 0);
+
+        head.Children.Add(new TextBlock
+        {
+            Text = $"{g.Rows.Count} lots  \u00B7  {done} DONE" + (ongoing > 0 ? $"  \u00B7  {ongoing} ONGOING" : ""),
+            Foreground = (Brush)Application.Current.FindResource("MutedBrush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0),
+        });
+
+        var toggle = new Button { Style = (Style)Application.Current.FindResource("GhostButton"), Width = 30, Height = 26, Padding = new Thickness(0), Margin = new Thickness(0, 0, 8, 0), ToolTip = "Show / hide the table of this group" };
+        head.Children.Insert(0, toggle);
+
+        var bodyHost = new Border();
+        DataGrid? grid = null;
+        void Show()
+        {
+            if (isOpen && grid == null) grid = BuildGrid(g);
+            bodyHost.Child = isOpen ? grid : null;
+            toggle.Content = isOpen ? "\u25BE" : "\u25B8";
+        }
+        void Toggle() { isOpen = !isOpen; _open[g.Key] = isOpen; Show(); }
+        Show();
+        toggle.Click += (_, _) => Toggle();
+        title.Cursor = System.Windows.Input.Cursors.Hand;
+        title.MouseLeftButtonUp += (_, _) => Toggle();
+
+        var box = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
+        box.Children.Add(head);
+        box.Children.Add(bodyHost);
+        var card = new Border { Padding = new Thickness(10, 8, 10, 10), CornerRadius = new CornerRadius(8), Child = box, Background = (Brush)Application.Current.FindResource("PanelBrush"), Margin = new Thickness(0, 0, 0, 10) };
+        card.MouseLeftButtonUp += (_, _) => { if (_newSince.Remove(g.Key)) onChanged(); };      // in-click = seen (lokal lang)
+        return card;
+    }
+
+    private static DataGrid BuildGrid(Grp g)
+    {
         var grid = new DataGrid
         {
             AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false, SelectionMode = DataGridSelectionMode.Single,
-            HeadersVisibility = DataGridHeadersVisibility.Column, MaxHeight = 320,
+            HeadersVisibility = DataGridHeadersVisibility.Column, MaxHeight = 320, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             ItemsSource = g.Rows.OrderByDescending(r => r.StartTime).ToList(),
         };
-        void Col(string header, string path, double minWidth) =>
-            grid.Columns.Add(new DataGridTextColumn { Header = header, Binding = new Binding(path), Width = new DataGridLength(1, DataGridLengthUnitType.Star), MinWidth = minWidth, CanUserSort = false });
-        Col("ROWBAR NO.", nameof(LotRowVm.RowbarNo), 90);
-        Col("BLOCK", nameof(LotRowVm.Block), 64);
+        // Auto = kasya ang header at laman (walang cut-off); ang REMARKS ang pumupuno sa sobrang lapad
+        void Col(string header, string path, double minWidth, bool fill = false) =>
+            grid.Columns.Add(new DataGridTextColumn
+            {
+                Header = header, Binding = new Binding(path), MinWidth = minWidth, CanUserSort = false,
+                Width = new DataGridLength(1, fill ? DataGridLengthUnitType.Star : DataGridLengthUnitType.Auto),
+            });
+        Col("ROWBAR NO.", nameof(LotRowVm.RowbarNo), 115);
+        Col("BLOCK", nameof(LotRowVm.Block), 80);
         Col("RECEIVE TIME", nameof(LotRowVm.Start), 205);
         Col("END TIME", nameof(LotRowVm.End), 205);
-        Col("BARCODE", nameof(LotRowVm.RawBarcode), 130);
-        Col("OPERATOR", nameof(LotRowVm.Operator), 110);
-        Col("BAR TYPE", nameof(LotRowVm.BarType), 80);
-        Col("REMARKS", nameof(LotRowVm.Note), 140);
-        Col("STATUS", nameof(LotRowVm.StatusText), 110);
-        Col("TAG", nameof(LotRowVm.Tag), 110);
+        Col("BARCODE", nameof(LotRowVm.RawBarcode), 140);
+        Col("OPERATOR", nameof(LotRowVm.Operator), 120);
+        Col("BAR TYPE", nameof(LotRowVm.BarType), 100);
+        Col("REMARKS", nameof(LotRowVm.Note), 160, fill: true);
+        Col("STATUS", nameof(LotRowVm.StatusText), 170);
+        Col("TAG", nameof(LotRowVm.Tag), 130);
         // green = DONE, red = ONGOING (kapareho ng main table)
         grid.LoadingRow += (_, e) =>
         {
@@ -215,13 +259,7 @@ public sealed class LotGroupsView
             e.Row.Background = r.Status == "DONE" ? new SolidColorBrush(Color.FromArgb(0x26, 0x2E, 0x7D, 0x4F))
                              : r.Status == "ONGOING" ? new SolidColorBrush(Color.FromArgb(0x33, 0xC0, 0x39, 0x2B)) : e.Row.Background;
         };
-
-        var box = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
-        box.Children.Add(head);
-        box.Children.Add(grid);
-        var card = new Border { Padding = new Thickness(10, 8, 10, 10), CornerRadius = new CornerRadius(8), Child = box, Background = (Brush)Application.Current.FindResource("PanelBrush"), Margin = new Thickness(0, 0, 0, 10) };
-        card.MouseLeftButtonUp += (_, _) => { if (_newSince.Remove(g.Key)) onChanged(); };      // in-click = seen (lokal lang)
-        return card;
+        return grid;
     }
 
     private static void OpenGroupLocation(Grp g, Window owner)
