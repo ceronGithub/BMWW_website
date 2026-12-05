@@ -110,7 +110,7 @@ public partial class LotView : UserControl
             // mga row na hindi pa DONE at may _Time file: kailangan ding basahin ang END TIME
             var pending = _state.Rows
                 .Where(r => r.Status != LotConfig.Done && !string.IsNullOrEmpty(r.TimePath))
-                .Select(r => (r.Id, r.TimePath, r.Start)).ToList();
+                .Select(r => (r.Id, r.TimePath, r.DataPath, r.Start)).ToList();
 
             // mga ONGOING na row: binabasa ang oras ng DATA file at slider count habang tumatakbo ("updating" at progress sa Dashboard)
             var live = _state.Rows
@@ -123,15 +123,18 @@ public partial class LotView : UserControl
                 list.AddRange(LotScanner.Scan(ds3, LotConfig.Ds3, out var ok3));
 
                 var ends = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+                // Sheet 3 (C673, B512): END TIME mula sa DATA file (o _Time file, inaayos ang maling petsa); kapag kasusulat pa lang ng machine ang DATA file,
+                // hindi pa tapos ang measurement, kaya hindi muna binibilang ang END TIME (dati nagiging DONE agad habang ongoing pa).
                 foreach (var e in list)
                 {
-                    var end = LotScanner.ReadEnd(e.TimePath, e.Start);
+                    if (LotScanner.RecentlyWritten(e.DataPath)) continue;
+                    var end = LotScanner.ReadEndBest(e.TimePath, e.DataPath, e.Start);
                     if (end.HasValue) ends[e.Source + "|" + e.Key] = end.Value;
                 }
                 foreach (var p in pending)
                 {
-                    if (ends.ContainsKey(p.Id)) continue;
-                    var end = LotScanner.ReadEnd(p.TimePath, p.Start);
+                    if (ends.ContainsKey(p.Id) || LotScanner.RecentlyWritten(p.DataPath)) continue;
+                    var end = LotScanner.ReadEndBest(p.TimePath, p.DataPath, p.Start);
                     if (end.HasValue) ends[p.Id] = end.Value;
                 }
                 var liveInfo = live.Select(l => (l.Id, Time: LotScanner.FileTime(l.DataPath), Sl: LotScanner.ReadSliderCount(l.DataPath))).ToList();

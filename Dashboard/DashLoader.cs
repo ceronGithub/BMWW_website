@@ -28,21 +28,28 @@ public class DashLoader
     // ang Master / Calibration xlsx, trend at larawan ay kada ilang segundo lang (mas mabigat sa network).
     private const double SlowEverySeconds = 6;
 
-    public DashSnapshot Load(string serverPath)
+    /// <summary>
+    /// readFrom = lokal na kopya ng dashboard_server_reader.bat (ServerCache, kapareho ng laman ng server); doon binabasa ang mga file.
+    /// Ang SenderDir ng bawat machine ay nananatiling ang totoong folder sa server (doon sumusulat ang Dashboard at doon binubuksan ang folder).
+    /// Walang readFrom = direktang binabasa ang server (kapag hindi tumatakbo ang reader).
+    /// </summary>
+    public DashSnapshot Load(string serverPath, string? readFrom = null)
     {
-        var snap = new DashSnapshot { Root = Path.Combine(serverPath.Trim(), SenderFolder) };
+        var snap = new DashSnapshot { Root = Path.Combine(serverPath.Trim(), SenderFolder), FromCache = readFrom != null };
+        var readRoot = readFrom != null ? Path.Combine(readFrom, SenderFolder) : snap.Root;
         try
         {
-            if (!Directory.Exists(snap.Root)) return snap;
+            if (!Directory.Exists(readRoot)) return snap;
             snap.Reachable = true;
 
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var pcDir in Directory.EnumerateDirectories(snap.Root).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
+            foreach (var pcDir in Directory.EnumerateDirectories(readRoot).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
                 foreach (var senderDir in Directory.EnumerateDirectories(pcDir).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
                 {
                     try
                     {
-                        snap.Machines.Add(LoadOne(pcDir, senderDir));
+                        var realSenderDir = Path.Combine(snap.Root, Path.GetFileName(pcDir), Path.GetFileName(senderDir));
+                        snap.Machines.Add(LoadOne(pcDir, senderDir, realSenderDir));
                         seen.Add(senderDir);
                     }
                     catch (Exception ex) { DashLog.Error("Load " + senderDir, ex); }
@@ -60,7 +67,7 @@ public class DashLoader
         return snap;
     }
 
-    private DashMachine LoadOne(string pcDir, string senderDir)
+    private DashMachine LoadOne(string pcDir, string senderDir, string realSenderDir)
     {
         var statusFile = new FileInfo(Path.Combine(senderDir, "machine_status", "machine_status.json"));
         var ongoingFile = new FileInfo(Path.Combine(senderDir, "machine_status", "ongoing.json"));
@@ -138,7 +145,7 @@ public class DashLoader
             Calibration = calFile == null ? null : ReadResult(calFile, "Calibration"),
             Lots = ReadJson<LotStateJson>(lotFile),
             GroupOverrides = GroupOverrideStore.Read(senderDir),
-            SenderDir = senderDir,
+            SenderDir = realSenderDir,
             StandardReading = ReadJson<MasterUnitJson>(unitFile)?.StandardReading,
             UnitProgress = ReadJson<MasterUnitProgressJson>(unitProgressFile),
             MasterTrendFile = trendXlsx.Exists ? trendXlsx.FullName : "",

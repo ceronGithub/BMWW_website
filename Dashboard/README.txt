@@ -20,6 +20,11 @@ Settings : Settings... button. Server path at Games.
            %APPDATA%\Dashboard\dashboard_settings.json  (kung blangko ang Server path, kinukuha ang nasa Monitor ng TDK-TPC)
 Reader   : INALIS na ang Data source at ang dashboard_reader.bat. Kung may PC na naka-install pa ang reader (Windows Startup), patakbuhin ang
            lumang dashboard_reader.bat > [2] Uninstall bago mag-update, o burahin ang "TDK-TPC Dashboard Reader.vbs" sa shell:startup.
+Server reader (BA313): dashboard_server_reader.bat + dashboard_server_reader.ps1 (katabi ng exe). Menu: Install / Uninstall / Start / Stop / Status / Watch live (kapareho ng machine_status_detector.bat ng Slider_lapping).
+           Tuloy-tuloy nitong binabasa ang Server path (background, read-only) at kinokopya ang maliliit na file na kailangan ng Dashboard sa %APPDATA%\Dashboard\ServerCache (status, ongoing, lot, master unit, huling Master / Calibration xlsx at png, trend, shift_times).
+           Ang Dashboard ang lokal na kopya na lang ang binabasa, kaya hindi na nagla-lag o nag-e-error ang window kapag mabagal o putol ang network.
+           Indication sa header: "Reader running" (berde) o "Reader NOT running" / "Reader not installed" (pula; pindot = bubukas ang BAT menu). Kapag hindi tumatakbo, direkta pa ring binabasa ang server (tulad ng dati) at maaaring mag-lag.
+           Heartbeat / status / log: %APPDATA%\Dashboard\ServerReader\ (heartbeat.txt, status.json, reader.log). Ang pag-install ay isang beses lang kada PC na ginagamitan ng Dashboard.
 Games    : may password. Naka-save sa Server path, sa naka-lock na file: [Server path]\settings\games_password.lock (naka-encrypt gamit ang lock password).
            Default na password ng Games: CeronMatthewCalsena@123456789 (kusang ginagawa ng Dashboard ang lock file kapag wala pa).
            Walang palitan ng password sa Dashboard: ang Slider_lapping (TDK-TPC) Settings lang ang makakapagpalit ng Games password at ng lock password (hinihingi ang lock password).

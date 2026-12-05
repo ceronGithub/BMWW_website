@@ -31,6 +31,9 @@ public sealed class MachineStatusDetector : IDisposable
 
     private AppSettings _settings = new();
     private Timer? _timer;
+    private Timer? _ongoingTimer;               // Sheet 3 (CT356, FD357): hiwalay na bantay sa ongoing, hindi naaantala ng mabigat na Evaluate
+    private int _ongoingRunning;
+    private const int OngoingIntervalMs = 2_000;
     private int _running;                       // 1 = may tumatakbong scan
     private volatile bool _force = true;        // unang scan, o nagbago ang settings
     private string _fp1 = "", _fp4 = "";
@@ -50,6 +53,8 @@ public sealed class MachineStatusDetector : IDisposable
         _force = true;
         _timer?.Dispose();
         _timer = new Timer(_ => Scan(), null, 1500, IntervalMs);
+        _ongoingTimer?.Dispose();
+        _ongoingTimer = new Timer(_ => ScanOngoing(), null, 1000, OngoingIntervalMs);
     }
 
     /// <summary>Pagkatapos mag-save ng settings (halimbawa nagbago ang manual under-maint o ang path).</summary>
@@ -60,7 +65,7 @@ public sealed class MachineStatusDetector : IDisposable
         _fp1 = _fp4 = "";
     }
 
-    public void Dispose() { _timer?.Dispose(); _timer = null; }
+    public void Dispose() { _timer?.Dispose(); _timer = null; _ongoingTimer?.Dispose(); _ongoingTimer = null; }
 
     private static string Fingerprint(string folder)
     {
@@ -78,6 +83,39 @@ public sealed class MachineStatusDetector : IDisposable
             return count + "|" + newest;
         }
         catch { return ""; }
+    }
+
+    /// <summary>
+    /// ONGOING MEASUREMENT: sinusuri kada 2 segundo, kahit walang bagong file (para malaman din kapag tapos na), at kahit may tumatakbong Scan.
+    /// Dati kasama ito sa Scan: kapag natagalan ang pagbasa ng mga record (malaking file / network), humihinto ang heartbeat at nawawala ang
+    /// indication sa Dashboard (stale na ang ongoing.json). Magaan lang ito: tumitingin sa oras ng mga file at sa dulo ng Master file.
+    /// </summary>
+    private void ScanOngoing()
+    {
+        if (Interlocked.Exchange(ref _ongoingRunning, 1) == 1) return;
+        try
+        {
+            var s = _settings;
+            if (string.IsNullOrWhiteSpace(s.SavingPath)) return;
+
+            var kind = OngoingProbe.Detect(s);
+            bool ongoingChanged = kind != _ongoing;
+            if (ongoingChanged) { _ongoing = kind; _ongoingSince = DateTime.Now; }
+            if (ongoingChanged || kind != MeasureKind.None)         // heartbeat habang ongoing, para makita ng Dashboard
+            {
+                try { OngoingStore.Save(s, kind, _ongoingSince); }
+                catch (Exception ex) { ErrorTrap.Log("Ongoing file", ex); }
+            }
+            if (ongoingChanged) OngoingChanged?.Invoke(kind);
+        }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Ongoing scan", ex);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _ongoingRunning, 0);
+        }
     }
 
     private void Scan()
@@ -103,16 +141,7 @@ public sealed class MachineStatusDetector : IDisposable
             var ds4 = (s.DataSource4 ?? "").Trim();
             var fp1 = Fingerprint(ds1);
             var fp4 = Fingerprint(ds4);
-            // ONGOING MEASUREMENT: sinusuri kada scan, kahit walang bagong file (para malaman din kapag tapos na)
-            var kind = OngoingProbe.Detect(s);
-            bool ongoingChanged = kind != _ongoing;
-            if (ongoingChanged) { _ongoing = kind; _ongoingSince = DateTime.Now; }
-            if (ongoingChanged || kind != MeasureKind.None)         // heartbeat habang ongoing, para makita ng Dashboard
-            {
-                try { OngoingStore.Save(s, kind, _ongoingSince); }
-                catch (Exception ex) { ErrorTrap.Log("Ongoing file", ex); }
-            }
-            if (ongoingChanged) OngoingChanged?.Invoke(kind);
+            // ONGOING MEASUREMENT: nasa ScanOngoing na (hiwalay na timer), para hindi maantala ng mabigat na pagbasa ng mga record sa ibaba
 
             bool force = _force;
             if (!force && fp1 == _fp1 && fp4 == _fp4) return;

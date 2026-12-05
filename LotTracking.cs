@@ -303,6 +303,65 @@ public static class LotScanner
         return max.HasValue && max.Value > start ? max : null;
     }
 
+    /// <summary>Pinakamahabang makatwirang tagal ng isang measurement ng lot (oras). Mas mahaba rito ang END TIME = mali ang nabasa.</summary>
+    public const int MaxMeasureHours = 12;
+
+    /// <summary>END TIME na mas huli sa Start at hindi lalampas sa MaxMeasureHours. Kung hindi, null (mali ang nabasa).</summary>
+    public static DateTime? Plausible(DateTime? end, DateTime start) =>
+        end.HasValue && end.Value > start && (end.Value - start).TotalHours <= MaxMeasureHours ? end : null;
+
+    /// <summary>
+    /// Sheet 3 (C673, B512): END TIME mula sa DATA file mismo: ang row sa ilalim ng header na "Start time, End time, Rowbar count, Slider count".
+    /// Ito ang pinakatiyak na pinagmulan (hindi nakadepende sa _Time file). Null kung wala pa o hindi makatwiran.
+    /// </summary>
+    public static DateTime? ReadEndFromData(string? dataPath, DateTime start)
+    {
+        if (string.IsNullOrWhiteSpace(dataPath) || !File.Exists(dataPath)) return null;
+        try
+        {
+            var rows = MasterCsv.ReadRows(dataPath);
+            for (int i = rows.Count - 2; i >= 0; i--)
+            {
+                var head = rows[i];
+                int col = Array.FindIndex(head, h => h.Trim().Equals("End time", StringComparison.OrdinalIgnoreCase));
+                if (col < 0) continue;
+                var data = rows[i + 1];
+                if (col < data.Length &&
+                    DateTime.TryParse(data[col].Trim().Trim('"'), CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) && d.Year >= 2000)
+                    return Plausible(d, start);
+                return null;
+            }
+            return null;
+        }
+        catch { return null; }
+    }
+
+    /// <summary>
+    /// Pinakamahusay na END TIME: una ang nasa DATA file, pangalawa ang _Time file. Ang _Time na oras na mali ang petsa (hal. oras lang ang nakasulat,
+    /// kaya ibang araw ang nabasa) ay inililipat sa araw ng Start; kapag hindi pa rin makatwiran, null.
+    /// </summary>
+    public static DateTime? ReadEndBest(string? timePath, string? dataPath, DateTime start)
+    {
+        var fromData = ReadEndFromData(dataPath, start);
+        if (fromData.HasValue) return fromData;
+
+        var t = ReadEnd(timePath, start);
+        if (!t.HasValue) return null;
+        var ok = Plausible(t, start);
+        if (ok.HasValue) return ok;
+
+        var rebased = start.Date + t.Value.TimeOfDay;
+        if (rebased < start) rebased = rebased.AddDays(1);
+        return Plausible(rebased, start);
+    }
+
+    /// <summary>True kung ang file ay isinulat sa loob ng huling ActiveSeconds (kasusulat pa lang ng machine = hindi pa tapos ang measurement).</summary>
+    public static bool RecentlyWritten(string? path)
+    {
+        var t = FileTime(path);
+        return t.HasValue && (DateTime.Now - t.Value).TotalSeconds < OngoingProbe.ActiveSeconds;
+    }
+
     /// <summary>Lot unit average = average ng L18, L19, L20 ng DATA file. Null kung hindi mabasa.</summary>
     public static double? ReadAverage(string dataPath)
     {
@@ -381,6 +440,14 @@ public static class LotTracker
         }
 
         foreach (var r in st.Rows) changed |= AutoGroup(r);            // existing rows
+        // Sheet 3 (C673): ang DONE na row na mali ang END TIME (mas maaga sa Start o lampas MaxMeasureHours) ay itinatama kapag may tamang nabasa
+        foreach (var r in st.Rows)
+            if (r.Status == LotConfig.Done && !r.StatusManual && r.End.HasValue && LotScanner.Plausible(r.End, r.Start) == null
+                && ends.TryGetValue(r.Id, out var fixedEnd) && r.End != fixedEnd)
+            {
+                r.End = fixedEnd;
+                changed = true;
+            }
         if (ds2Reachable) changed |= UpdateStatus(st, LotConfig.Ds2, ends);
         if (ds3Reachable) changed |= UpdateStatus(st, LotConfig.Ds3, ends);
         if (changed) st.UpdatedAt = DateTime.Now;

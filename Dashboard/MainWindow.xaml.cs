@@ -216,20 +216,26 @@ public partial class MainWindow : Window
             // background thread: ang Server path
             var work = await Task.Run(() =>
             {
-                var snap = server.Length == 0 ? new DashSnapshot() : _loader.Load(server);
+                // tumatakbo ang dashboard_server_reader.bat = lokal na kopya ng server ang binabasa (walang network sa window); kung hindi, direkta sa server
+                var reader = ServerCache.Check(server);
+                var readFrom = reader.UseCache ? ServerCache.CacheDir : null;
+                var snap = server.Length == 0 ? new DashSnapshot() : _loader.Load(server, readFrom);
                 bool shiftFound = false;
-                var shifts = server.Length == 0 ? new ShiftTimesJson() : DashShift.Load(server, out shiftFound);   // isinulat ng TDK-TPC
-                return (Snap: snap, Shifts: shifts, ShiftFound: shiftFound);
+                var shifts = server.Length == 0 ? new ShiftTimesJson() : DashShift.Load(readFrom ?? server, out shiftFound);   // isinulat ng TDK-TPC
+                return (Snap: snap, Shifts: shifts, ShiftFound: shiftFound, Reader: reader);
             });
 
             LastRefreshText.Text = "Last refresh " + DateTime.Now.ToString("hh:mm:ss tt", Inv);
             _shiftTimes = work.Shifts;
-            ApplyServer(work.Snap, server, manual);
+            ApplyReader(work.Reader, server);
+            ApplyServer(work.Snap, server, manual, work.Reader);
             EndorsementHost.Update(work.Snap, work.Shifts, work.ShiftFound, server, manual);   // muling iginuguhit lang kapag may nabago o nagpalit ang shift
 
             if (manual)
             {
                 if (server.Length == 0) Toast("Set the Server path in Settings.", ToastKind.Warn);
+                else if (work.Snap.FromCache && work.Reader.Status is { Reachable: false })
+                    Toast("Server not reachable. Showing the last data from the reader.", ToastKind.Warn);
                 else Toast(work.Snap.Reachable ? "Refreshed." : "Server not reachable.",
                     work.Snap.Reachable ? ToastKind.Ok : ToastKind.Bad);
             }
@@ -264,7 +270,7 @@ public partial class MainWindow : Window
 
     // ---------- Server path (machines, Master / Calibration, lots) ----------
 
-    private void ApplyServer(DashSnapshot snap, string server, bool manual)
+    private void ApplyServer(DashSnapshot snap, string server, bool manual, ServerReaderInfo? reader = null)
     {
         if (server.Length == 0)
         {
@@ -278,7 +284,11 @@ public partial class MainWindow : Window
             return;
         }
 
-        SetConnection(snap.Reachable ? "Server connected" : "Server not reachable", snap.Reachable ? "OkBrush" : "BadBrush");
+        if (snap.FromCache && reader?.Status is { Reachable: false } st)
+            // ang reader ang hindi makarating sa server; ang huling kopya ang ipinapakita (hindi nagla-lag ang window)
+            SetConnection("Server not reachable - last data " + (st.LastOkAt?.ToString("hh:mm:ss tt", Inv) ?? "-"), "BadBrush");
+        else
+            SetConnection(snap.Reachable ? "Server connected" : "Server not reachable", snap.Reachable ? "OkBrush" : "BadBrush");
 
         bool changed = manual || snap.Signature != _lastSignature || snap.Reachable != _lastReachable;
         if (!changed)
@@ -310,6 +320,73 @@ public partial class MainWindow : Window
         finally
         {
             HandleOngoing(snap);      // kahit may error sa pag-render, naa-update pa rin ang ONGOING banner
+        }
+    }
+
+    // ---------- dashboard_server_reader.bat (indication kung tumatakbo ang reader) ----------
+
+    private string _readerSig = "";
+
+    /// <summary>Berde = tumatakbo ang reader; pula = hindi tumatakbo / hindi naka-install (direkta sa server ang basa, puwedeng mag-lag).</summary>
+    private void ApplyReader(ServerReaderInfo reader, string server)
+    {
+        if (reader.Signature == _readerSig) return;
+        bool first = _readerSig == "";
+        _readerSig = reader.Signature;
+
+        string text, brush, tip;
+        var last = reader.Status?.LastOkAt?.ToString("hh:mm:ss tt", Inv) ?? "-";
+        switch (reader.State)
+        {
+            case ServerReaderState.Running when reader.UseCache && reader.Status is { Reachable: false }:
+                text = "Reader running - server not reachable"; brush = "WarnBrush";
+                tip = $"The reader cannot reach the Server path now. The Dashboard shows the last data (copied {last}).\n{reader.Status?.Error}\nClick to open the reader BAT.";
+                break;
+            case ServerReaderState.Running when reader.UseCache:
+                text = "Reader running"; brush = "OkBrush";
+                tip = $"dashboard_server_reader.bat is running. The Dashboard reads its local copy of the server (last full copy {last}).\nClick to open the reader BAT.";
+                break;
+            case ServerReaderState.Running:
+                text = "Reader running - waiting for the first copy"; brush = "WarnBrush";
+                tip = "The reader is running but has not copied the Server path yet (or its Server path is different). The Dashboard reads the server directly until then.\n" + reader.Status?.Error;
+                break;
+            case ServerReaderState.NotRunning:
+                text = "Reader NOT running"; brush = "BadBrush";
+                tip = "dashboard_server_reader.bat is installed but not running, so the Dashboard reads the server directly and may lag or show errors.\nClick, then choose [3] Start in the BAT menu.";
+                break;
+            default:
+                text = "Reader not installed"; brush = "BadBrush";
+                tip = "dashboard_server_reader.bat is not installed, so the Dashboard reads the server directly and may lag or show errors.\nClick, then choose [1] Install in the BAT menu.";
+                break;
+        }
+        ReaderText.Text = text;
+        ReaderPill.Background = Palette.Get(brush);
+        ReaderPill.ToolTip = tip;
+
+        if (reader.State != ServerReaderState.Running && server.Length > 0)
+            Toast(first ? "The server reader is not running. The Dashboard reads the server directly and may lag. Click the red Reader button."
+                        : "The server reader stopped. The Dashboard now reads the server directly and may lag.", ToastKind.Bad);
+    }
+
+    private void ReaderPill_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => OpenReaderBat();
+
+    /// <summary>Buksan ang menu ng dashboard_server_reader.bat (Install / Uninstall / Start / Stop / Status / Watch live).</summary>
+    private void OpenReaderBat()
+    {
+        var bat = ServerCache.ReaderBat;
+        try
+        {
+            if (!File.Exists(bat))
+            {
+                Toast("dashboard_server_reader.bat was not found next to the Dashboard: " + bat, ToastKind.Bad);
+                return;
+            }
+            Process.Start(new ProcessStartInfo(bat) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(bat)! });
+        }
+        catch (Exception ex)
+        {
+            DashLog.Error("Open reader bat", ex);
+            Toast("Cannot open the reader BAT: " + ex.Message, ToastKind.Bad);
         }
     }
 

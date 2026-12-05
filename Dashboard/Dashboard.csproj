@@ -29,6 +29,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- dashboard_server_reader: nakalagay katabi ng exe; tuloy-tuloy na binabasa ang Server path at ginagawang lokal na kopya (ServerCache) -->
+    <None Include="dashboard_server_reader.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="dashboard_server_reader.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

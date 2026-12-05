@@ -1,0 +1,215 @@
+# dashboard_server_reader.ps1  (launched by dashboard_server_reader.bat)
+# Purpose: keep reading the SERVER PATH (the one in the Dashboard Settings) in the background and keep a local copy of the
+#   small files that the Dashboard needs, in   %APPDATA%\Dashboard\ServerCache
+# The Dashboard then reads that local copy, so a slow or broken network connection can no longer make the Dashboard lag or error.
+# If this reader is not running, the Dashboard shows a red "Reader not running" indication and reads the server directly (the old way).
+# It only READS the server; it never writes, moves or deletes anything there. Only the local cache is written.
+#
+# Copied per machine (sender folder):  machine_status\*.json, lot_tracking\lot_tracking.json + group_overrides.json,
+#   master_unit\*.json, the newest Master / Calibration xlsx + png, and the trend / master trend png + xlsx.
+# Copied once:  settings\shift_times.json
+# Local files:  %APPDATA%\Dashboard\ServerReader\heartbeat.txt, status.json, reader.log
+param([int]$Interval = 2)
+
+$ErrorActionPreference = 'SilentlyContinue'
+$appData      = Join-Path $env:APPDATA 'Dashboard'
+$readerDir    = Join-Path $appData 'ServerReader'
+$cacheDir     = Join-Path $appData 'ServerCache'
+New-Item -ItemType Directory -Force -Path $readerDir | Out-Null
+New-Item -ItemType Directory -Force -Path $cacheDir  | Out-Null
+$settingsFile = Join-Path $appData 'dashboard_settings.json'
+$tdkMonitor   = Join-Path $env:APPDATA 'Slider_lapping\monitor_settings.json'
+$beatFile     = Join-Path $readerDir 'heartbeat.txt'
+$statusFile   = Join-Path $readerDir 'status.json'
+$logFile      = Join-Path $readerDir 'reader.log'
+if ($Interval -lt 1) { $Interval = 1 }
+if ($Interval -gt 60) { $Interval = 60 }
+
+# only one reader at a time
+$mutex = New-Object System.Threading.Mutex($false, 'Local\TDK-TPC.DashboardServerReader')
+if (-not $mutex.WaitOne(0)) { exit 0 }
+
+function Write-Log([string]$text) {
+    Add-Content -LiteralPath $logFile -Value ("{0}  {1}" -f (Get-Date -Format 'yyyy-MM-dd hh:mm:ss tt'), $text)
+    if ((Get-Item -LiteralPath $logFile).Length -gt 500KB) { Set-Content -LiteralPath $logFile -Value '' }
+}
+
+function Beat { Set-Content -LiteralPath $beatFile -Value (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') }
+
+# the Server path is read again on every round, so a change in the Dashboard Settings applies without restarting this reader
+function Get-ServerPath {
+    foreach ($f in @($settingsFile, $tdkMonitor)) {
+        if (Test-Path -LiteralPath $f) {
+            $j = Get-Content -LiteralPath $f -Raw | ConvertFrom-Json
+            if ($j -and $j.ServerPath -and ([string]$j.ServerPath).Trim().Length -gt 0) { return ([string]$j.ServerPath).Trim() }
+        }
+    }
+    return ''
+}
+
+# status.json is replaced atomically: the Dashboard never reads a half-written file
+$script:lastOk = $null
+$script:lastErr = ''
+function Save-Status($server, [bool]$busy, [datetime]$cycleStart, [bool]$reachable, [string]$err, [int]$copied) {
+    $o = [ordered]@{
+        UpdatedAt      = (Get-Date).ToString('yyyy-MM-ddTHH:mm:ss')
+        ServerPath     = $server
+        Reachable      = $reachable
+        LastOkAt       = $(if ($script:lastOk) { $script:lastOk.ToString('yyyy-MM-ddTHH:mm:ss') } else { $null })
+        Busy           = $busy
+        CycleStartedAt = $cycleStart.ToString('yyyy-MM-ddTHH:mm:ss')
+        Copied         = $copied
+        Error          = $err
+    }
+    $tmp = $statusFile + '.tmp'
+    [System.IO.File]::WriteAllText($tmp, (ConvertTo-Json -InputObject $o), (New-Object System.Text.UTF8Encoding($false)))
+    Move-Item -LiteralPath $tmp -Destination $statusFile -Force
+}
+
+# Copy one file from the server to the cache when it is new or changed. Opens the source with FileShare.ReadWrite so a file that is
+# still being written (or open in Excel) can be read. Copies to a temp file first, then replaces: the Dashboard never reads a half copy.
+# Returns 1 when something was copied, 0 when nothing changed.
+function Sync-File([string]$src, [string]$dst) {
+    $s = New-Object System.IO.FileInfo($src)
+    $d = New-Object System.IO.FileInfo($dst)
+    if (-not $s.Exists) {
+        # the cached copy is removed only when the source folder itself can be seen (a network blink must not empty the cache)
+        if ($d.Exists -and (Test-Path -LiteralPath (Split-Path -Parent $src))) { Remove-Item -LiteralPath $dst -Force }
+        return 0
+    }
+    if ($d.Exists -and $d.Length -eq $s.Length -and $d.LastWriteTimeUtc -eq $s.LastWriteTimeUtc) { return 0 }
+    $dir = Split-Path -Parent $dst
+    if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+    $tmp = Join-Path $dir ('~' + (Split-Path -Leaf $dst) + '.tmp')
+    $stamp = $s.LastWriteTimeUtc
+    $in = $null; $out = $null
+    try {
+        $in  = New-Object System.IO.FileStream($src, 'Open', 'Read', 'ReadWrite')
+        $out = New-Object System.IO.FileStream($tmp, 'Create', 'Write', 'None')
+        $in.CopyTo($out)
+        $out.Dispose(); $out = $null
+        $in.Dispose();  $in = $null
+        (New-Object System.IO.FileInfo($tmp)).LastWriteTimeUtc = $stamp
+        Move-Item -LiteralPath $tmp -Destination $dst -Force
+        return 1
+    }
+    catch {
+        if ($out) { $out.Dispose() }
+        if ($in)  { $in.Dispose() }
+        Remove-Item -LiteralPath $tmp -Force
+        throw
+    }
+}
+
+# Copy every file of a folder that matches the filters (top level only) and remove the cached files that are no longer on the server.
+function Sync-Folder([string]$srcDir, [string]$dstDir, [string[]]$filters, [scriptblock]$keep) {
+    $n = 0
+    $names = @{}
+    if (Test-Path -LiteralPath $srcDir) {
+        foreach ($f in @(Get-ChildItem -LiteralPath $srcDir -File | Where-Object { $_.Name -notlike '~$*' })) {
+            $ok = $false
+            foreach ($flt in $filters) { if ($f.Name -like $flt) { $ok = $true } }
+            if (-not $ok) { continue }
+            if ($keep -and -not (& $keep $f)) { continue }
+            $names[$f.Name.ToLowerInvariant()] = $true
+            $n += Sync-File $f.FullName (Join-Path $dstDir $f.Name)
+        }
+    }
+    if ((Test-Path -LiteralPath $srcDir) -and (Test-Path -LiteralPath $dstDir)) {
+        foreach ($c in @(Get-ChildItem -LiteralPath $dstDir -File)) {
+            if ($c.Name -like '~*') { continue }
+            $managed = $false
+            foreach ($flt in $filters) { if ($c.Name -like $flt) { $managed = $true } }
+            if ($managed -and -not $names.ContainsKey($c.Name.ToLowerInvariant())) { Remove-Item -LiteralPath $c.FullName -Force }
+        }
+    }
+    return $n
+}
+
+# the newest xlsx and the newest png of a Master / Calibration folder (same rule as the Dashboard: no -compare.png, no ~$ temp files)
+function Sync-Newest([string]$srcDir, [string]$dstDir) {
+    $n = 0
+    $keepNames = @{}
+    if (Test-Path -LiteralPath $srcDir) {
+        $x = Get-ChildItem -LiteralPath $srcDir -Filter *.xlsx -File | Where-Object { $_.Name -notlike '~$*' } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+        $p = Get-ChildItem -LiteralPath $srcDir -Filter *.png  -File | Where-Object { $_.Name -notlike '*-compare.png' } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+        foreach ($f in @($x, $p)) {
+            if ($f) { $keepNames[$f.Name.ToLowerInvariant()] = $true; $n += Sync-File $f.FullName (Join-Path $dstDir $f.Name) }
+        }
+    }
+    if ((Test-Path -LiteralPath $srcDir) -and (Test-Path -LiteralPath $dstDir)) {
+        foreach ($c in @(Get-ChildItem -LiteralPath $dstDir -File)) {
+            if ($c.Name -like '~*') { continue }
+            if (($c.Extension -ieq '.xlsx' -or $c.Extension -ieq '.png') -and -not $keepNames.ContainsKey($c.Name.ToLowerInvariant())) { Remove-Item -LiteralPath $c.FullName -Force }
+        }
+    }
+    return $n
+}
+
+function Sync-Sender([string]$sd, [string]$cd) {
+    $n = 0
+    foreach ($rel in @('machine_status\machine_status.json', 'machine_status\ongoing.json', 'lot_tracking\lot_tracking.json',
+                       'lot_tracking\group_overrides.json', 'master_unit\master_unit.json', 'master_unit\master_unit_progress.json')) {
+        $n += Sync-File (Join-Path $sd $rel) (Join-Path $cd $rel)
+    }
+    $n += Sync-Newest (Join-Path $sd 'Correlation\Master')      (Join-Path $cd 'Correlation\Master')
+    $n += Sync-Newest (Join-Path $sd 'Correlation\Calibration') (Join-Path $cd 'Correlation\Calibration')
+    # trend and master trend: png and master_trend*.xlsx at the top of trend\, trend\trend and trend\master_trend
+    foreach ($rel in @('trend', 'trend\trend', 'trend\master_trend')) {
+        $n += Sync-Folder (Join-Path $sd $rel) (Join-Path $cd $rel) @('*.png', 'master_trend*.xlsx') $null
+    }
+    return $n
+}
+
+Write-Log "Started. Reading the Server path every $Interval seconds."
+while ($true) {
+    Beat
+    $server = Get-ServerPath
+    $start = Get-Date
+    $copied = 0
+    $err = ''
+    $reachable = $false
+    Save-Status $server $true $start $false '' 0
+    try {
+        if ($server -eq '') { $err = 'The Server path is not set in the Dashboard Settings.' }
+        else {
+            $senderRoot = Join-Path $server 'sender'
+            if (-not (Test-Path -LiteralPath $senderRoot)) { $err = "Cannot reach the sender folder: $senderRoot" }
+            else {
+                $reachable = $true
+                $seen = @{}
+                foreach ($pc in @(Get-ChildItem -LiteralPath $senderRoot -Directory)) {
+                    foreach ($sn in @(Get-ChildItem -LiteralPath $pc.FullName -Directory)) {
+                        $key = $pc.Name + '\' + $sn.Name
+                        $seen[$key.ToLowerInvariant()] = $true
+                        try { $copied += Sync-Sender $sn.FullName (Join-Path $cacheDir ('sender\' + $key)) }
+                        catch { Write-Log ("Error in {0}: {1}" -f $key, $_.Exception.Message); $err = "Could not copy $key" }
+                    }
+                }
+                # machines that no longer exist on the server are removed from the cache too (local files only)
+                $cacheSender = Join-Path $cacheDir 'sender'
+                if ($seen.Count -gt 0 -and (Test-Path -LiteralPath $cacheSender)) {
+                    foreach ($pc in @(Get-ChildItem -LiteralPath $cacheSender -Directory)) {
+                        foreach ($sn in @(Get-ChildItem -LiteralPath $pc.FullName -Directory)) {
+                            if (-not $seen.ContainsKey(($pc.Name + '\' + $sn.Name).ToLowerInvariant())) { Remove-Item -LiteralPath $sn.FullName -Recurse -Force }
+                        }
+                    }
+                }
+                try { $copied += Sync-File (Join-Path $server 'settings\shift_times.json') (Join-Path $cacheDir 'settings\shift_times.json') }
+                catch { Write-Log ("Error in shift_times.json: " + $_.Exception.Message) }
+                if ($err -eq '') { $script:lastOk = Get-Date }
+            }
+        }
+    }
+    catch { $err = $_.Exception.Message }
+
+    if ($err -ne $script:lastErr) {      # the log only records a change, not the same message every few seconds
+        if ($err -ne '') { Write-Log ("Problem: " + $err) } else { Write-Log 'OK again.' }
+        $script:lastErr = $err
+    }
+    if ($copied -gt 0) { Write-Log ("Updated {0} file(s) in the cache." -f $copied) }
+    Save-Status $server $false $start $reachable $err $copied
+
+    # keep the heartbeat fresh while waiting for the next round: the Dashboard uses it to show Running / Not running
+    for ($t = 0; $t -lt $Interval; $t++) { Start-Sleep -Seconds 1; Beat }
+}

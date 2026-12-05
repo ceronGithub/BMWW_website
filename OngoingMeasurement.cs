@@ -60,6 +60,16 @@ public static class OngoingProbe
     /// <summary>Kung ang huling sulat sa file ay mas bago pa dito (segundo), ongoing pa. Mas matagal na = tapos na.</summary>
     public const int ActiveSeconds = 20;
 
+    /// <summary>
+    /// Sheet 3 (CT356, FD405): Master / Calibration / Master Unit ay isinusulat ng machine nang paunti-unti at may puwang sa pagitan ng sulat
+    /// na mas mahaba sa 20 segundo, kaya dating nawawala ang indication habang tumatakbo pa. Para sa mga ito, ongoing pa hangga't may sulat sa loob nito.
+    /// (Ang Lot ay nananatili sa ActiveSeconds.)
+    /// </summary>
+    public const int MeasureHoldSeconds = 75;
+
+    /// <summary>Master na kumpleto na ang 15 reading: tapos na kapag tahimik na ang file nang ganito katagal (segundo).</summary>
+    public const int MasterQuietSeconds = 8;
+
     /// <summary>Master / Calibration / Master Unit / Lot ay nagla-lock ng tab at ng X button.</summary>
     public static bool Locks(MeasureKind k) =>
         k == MeasureKind.Master || k == MeasureKind.Calibration || k == MeasureKind.MasterUnit || k == MeasureKind.Lot;
@@ -69,14 +79,21 @@ public static class OngoingProbe
         var best = MeasureKind.None;
         var bestTime = DateTime.MinValue;
 
-        var f1 = NewestActiveCsv((s.DataSource1 ?? "").Trim());
+        var f1 = NewestActiveCsv((s.DataSource1 ?? "").Trim(), MeasureHoldSeconds);
         if (f1 != null)
         {
-            best = LooksLikeCalibration(f1.FullName) ? MeasureKind.Calibration : MeasureKind.Master;
-            bestTime = f1.LastWriteTimeUtc;
+            var kind1 = LooksLikeCalibration(f1.FullName) ? MeasureKind.Calibration : MeasureKind.Master;
+            bool quiet = (DateTime.UtcNow - f1.LastWriteTimeUtc).TotalSeconds >= MasterQuietSeconds;
+            // kumpleto na ang 15 reading ng Master at huminto na ang sulat = tapos na (hindi na hihintayin ang buong MeasureHoldSeconds)
+            bool finished = kind1 == MeasureKind.Master && quiet && LastRowComplete(f1.FullName);
+            if (!finished)
+            {
+                best = kind1;
+                bestTime = f1.LastWriteTimeUtc;
+            }
         }
 
-        var f4 = NewestActiveCsv((s.DataSource4 ?? "").Trim());
+        var f4 = NewestActiveCsv((s.DataSource4 ?? "").Trim(), MeasureHoldSeconds);
         if (f4 != null && f4.LastWriteTimeUtc > bestTime)
         {
             best = MeasureKind.MasterUnit;
@@ -90,12 +107,12 @@ public static class OngoingProbe
         return best;
     }
 
-    private static FileInfo? NewestActiveCsv(string folder)
+    private static FileInfo? NewestActiveCsv(string folder, int seconds = ActiveSeconds)
     {
         try
         {
             if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) return null;
-            var limit = DateTime.UtcNow.AddSeconds(-ActiveSeconds);
+            var limit = DateTime.UtcNow.AddSeconds(-seconds);
             FileInfo? best = null;
             foreach (var f in new DirectoryInfo(folder).EnumerateFiles("*.csv"))
                 if (f.LastWriteTimeUtc >= limit && (best == null || f.LastWriteTimeUtc > best.LastWriteTimeUtc))
@@ -103,6 +120,40 @@ public static class OngoingProbe
             return best;
         }
         catch { return null; }
+    }
+
+    /// <summary>
+    /// Master: kumpleto na ba ang huling row ng data (lahat ng 15 Actual reading ay may numero)? Ang dulo lang ng file ang binabasa (magaan kahit malaki ang file).
+    /// ASSUMPTION: habang tumatakbo pa ang Master, may blangko pa ang mga reading na hindi pa nasusukat; kung hindi ito totoo sa machine, ang
+    /// MeasureHoldSeconds pa rin ang magtatapos ng ongoing (mas mabagal lang).
+    /// </summary>
+    private static bool LastRowComplete(string path)
+    {
+        try
+        {
+            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            int take = (int)Math.Min(fs.Length, 65536);
+            if (take <= 0) return false;
+            fs.Seek(-take, SeekOrigin.End);
+            var buf = new byte[take];
+            int n = 0, got;
+            while (n < take && (got = fs.Read(buf, n, take - n)) > 0) n += got;
+            var lines = System.Text.Encoding.UTF8.GetString(buf, 0, n).Split('\n');
+            string? last = null;
+            for (int i = lines.Length - 1; i >= 0; i--)
+                if (lines[i].Trim().Length > 0) { last = lines[i].TrimEnd('\r'); break; }
+            if (last == null) return false;
+            var cols = last.Split(',');
+            int count = 0;
+            for (int i = 0; i < MasterConfig.PointCount; i++)
+            {
+                int c = MasterConfig.ActualStartColumn + i;
+                if (c < cols.Length && double.TryParse(cols[c].Trim().Trim('"'), System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out _)) count++;
+            }
+            return count == MasterConfig.PointCount;
+        }
+        catch { return false; }
     }
 
     private static bool HasActiveLot(string folder)

@@ -51,7 +51,15 @@ public static class GroupOverrideStore
             if (string.IsNullOrWhiteSpace(group)) map.Remove(id);
             else map[id] = group.Trim();
         }
-        WriteAtomic(PathOf(senderDir), JsonSerializer.Serialize(new { overrides = map }, Opt));
+        var body = JsonSerializer.Serialize(new { overrides = map }, Opt);
+        WriteAtomic(PathOf(senderDir), body);
+        // ang reader (dashboard_server_reader.bat) ay kokopya nito sa lokal na cache sa susunod na ikot; para agad makita ang pagbabago, isinusulat din dito
+        try
+        {
+            var cached = PathOf(ServerCache.SenderDirInCache(senderDir));
+            if (File.Exists(cached)) WriteAtomic(cached, body);
+        }
+        catch (Exception ex) { DashLog.Error("Group overrides cache", ex); }
     }
 
     public static List<string> ReadTitles(string? serverPath)
