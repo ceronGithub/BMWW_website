@@ -449,15 +449,12 @@
                                     <DataGridTextColumn Header="R SQUARE" Binding="{Binding RSquare}" Width="Auto" MinWidth="110" CanUserSort="False"/>
                                     <DataGridTextColumn Header="SLOPE" Binding="{Binding Slope}" Width="Auto" MinWidth="100" CanUserSort="False"/>
                                     <DataGridTextColumn Header="INTERCEPT" Binding="{Binding Intercept}" Width="Auto" MinWidth="120" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="ACTUAL AVG" Binding="{Binding ActualAvg}" Width="Auto" MinWidth="120" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="MASTER AVG" Binding="{Binding MasterAvg}" Width="Auto" MinWidth="120" CanUserSort="False"/>
                                     <!-- 6 na value ng Trend (Master file); "-" kung wala (hal. Calibration) -->
                                     <DataGridTextColumn Header="MEAN OFFSET" Binding="{Binding MeanOffset}" Width="Auto" MinWidth="130" CanUserSort="False"/>
                                     <DataGridTextColumn Header="STDEV" Binding="{Binding Stdev}" Width="Auto" MinWidth="100" CanUserSort="False"/>
                                     <DataGridTextColumn Header="CV" Binding="{Binding Cv}" Width="Auto" MinWidth="90" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="SLOPE" Binding="{Binding TrendSlope}" Width="Auto" MinWidth="100" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="INTERCEPT" Binding="{Binding TrendIntercept}" Width="Auto" MinWidth="120" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="R2" Binding="{Binding TrendR2}" Width="Auto" MinWidth="90" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="ACTUAL AVG" Binding="{Binding ActualAvg}" Width="Auto" MinWidth="120" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="MASTER AVG" Binding="{Binding MasterAvg}" Width="Auto" MinWidth="120" CanUserSort="False"/>
                                 </DataGrid.Columns>
                             </DataGrid>
 </Border>
