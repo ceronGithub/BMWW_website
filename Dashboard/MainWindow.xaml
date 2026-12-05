@@ -722,7 +722,13 @@
 </Border>
                             <!-- Sheet 3 (BA682): isang table kada group (SHIFT | LOT UNIT | MACHINE | DATE), awtomatiko, sa ilalim ng lahat ng table -->
                             <ScrollViewer x:Name="LotGroupsScroll" Grid.Row="2" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel>
+                                    <!-- Per shift: isang table kada shift + petsa, lahat ng wafer at machine -->
+                                    <TextBlock Text="Per shift (all machines, all wafers)" Style="{StaticResource SectionTitle}" Margin="2,0,0,8"/>
+                                    <StackPanel x:Name="LotShiftHost"/>
+                                    <TextBlock Text="Groups (per wafer, per machine)" Style="{StaticResource SectionTitle}" Margin="2,10,0,8"/>
                                 <StackPanel x:Name="LotGroupsHost"/>
+                                </StackPanel>
                             </ScrollViewer>
                         </Grid>
                     </TabItem>

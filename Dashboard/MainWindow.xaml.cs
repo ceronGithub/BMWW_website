@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     private List<LotRowVm> _allLots = new();
     private List<LotRowVm> _shownLots = new();                     // naka-filter (para sa mga table ng group)
     private readonly LotGroupsView _groupsView = new();
+    private readonly LotShiftView _shiftView = new();
     private ShiftTimesJson _shiftTimes = new();
     private string _groupsSig = "";
 
@@ -734,6 +735,8 @@ public partial class MainWindow : Window
             if (!force && sig == _groupsSig) { UpdateGroupChip(); return; }
             _groupsSig = sig;
             _groupsView.Render(LotGroupsHost, _allLots, _shownLots, _shiftTimes, this, () => RenderGroups(true));
+            try { _shiftView.Render(LotShiftHost, _shownLots, _shiftTimes); }
+            catch (Exception ex) { DashLog.Error("Shift tables", ex); }          // hindi dapat masira ang group tables dahil dito
             UpdateGroupChip();
         }
         catch (Exception ex) { DashLog.Error("Group tables", ex); }       // hindi dapat masira ang Lot tracking dahil dito
