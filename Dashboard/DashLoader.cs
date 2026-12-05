@@ -231,6 +231,12 @@ public class DashLoader
                     case "Intercept": r.Intercept = val; break;
                     case "Actual AVG": r.ActualAvg = val; break;
                     case "Master AVG": r.MasterAvg = val; break;
+                    case "Mean Offset": r.MeanOffset = val; break;
+                    case "Stdev": r.Stdev = val; break;
+                    case "CV": r.Cv = val; break;
+                    case "Trend Slope": r.TrendSlope = val; break;
+                    case "Trend Intercept": r.TrendIntercept = val; break;
+                    case "Trend R2": r.TrendR2 = val; break;
                 }
             }
 

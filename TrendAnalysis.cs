@@ -70,7 +70,7 @@ public static class TrendAnalysis
     private static string DayKey(DateTime d) => d.ToString("yyyy-MM-dd");
 
     /// <summary>Hinahanap ang column ng bawat value sa header row (row 4); kung wala, ang nakatakdang column (Y hanggang AD).</summary>
-    private static int[] LocateColumns(List<string[]> rows)
+    public static int[] LocateColumns(List<string[]> rows)
     {
         var map = new int[TrendConfig.Headers.Length];
         var header = MasterConfig.BarcodeRow < rows.Count ? rows[MasterConfig.BarcodeRow] : Array.Empty<string>();
@@ -83,6 +83,16 @@ public static class TrendAnalysis
             map[m] = found >= 0 ? found : TrendConfig.FallbackColumns[m];
         }
         return map;
+    }
+
+    /// <summary>Ang 6 na value ng Trend (Mean Offset, Stdev, CV, Slope, Intercept, R2) ng isang row ng Master file. Blangko = null.</summary>
+    public static double?[] ReadValues(List<string[]> rows, int row)
+    {
+        var columns = LocateColumns(rows);
+        var values = new double?[columns.Length];
+        for (int m = 0; m < columns.Length; m++)
+            values[m] = MasterCsv.ToNumber(MasterCsv.Cell(rows, row, columns[m]));
+        return values;
     }
 
     private static void ReadFileRecords(List<string[]> rows, string fileName, int[] columns, DateTime windowStart, DateTime windowEnd,

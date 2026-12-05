@@ -19,6 +19,7 @@ public class LatestResult
     public string Status { get; set; } = "";
     public double? ActualAverage { get; set; }
     public double? MasterAverage { get; set; }
+    public double?[] TrendValues { get; set; } = new double?[6];   // Mean Offset, Stdev, CV, Slope, Intercept, R2 (Master file, Y hanggang AD)
     public int CheckedFiles { get; set; }
     public int UnreadableCount { get; set; }
 }
@@ -501,6 +502,7 @@ public static class MasterAnalysis
                 Actual = actual, Master = master, Regression = reg, Status = ClassifyLatest(reg.RSquared),
                 ActualAverage = MasterCsv.ToNumber(MasterCsv.Cell(rows, bestIndex, MasterConfig.ActualAvgColumn)) ?? Average(actual),
                 MasterAverage = MasterCsv.ToNumber(MasterCsv.Cell(rows, bestIndex, MasterConfig.MasterAvgColumn)) ?? Average(master),
+                TrendValues = TrendAnalysis.ReadValues(rows, bestIndex),
                 CheckedFiles = fi + 1, UnreadableCount = unreadable
             };
         }
@@ -841,6 +843,7 @@ public static class MasterAnalysis
             Actual = actual, Master = master, Regression = reg, Status = ClassifyLatest(reg.RSquared),
             ActualAverage = MasterCsv.ToNumber(MasterCsv.Cell(rows, opt.Row, MasterConfig.ActualAvgColumn)) ?? Average(actual),
             MasterAverage = MasterCsv.ToNumber(MasterCsv.Cell(rows, opt.Row, MasterConfig.MasterAvgColumn)) ?? Average(master),
+            TrendValues = TrendAnalysis.ReadValues(rows, opt.Row),
             CheckedFiles = checkedFiles, UnreadableCount = unreadable
         };
     }

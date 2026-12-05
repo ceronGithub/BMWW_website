@@ -232,6 +232,9 @@ public static class ExportService
 
     // ---------- sheet builders ----------
 
+    // mga label sa Correlation sheet (ang Slope / Intercept / R Square ng correlation ay may sariling linya na)
+    private static readonly string[] TrendXlsxLabels = { "Mean Offset", "Stdev", "CV", "Trend Slope", "Trend Intercept", "Trend R2" };
+
     private static void BuildCorrelSheet(XLWorkbook workbook, AppSettings s, string kind, LatestResult r, byte[]? chartPng)
     {
         var sheet = new Sheet(workbook, "Correlation");
@@ -247,6 +250,10 @@ public static class ExportService
         sheet.Line("Intercept", Num(r.Regression.Intercept, 6));
         sheet.Line("Actual AVG", Num(r.ActualAverage, 6));
         sheet.Line("Master AVG", Num(r.MasterAverage, 6));
+        // 6 na value ng Trend (galing sa Master file); binabasa ng Dashboard > Master & Calibration. Walang value (hal. Calibration) = walang linya.
+        if (r.TrendValues.Any(v => v.HasValue))
+            for (int m = 0; m < TrendMetrics.List.Count; m++)
+                sheet.Line(TrendXlsxLabels[m], Num(r.TrendValues[m], TrendConfig.Digits[m] + 2));
         sheet.Blank();
 
         sheet.Chart(chartPng);

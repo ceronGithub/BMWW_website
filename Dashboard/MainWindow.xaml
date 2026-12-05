@@ -450,6 +450,13 @@
                                     <DataGridTextColumn Header="INTERCEPT" Binding="{Binding Intercept}" Width="90" CanUserSort="False"/>
                                     <DataGridTextColumn Header="ACTUAL AVG" Binding="{Binding ActualAvg}" Width="100" CanUserSort="False"/>
                                     <DataGridTextColumn Header="MASTER AVG" Binding="{Binding MasterAvg}" Width="100" CanUserSort="False"/>
+                                    <!-- 6 na value ng Trend (Master file); "-" kung wala (hal. Calibration) -->
+                                    <DataGridTextColumn Header="MEAN OFFSET" Binding="{Binding MeanOffset}" Width="110" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="STDEV" Binding="{Binding Stdev}" Width="90" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="CV" Binding="{Binding Cv}" Width="90" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="TREND SLOPE" Binding="{Binding TrendSlope}" Width="110" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="TREND INTERCEPT" Binding="{Binding TrendIntercept}" Width="130" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="TREND R2" Binding="{Binding TrendR2}" Width="100" CanUserSort="False"/>
                                 </DataGrid.Columns>
                             </DataGrid>
 </Border>

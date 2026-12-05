@@ -83,6 +83,13 @@ public class DashResult
     public string Intercept { get; set; } = "";
     public string ActualAvg { get; set; } = "";
     public string MasterAvg { get; set; } = "";
+    // 6 na value ng Trend (galing sa Master file); blangko kung wala (hal. Calibration)
+    public string MeanOffset { get; set; } = "";
+    public string Stdev { get; set; } = "";
+    public string Cv { get; set; } = "";
+    public string TrendSlope { get; set; } = "";
+    public string TrendIntercept { get; set; } = "";
+    public string TrendR2 { get; set; } = "";
     public List<DashReading> Rows { get; set; } = new();
 }
 
@@ -254,12 +261,20 @@ public class ResultRow
     public string Intercept { get; set; } = "";
     public string ActualAvg { get; set; } = "";
     public string MasterAvg { get; set; } = "";
+    public string MeanOffset { get; set; } = "";
+    public string Stdev { get; set; } = "";
+    public string Cv { get; set; } = "";
+    public string TrendSlope { get; set; } = "";
+    public string TrendIntercept { get; set; } = "";
+    public string TrendR2 { get; set; } = "";
     public string FileName { get; set; } = "";
     public List<ReadingRow> Readings { get; set; } = new();
 
     /// <summary>Master / Calibration png na katabi ng readings (nilalagay sa UI thread ng Render).</summary>
     public ImageSource? Chart { get; set; }
     public string ChartNote { get; set; } = "";
+
+    private static string Dash(string v) => string.IsNullOrWhiteSpace(v) ? "-" : v;
 
     public static ResultRow From(DashMachine m, DashResult r)
     {
@@ -278,6 +293,12 @@ public class ResultRow
             Intercept = r.Intercept,
             ActualAvg = r.ActualAvg,
             MasterAvg = r.MasterAvg,
+            MeanOffset = Dash(r.MeanOffset),
+            Stdev = Dash(r.Stdev),
+            Cv = Dash(r.Cv),
+            TrendSlope = Dash(r.TrendSlope),
+            TrendIntercept = Dash(r.TrendIntercept),
+            TrendR2 = Dash(r.TrendR2),
             FileName = r.FileName,
             Readings = r.Rows.Select(x => new ReadingRow
             {
