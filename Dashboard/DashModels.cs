@@ -29,6 +29,8 @@ public class OngoingJson
     public string Kind { get; set; } = "";
     public DateTime Since { get; set; }
     public DateTime UpdatedAt { get; set; }
+    public bool UserInput { get; set; }              // ALARM: may window na naghihintay ng user input (Settings > Alarm ng TDK-TPC)
+    public string AlarmWindow { get; set; } = "";
 }
 
 /// <summary>Isang row ng lot_tracking.json.</summary>
@@ -103,6 +105,9 @@ public class DashMachine
     /// <summary>Master / Calibration / Master Unit / Lot na kasalukuyang minemeasure; blangko kung wala o luma na ang heartbeat (TDK-TPC na-off).</summary>
     public string OngoingKind =>
         Ongoing != null && Ongoing.Kind.Length > 0 && (DateTime.Now - Ongoing.UpdatedAt).TotalSeconds < 60 ? Ongoing.Kind : "";
+
+    /// <summary>ALARM: gaano katagal (segundo) pinaniniwalaan ang USER INPUT mula sa huling heartbeat ng TDK-TPC (nagsusulat kada 2 segundo).</summary>
+    public const double AlarmFreshSeconds = 30;
 
     public DashResult? Master { get; set; }
     public DashResult? Calibration { get; set; }
@@ -348,12 +353,26 @@ public class LotRowVm
     /// <summary>Ayusin ang StatusText kung nagbago ang "updating". Ibabalik kung may nagbago.</summary>
     public bool RefreshUpdating()
     {
+        bool flipped = false;
         bool now = Updating;
-        if (now == UpdatingShown) return false;
-        UpdatingShown = now;
-        StatusText = StatusLabel();
-        return true;
+        if (now != UpdatingShown)
+        {
+            UpdatingShown = now;
+            StatusText = StatusLabel();
+            flipped = true;
+        }
+        bool alarm = AlarmOn;                            // nag-stale ang heartbeat (TDK-TPC na-off) = bumabalik sa CONTINUE
+        if (alarm != AlarmShown) { AlarmShown = alarm; flipped = true; }
+        return flipped;
     }
+
+    // ALARM: USER INPUT = may window (Settings > Alarm) na naghihintay ng user; CONTINUE = tuloy ang measurement. Para sa ONGOING row lang;
+    // ang DONE row ay blangko. Hindi ito nire-record sa mga bagong group table.
+    public DateTime? AlarmAt { get; set; }               // UpdatedAt ng ongoing.json habang may user input
+    public bool AlarmShown { get; set; }
+    public bool AlarmOn => Status == "ONGOING" && AlarmAt.HasValue && (DateTime.Now - AlarmAt.Value).TotalSeconds < DashMachine.AlarmFreshSeconds;
+    public string AlarmText => Status != "ONGOING" ? "" : AlarmOn ? "USER INPUT" : "CONTINUE";
+    public Brush AlarmBrush => Palette.Get(AlarmOn ? "BadBrush" : "OkBrush");
 
     // Lot Monitoring header (kapareho ng TDK-TPC Lot Tracking)
     public string Date { get; set; } = "";
@@ -426,7 +445,9 @@ public class LotRowVm
             BarType = barType,
             ImagePath = image,
             UpdatedAt = r.UpdatedAt,
+            AlarmAt = m.Ongoing is { UserInput: true } ? m.Ongoing.UpdatedAt : null,
         };
+        vm.AlarmShown = vm.AlarmOn;
         vm.UpdatingShown = vm.Updating;
         vm.StatusText = vm.StatusLabel();
         return vm;
