@@ -430,11 +430,12 @@
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
                             <Border Style="{StaticResource Card}" Padding="0,0,0,6" Grid.Row="0">
+<!-- Lahat ng column ay Auto + MinWidth (walang star): kapag sobra ang lapad, lalabas ang pahalang na scroll sa halip na magsiksikan at maputol ang text -->
 <DataGrid x:Name="ResultsGrid" MaxHeight="260" SelectionChanged="ResultsGrid_SelectionChanged">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="MACHINE" Binding="{Binding Machine}" Width="1.3*" MinWidth="150" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="TYPE" Binding="{Binding Kind}" Width="100" CanUserSort="False"/>
-                                    <DataGridTemplateColumn Header="STATUS" Width="130" CanUserSort="False">
+                                    <DataGridTextColumn Header="MACHINE" Binding="{Binding Machine}" Width="Auto" MinWidth="230" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="TYPE" Binding="{Binding Kind}" Width="Auto" MinWidth="110" CanUserSort="False"/>
+                                    <DataGridTemplateColumn Header="STATUS" Width="Auto" MinWidth="130" CanUserSort="False">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <Border Background="{Binding StatusBrush}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left">
@@ -443,20 +444,20 @@
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTextColumn Header="RECORD" Binding="{Binding Record}" Width="1.4*" MinWidth="160" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="SHIFT" Binding="{Binding Shift}" Width="90" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="R SQUARE" Binding="{Binding RSquare}" Width="90" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="SLOPE" Binding="{Binding Slope}" Width="90" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="INTERCEPT" Binding="{Binding Intercept}" Width="90" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="ACTUAL AVG" Binding="{Binding ActualAvg}" Width="100" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="MASTER AVG" Binding="{Binding MasterAvg}" Width="100" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="RECORD" Binding="{Binding Record}" Width="Auto" MinWidth="200" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="SHIFT" Binding="{Binding Shift}" Width="Auto" MinWidth="100" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="R SQUARE" Binding="{Binding RSquare}" Width="Auto" MinWidth="110" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="SLOPE" Binding="{Binding Slope}" Width="Auto" MinWidth="100" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="INTERCEPT" Binding="{Binding Intercept}" Width="Auto" MinWidth="120" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="ACTUAL AVG" Binding="{Binding ActualAvg}" Width="Auto" MinWidth="120" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="MASTER AVG" Binding="{Binding MasterAvg}" Width="Auto" MinWidth="120" CanUserSort="False"/>
                                     <!-- 6 na value ng Trend (Master file); "-" kung wala (hal. Calibration) -->
-                                    <DataGridTextColumn Header="MEAN OFFSET" Binding="{Binding MeanOffset}" Width="110" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="STDEV" Binding="{Binding Stdev}" Width="90" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="CV" Binding="{Binding Cv}" Width="90" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="TREND SLOPE" Binding="{Binding TrendSlope}" Width="110" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="TREND INTERCEPT" Binding="{Binding TrendIntercept}" Width="130" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="TREND R2" Binding="{Binding TrendR2}" Width="100" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="MEAN OFFSET" Binding="{Binding MeanOffset}" Width="Auto" MinWidth="130" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="STDEV" Binding="{Binding Stdev}" Width="Auto" MinWidth="100" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="CV" Binding="{Binding Cv}" Width="Auto" MinWidth="90" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="SLOPE" Binding="{Binding TrendSlope}" Width="Auto" MinWidth="100" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="INTERCEPT" Binding="{Binding TrendIntercept}" Width="Auto" MinWidth="120" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="R2" Binding="{Binding TrendR2}" Width="Auto" MinWidth="90" CanUserSort="False"/>
                                 </DataGrid.Columns>
                             </DataGrid>
 </Border>

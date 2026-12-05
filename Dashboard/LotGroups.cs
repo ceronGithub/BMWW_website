@@ -185,6 +185,11 @@ public sealed class LotGroupsView
         };
         head.Children.Add(rename);
 
+        // Open file location: ang folder ng Excel ng group ([Sender folder]\group_lot_monitoring\[key].xlsx); kapag may file, naka-select ito sa Explorer
+        var open = new Button { Content = "OPEN FILE LOCATION", Style = (Style)Application.Current.FindResource("GhostButton"), Height = 26, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Open the folder of this group's Excel file in File Explorer" };
+        open.Click += (_, _) => OpenGroupLocation(g, owner);
+        head.Children.Add(open);
+
         var grid = new DataGrid
         {
             AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false, SelectionMode = DataGridSelectionMode.Single,
@@ -217,6 +222,27 @@ public sealed class LotGroupsView
         var card = new Border { Padding = new Thickness(10, 8, 10, 10), CornerRadius = new CornerRadius(8), Child = box, Background = (Brush)Application.Current.FindResource("PanelBrush"), Margin = new Thickness(0, 0, 0, 10) };
         card.MouseLeftButtonUp += (_, _) => { if (_newSince.Remove(g.Key)) onChanged(); };      // in-click = seen (lokal lang)
         return card;
+    }
+
+    private static void OpenGroupLocation(Grp g, Window owner)
+    {
+        try
+        {
+            var dir = string.IsNullOrWhiteSpace(g.SenderDir) ? "" : Path.Combine(g.SenderDir, Folder);
+            if (dir.Length == 0 || !Directory.Exists(dir))
+            {
+                MessageBox.Show(owner, "The group folder was not found on the server yet:\n" + dir, "Open file location", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            var file = Path.Combine(dir, g.Key + ".xlsx");
+            var args = File.Exists(file) ? $"/select,\"{file}\"" : $"\"{dir}\"";
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", args) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            DashLog.Error("Open group location", ex);
+            MessageBox.Show(owner, "Could not open the folder.", "Open file location");
+        }
     }
 
     private static string ShortMachine(string m)
