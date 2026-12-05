@@ -33,6 +33,7 @@ public sealed class MachineStatusDetector : IDisposable
     private Timer? _timer;
     private Timer? _ongoingTimer;               // Sheet 3 (CT356, FD357): hiwalay na bantay sa ongoing, hindi naaantala ng mabigat na Evaluate
     private int _ongoingRunning;
+    private string _alarm = "";                 // title ng window na naghihintay ng user input (blangko = wala)
     private const int OngoingIntervalMs = 2_000;
     private int _running;                       // 1 = may tumatakbong scan
     private volatile bool _force = true;        // unang scan, o nagbago ang settings
@@ -101,9 +102,18 @@ public sealed class MachineStatusDetector : IDisposable
             var kind = OngoingProbe.Detect(s);
             bool ongoingChanged = kind != _ongoing;
             if (ongoingChanged) { _ongoing = kind; _ongoingSince = DateTime.Now; }
-            if (ongoingChanged || kind != MeasureKind.None)         // heartbeat habang ongoing, para makita ng Dashboard
+
+            // ALARM: may bukas na window (Settings > Alarm) na naghihintay ng user input? Hiwalay sa kind: kahit tumigil ang pagsulat ng
+            // machine sa file habang naghihintay, tuloy ang heartbeat habang may alarm.
+            string alarm = "";
+            try { alarm = UserInputProbe.Find(s.AlarmWindows); }
+            catch (Exception ex) { ErrorTrap.Log("Alarm window", ex); }
+            bool alarmChanged = !string.Equals(alarm, _alarm, StringComparison.Ordinal);
+            _alarm = alarm;
+
+            if (ongoingChanged || alarmChanged || alarm.Length > 0 || kind != MeasureKind.None)         // heartbeat habang ongoing, para makita ng Dashboard
             {
-                try { OngoingStore.Save(s, kind, _ongoingSince); }
+                try { OngoingStore.Save(s, kind, _ongoingSince, alarm); }
                 catch (Exception ex) { ErrorTrap.Log("Ongoing file", ex); }
             }
             if (ongoingChanged) OngoingChanged?.Invoke(kind);

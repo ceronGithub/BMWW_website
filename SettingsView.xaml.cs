@@ -132,6 +132,7 @@ public partial class SettingsView : UserControl
         ClearShiftErrors();
 
         ManualMaintBox.IsChecked = s.ManualUnderMaint;
+        AlarmWindowsBox.Text = s.AlarmWindows ?? "";
 
         var cl = s.Cleanup ?? new CleanupSettings();
         CleanupOnBox.IsChecked = cl.Enabled;
@@ -591,6 +592,7 @@ public partial class SettingsView : UserControl
             TrendLimits = trendLimits,
             Shifts      = shiftTimes,
             ManualUnderMaint = ManualMaintBox.IsChecked == true,
+            AlarmWindows = AlarmWindowsBox.Text.Trim(),
             Cleanup     = cleanup,
         };
         SettingsService.Save(s);

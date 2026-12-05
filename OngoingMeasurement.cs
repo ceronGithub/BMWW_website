@@ -15,6 +15,10 @@ public class OngoingData
     public string Kind { get; set; } = "";
     public DateTime Since { get; set; }
     public DateTime UpdatedAt { get; set; }
+    /// <summary>true = may bukas na window (Settings > Alarm) na naghihintay ng user input; ito ang ALARM sa Lot tracking ng Dashboard.</summary>
+    public bool UserInput { get; set; }
+    /// <summary>Title ng window na nakita (para sa tooltip / log); blangko kung wala.</summary>
+    public string AlarmWindow { get; set; } = "";
 }
 
 public static class OngoingStore
@@ -31,7 +35,7 @@ public static class OngoingStore
         _ => "",
     };
 
-    public static void Save(AppSettings s, MeasureKind kind, DateTime since)
+    public static void Save(AppSettings s, MeasureKind kind, DateTime since, string alarmWindow = "")
     {
         var d = new OngoingData
         {
@@ -40,6 +44,8 @@ public static class OngoingStore
             Kind = KindText(kind),
             Since = since,
             UpdatedAt = DateTime.Now,
+            UserInput = !string.IsNullOrEmpty(alarmWindow),
+            AlarmWindow = alarmWindow ?? "",
         };
         Mirror.Write(s, MachineStatusStore.Folder, FileName, JsonSerializer.Serialize(d, Opt));
     }

@@ -24,6 +24,13 @@ public class AppSettings
     /// </summary>
     public bool ManualUnderMaint { get; set; }
 
+    /// <summary>
+    /// ALARM (Lot tracking sa Dashboard): mga pangalan (title) ng window na humihingi ng user input bago magpatuloy ang measurement.
+    /// Ang user ang nagta-type sa Settings; paghiwalayin ng ; o bagong linya. Kapag may bukas na window na may title na naglalaman
+    /// ng alinman dito (hindi sensitive sa laki ng letra), ang ALARM ng ONGOING lot ay USER INPUT; kung wala, CONTINUE. Blangko = walang bantay.
+    /// </summary>
+    public string AlarmWindows { get; set; } = "";
+
     /// <summary>Folder ng sender sa Server path (null kung kulang ang Server path o Sender name).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string? SenderFolder => SettingsRules.BuildSenderFolder(ServerPath, SenderName);
@@ -55,6 +62,7 @@ public class AppSettings
             ? map
             : TrendMetrics.Defaults();
 
+        AlarmWindows ??= "";
         Shifts ??= new ShiftTimes();
         Cleanup ??= new CleanupSettings();
         Cleanup.Normalize();
