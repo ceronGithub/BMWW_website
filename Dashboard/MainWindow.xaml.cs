@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly DispatcherTimer _badgeTimer = new() { Interval = TimeSpan.FromSeconds(12) };     // gaano katagal makikita ang "Data updated" badge
 
+    private readonly Slider_lapping.CleanupBanner _cleanupBanner = new();
     private bool _ready;
     private bool _loading;
     private string _lastSignature = "";
@@ -41,6 +42,12 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         PreviewKeyDown += MainWindow_PreviewKeyDown;
+
+        // S4-10: banner ng cleanup (marquee) sa ilalim ng header; nakatago hanggang may machine na malapit na ang cleanup
+        Grid.SetRow(_cleanupBanner, 1);
+        _cleanupBanner.Margin = new Thickness(28, 8, 28, 0);
+        _cleanupBanner.VerticalAlignment = VerticalAlignment.Top;
+        ContentGrid.Children.Add(_cleanupBanner);
 
         AutoRefreshBox.IsChecked = _settings.AutoRefresh;
         ApplyGamesButton();
@@ -272,8 +279,31 @@ public partial class MainWindow : Window
 
     // ---------- Server path (machines, Master / Calibration, lots) ----------
 
+    /// <summary>S4-10: babala 2 araw bago ang cleanup ng pinakamalapit na machine (galing sa cleanup_next.json ng bawat machine).</summary>
+    private void UpdateCleanupBanner(DashSnapshot snap)
+    {
+        try
+        {
+            var now = DateTime.Now;
+            string? text = null;
+            DateTime best = DateTime.MaxValue;
+            foreach (var m in snap.Machines)
+            {
+                var c = m.CleanupNext;
+                if (c == null || !c.Enabled || c.NextRun == null || c.NextRun.Value >= best) continue;
+                var t = Slider_lapping.CleanupBanner.TextFor(c.NextRun.Value, now, c.SavingDays, c.ServerDays, m.Pc + " / " + m.Sender);
+                if (t == null) continue;
+                best = c.NextRun.Value;
+                text = t;
+            }
+            _cleanupBanner.Update(text);
+        }
+        catch (Exception ex) { DashLog.Error("Cleanup banner", ex); }
+    }
+
     private void ApplyServer(DashSnapshot snap, string server, bool manual, ServerReaderInfo? reader = null)
     {
+        UpdateCleanupBanner(snap);
         if (server.Length == 0)
         {
             SetConnection("No server path", "BarMutedBrush");

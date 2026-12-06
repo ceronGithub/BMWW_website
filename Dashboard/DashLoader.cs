@@ -74,11 +74,12 @@ public class DashLoader
         var lotFile = new FileInfo(Path.Combine(senderDir, "lot_tracking", "lot_tracking.json"));
         var unitFile = new FileInfo(Path.Combine(senderDir, "master_unit", "master_unit.json"));
         var unitProgressFile = new FileInfo(Path.Combine(senderDir, "master_unit", "master_unit_progress.json"));
+        var cleanupFile = new FileInfo(Path.Combine(senderDir, "machine_status", "cleanup_next.json"));
 
         // mabilis na bahagi: 4 maliliit na file lang
         var head = Path.GetFileName(pcDir) + "/" + Path.GetFileName(senderDir) + "=";
         var fastSb = new StringBuilder(head);
-        foreach (var f in new[] { statusFile, ongoingFile, lotFile, unitFile, unitProgressFile, new FileInfo(GroupOverrideStore.PathOf(senderDir)) })
+        foreach (var f in new[] { statusFile, ongoingFile, lotFile, unitFile, unitProgressFile, cleanupFile, new FileInfo(GroupOverrideStore.PathOf(senderDir)) })
             if (f.Exists) fastSb.Append(f.FullName).Append('|').Append(f.LastWriteTimeUtc.Ticks).Append(';');
         var fast = fastSb.ToString();
 
@@ -127,6 +128,7 @@ public class DashLoader
             fresh.GroupOverrides = GroupOverrideStore.Read(senderDir);
             fresh.StandardReading = ReadJson<MasterUnitJson>(unitFile)?.StandardReading;
             fresh.UnitProgress = ReadJson<MasterUnitProgressJson>(unitProgressFile);
+            fresh.CleanupNext = ReadJson<CleanupNextJson>(cleanupFile);
             _cache[senderDir] = fresh;
             return fresh;
         }
@@ -148,6 +150,7 @@ public class DashLoader
             SenderDir = realSenderDir,
             StandardReading = ReadJson<MasterUnitJson>(unitFile)?.StandardReading,
             UnitProgress = ReadJson<MasterUnitProgressJson>(unitProgressFile),
+            CleanupNext = ReadJson<CleanupNextJson>(cleanupFile),
             MasterTrendFile = trendXlsx.Exists ? trendXlsx.FullName : "",
         };
         foreach (var (caption, file) in imageFiles)

@@ -139,6 +139,7 @@ public partial class SettingsView : UserControl
         CleanupSavingBox.Text = cl.SavingDays.ToString(CultureInfo.InvariantCulture);
         CleanupServerBox.Text = cl.ServerDays.ToString(CultureInfo.InvariantCulture);
         CleanupHoursBox.Text = cl.EveryHours.ToString(CultureInfo.InvariantCulture);
+        CleanupUnitBox.SelectedIndex = Math.Max(0, Array.IndexOf(CleanupSettings.Units, cl.EveryUnit));
         CleanupLotBox.Text = cl.LotDays.ToString(CultureInfo.InvariantCulture);
     }
 
@@ -489,13 +490,14 @@ public partial class SettingsView : UserControl
         string? error = null;
         TextBox? bad = null;
         int sd = 0, vd = 0, hr = 0, ld = 0;
+        var unit = CleanupSettings.Units[Math.Clamp(CleanupUnitBox.SelectedIndex, 0, CleanupSettings.Units.Length - 1)];
 
         if (!int.TryParse(CleanupSavingBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out sd) || sd < CleanupSettings.MinDays)
         { error = $"Keep in Saving path: enter a whole number of days, at least {CleanupSettings.MinDays}."; bad = CleanupSavingBox; }
         else if (!int.TryParse(CleanupServerBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out vd) || vd < CleanupSettings.MinDays)
         { error = $"Keep in Server path: enter a whole number of days, at least {CleanupSettings.MinDays}."; bad = CleanupServerBox; }
-        else if (!int.TryParse(CleanupHoursBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out hr) || hr < 1 || hr > 168)
-        { error = "Run every: enter whole hours from 1 to 168."; bad = CleanupHoursBox; }
+        else if (!int.TryParse(CleanupHoursBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out hr) || hr < 1 || hr > CleanupSettings.MaxEvery(unit))
+        { error = $"Run every: enter a whole number of {unit.ToLowerInvariant()} from 1 to {CleanupSettings.MaxEvery(unit)}."; bad = CleanupHoursBox; }
         else if (!int.TryParse(CleanupLotBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out ld) || ld < CleanupSettings.MinDays)
         { error = $"Keep lot tracking rows: enter a whole number of days, at least {CleanupSettings.MinDays}."; bad = CleanupLotBox; }
 
@@ -510,6 +512,7 @@ public partial class SettingsView : UserControl
         cleanup.SavingDays = sd;
         cleanup.ServerDays = vd;
         cleanup.EveryHours = hr;
+        cleanup.EveryUnit = unit;
         cleanup.LotDays = ld;
         return true;
     }

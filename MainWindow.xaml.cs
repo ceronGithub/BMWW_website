@@ -107,8 +107,21 @@ public partial class MainWindow : Window
         }));
     }
 
+    /// <summary>S4-10: banner 2 araw bago ang cleanup, at isulat sa Server ang susunod na cleanup para mabasa ng Dashboard.</summary>
+    private void RefreshCleanupBanner()
+    {
+        try
+        {
+            var s = _settings;
+            CleanupBannerView.Update(CleanupService.WarningText(s, DateTime.Now));
+            _ = Task.Run(() => CleanupService.WriteNext(s));
+        }
+        catch (Exception ex) { ErrorTrap.Log("Cleanup banner", ex); }
+    }
+
     private async Task RunCleanupIfDueAsync()
     {
+        RefreshCleanupBanner();
         if (Interlocked.Exchange(ref _cleanupRunning, 1) == 1) return;
         try
         {
@@ -120,7 +133,7 @@ public partial class MainWindow : Window
             await Lot.PruneAsync(s, DateTime.Now);          // lot tracking: DONE rows na lampas sa retention
         }
         catch (Exception ex) { ErrorTrap.Log("Cleanup", ex); }
-        finally { Interlocked.Exchange(ref _cleanupRunning, 0); }
+        finally { Interlocked.Exchange(ref _cleanupRunning, 0); RefreshCleanupBanner(); }
     }
 
     // ---------- machine status detector + auto focus (Sec 4) ----------
@@ -429,6 +442,7 @@ public partial class MainWindow : Window
         if (dlg.ShowDialog() != true) return;       // Cancel / Esc: walang pagbabago
 
         _settings = SettingsService.Load();         // na-save na: basahin ulit
+        RefreshCleanupBanner();                     // S4-10: bagong cleanup schedule
         _detector.UpdateSettings(_settings);        // bagong path / manual under-maint
         RefreshHome(0);                             // Search Files tab
         SettingsInfo.Show(_settings);               // Settings page

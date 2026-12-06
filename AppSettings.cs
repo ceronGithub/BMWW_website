@@ -131,7 +131,8 @@ public class CleanupSettings
     public bool Enabled { get; set; }
     public int SavingDays { get; set; } = DefaultDays;
     public int ServerDays { get; set; } = DefaultDays;
-    public int EveryHours { get; set; } = 24;
+    public int EveryHours { get; set; } = 24;           // bilang ng "Run every" (ang unit ay nasa EveryUnit; Hours ang dati kaya tugma ang lumang settings)
+    public string EveryUnit { get; set; } = "Hours";    // Hours / Days / Months / Years (S4-10: itinatakda ng user sa Settings)
     public int LotDays { get; set; } = DefaultDays;     // DONE lot rows na mas luma rito ay inaalis sa lot tracking
 
     public void Normalize()
@@ -139,8 +140,23 @@ public class CleanupSettings
         if (SavingDays < MinDays) SavingDays = DefaultDays;
         if (ServerDays < MinDays) ServerDays = DefaultDays;
         if (LotDays < MinDays) LotDays = DefaultDays;
-        if (EveryHours < 1 || EveryHours > 168) EveryHours = 24;
+        if (!Units.Contains(EveryUnit)) EveryUnit = "Hours";
+        if (EveryHours < 1 || EveryHours > MaxEvery(EveryUnit)) EveryHours = EveryUnit == "Hours" ? 24 : 1;
     }
+
+    public static readonly string[] Units = { "Hours", "Days", "Months", "Years" };
+
+    /// <summary>Pinakamalaking bilang ng "Run every" kada unit (Hours 168, Days 365, Months 36, Years 10).</summary>
+    public static int MaxEvery(string unit) => unit switch { "Days" => 365, "Months" => 36, "Years" => 10, _ => 168 };
+
+    /// <summary>Ang oras ng susunod na takbo kung ang huling takbo ay from.</summary>
+    public DateTime AddInterval(DateTime from) => EveryUnit switch
+    {
+        "Days" => from.AddDays(EveryHours),
+        "Months" => from.AddMonths(EveryHours),
+        "Years" => from.AddYears(EveryHours),
+        _ => from.AddHours(EveryHours),
+    };
 }
 
 /// <summary>Oras ng shift sa anyong "HH:MM" (ginagamit ng SettingsRules.ValidateShift).</summary>

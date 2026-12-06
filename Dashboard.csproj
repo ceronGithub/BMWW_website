@@ -26,6 +26,8 @@
     <Page Include="..\EndorsementPage.xaml" Link="EndorsementPage.xaml" />
     <Compile Include="..\EndorsementPage.xaml.cs" Link="EndorsementPage.xaml.cs" DependentUpon="EndorsementPage.xaml" />
     <Compile Include="..\EndorsementCard.cs" Link="EndorsementCard.cs" />
+    <!-- S4-10: banner ng cleanup (code lang, kapareho ng sa TDK-TPC) -->
+    <Compile Include="..\CleanupBanner.cs" Link="CleanupBanner.cs" />
   </ItemGroup>
 
   <ItemGroup>

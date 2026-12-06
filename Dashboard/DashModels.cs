@@ -114,6 +114,7 @@ public class DashMachine
     public LotStateJson? Lots { get; set; }
     public Dictionary<string, string> GroupOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);   // manual na group (lot_tracking\group_overrides.json)
     public MasterUnitProgressJson? UnitProgress { get; set; }
+    public CleanupNextJson? CleanupNext { get; set; }          // machine_status\cleanup_next.json: susunod na cleanup ng machine (S4-10)
     public List<DashImage> Images { get; set; } = new();     // Master, Calibration at Trend na larawan
 
     // para sa Endorsement tab
@@ -155,6 +156,15 @@ public class MasterUnitProgressItemJson
     public int Complete { get; set; }
     public bool Ongoing { get; set; }
     public DateTime Latest { get; set; }
+}
+
+/// <summary>Susunod na cleanup ng isang machine; isinusulat ng TDK-TPC (CleanupService.WriteNext), binabasa lang ng Dashboard.</summary>
+public class CleanupNextJson
+{
+    public bool Enabled { get; set; }
+    public DateTime? NextRun { get; set; }
+    public int SavingDays { get; set; }
+    public int ServerDays { get; set; }
 }
 
 public class DashSnapshot

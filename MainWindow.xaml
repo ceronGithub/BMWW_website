@@ -103,7 +103,10 @@
             </Grid.RowDefinitions>
 
             <!-- S4-06a: progress bar ng auto Master / Calibration Repeatability (Lunes); pula kapag FAIL / may error -->
-            <Border x:Name="RepeatBar" Grid.Row="0" Visibility="Collapsed" Background="#EEF2F5" Padding="28,8,16,8">
+            <StackPanel Grid.Row="0">
+                <!-- S4-10: babala 2 araw bago ang cleanup (marquee), lahat ng page -->
+                <local:CleanupBanner x:Name="CleanupBannerView"/>
+            <Border x:Name="RepeatBar" Visibility="Collapsed" Background="#EEF2F5" Padding="28,8,16,8">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -117,6 +120,7 @@
                             Padding="10,4" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" Click="RepeatClose_Click"/>
                 </Grid>
             </Border>
+            </StackPanel>
 
             <!-- Views slide in and out of this area -->
             <Grid Grid.Row="1" ClipToBounds="True">

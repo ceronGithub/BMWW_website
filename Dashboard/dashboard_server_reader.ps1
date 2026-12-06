@@ -149,7 +149,8 @@ function Sync-Newest([string]$srcDir, [string]$dstDir) {
 function Sync-Sender([string]$sd, [string]$cd) {
     $n = 0
     foreach ($rel in @('machine_status\machine_status.json', 'machine_status\ongoing.json', 'lot_tracking\lot_tracking.json',
-                       'lot_tracking\group_overrides.json', 'master_unit\master_unit.json', 'master_unit\master_unit_progress.json')) {
+                       'lot_tracking\group_overrides.json', 'master_unit\master_unit.json', 'master_unit\master_unit_progress.json',
+                       'machine_status\cleanup_next.json')) {
         $n += Sync-File (Join-Path $sd $rel) (Join-Path $cd $rel)
     }
     $n += Sync-Newest (Join-Path $sd 'Correlation\Master')      (Join-Path $cd 'Correlation\Master')

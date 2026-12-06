@@ -261,14 +261,20 @@
                             <TextBox x:Name="CleanupServerBox" Width="90" MaxLength="4"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <TextBlock Text="Run every (hours)" Width="210" VerticalAlignment="Center"/>
+                            <TextBlock Text="Run every" Width="210" VerticalAlignment="Center"/>
                             <TextBox x:Name="CleanupHoursBox" Width="90" MaxLength="3"/>
+                            <ComboBox x:Name="CleanupUnitBox" Width="110" Margin="8,0,0,0" SelectedIndex="0">
+                                <ComboBoxItem Content="Hours"/>
+                                <ComboBoxItem Content="Days"/>
+                                <ComboBoxItem Content="Months"/>
+                                <ComboBoxItem Content="Years"/>
+                            </ComboBox>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                             <TextBlock Text="Keep lot tracking rows (days)" Width="210" VerticalAlignment="Center"/>
                             <TextBox x:Name="CleanupLotBox" Width="90" MaxLength="4"/>
                         </StackPanel>
-                        <TextBlock Text="Minimum 35 days (the Trend needs 1 month + today). Hours: 1 to 168."
+                        <TextBlock Text="Minimum 35 days (the Trend needs 1 month + today). Run every: Hours 1 to 168, Days 1 to 365, Months 1 to 36, Years 1 to 10. A warning banner (all pages, also in the Dashboard) appears 2 days before the next cleanup."
                                    Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"/>
                     </StackPanel>
                 </Border>
