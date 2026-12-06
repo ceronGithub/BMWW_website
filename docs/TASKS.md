@@ -1,7 +1,7 @@
 # TASKS
 
 ## NEXT
-S3-F (lock password state): test ni Ceron sa PC. Susunod na gagawin (hinihintay ang "sige"): S3-G, mga cut-off sa Dashboard Lot tracking (kaliwang bahagi sa ilalim ng sidebar, STAT pill, "AM" sa RECEIVE TIME / END TIME). Hindi pa malinaw: AR512 icon na hindi nagre-red. Naka-hold: T14 hanggang T20. SHEET 4 (2026-12-06): nakalista na sa ibaba (S4-01 hanggang S4-30); FINALIZE muna sa TASKS.md bago mag-code (tingnan ang "S4: KAILANGAN NG SAGOT").
+S3-F (lock password state): test ni Ceron sa PC. Susunod na gagawin (hinihintay ang "sige"): S3-G, mga cut-off sa Dashboard Lot tracking (kaliwang bahagi sa ilalim ng sidebar, STAT pill, "AM" sa RECEIVE TIME / END TIME). Hindi pa malinaw: AR512 icon na hindi nagre-red. Naka-hold: T14 hanggang T20. SHEET 4 (2026-12-06): nakalista na sa ibaba (S4-01 hanggang S4-30) at may AUDIT na (tingnan ang "S4 AUDIT"); FINALIZE muna sa TASKS.md bago mag-code (tingnan ang "S4: KAILANGAN NG SAGOT": 12 na lang ang bukas).
 
 ## LIST
 [~] T01 Endorsement layout: row1 header (1 col) / row2 Reading + Chart (2 cols) /
@@ -132,6 +132,7 @@ Tapos na (code, hinihintay ang test): ongoing measurement (S2-01), trend/master 
 [~] S3-J (2026-12-05) Dashboard > Master & Calibration: dinagdagan ng 6 na value ng Trend sa table (sagot ni Ceron sa screenshot): MEAN OFFSET, STDEV, CV, TREND SLOPE, TREND INTERCEPT, TREND R2. Pinagmulan: Master file (column Y hanggang AD, hinahanap sa header row; TrendAnalysis.ReadValues) ng mismong record na nasa Correlation xlsx. Slider_lapping ExportService.BuildCorrelSheet ay sumusulat na ng 6 na linya (Mean Offset, Stdev, CV, Trend Slope, Trend Intercept, Trend R2) pagkatapos ng Master AVG; binabasa ng Dashboard\DashLoader.ReadResult at ipinapakita sa ResultRow / MainWindow.xaml. Hindi ginalaw ang dating R SQUARE / SLOPE / INTERCEPT (correlation ng readings). Calibration row = "-" (walang trend value ang Calibration). ASSUMPTION: ang "trend" = ang 6 na value ng Master record (hindi ang master_trend.xlsx, na may laman lang kapag nag-Excel export ang user). IMPORTANTE: kailangang mag-Send / mag-export ulit ng Master (bagong xlsx) para lumabas ang values; ang lumang xlsx ay "-". HINDI PA: na-build / na-test sa Windows. UPDATE (2026-12-05, screenshot ni Ceron): sumiksik ang lahat ng column at naputol ang text (R SQU, INTER, Maste, Calibr, MEAN OFI...) dahil pinaghalo ang star at fixed na Width; ngayon lahat ng column ng Master & Calibration table ay Width Auto + MinWidth (walang star) kaya sumusunod sa lapad ng header / laman, at lalabas ang pahalang na scroll kapag sobra ang lapad. HINDI PA: na-build / na-test sa Windows. UPDATE 2 (2026-12-05): inalis ang "TREND" sa header; ngayon SLOPE / INTERCEPT / R2 (kapareho ng pangalan ng dating SLOPE / INTERCEPT, kaya ang bagong tatlo ay nasa kanan ng MEAN OFFSET, STDEV, CV). Dashboard > Lot tracking: bawat group card ay may button na OPEN FILE LOCATION (bubukas ang [Sender folder]\group_lot_monitoring sa Explorer, naka-select ang [group key].xlsx kapag mayroon na; kung wala pang folder, may mensahe). HINDI PA: na-build / na-test sa Windows. UPDATE 3 (2026-12-05): inalis sa table ang SLOPE / INTERCEPT / R2 ng Trend (nasa dulo); ang MEAN OFFSET, STDEV, CV ay nasa kasunod na ng INTERCEPT (bago ang ACTUAL AVG). Naiwan sa xlsx / DashResult ang 3 inalis na value (hindi ipinapakita). HINDI PA: na-build / na-test sa Windows.
 
 ## SHEET 4 (improvement.xlsx, 2026-12-06) - LISTAHAN LANG, HINDI PA NA-CODE (finalize muna dito)
+AUDIT 2026-12-06: tiningnan ang repo (branch slider_lapping) laban sa Sheet 4; walang ginalaw na code. Tingnan ang "S4 AUDIT" sa dulo ng seksyon na ito.
 Pinagmulan: Sheet4 (mga note ni Ceron + screenshot). Cell ref (hal. AA29) = kung saan nakasulat ang note. Lahat ay [ ] hanggang sabihin ni Ceron na "sige".
 Pangkalahatang tuntunin (A758, golden rule): lahat may icon, smooth transition / animation, modern + 3D realistic na design, "alive" (hindi static); ang mga chart at data point ay may animation. Susundin ito sa lahat ng "paki gandahan" sa ibaba; hindi ibabalik ang dating layout / code maliban kung kailangan (preference ni Ceron).
 Pagkakasunod (A19): DASHBOARD muna, tapos Slider_lapping (A171), tapos Lot tracking / Endorsement ng Dashboard (AB621 pababa), tapos mga pangkalahatan (A749 pababa).
@@ -175,19 +176,32 @@ Pagkakasunod (A19): DASHBOARD muna, tapos Slider_lapping (A171), tapos Lot track
 [ ] S4-30 (AA583 "gust\\o ganyahin mo yung sa" at AA585 "tska.") Hindi kumpleto ang note (naputol ang pangungusap); ang kasunod ay ang S4-11. Walang gagawin dito hanggang may sagot.
 
 ### S4: KAILANGAN NG SAGOT (finalize)
-1. S4-04: eksaktong title ng dalawang window ("Move Adjust (Rowbar)" at "Cantilever Position Adjust"), at ang pangalan ng process / exe ng Production Mode, para ma-detect.
-2. S4-06: SAGOT NA AT KUMPIRMADO: sa Lunes, Morning at Night shift, kapag nakapag-measure na ng Master at Calibration (maghihintay hanggang pareho) -> auto Master Repeatability at Calibration Repeatability (walang PASS na kondisyon); progress bar; babala kapag FAIL.
-3. S4-10: anong chart ang ilalagay sa Master Unit page?
-4. S4-10: gaano kadalas ang cleanup at anong araw ito tumatakbo (para sa "2 araw bago")?
-5. S4-11: SAGOT (2026-12-06): inaprubahan ni Ceron ang design ("Sige nice ganda!"), kaya native chart ang gagawin (ASSUMPTION: kasama sa pag-apruba ang pagbabago mula PNG; sabihin kung hindi).
-6. S4-13: papalitan ba ng "< 30" ang dating "hindi 90 / 70", o magkasama?
-7. S4-14: eksaktong formula ng +5 minuto (tingnan ang S4-14d).
-8. S4-15: ano ang ichachart per shift at saan kukunin ang UCL / CL / LCL?
-9. S4-19: format ng Summary sheet (walang larawan sa sheet; i-upload ang ENDORSEMENT TEMPLATE o ilarawan).
-10. S4-20: ascending ayon sa ano?
-11. S4-25: bagong BAT o isasama sa dashboard_server_reader?
-12. S4-26: ano ang buburahin (isang machine lang o buo)?
-13. S4-27: paano ipo-protect ang subfolders at paano gagana ang password ("Month@Year")? (hindi ilalagay ang password sa code / repo.)
-14. S4-01: tama ba na ang "images" ay ang pipis / sobrang habang Master trend PNG?
+SAGOT NA (2026-12-06): #2 S4-06 (Lunes, Morning at Night, maghihintay hanggang pareho ang Master at Calibration, progress bar, walang PASS na kondisyon) at #5 S4-11 (native chart, inaprubahan ang design).
+BUKAS PA (12):
+1. S4-04: eksaktong title ng dalawang window ("Move Adjust (Rowbar)" at "Cantilever Position Adjust") at ang pangalan ng process / exe ng Production Mode, para ma-detect.
+2. S4-10: anong chart ang ilalagay sa Master Unit page (hal. trend ng STANDARD READING / AVERAGE ng bawat master slider)?
+3. S4-10: gaano kadalas ang cleanup at anong araw ito tumatakbo (para sa "2 araw bago")? (Ang retention ay galing sa Settings at nasa cleanup_state.json ang huling takbo; walang nakatakdang araw sa code na nakita.)
+4. S4-13: papalitan ba ng "< 30" ang dating "hindi 90 / 70" (LotConfig.FullBars / AutoTag), o magkasama?
+5. S4-14: eksaktong formula ng +5 minuto (tingnan ang S4-14d): kada karagdagang measure (2nd = +5, 3rd = +10) o +5 mula sa nauna? at tama ba na dalawang beses idagdag ang 5 min sa END?
+6. S4-15: ano ang ichachart per shift at saan kukunin ang UCL / CL / LCL (average ng bawat rowbar lang ba)?
+7. S4-19: format ng Summary sheet (walang larawan sa sheet; i-upload ang ENDORSEMENT TEMPLATE o ilarawan ang mga column).
+8. S4-20: ascending ayon sa ano (oras / START o machine)?
+9. S4-25: bagong BAT (hal. games_access_checker.bat) o isasama sa dashboard_server_reader? (Ngayon: Dashboard\\GamesLock.cs ay AWTOMATIKONG gumagawa ng default lock file kapag wala pa, kaya hindi naka-lock ang Games; ito ang babaguhin.)
+10. S4-26: ano ang buburahin sa "un-install ang MWW 1" (isang machine lang sa Server path o ang buong PC)?
+11. S4-27: paano ipo-protect ang subfolders (Windows ACL, encrypted zip, o password sa app lang) at ang "Month@Year" ay awtomatikong nagbabago bawat buwan o ang itinakda lang? (HINDI ilalagay ang password sa code / repo / TASKS.md; hash lang sa Settings.)
+12. S4-01: tama ba na ang "images" ay ang pipis / sobrang habang Master trend PNG?
+HINIHINTAY NA "SIGE" (hindi tanong, approval lang): S4-22 (design ng TAGS), S4-24 (design ng credits), S4-21 (salita ng legend), S4-28 (Targeting placeholder), at ang S4-12 layout (2 col).
 
-Paalala: hindi ko ginalaw ang code; TASKS.md lang ang binago (listahan at plano). 2026-12-06: natingnan na ang LAHAT ng screenshot sa Sheet 4 at itinama ang S4-01, S4-06, S4-07, S4-08, S4-09, S4-11, S4-19 at S4-23. Susunod pagkatapos ng finalize: ayon sa pagkakasunod sa itaas (A -> B -> C -> D), maliliit na batch, bawat isa ay may sariling [~] / [x] dito.
+### S4 AUDIT (2026-12-06): ano na ang nasa code
+NAIMPLEMENT NA (buo o bahagya, galing sa mga naunang batch; hindi pa na-build / na-test sa Windows):
+[~] S4-03 (bahagya) Machine card: nasa code na ang "Master unit [barcode] / Run n of 5" + progress bar + dilaw na ALMOST DONE (Dashboard\\DashModels.cs, galing sa master_unit_progress.json na isinusulat ng MasterUnit.cs at binabasa ng DashLoader). Lumalabas lang ito kapag ang ongoing kind ay "Master Unit" at may progress file. Sa screenshot IDLE / DONE ang card, kaya ang problema ay nasa detection / progress file, hindi sa card. Kailangan: ang laman ng [Server]\\master_unit\\master_unit_progress.json at dashboard.log habang may Master unit na sinusukat.
+[~] S4-02 (malamang tapos na) X / Y scroll at MinWidth ng Lot tracking (S2-17, S3-G); MACHINE NAME MinWidth 150 sa main table (MACHINE sa Machines table ay 230); kung putol pa rin ang "MWWP1A01 / MWW", itaas sa 230. Hindi pa napatunayan sa bagong screenshot.
+[~] S4-12 (bahagya) May "Per shift (all machines, all wafers)" na table kada shift + petsa na (Dashboard\\LotShiftView.cs, commit dd0778e, 2026-12-05; hindi pa nakasulat dito noon), pero nasa ILALIM ng main table at nakasalansan, hindi katabi (2 col) ayon sa AB621. Ang natitira ay ang layout (kaliwa All measured, kanan Per shift).
+[~] S4-13 (bahagya) Binabasa na ang Slider count ng DATA file (LotScanner.ReadSliderCount, LotRow.Sliders) at may awtomatikong Tag = "Incomplete" (LotTracker.AutoTag). Ang tuntunin ngayon ay "hindi 90 (LB) / 70 (MB)", hindi "< 30"; walang pulang row / puting font para sa Incomplete; hindi pa tiyak kung "isama ng sender" ay kailangan pa. Naghihintay ng sagot #4 sa itaas.
+[~] S4-14 / S4-17 (bahagya) Ang Per shift table ay may columns na ng Lot Monitoring (DATE, MACHINE, WAFER, ROWBAR NO., BLOCK, MEAS. NO., RECEIVE TIME, END TIME, BARCODE, OPERATOR, BAR TYPE, REMARKS, STATUS, TAG), pero RECEIVE / END TIME pa rin ang header at walang +5 min na display.
+[~] S4-08 (may nahanap na sanhi) TrendCharts.cs: ang Y range ay min / max ng LAHAT ng value + UCL / CL / LCL + padding, kaya ang isang outlier (ang 0.547) ang humihila sa axis ng R2. Hindi pa ginagalaw; ang ayos (huwag isama ang outlier sa range, o i-clip sa paligid ng limits) ay hinihintay ang "sige".
+[~] S4-23 (sanhi nakita sa code) Dashboard\\EndorsementTab.xaml.cs Folder_Click gumagamit ng DashReport.LatestPdf (pinakabagong PDF sa lahat ng subfolder ayon sa LastWriteTime). Ang PDF ng Night shift ay ginagawa lang pagkatapos o sa palitan ng shift, kaya habang Night ang kasalukuyan, ang pinakabagong PDF ay ang Morning. Ayos (hindi pa nagagawa): buksan ang folder na [petsa]-[kasalukuyang shift] (DashShift.KeyAt); kung wala pa, buksan ang endorsement\\ na may mensaheng "wala pang ulat para sa shift na ito", at huwag mag-fallback sa ibang shift. Pareho para sa Print / Email? (tanong kay Ceron kung dapat din.)
+[ ] S4-06b / S4-07a (wala pang code) wala pang animation ng chart sa Slider_lapping (ang mga DoubleAnimation ay nasa nav lang, MainWindow.xaml.cs); ang S4-06 / S4-07 / S4-11 / S4-29 ay buong gagawin pa.
+HINDI PA NAGAGAWA (walang nakita sa code): S4-01 (export size ng master trend PNG), S4-04 (ALARM / FOR CONTINUE; walang window detection), S4-05 (Search Files: walang progress bar na "Searching..." at walang auto-search kada 2 segundo; ang ProgressBar ay para lang sa Send), S4-06a (auto Master / Calibration Repeatability tuwing Lunes), S4-09, S4-10 (chart, cleanup banner / marquee; ang CleanupService ay nandoon pero walang warning 2 araw bago), S4-11 (native chart sa Dashboard > Trend), S4-15 (UCL / CL / LCL kada wafer), S4-16 (operator isang beses lang, dropdown), S4-18 (alisin ang Master trend sa Endorsement; dagdag ang Repeatability), S4-19 hanggang S4-22, S4-24 (credits), S4-25 (Game access server checker), S4-26 (uninstaller), S4-27 (protected subfolders), S4-28 (TARGETING placeholder), S4-29 (golden rule).
+
+Paalala: TASKS.md lang ang binago (listahan, plano, audit). 2026-12-06: natingnan na ang LAHAT ng screenshot sa Sheet 4 at itama ang S4-01, S4-06, S4-07, S4-08, S4-09, S4-11, S4-19 at S4-23. Susunod pagkatapos ng finalize: ayon sa pagkakasunod sa itaas (A -> B -> C -> D), maliliit na batch, bawat isa ay may sariling [~] / [x] dito.
