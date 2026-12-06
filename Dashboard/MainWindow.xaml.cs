@@ -42,6 +42,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        GridWheel.Register();                       // wheel sa loob ng DataGrid: kapag dulo na ang grid, ang page ang gagalaw
         PreviewKeyDown += MainWindow_PreviewKeyDown;
 
         // S4-10: banner ng cleanup (marquee) sa ilalim ng header; nakatago hanggang may machine na malapit na ang cleanup

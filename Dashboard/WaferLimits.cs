@@ -89,6 +89,16 @@ public static class WaferLimitUi
         foreach (var r in rows) r.AverageOut = r.AverageValue.HasValue && limit.IsOut(r.AverageValue.Value);
     }
 
+    /// <summary>
+    /// S4-15 (PER SHIFT): ang shift ay may iba't ibang wafer at machine, kaya ang bawat row ay sinusukat sa limit ng sarili nitong wafer (sa sender folder ng machine).
+    /// Walang limit ang wafer = hindi pula.
+    /// </summary>
+    public static void MarkPerWafer(IEnumerable<LotRowVm> rows)
+    {
+        foreach (var g in rows.GroupBy(r => (Dir: r.SenderDir, Wafer: r.Wafer)))
+            Mark(g, g.Key.Wafer.Length == 0 ? new WaferLimit() : WaferLimitStore.Read(g.Key.Dir, g.Key.Wafer));
+    }
+
     private static string NumText(double? v) => v.HasValue ? v.Value.ToString("0.####", CultureInfo.InvariantCulture) : "";
 
     private static bool TryParse(string text, out double? value)
@@ -145,7 +155,22 @@ public static class WaferLimitUi
         var pts = rows.Where(r => r.AverageValue.HasValue).OrderBy(r => r.StartTime).ToList();
         if (pts.Count == 0) return null;
 
-        const double W = 720, H = 190, L = 62, R = 62, T = 14, B = 30;
+        // sumusunod ang lapad ng chart sa lapad ng lalagyan (hindi na napuputol sa makitid na panel); iginuguhit ulit kapag nagbago ang lapad
+        double lastWidth = 640;
+        var host = new Border { Margin = new Thickness(2, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Stretch, Child = DrawChart(pts, limit, lastWidth) };
+        host.SizeChanged += (_, e) =>
+        {
+            double w = Math.Max(360, Math.Min(1100, e.NewSize.Width));
+            if (Math.Abs(w - lastWidth) < 8) return;
+            lastWidth = w;
+            host.Child = DrawChart(pts, limit, w);
+        };
+        return host;
+    }
+
+    private static FrameworkElement DrawChart(List<LotRowVm> pts, WaferLimit limit, double W)
+    {
+        const double H = 190, L = 62, R = 62, T = 14, B = 30;
         var values = pts.Select(p => p.AverageValue!.Value).ToList();
         var all = new List<double>(values);
         if (limit.Ucl.HasValue) all.Add(limit.Ucl.Value);
@@ -190,7 +215,7 @@ public static class WaferLimitUi
 
         for (int i = 0; i < pts.Count; i++)
         {
-            bool outside = limit.IsOut(values[i]);
+            bool outside = limit.IsOut(values[i]) || pts[i].AverageOut;      // AverageOut: limit ng sariling wafer ng row (PER SHIFT)
             var dot = new Shapes.Ellipse
             {
                 Width = outside ? 10 : 7, Height = outside ? 10 : 7,
@@ -206,7 +231,6 @@ public static class WaferLimitUi
                 Draw(pts[i].RowbarNo, X(i) - 14, H - B + 14, Res("MutedBrush"));
         }
 
-        var host = new Border { Margin = new Thickness(2, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Left, Child = canvas };
-        return host;
+        return canvas;
     }
 }

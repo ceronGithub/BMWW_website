@@ -69,11 +69,11 @@ public sealed class LotShiftView
         head.Children.Add(summary);
 
         var bodyHost = new Border();
-        DataGrid? grid = null;
+        FrameworkElement? body = null;
         void Show()
         {
-            if (isOpen && grid == null) grid = BuildGrid(g);
-            bodyHost.Child = isOpen ? grid : null;
+            if (isOpen && body == null) body = BuildBody(g);
+            bodyHost.Child = isOpen ? body : null;
             toggle.Content = isOpen ? "\u25BE" : "\u25B8";
         }
         void Toggle() { isOpen = !isOpen; _open[g.Key] = isOpen; Show(); }
@@ -169,6 +169,25 @@ public sealed class LotShiftView
             Header = header, MinWidth = minWidth, CanUserSort = false, Width = new DataGridLength(1, DataGridLengthUnitType.Auto),
             CellTemplate = new DataTemplate { VisualTree = factory }
         };
+    }
+
+    /// <summary>S4-15: chart ng AVERAGE ng bawat rowbar ng shift (pula = labas sa limit ng wafer nito), at sa ilalim ang table.</summary>
+    private static FrameworkElement BuildBody(ShiftGrp g)
+    {
+        WaferLimitUi.MarkPerWafer(g.Rows);
+        var body = new StackPanel();
+        var chart = WaferLimitUi.BuildChart(g.Rows, new WaferLimit());
+        if (chart != null)
+        {
+            body.Children.Add(new TextBlock
+            {
+                Text = "AVERAGE per rowbar (red = outside the limits of its wafer; set the limits in the wafer group tables below)",
+                Foreground = (Brush)Application.Current.FindResource("MutedBrush"), Margin = new Thickness(2, 0, 0, 4),
+            });
+            body.Children.Add(chart);
+        }
+        body.Children.Add(BuildGrid(g));
+        return body;
     }
 
     private static DataGrid BuildGrid(ShiftGrp g)

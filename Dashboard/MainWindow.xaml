@@ -615,8 +615,7 @@
                         <Grid Margin="0,8,0,0">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="3*"/>
-                                <RowDefinition Height="2*" MinHeight="160"/>
+                                <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
                             <WrapPanel Grid.Row="0" Margin="0,0,0,8">
                                 <TextBlock Text="Machine" VerticalAlignment="Center" Margin="0,0,8,0"/>
@@ -640,10 +639,13 @@
                                 <Button x:Name="NewGroupChip" Style="{StaticResource GhostButton}" Margin="14,0,0,0" Visibility="Collapsed" Click="NewGroupChip_Click"/>
                             </WrapPanel>
                             <!-- S4-12 (AB621): kaliwa = ALL MEASURE ROWBAR, kanan = PER SHIFT; ang group tables ay nasa ilalim -->
-                            <Grid Grid.Row="1">
+                            <!-- Lot tracking layout fix (2026-12-06): isang page scroll lang; ang dalawang table ay may sapat na taas (440), ang groups ay nasa ilalim at lumalaki ayon sa laman -->
+                            <ScrollViewer x:Name="LotPageScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="0,0,10,0">
+                            <Grid Height="440">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="3*"/>
-                                <ColumnDefinition Width="2*"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Grid Grid.Column="0" Margin="0,0,8,0">
                             <Grid.RowDefinitions>
@@ -747,17 +749,17 @@
                                     <RowDefinition Height="*"/>
                                 </Grid.RowDefinitions>
                                 <TextBlock Text="PER SHIFT (all machines, all wafers)" Style="{StaticResource SectionTitle}" Margin="2,0,0,8"/>
-                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PreviewMouseWheel="Scroll_PreviewMouseWheel">
                                     <StackPanel x:Name="LotShiftHost"/>
                                 </ScrollViewer>
                             </Grid>
                             </Grid>
                             <!-- Sheet 3 (BA682): isang table kada group (SHIFT | LOT UNIT | MACHINE | DATE), awtomatiko, sa ilalim ng lahat ng table -->
-                            <ScrollViewer x:Name="LotGroupsScroll" Grid.Row="2" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                <StackPanel>
-                                    <TextBlock Text="Groups (per wafer, per machine)" Style="{StaticResource SectionTitle}" Margin="2,10,0,8"/>
+                            <StackPanel x:Name="LotGroupsPanel" Margin="0,10,0,0">
+                                <TextBlock Text="Groups (per wafer, per machine)" Style="{StaticResource SectionTitle}" Margin="2,10,0,8"/>
                                 <StackPanel x:Name="LotGroupsHost"/>
-                                </StackPanel>
+                            </StackPanel>
+                            </StackPanel>
                             </ScrollViewer>
                         </Grid>
                     </TabItem>
