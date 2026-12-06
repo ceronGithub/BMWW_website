@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     private string _trendSig = "";               // S4-11: signature ng huling nabuong native trend chart
     private bool _lastReachable;
     private List<LotRowVm> _allLots = new();
+    private string _tagsSig = "";
     private List<LotRowVm> _shownLots = new();                     // naka-filter (para sa mga table ng group)
     private readonly LotGroupsView _groupsView = new();
     private readonly LotShiftView _shiftView = new();
@@ -529,6 +530,7 @@ public partial class MainWindow : Window
         lots = lots.OrderByDescending(l => l.StartTime).ToList();
         LotRowVm.ApplyMeasNo(lots);
         _allLots = lots;
+        _tagsSig = TagsPage.Render(TagsHost, _allLots, _tagsSig);      // S4-22: Tags page (nagre-render lang kapag may nagbago)
 
         // Trend tab: latest trend + master trend ng bawat machine (i-decode dito sa UI thread)
         // S4-11: ang native chart ay binubuo lang kapag nagbago ang mga file ng trend (hindi nare-reset ang scroll / zoom / animation kada refresh)

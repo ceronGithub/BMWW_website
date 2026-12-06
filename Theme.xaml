@@ -130,9 +130,9 @@
                         <Border Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="3" SnapsToDevicePixels="True"/>
+                                CornerRadius="9" SnapsToDevicePixels="True"/>
                         <Border x:Name="ov" Background="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
-                                CornerRadius="3" Opacity="0" IsHitTestVisible="False"/>
+                                CornerRadius="9" Opacity="0" IsHitTestVisible="False"/>
                         <ContentPresenter Margin="{TemplateBinding Padding}"
                                           HorizontalAlignment="Center" VerticalAlignment="Center"
                                           RecognizesAccessKey="True"/>

@@ -28,6 +28,8 @@
     <Compile Include="..\EndorsementCard.cs" Link="EndorsementCard.cs" />
     <!-- S4-10: banner ng cleanup (code lang, kapareho ng sa TDK-TPC; naka-link, hindi kinopya) -->
     <Compile Include="..\CleanupBanner.cs" Link="CleanupBanner.cs" />
+    <!-- S4-24: credits strip (code lang; naka-link, hindi kinopya) -->
+    <Compile Include="..\CreditsBar.cs" Link="CreditsBar.cs" />
   </ItemGroup>
 
   <ItemGroup>

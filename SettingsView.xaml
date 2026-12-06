@@ -326,6 +326,9 @@
                         </Border>
                     </StackPanel>
                 </Border>
+                <TextBlock Text="About" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
+                <TextBlock Text="SOFTWARE DEV. CALSE&#xD1;A, CERON MATTHEW P." FontWeight="SemiBold"/>
+                <TextBlock Text="CO-CREATOR : BMWW TEAM" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0"/>
             </StackPanel>
         </ScrollViewer>
 
