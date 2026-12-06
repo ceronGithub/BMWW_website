@@ -365,6 +365,10 @@ public partial class MainWindow : Window
     /// <summary>Berde = tumatakbo ang reader; pula = hindi tumatakbo / hindi naka-install (direkta sa server ang basa, puwedeng mag-lag).</summary>
     private void ApplyReader(ServerReaderInfo reader, string server)
     {
+        // S4-25: sinasabi ng reader (status.json GamesLock) kung may games_password.lock sa server; wala = LOCKED ang Games
+        GamesBtn.ToolTip = reader.State == ServerReaderState.Running && reader.Status?.GamesLock == "NOT_SET"
+            ? "Games is LOCKED: no Games password has been set (Slider_lapping > Settings > Dashboard Games password)."
+            : null;
         if (reader.Signature == _readerSig) return;
         bool first = _readerSig == "";
         _readerSig = reader.Signature;

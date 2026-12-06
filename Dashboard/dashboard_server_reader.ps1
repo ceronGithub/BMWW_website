@@ -8,6 +8,7 @@
 # Copied per machine (sender folder):  machine_status\*.json, lot_tracking\lot_tracking.json + group_overrides.json + row_edits.json,
 #   master_unit\*.json, the newest Master / Calibration xlsx + png, and the trend / master trend png + xlsx.
 # Copied once:  settings\shift_times.json
+# Checked (not copied): settings\games_password.lock -> status.json GamesLock = SET / NOT_SET / UNKNOWN (no lock file = Games is locked)
 # Local files:  %APPDATA%\Dashboard\ServerReader\heartbeat.txt, status.json, reader.log
 param([int]$Interval = 2)
 
@@ -50,6 +51,7 @@ function Get-ServerPath {
 # status.json is replaced atomically: the Dashboard never reads a half-written file
 $script:lastOk = $null
 $script:lastErr = ''
+$script:gamesLock = 'UNKNOWN'      # SET = may settings\games_password.lock sa server; NOT_SET = wala (LOCKED ang Games); UNKNOWN = hindi maabot ang server
 function Save-Status($server, [bool]$busy, [datetime]$cycleStart, [bool]$reachable, [string]$err, [int]$copied) {
     $o = [ordered]@{
         UpdatedAt      = (Get-Date).ToString('yyyy-MM-ddTHH:mm:ss')
@@ -59,6 +61,7 @@ function Save-Status($server, [bool]$busy, [datetime]$cycleStart, [bool]$reachab
         Busy           = $busy
         CycleStartedAt = $cycleStart.ToString('yyyy-MM-ddTHH:mm:ss')
         Copied         = $copied
+        GamesLock      = $script:gamesLock
         Error          = $err
     }
     $tmp = $statusFile + '.tmp'
@@ -170,6 +173,7 @@ while ($true) {
     $copied = 0
     $err = ''
     $reachable = $false
+    if ($server -eq '') { $script:gamesLock = 'UNKNOWN' }
     Save-Status $server $true $start $false '' 0
     try {
         if ($server -eq '') { $err = 'The Server path is not set in the Dashboard Settings.' }
@@ -198,6 +202,9 @@ while ($true) {
                 }
                 try { $copied += Sync-File (Join-Path $server 'settings\shift_times.json') (Join-Path $cacheDir 'settings\shift_times.json') }
                 catch { Write-Log ("Error in shift_times.json: " + $_.Exception.Message) }
+                # Games access (S4-25): read-only check of the lock file; no lock file = Games is LOCKED in the Dashboard
+                try { $script:gamesLock = $(if (Test-Path -LiteralPath (Join-Path $server 'settings\games_password.lock')) { 'SET' } else { 'NOT_SET' }) }
+                catch { $script:gamesLock = 'UNKNOWN' }
                 if ($err -eq '') { $script:lastOk = Get-Date }
             }
         }

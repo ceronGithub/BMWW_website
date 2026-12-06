@@ -400,7 +400,7 @@ public partial class SettingsView : UserControl
                 var state = GamesLockFile.Read(server);
                 var path = GamesLockFile.FilePath(server);
                 if (!state.Exists)
-                    text = "Lock password: DEFAULT (no lock file yet). Type the default lock password shown above as the current lock password.";
+                    text = "No lock file yet: Games is LOCKED in the Dashboard. Type the default lock password shown above as the current lock password, then click \"Reset Games password to default\" (or set a new Games password) to create the lock file.";
                 else if (!state.Valid)
                 {
                     brush = "BadBrush";
