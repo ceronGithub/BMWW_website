@@ -1,7 +1,7 @@
 # TASKS
 
 ## NEXT
-S3-F (lock password state): test ni Ceron sa PC. Susunod na gagawin (hinihintay ang "sige"): S3-G, mga cut-off sa Dashboard Lot tracking (kaliwang bahagi sa ilalim ng sidebar, STAT pill, "AM" sa RECEIVE TIME / END TIME). Hindi pa malinaw: AR512 icon na hindi nagre-red. Naka-hold: T14 hanggang T20. SHEET 4 (2026-12-06): nakalista na sa ibaba (S4-01 hanggang S4-30) at may AUDIT na (tingnan ang "S4 AUDIT"); FINALIZE muna sa TASKS.md bago mag-code (tingnan ang "S4: KAILANGAN NG SAGOT": 12 na lang ang bukas).
+S3-F (lock password state): test ni Ceron sa PC. Susunod na gagawin (hinihintay ang "sige"): S3-G, mga cut-off sa Dashboard Lot tracking (kaliwang bahagi sa ilalim ng sidebar, STAT pill, "AM" sa RECEIVE TIME / END TIME). Hindi pa malinaw: AR512 icon na hindi nagre-red. Naka-hold: T14 hanggang T20. SHEET 4 (2026-12-06): nakalista na sa ibaba (S4-01 hanggang S4-30) at may AUDIT na (tingnan ang "S4 AUDIT"); FINALIZE muna sa TASKS.md bago mag-code (tingnan ang "S4: KAILANGAN NG SAGOT": 5 na lang ang bukas).
 
 ## LIST
 [~] T01 Endorsement layout: row1 header (1 col) / row2 Reading + Chart (2 cols) /
@@ -176,28 +176,31 @@ Pagkakasunod (A19): DASHBOARD muna, tapos Slider_lapping (A171), tapos Lot track
 [ ] S4-30 (AA583 "gust\\o ganyahin mo yung sa" at AA585 "tska.") Hindi kumpleto ang note (naputol ang pangungusap); ang kasunod ay ang S4-11. Walang gagawin dito hanggang may sagot.
 
 ### S4: KAILANGAN NG SAGOT (finalize)
-SAGOT NA (2026-12-06): #2 S4-06 (Lunes, Morning at Night, maghihintay hanggang pareho ang Master at Calibration, progress bar, walang PASS na kondisyon) at #5 S4-11 (native chart, inaprubahan ang design).
-BUKAS PA (12):
-1. S4-04: eksaktong title ng dalawang window ("Move Adjust (Rowbar)" at "Cantilever Position Adjust") at ang pangalan ng process / exe ng Production Mode, para ma-detect.
-2. S4-10: anong chart ang ilalagay sa Master Unit page (hal. trend ng STANDARD READING / AVERAGE ng bawat master slider)?
-3. S4-10: gaano kadalas ang cleanup at anong araw ito tumatakbo (para sa "2 araw bago")? (Ang retention ay galing sa Settings at nasa cleanup_state.json ang huling takbo; walang nakatakdang araw sa code na nakita.)
-4. S4-13: papalitan ba ng "< 30" ang dating "hindi 90 / 70" (LotConfig.FullBars / AutoTag), o magkasama?
-5. S4-14: eksaktong formula ng +5 minuto (tingnan ang S4-14d): kada karagdagang measure (2nd = +5, 3rd = +10) o +5 mula sa nauna? at tama ba na dalawang beses idagdag ang 5 min sa END?
-6. S4-15: ano ang ichachart per shift at saan kukunin ang UCL / CL / LCL (average ng bawat rowbar lang ba)?
-7. S4-19: format ng Summary sheet (walang larawan sa sheet; i-upload ang ENDORSEMENT TEMPLATE o ilarawan ang mga column).
-8. S4-20: ascending ayon sa ano (oras / START o machine)?
-9. S4-25: bagong BAT (hal. games_access_checker.bat) o isasama sa dashboard_server_reader? (Ngayon: Dashboard\\GamesLock.cs ay AWTOMATIKONG gumagawa ng default lock file kapag wala pa, kaya hindi naka-lock ang Games; ito ang babaguhin.)
-10. S4-26: ano ang buburahin sa "un-install ang MWW 1" (isang machine lang sa Server path o ang buong PC)?
-11. S4-27: paano ipo-protect ang subfolders (Windows ACL, encrypted zip, o password sa app lang) at ang "Month@Year" ay awtomatikong nagbabago bawat buwan o ang itinakda lang? (HINDI ilalagay ang password sa code / repo / TASKS.md; hash lang sa Settings.)
-12. S4-01: tama ba na ang "images" ay ang pipis / sobrang habang Master trend PNG?
-HINIHINTAY NA "SIGE" (hindi tanong, approval lang): S4-22 (design ng TAGS), S4-24 (design ng credits), S4-21 (salita ng legend), S4-28 (Targeting placeholder), at ang S4-12 layout (2 col).
+SAGOT NA NI CERON (2026-12-06):
+- S4-04: ang titulo ng dalawang window ay eksakto: "Move Adjust (Rowbar)" at "Cantilever Position Adjust" (kumpirmado). Hindi na kailangan ang pangalan ng process: ide-detect ang window sa title lang (lahat ng bukas na window sa PC).
+- S4-06 (Lunes auto-repeatability, maghihintay hanggang pareho ang Master at Calibration, progress bar) at S4-11 (native chart, aprubado ang design).
+- S4-10: ang cleanup schedule ay itatakda sa SETTINGS ng user (ilang araw / buwan / taon bago mag-clean up); ang banner / marquee ay lalabas 2 ARAW BAGO ang takdang cleanup. Walang nakapirming araw sa code.
+- S4-20: ascending ayon sa ORAS (START MEASURING TIME).
+- S4-26: ang buburahin sa "un-install" = ang mga file na na-save sa SAVING at na-send sa SERVER ng app / machine na iyon (hindi ang ibang machine).
+- S4-27: ang mga naka-LOCK na subfolder ng Sender at Saving ay lalagyan ng lock na may password. Ang password ay NAKAPIRMI (hindi nagbabago); ang pormulang "Month@Year" ay HINT lang para sa developer. HINDI ilalagay ang password sa code, repo o TASKS.md; hash lang sa Settings (itinatakda ng software developer).
+SAGOT NI CLAUDE (ASSUMPTION, itutuloy maliban kung sabihin ni Ceron na hindi):
+- S4-13: ang tuntunin ay slider count < 30 = Incomplete (AB623, malinaw na nakasulat): pulang row, puting font, Tag = Incomplete. Ang 90 (LB) / 70 (MB) ay mananatili lang para sa progress bar / bar type, hindi na pang-Incomplete.
+- S4-25: isasama sa dashboard_server_reader (iisang BAT menu at heartbeat, binabasa na nito ang settings folder kung nasaan ang games_password.lock); kapag walang lock file o hindi pa naka-set sa Sender ang password, LOCKED ang Games (aalisin ang awtomatikong paggawa ng default lock file sa Dashboard\\GamesLock.cs).
+- S4-10 chart ng Master Unit (MUNGKAHI, hinihintay ang "sige"): line chart kada master slider (barcode): X = petsa / run, Y = average reading; may pahalang na linya ng STANDARD READING at banda ng limit; animated na points; dropdown para pumili ng barcode.
+BUKAS PA (5):
+1. S4-14 (AB625): hindi malinaw ang formula ng +5 minuto. Halimbawa: 1st measure ng wafer, real 08:00 - 08:12. 2nd measure ng parehong wafer, real 09:00 - 09:12. Ano ang ipapakita sa 2nd: (A) START 09:05, END 09:17; o (B) ibang pormula? At sa 3rd measure: +5 pa rin mula sa real, o +10?
+2. S4-15 (AB627): anong value / column ng DATA file ang i-a-average kada rowbar para sa UCL / CL / LCL ng wafer, at ito rin ba ang ichachart per shift?
+3. S4-19 (AB675): walang larawan ng Summary sheet format sa Sheet 4 (ang nasa row 659 = Dashboard Endorsement page, row 704 = Explorer ng endorsement\\2026-12-05-Morning). Kung ang format ay nasa folder na ENDORSEMENT TEMPLATE (nakikita sa Explorer sidebar), i-upload ang file dito.
+4. S4-27: paano ipapatupad ang lock (hindi kaya ng Windows ang password sa folder nang walang dagdag): (a) password gate sa app (Open folder / Open file location ay hihingi ng password; hindi mababasa ng app ang folder kapag walang unlock; pero bukas pa rin sa Explorer), (b) Windows ACL (tunay na harang pero kailangan ng admin / account setup sa server), (c) encrypt ang mga file (tunay na proteksyon pero hindi na mabubuksan sa Excel / PDF nang diretso at kailangang baguhin ang Dashboard reader). MUNGKAHI ni Claude: (a) muna.
+5. S4-01 (R5): kumpirmasyon lang. Ang "images" na tinutukoy sa R5 ay ang mga larawan ng Master trend sa taas ng sheet: sobrang haba (2403 px) at sobrang pipis (49 px ang taas) kaya hindi mabasa. Ito ba ang problema?
+HINIHINTAY NA "SIGE" (approval lang): S4-22 (design ng TAGS), S4-24 (design ng credits), S4-21 (salita ng legend), S4-28 (Targeting placeholder), S4-12 layout (2 col), S4-10 chart ng Master Unit (tingnan sa itaas).
 
 ### S4 AUDIT (2026-12-06): ano na ang nasa code
 NAIMPLEMENT NA (buo o bahagya, galing sa mga naunang batch; hindi pa na-build / na-test sa Windows):
 [~] S4-03 (bahagya) Machine card: nasa code na ang "Master unit [barcode] / Run n of 5" + progress bar + dilaw na ALMOST DONE (Dashboard\\DashModels.cs, galing sa master_unit_progress.json na isinusulat ng MasterUnit.cs at binabasa ng DashLoader). Lumalabas lang ito kapag ang ongoing kind ay "Master Unit" at may progress file. Sa screenshot IDLE / DONE ang card, kaya ang problema ay nasa detection / progress file, hindi sa card. Kailangan: ang laman ng [Server]\\master_unit\\master_unit_progress.json at dashboard.log habang may Master unit na sinusukat.
 [~] S4-02 (malamang tapos na) X / Y scroll at MinWidth ng Lot tracking (S2-17, S3-G); MACHINE NAME MinWidth 150 sa main table (MACHINE sa Machines table ay 230); kung putol pa rin ang "MWWP1A01 / MWW", itaas sa 230. Hindi pa napatunayan sa bagong screenshot.
 [~] S4-12 (bahagya) May "Per shift (all machines, all wafers)" na table kada shift + petsa na (Dashboard\\LotShiftView.cs, commit dd0778e, 2026-12-05; hindi pa nakasulat dito noon), pero nasa ILALIM ng main table at nakasalansan, hindi katabi (2 col) ayon sa AB621. Ang natitira ay ang layout (kaliwa All measured, kanan Per shift).
-[~] S4-13 (bahagya) Binabasa na ang Slider count ng DATA file (LotScanner.ReadSliderCount, LotRow.Sliders) at may awtomatikong Tag = "Incomplete" (LotTracker.AutoTag). Ang tuntunin ngayon ay "hindi 90 (LB) / 70 (MB)", hindi "< 30"; walang pulang row / puting font para sa Incomplete; hindi pa tiyak kung "isama ng sender" ay kailangan pa. Naghihintay ng sagot #4 sa itaas.
+[~] S4-13 (bahagya) Binabasa na ang Slider count ng DATA file (LotScanner.ReadSliderCount, LotRow.Sliders) at may awtomatikong Tag = "Incomplete" (LotTracker.AutoTag). Ang tuntunin ngayon ay "hindi 90 (LB) / 70 (MB)", hindi "< 30"; walang pulang row / puting font para sa Incomplete; hindi pa tiyak kung "isama ng sender" ay kailangan pa. Ang tuntuning "< 30" ay ASSUMPTION na susundin (tingnan sa itaas).
 [~] S4-14 / S4-17 (bahagya) Ang Per shift table ay may columns na ng Lot Monitoring (DATE, MACHINE, WAFER, ROWBAR NO., BLOCK, MEAS. NO., RECEIVE TIME, END TIME, BARCODE, OPERATOR, BAR TYPE, REMARKS, STATUS, TAG), pero RECEIVE / END TIME pa rin ang header at walang +5 min na display.
 [~] S4-08 (may nahanap na sanhi) TrendCharts.cs: ang Y range ay min / max ng LAHAT ng value + UCL / CL / LCL + padding, kaya ang isang outlier (ang 0.547) ang humihila sa axis ng R2. Hindi pa ginagalaw; ang ayos (huwag isama ang outlier sa range, o i-clip sa paligid ng limits) ay hinihintay ang "sige".
 [~] S4-23 (sanhi nakita sa code) Dashboard\\EndorsementTab.xaml.cs Folder_Click gumagamit ng DashReport.LatestPdf (pinakabagong PDF sa lahat ng subfolder ayon sa LastWriteTime). Ang PDF ng Night shift ay ginagawa lang pagkatapos o sa palitan ng shift, kaya habang Night ang kasalukuyan, ang pinakabagong PDF ay ang Morning. Ayos (hindi pa nagagawa): buksan ang folder na [petsa]-[kasalukuyang shift] (DashShift.KeyAt); kung wala pa, buksan ang endorsement\\ na may mensaheng "wala pang ulat para sa shift na ito", at huwag mag-fallback sa ibang shift. Pareho para sa Print / Email? (tanong kay Ceron kung dapat din.)
