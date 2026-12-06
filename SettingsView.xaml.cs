@@ -387,7 +387,7 @@ public partial class SettingsView : UserControl
     private void RefreshGamesLockState()
     {
         var server = (_items.Count > 0 ? _items[0].Value : "")?.Trim() ?? "";
-        DefaultLockRow.Visibility = Visibility.Visible;
+        DefaultLockRow.Visibility = Visibility.Collapsed;      // S4-25: hindi na ipinapakita ang lock password
         string brush = "MutedBrush", text;
         try
         {
@@ -400,14 +400,14 @@ public partial class SettingsView : UserControl
                 var state = GamesLockFile.Read(server);
                 var path = GamesLockFile.FilePath(server);
                 if (!state.Exists)
-                    text = "No lock file yet: Games is LOCKED in the Dashboard. Type the default lock password shown above as the current lock password, then click \"Reset Games password to default\" (or set a new Games password) to create the lock file.";
+                    text = "No lock file yet: Games is LOCKED in the Dashboard. Type the lock password (set by the software developer), then click \"Reset Games password to default\" (or set a new Games password) to create the lock file.";
                 else if (!state.Valid)
                 {
                     brush = "BadBrush";
                     text = $"The lock file is not valid (it was not made by this page, or it was changed). Delete it to start again with the defaults:\n{path}";
                 }
                 else if (state.LockHash.Length == 0)
-                    text = "Lock password: DEFAULT. Type the default lock password shown above as the current lock password.";
+                    text = "Lock file found. Type the lock password (set by the software developer) to change the Games password.";
                 else
                 {
                     brush = "WarnBrush";
@@ -429,7 +429,7 @@ public partial class SettingsView : UserControl
     {
         var newGames = GamesNewBox.Password;
         var newLock = GamesNewLockBox.Password;
-        if (newGames.Length == 0 && newLock.Length == 0) { GamesResult("Type a new Games password and / or a new lock password.", "BadBrush"); return; }
+        if (newGames.Length == 0 && newLock.Length == 0) { GamesResult("Type a new Games password.", "BadBrush"); return; }
         if (newGames.Length > 0)
         {
             if (newGames.Length < GamesLockFile.MinLength) { GamesResult($"The new Games password needs at least {GamesLockFile.MinLength} characters.", "BadBrush"); return; }
@@ -462,7 +462,7 @@ public partial class SettingsView : UserControl
             {
                 GamesResult(current.LockHash.Length > 0
                     ? "Wrong lock password. A custom lock password was set before, so the default one does not work anymore. Nothing was changed."
-                    : "Wrong lock password. The lock password is still the default shown above. Nothing was changed.", "BadBrush");
+                    : "Wrong lock password. Nothing was changed.", "BadBrush");
                 return;
             }
             GamesLockFile.Write(server, games ?? current.Password, newLock ?? GamesLockBox.Password);

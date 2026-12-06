@@ -289,11 +289,11 @@
                             <TextBlock Text="Default Games password" Width="230" VerticalAlignment="Center"/>
                             <TextBox Text="CeronMatthewCalsena@123456789" IsReadOnly="True" Width="300" FontFamily="Consolas"/>
                         </StackPanel>
-                        <StackPanel x:Name="DefaultLockRow" Orientation="Horizontal" Margin="0,8,0,0">
+                        <StackPanel x:Name="DefaultLockRow" Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
                             <TextBlock Text="Default lock password" Width="230" VerticalAlignment="Center"/>
                             <TextBox Text="M@y121997" IsReadOnly="True" Width="300" FontFamily="Consolas"/>
                         </StackPanel>
-                        <TextBlock x:Name="GamesLockStateText" Text="The default lock password is used until you set a new lock password below."
+                        <TextBlock x:Name="GamesLockStateText" Text="Type the lock password (fixed, set by the software developer) to change the Games password."
                                    Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                         <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,12,0,0">
                             <StackPanel>
@@ -309,11 +309,11 @@
                                     <TextBlock Text="Confirm new Games password" Width="230" VerticalAlignment="Center"/>
                                     <PasswordBox x:Name="GamesConfirmBox" Width="300" MaxLength="60"/>
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
                                     <TextBlock Text="New lock password (optional)" Width="230" VerticalAlignment="Center"/>
                                     <PasswordBox x:Name="GamesNewLockBox" Width="300" MaxLength="60"/>
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
                                     <TextBlock Text="Confirm new lock password" Width="230" VerticalAlignment="Center"/>
                                     <PasswordBox x:Name="GamesConfirmLockBox" Width="300" MaxLength="60"/>
                                 </StackPanel>
