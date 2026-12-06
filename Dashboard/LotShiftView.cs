@@ -44,6 +44,7 @@ public sealed class LotShiftView
         {
             FillOperators(g);
             host.Children.Add(BuildCard(g, shifts, groupsView, owner, onChanged));
+            if (ShiftDialogs.TryGetValue(g.Key, out var shiftWin)) shiftWin.Fill(BuildShiftDialogBody(g));
             var sg = g;
             foreach (var grp in LotGroupsView.Build(sg.Rows, shifts))      // bukas na dialog ng group = bagong laman
                 groupsView.RefreshDialog(grp, owner, onChanged, gp => BuildGrid(sg, gp.Rows, true));
@@ -79,6 +80,9 @@ public sealed class LotShiftView
         head.Children.Add(toggle);
         head.Children.Add(title);
         head.Children.Add(summary);
+        var openShift = new Button { Content = "OPEN SHIFT TABLE", Style = (Style)Application.Current.FindResource("GhostButton"), Height = 26, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(14, 0, 0, 0), ToolTip = "Open the table of all rows of this shift (all wafers and machines) in a window" };
+        openShift.Click += (_, _) => ShowShiftDialog(g, owner);
+        head.Children.Add(openShift);
 
         var bodyHost = new Border();
         FrameworkElement? body = null;
@@ -109,6 +113,43 @@ public sealed class LotShiftView
             if (name.Length == 0) continue;
             foreach (var r in byMachine) if (r.Operator.Length == 0) r.Operator = name;
         }
+    }
+
+    // ---------- OPEN SHIFT TABLE: dialog ng buong shift (lahat ng wafer at machine); isa lang kada shift; nare-refresh ----------
+
+    private static readonly Dictionary<string, GroupDetailWindow> ShiftDialogs = new(StringComparer.OrdinalIgnoreCase);
+
+    private static FrameworkElement BuildShiftDialogBody(ShiftGrp g)
+    {
+        WaferLimitUi.MarkPerWafer(g.Rows);
+        var body = new StackPanel();
+        var chart = WaferLimitUi.BuildChart(g.Rows, new WaferLimit());
+        if (chart != null)
+        {
+            body.Children.Add(new TextBlock
+            {
+                Text = "AVERAGE per rowbar (red = outside the limits of its wafer; set the limits in the group window)",
+                Foreground = (Brush)Application.Current.FindResource("MutedBrush"), Margin = new Thickness(2, 0, 0, 4),
+            });
+            body.Children.Add(chart);
+        }
+        body.Children.Add(BuildGrid(g, g.Rows, false));
+        return body;
+    }
+
+    private static void ShowShiftDialog(ShiftGrp g, Window owner)
+    {
+        if (ShiftDialogs.TryGetValue(g.Key, out var open))
+        {
+            if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
+            open.Activate();
+            return;
+        }
+        var win = new GroupDetailWindow($"{g.Shift} | {g.Day}", owner);
+        ShiftDialogs[g.Key] = win;
+        win.Closed += (_, _) => ShiftDialogs.Remove(g.Key);
+        win.Fill(BuildShiftDialogBody(g));
+        win.Show();
     }
 
     private static bool _prompting;
@@ -204,7 +245,7 @@ public sealed class LotShiftView
         return body;
     }
 
-    /// <summary>groupMode = table ng isang group: wala ang DATE, MACHINE at WAFER (nasa header ng group) at may AVERAGE (pula kapag labas sa limit ng wafer).</summary>
+    /// <summary>groupMode = table ng isang group: wala ang DATE, MACHINE at WAFER (nasa header ng group). May AVERAGE ang dalawa (pula kapag labas sa limit ng wafer).</summary>
     private static DataGrid BuildGrid(ShiftGrp g, IEnumerable<LotRowVm> rows, bool groupMode)
     {
         var grid = new DataGrid
@@ -232,9 +273,8 @@ public sealed class LotShiftView
         Col("START MEASURING TIME", nameof(LotRowVm.Start), 205);
         Col("END MEASURING TIME", nameof(LotRowVm.End), 205);
         Col("BARCODE", nameof(LotRowVm.RawBarcode), 140);
-        if (groupMode)
         {
-            // S4-15: AVERAGE ng rowbar; pulang cell na puti ang font kapag labas sa UCL / LCL ng wafer
+            // S4-15: AVERAGE ng rowbar; pulang cell na puti ang font kapag labas sa UCL / LCL ng wafer (sariling wafer ng row sa shift table)
             var avgStyle = new Style(typeof(TextBlock));
             var outside = new DataTrigger { Binding = new Binding(nameof(LotRowVm.AverageOut)), Value = true };
             outside.Setters.Add(new Setter(TextBlock.BackgroundProperty, Application.Current.FindResource("BadBrush")));
