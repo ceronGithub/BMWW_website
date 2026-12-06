@@ -37,6 +37,31 @@ public static class ButtonIcons
             case "CHANGE SETTINGS": return "⚙";
             case "CREATE DESKTOP SHORTCUT": return "❖";
             case "UNINSTALL TDK-TPC": return "✖";
+            case "SEARCH": return "⌕";                  // S4-29: Search Files
+            case "STOP": return "■";
+            case "CLEAR": return "⌫";
+            case "SEND": return "➤";
+            case "OPEN": return "↗";
+            case "MASTER CORREL": case "CALIBRATION CORREL": return "◎";           // S4-29: Master, Calibration, Trend
+            case "MASTER REPEATABILITY": case "CALIBRATION REPEATABILITY": return "≋";
+            case "COMPARE VS PREVIOUS": return "⇄";
+            case "EXPORT TO EXCEL": return "⬇";
+            case "USE THIS RECORD": return "✔";
+            case "RUN TREND": return "▶";
+            case "RESET ALL SET": return "↺";
+            case "RECORDS OF THE DAY": return "☰";
+            case "UPDATE MASTER_TREND": return "⟳";
+            case "OPEN FOLDER": return "▤";                                         // S4-29: Dashboard
+            case "VIEW": return "▣";
+            case "REMOVE": return "✕";
+            case "REMOVE FROM GROUP": return "⊖";
+            case "ADD": case "CREATE GROUP": return "✚";
+            case "GAMES": return "♟";
+            case "SETTINGS": return "⚙";
+            case "UNINSTALL DASHBOARD": return "✖";
+            case "OPEN BAT": return "▶";
+            case "RENAME": return "✎";
+            case "SAVE LIMITS": return "✔";
         }
         if (t.StartsWith("OPEN ") && t.EndsWith(" LOCATION")) return "▤";
         return null;
@@ -55,6 +80,16 @@ public static class ButtonIcons
             }
             Apply(d);
         }
+    }
+
+    /// <summary>
+    /// Palitan ang teksto ng button nang hindi nawawala ang icon (hal. SEND -> SENDING...). Kapag walang icon ang button,
+    /// ang Content ang pinapalitan gaya ng dati.
+    /// </summary>
+    public static void SetLabel(Button b, string label)
+    {
+        if (b.Content is StackPanel sp && sp.Children.Count == 2 && sp.Children[1] is TextBlock t) t.Text = label;
+        else b.Content = label;
     }
 
     private static void Decorate(Button b, string icon, string label)

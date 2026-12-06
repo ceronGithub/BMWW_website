@@ -224,6 +224,7 @@ public sealed class LotGroupsView
         box.Children.Add(bodyHost);
         var card = new Border { Padding = new Thickness(10, 8, 10, 10), CornerRadius = new CornerRadius(8), Child = box, Background = (Brush)Application.Current.FindResource("PanelBrush"), Margin = new Thickness(0, 0, 0, 10) };
         card.MouseLeftButtonUp += (_, _) => { if (_newSince.Remove(g.Key)) onChanged(); };      // in-click = seen (lokal lang)
+        try { Slider_lapping.ButtonIcons.Apply(card); } catch { /* icon lang; ligtas laktawan */ }     // S4-29
         return card;
     }
 

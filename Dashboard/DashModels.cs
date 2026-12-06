@@ -382,12 +382,12 @@ public class LotRowVm
         return flipped;
     }
 
-    // ALARM: USER INPUT = may window (Settings > Alarm) na naghihintay ng user; CONTINUE = tuloy ang measurement. Para sa ONGOING row lang;
+    // ALARM: FOR CONTINUE = may window (Settings > Alarm) na naghihintay ng user; CONTINUE RUNNING = tuloy ang measurement. Para sa ONGOING row lang;
     // ang DONE row ay blangko. Hindi ito nire-record sa mga bagong group table.
     public DateTime? AlarmAt { get; set; }               // UpdatedAt ng ongoing.json habang may user input
     public bool AlarmShown { get; set; }
     public bool AlarmOn => Status == "ONGOING" && AlarmAt.HasValue && (DateTime.Now - AlarmAt.Value).TotalSeconds < DashMachine.AlarmFreshSeconds;
-    public string AlarmText => Status != "ONGOING" ? "" : AlarmOn ? "USER INPUT" : "CONTINUE";
+    public string AlarmText => Status != "ONGOING" ? "" : AlarmOn ? "FOR CONTINUE" : "CONTINUE RUNNING";
     public Brush AlarmBrush => Palette.Get(AlarmOn ? "BadBrush" : "OkBrush");
 
     // Lot Monitoring header (kapareho ng TDK-TPC Lot Tracking)

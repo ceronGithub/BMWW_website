@@ -712,7 +712,7 @@
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="ALARM" Width="Auto" MinWidth="140" CanUserSort="False">
+                                    <DataGridTemplateColumn Header="ALARM" Width="Auto" MinWidth="175" CanUserSort="False">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <Border Background="{Binding AlarmBrush}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left">

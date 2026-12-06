@@ -66,6 +66,8 @@ public partial class MainWindow : Window
 
         Loaded += async (_, _) =>
         {
+            try { Slider_lapping.ButtonIcons.Apply(this); Slider_lapping.PageDepth.Apply(this); }   // S4-29: icon, lalim, fade-in
+            catch (Exception ex) { DashLog.Error("Button icons", ex); }
             _ready = true;
             UpdatePathText();
             await RefreshAsync(true);

@@ -146,6 +146,7 @@ public static class WaferLimitUi
             onSaved();
         };
         panel.Children.Add(save);
+        try { Slider_lapping.ButtonIcons.Apply(panel); } catch { /* icon lang; ligtas laktawan */ }     // S4-29
         return panel;
     }
 

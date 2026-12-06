@@ -30,6 +30,8 @@
     <Compile Include="..\CleanupBanner.cs" Link="CleanupBanner.cs" />
     <!-- S4-24: credits strip (code lang; naka-link, hindi kinopya) -->
     <Compile Include="..\CreditsBar.cs" Link="CreditsBar.cs" />
+    <Compile Include="..\ButtonIcons.cs" Link="ButtonIcons.cs" />
+    <Compile Include="..\PageDepth.cs" Link="PageDepth.cs" />
   </ItemGroup>
 
   <ItemGroup>

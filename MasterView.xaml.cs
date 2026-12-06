@@ -93,6 +93,7 @@ public partial class MasterView : UserControl
     public MasterView()
     {
         InitializeComponent();
+        Loaded += (_, _) => { ButtonIcons.Apply(this); PageDepth.Apply(this); };   // S4-29: icon, lalim, fade-in
         ChartAnimator.Attach(this);         // S4-06b / S4-07a: replay ng draw animation ng mga chart kada 60 segundo
 
         var today = DateTime.Today;

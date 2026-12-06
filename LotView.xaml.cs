@@ -40,7 +40,7 @@ public partial class LotView : UserControl
     public LotView()
     {
         InitializeComponent();
-        Loaded += (_, _) => ButtonIcons.Apply(this);       // S4-09 / S4-29: icon + smooth hover animation
+        Loaded += (_, _) => { ButtonIcons.Apply(this); PageDepth.Apply(this); };       // S4-09 / S4-29: icon, smooth hover, lalim, fade-in
         TagBox.ItemsSource = LotConfig.Tags.Select(t => t.Length == 0 ? "(no tag / automatic)" : t).ToList();
         StatusBox.ItemsSource = new[] { "(automatic)", LotConfig.Ongoing, LotConfig.Done };
         StatusBox.SelectedIndex = 0;

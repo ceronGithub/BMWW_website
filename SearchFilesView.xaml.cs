@@ -72,7 +72,7 @@ public partial class SearchFilesView : UserControl
         var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(AutoSeconds) };
         _autoTimer = timer;
         timer.Tick += (_, _) => _ = AutoLatestAsync();
-        Loaded += (_, _) => timer.Start();
+        Loaded += (_, _) => { timer.Start(); ButtonIcons.Apply(this); PageDepth.Apply(this); };   // S4-29: icon, lalim, fade-in
         Unloaded += (_, _) => { timer.Stop(); _autoCts?.Cancel(); };
     }
 
@@ -558,7 +558,7 @@ public partial class SearchFilesView : UserControl
         if (selected.Count == 0) { SetSendStatus("Select the files or folders to send first.", "BadBrush"); return; }
 
         SetBusy(true);
-        SendButton.Content = "SENDING...";
+        ButtonIcons.SetLabel(SendButton, "SENDING...");
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
 
@@ -621,7 +621,7 @@ public partial class SearchFilesView : UserControl
 
             // tapos na: itago ang progress at magpakita ng malinaw na mensahe
             SendProgress.Visibility = Visibility.Collapsed;
-            SendButton.Content = "SEND";
+            ButtonIcons.SetLabel(SendButton, "SEND");
             int ok = summary.Sent + summary.Replaced;
             var owner = Window.GetWindow(this);
             if (summary.IsStopped)
@@ -645,7 +645,7 @@ public partial class SearchFilesView : UserControl
         {
             _cts?.Dispose();
             _cts = null;
-            SendButton.Content = "SEND";
+            ButtonIcons.SetLabel(SendButton, "SEND");
             SendProgress.Visibility = Visibility.Collapsed;
             SetBusy(false);
         }

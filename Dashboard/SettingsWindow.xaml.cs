@@ -19,6 +19,7 @@ public partial class SettingsWindow : Window
     public SettingsWindow(DashSettings current)
     {
         InitializeComponent();
+        Loaded += (_, _) => { try { Slider_lapping.ButtonIcons.Apply(this); } catch { /* icon lang; ligtas laktawan */ } };   // S4-29
 
         ServerBox.Text = current.ServerPath;
         ShowGamesBox.IsChecked = current.ShowGames;

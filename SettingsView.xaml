@@ -236,7 +236,7 @@
 
                 <!-- Alarm -->
                 <TextBlock Text="Alarm (user input window)" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
-                <TextBlock Text="Type the title (or part of the title) of the window that asks the operator to do something before the measurement can continue. One per line, or separate with a semicolon. While such a window is open on this PC, the ALARM column of the ONGOING lot in the Dashboard shows USER INPUT; otherwise it shows CONTINUE. Leave it empty to turn the alarm off."
+                <TextBlock Text="Type the title (or part of the title) of the window that asks the operator to do something before the measurement can continue. One per line, or separate with a semicolon. While such a window is open on this PC, the ALARM column of the ONGOING lot in the Dashboard shows FOR CONTINUE; otherwise it shows CONTINUE RUNNING. The two windows of the Production Mode app, "Move Adjust (Rowbar)" and "Cantilever Position Adjust", are filled in by default. Leave it empty to turn the alarm off."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                 <Border Style="{StaticResource Sheet}">
                     <Border Padding="16,12">

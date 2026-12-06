@@ -27,9 +27,18 @@ public class AppSettings
     /// <summary>
     /// ALARM (Lot tracking sa Dashboard): mga pangalan (title) ng window na humihingi ng user input bago magpatuloy ang measurement.
     /// Ang user ang nagta-type sa Settings; paghiwalayin ng ; o bagong linya. Kapag may bukas na window na may title na naglalaman
-    /// ng alinman dito (hindi sensitive sa laki ng letra), ang ALARM ng ONGOING lot ay USER INPUT; kung wala, CONTINUE. Blangko = walang bantay.
+    /// ng alinman dito (hindi sensitive sa laki ng letra), ang ALARM ng ONGOING lot ay FOR CONTINUE; kung wala, CONTINUE RUNNING. Blangko = walang bantay.
     /// </summary>
     public string AlarmWindows { get; set; } = "";
+
+    /// <summary>S4-04: ang dalawang kumpirmadong title ng window ng Production Mode app (sagot ni Ceron) na ilalagay sa Alarm.</summary>
+    public const string DefaultAlarmWindows = "Move Adjust (Rowbar)\nCantilever Position Adjust";
+
+    /// <summary>
+    /// Isang beses lang ilalagay ang DefaultAlarmWindows kapag blangko pa ang Alarm; pagkatapos nito (o kapag nag-Save ang user sa Settings)
+    /// ang blangko ay sinadya na = walang bantay, kaya hindi na ibabalik.
+    /// </summary>
+    public bool AlarmDefaultsApplied { get; set; }
 
     /// <summary>Folder ng sender sa Server path (null kung kulang ang Server path o Sender name).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
@@ -63,6 +72,11 @@ public class AppSettings
             : TrendMetrics.Defaults();
 
         AlarmWindows ??= "";
+        if (!AlarmDefaultsApplied)
+        {
+            if (string.IsNullOrWhiteSpace(AlarmWindows)) AlarmWindows = DefaultAlarmWindows;
+            AlarmDefaultsApplied = true;
+        }
         Shifts ??= new ShiftTimes();
         Cleanup ??= new CleanupSettings();
         Cleanup.Normalize();

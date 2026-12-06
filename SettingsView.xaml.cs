@@ -54,7 +54,7 @@ public partial class SettingsView : UserControl
     public SettingsView()
     {
         InitializeComponent();
-        Loaded += (_, _) => ButtonIcons.Apply(this);       // S4-09 / S4-29: icon + smooth hover animation
+        Loaded += (_, _) => { ButtonIcons.Apply(this); PageDepth.Apply(this); };       // S4-09 / S4-29: icon, smooth hover, lalim, fade-in
     }
 
     /// <summary>Ilagay ang kasalukuyang settings sa form (tinatawag tuwing bubuksan ang Settings page).</summary>
@@ -597,6 +597,7 @@ public partial class SettingsView : UserControl
             Shifts      = shiftTimes,
             ManualUnderMaint = ManualMaintBox.IsChecked == true,
             AlarmWindows = AlarmWindowsBox.Text.Trim(),
+            AlarmDefaultsApplied = true,                    // blangko pagkatapos ng Save = sinadyang walang bantay
             Cleanup     = cleanup,
         };
         SettingsService.Save(s);
