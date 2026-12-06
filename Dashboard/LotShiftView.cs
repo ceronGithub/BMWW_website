@@ -36,7 +36,7 @@ public sealed class LotShiftView
         int hidden = Math.Max(0, groups.Count - MaxShown);
         if (hidden > 0) groups = groups.Take(MaxShown).ToList();
         host.Children.Clear();
-        foreach (var g in groups) host.Children.Add(BuildCard(g));
+        foreach (var g in groups) { FillOperators(g); host.Children.Add(BuildCard(g)); }
         var muted = (Brush)Application.Current.FindResource("MutedBrush");
         if (hidden > 0)
             host.Children.Add(new TextBlock { Text = $"Showing the latest {MaxShown} shifts ({hidden} older hidden). Use the filters or Search wafer to find older ones.", Foreground = muted, Margin = new Thickness(4, 0, 0, 8) });
@@ -87,6 +87,90 @@ public sealed class LotShiftView
         return new Border { Padding = new Thickness(10, 8, 10, 10), CornerRadius = new CornerRadius(8), Child = box, Background = (Brush)Application.Current.FindResource("PanelBrush"), Margin = new Thickness(0, 0, 0, 10) };
     }
 
+    // S4-16: iisa ang operator ng isang shift sa isang machine. Kung may nakatakda na (Dashboard o TDK-TPC), iyon ang gagamitin ng mga row na blangko.
+    private static void FillOperators(ShiftGrp g)
+    {
+        foreach (var byMachine in g.Rows.Where(r => r.SenderDir.Length > 0).GroupBy(r => r.SenderDir, StringComparer.OrdinalIgnoreCase))
+        {
+            string name = byMachine.Select(r => r.ShiftOps.TryGetValue(g.Key, out var o) ? o : "").FirstOrDefault(o => o.Length > 0)
+                          ?? byMachine.Select(r => r.Operator).FirstOrDefault(o => o.Length > 0) ?? "";
+            if (name.Length == 0) continue;
+            foreach (var r in byMachine) if (r.Operator.Length == 0) r.Operator = name;
+        }
+    }
+
+    private static bool _prompting;
+
+    /// <summary>Isang beses lang: kapag may napiling row at wala pang operator ang shift + machine na iyon, hihingin ito. Kapag nakuha na, hindi na hihingin ulit.</summary>
+    private static void PromptOperator(DataGrid grid, ShiftGrp g, LotRowVm row)
+    {
+        if (_prompting || row.SenderDir.Length == 0) return;
+        if (g.Rows.Any(r => r.SenderDir == row.SenderDir && r.Operator.Length > 0)) return;
+        _prompting = true;
+        try
+        {
+            var win = new OperatorWindow(row.Machine, $"{g.Shift} | {g.Day}") { Owner = Window.GetWindow(grid) };
+            if (win.ShowDialog() != true) return;
+
+            var name = win.OperatorName;
+            var blanks = g.Rows.Where(r => r.SenderDir == row.SenderDir && r.Operator.Length == 0).ToList();
+            RowEditStore.Update(row.SenderDir, d =>
+            {
+                d.ShiftOperators[g.Key] = name;                                // para sa mga susunod na row ng shift na ito
+                foreach (var b in blanks) d.Row(b.Id).Operator = name;         // ilalapat ng TDK-TPC sa lot_tracking.json
+            });
+            foreach (var b in blanks) { b.Operator = name; b.ShiftOps[g.Key] = name; }
+            grid.Items.Refresh();
+        }
+        catch (Exception ex)
+        {
+            DashLog.Error("Operator prompt", ex);
+            MessageBox.Show(Window.GetWindow(grid), "Could not save the operator to the server:\n" + ex.Message, "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally { _prompting = false; }
+    }
+
+    private static readonly string[] BarTypes = { "LB", "MB" };
+    private static readonly string[] BaseTags = { "NO TAG", "Incomplete", "Re-measure", "Rework", "On hold", "Passed with remark" };
+
+    /// <summary>Column na dropdown (BAR TYPE, TAG). Ang pinili ay isinusulat sa row_edits.json ng machine (read-only ang iba pang column).</summary>
+    private static DataGridTemplateColumn ComboColumn(string header, double minWidth, Func<LotRowVm, IEnumerable<string>> options,
+        Func<LotRowVm, string> current, Action<LotRowVm, string> apply)
+    {
+        var factory = new FrameworkElementFactory(typeof(ComboBox));
+        factory.SetValue(FrameworkElement.MarginProperty, new Thickness(2, 1, 2, 1));
+        factory.SetValue(FrameworkElement.MinWidthProperty, minWidth - 14);
+        factory.AddHandler(FrameworkElement.LoadedEvent, new RoutedEventHandler((s, _) =>
+        {
+            if (s is not ComboBox cb || cb.DataContext is not LotRowVm r) return;
+            cb.Tag = true;                                   // hindi pa user ang nagpapalit
+            var list = options(r).ToList();
+            var cur = current(r);
+            if (cur.Length > 0 && !list.Contains(cur)) list.Insert(0, cur);
+            cb.ItemsSource = list;
+            cb.SelectedItem = cur.Length > 0 ? cur : null;
+            cb.Tag = false;
+        }));
+        factory.AddHandler(System.Windows.Controls.Primitives.Selector.SelectionChangedEvent, new SelectionChangedEventHandler((s, e) =>
+        {
+            if (s is not ComboBox cb || cb.Tag is not false || cb.DataContext is not LotRowVm r || cb.SelectedItem is not string v) return;
+            if (v == current(r)) return;
+            try { apply(r, v); }
+            catch (Exception ex)
+            {
+                DashLog.Error("Row edit " + header, ex);
+                MessageBox.Show(Window.GetWindow(cb), "Could not save the change to the server:\n" + ex.Message, "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Warning);
+                cb.Tag = true; cb.SelectedItem = current(r); cb.Tag = false;
+            }
+            e.Handled = true;
+        }));
+        return new DataGridTemplateColumn
+        {
+            Header = header, MinWidth = minWidth, CanUserSort = false, Width = new DataGridLength(1, DataGridLengthUnitType.Auto),
+            CellTemplate = new DataTemplate { VisualTree = factory }
+        };
+    }
+
     private static DataGrid BuildGrid(ShiftGrp g)
     {
         var grid = new DataGrid
@@ -112,10 +196,27 @@ public sealed class LotShiftView
         Col("END MEASURING TIME", nameof(LotRowVm.End), 205);
         Col("BARCODE", nameof(LotRowVm.RawBarcode), 140);
         Col("OPERATOR", nameof(LotRowVm.Operator), 120);
-        Col("BAR TYPE", nameof(LotRowVm.BarType), 100);
+        grid.Columns.Add(ComboColumn("BAR TYPE", 110, _ => BarTypes, r => r.BarType, (r, v) =>
+        {
+            RowEditStore.Update(r.SenderDir, d => d.Row(r.Id).BarType = v);
+            r.BarType = v;
+        }));
         Col("REMARKS", nameof(LotRowVm.Note), 160, fill: true);
         Col("STATUS", nameof(LotRowVm.StatusText), 170);
-        Col("TAG", nameof(LotRowVm.Tag), 130);
+        var tagOptions = BaseTags.Concat(g.Rows.Select(r => r.Tag)).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        grid.Columns.Add(ComboColumn("TAG", 190, _ => tagOptions, r => r.Tag, (r, v) =>
+        {
+            RowEditStore.Update(r.SenderDir, d => d.Row(r.Id).Tag = v == "NO TAG" ? "" : v);
+            r.Tag = v;
+            // ang kulay ng row (Incomplete = pula) ay inuulit pagkatapos ng pagpili
+            grid.Dispatcher.BeginInvoke(new Action(() => grid.Items.Refresh()));
+        }));
+        // S4-16: pagpili ng row = hihingin ang operator ng shift (isang beses lang)
+        grid.SelectionChanged += (_, _) =>
+        {
+            if (grid.SelectedItem is not LotRowVm picked) return;
+            grid.Dispatcher.BeginInvoke(new Action(() => PromptOperator(grid, g, picked)));
+        };
         // green = DONE, red = ONGOING (kapareho ng main table)
         grid.LoadingRow += (_, e) =>
         {

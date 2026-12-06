@@ -5,7 +5,7 @@
 # If this reader is not running, the Dashboard shows a red "Reader not running" indication and reads the server directly (the old way).
 # It only READS the server; it never writes, moves or deletes anything there. Only the local cache is written.
 #
-# Copied per machine (sender folder):  machine_status\*.json, lot_tracking\lot_tracking.json + group_overrides.json,
+# Copied per machine (sender folder):  machine_status\*.json, lot_tracking\lot_tracking.json + group_overrides.json + row_edits.json,
 #   master_unit\*.json, the newest Master / Calibration xlsx + png, and the trend / master trend png + xlsx.
 # Copied once:  settings\shift_times.json
 # Local files:  %APPDATA%\Dashboard\ServerReader\heartbeat.txt, status.json, reader.log
@@ -149,15 +149,15 @@ function Sync-Newest([string]$srcDir, [string]$dstDir) {
 function Sync-Sender([string]$sd, [string]$cd) {
     $n = 0
     foreach ($rel in @('machine_status\machine_status.json', 'machine_status\ongoing.json', 'lot_tracking\lot_tracking.json',
-                       'lot_tracking\group_overrides.json', 'master_unit\master_unit.json', 'master_unit\master_unit_progress.json',
+                       'lot_tracking\group_overrides.json', 'lot_tracking\row_edits.json', 'master_unit\master_unit.json', 'master_unit\master_unit_progress.json',
                        'machine_status\cleanup_next.json')) {
         $n += Sync-File (Join-Path $sd $rel) (Join-Path $cd $rel)
     }
     $n += Sync-Newest (Join-Path $sd 'Correlation\Master')      (Join-Path $cd 'Correlation\Master')
     $n += Sync-Newest (Join-Path $sd 'Correlation\Calibration') (Join-Path $cd 'Correlation\Calibration')
-    # trend and master trend: png and master_trend*.xlsx at the top of trend\, trend\trend and trend\master_trend
+    # trend and master trend: png, master_trend*.xlsx and trend_latest.xlsx (S4-11 native chart data) at the top of trend\, trend\trend and trend\master_trend
     foreach ($rel in @('trend', 'trend\trend', 'trend\master_trend')) {
-        $n += Sync-Folder (Join-Path $sd $rel) (Join-Path $cd $rel) @('*.png', 'master_trend*.xlsx') $null
+        $n += Sync-Folder (Join-Path $sd $rel) (Join-Path $cd $rel) @('*.png', 'master_trend*.xlsx', 'trend_latest.xlsx') $null
     }
     return $n
 }

@@ -139,13 +139,16 @@ public partial class LotView : UserControl
                 }
                 var liveInfo = live.Select(l => (l.Id, Time: LotScanner.FileTime(l.DataPath), Sl: LotScanner.ReadSliderCount(l.DataPath))).ToList();
                 var groupOver = LotTracker.ReadGroupOverrides(s);          // manual na group galing sa Dashboard (null = hindi maabot)
-                return (list, ok2, ok3, ends, liveInfo, groupOver);
+                var rowEdits = LotTracker.ReadRowEdits(s);                 // S4-16: Operator / Bar type / Tag galing sa Dashboard (null = hindi maabot)
+                return (list, ok2, ok3, ends, liveInfo, groupOver, rowEdits);
             });
 
             if (!ReferenceEquals(s, _settings)) return;         // nagbago ang settings habang nagbabasa
 
             bool changed = LotTracker.Merge(_state, scan.list, scan.ok2, scan.ok3, scan.ends);
             changed |= LotTracker.ApplyGroupOverrides(_state, scan.groupOver);
+            var appliedEdits = new List<string>();
+            changed |= LotTracker.ApplyRowEdits(_state, scan.rowEdits, appliedEdits);
 
             if (scan.liveInfo.Count > 0)
             {
@@ -186,6 +189,8 @@ public partial class LotView : UserControl
             {
                 Render();
                 await SaveAsync();
+                // S4-16: pagkatapos lang mai-save ang lot_tracking.json, alisin sa row_edits.json ang mga nailapat na
+                if (appliedEdits.Count > 0) await Task.Run(() => LotTracker.ConsumeRowEdits(s, appliedEdits));
             }
             else
             {

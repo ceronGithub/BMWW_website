@@ -524,6 +524,8 @@
                                                                         Tag="{Binding TrendFolder}" Click="OpenTrendFolder_Click" ToolTip="Open the folder of these charts in File Explorer"/>
                                                                 <TextBlock Text="{Binding LatestTrend.Caption}" Style="{StaticResource CardLabel}" VerticalAlignment="Center"/>
                                                             </DockPanel>
+                                                            <!-- S4-11: native chart (isang card kada parameter); ang png sa ibaba ay fallback lang kapag wala pang xlsx -->
+                                                            <ContentControl Content="{Binding TrendNative}" HorizontalContentAlignment="Stretch" Margin="0,4,0,0"/>
                                                             <!-- Isang png kada parameter (kapareho ng Endorsement) -->
                                                             <StackPanel Visibility="{Binding HasTrendMetrics, Converter={StaticResource B2V}}">
                                                                 <TextBlock Text="{Binding TrendMetricsCaption}" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
@@ -563,6 +565,8 @@
                                                                         Tag="{Binding MasterTrendFolder}" Click="OpenTrendFolder_Click" ToolTip="Open the folder of these charts in File Explorer"/>
                                                                 <TextBlock Text="{Binding MasterTrend.Caption}" Style="{StaticResource CardLabel}" VerticalAlignment="Center"/>
                                                             </DockPanel>
+                                                            <!-- S4-11: native chart (isang card kada parameter); ang png sa ibaba ay fallback lang kapag wala pang xlsx -->
+                                                            <ContentControl Content="{Binding MasterTrendNative}" HorizontalContentAlignment="Stretch" Margin="0,4,0,0"/>
                                                             <!-- Isang png kada parameter (kapareho ng Endorsement) -->
                                                             <StackPanel Visibility="{Binding HasMasterTrendMetrics, Converter={StaticResource B2V}}">
                                                                 <TextBlock Text="{Binding MasterTrendMetricsCaption}" Style="{StaticResource Caption}" Margin="0,0,0,6"/>

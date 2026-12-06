@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
@@ -491,6 +492,109 @@ public static class LotTracker
             return map;
         }
         catch (Exception ex) { ErrorTrap.Log("Lot group overrides", ex); return null; }
+    }
+
+    // ---------- S4-16: Operator / Bar type / Tag na itinakda sa Dashboard (Per shift table) ----------
+
+    /// <summary>[Sender folder]\lot_tracking\row_edits.json  { "rows": { "[row Id]": { "operator", "barType", "tag" } }, "shiftOperators": {...} }. Isinusulat ng Dashboard.</summary>
+    public const string RowEditsFile = "row_edits.json";
+
+    public class RowEdit
+    {
+        public string? Operator { get; set; }
+        public string? BarType { get; set; }
+        public string? Tag { get; set; }        // null = walang pagbabago; "" = alisin ang tag
+    }
+
+    /// <summary>null = hindi maabot ang server / hindi mabasa (walang babaguhin); walang file = walang laman.</summary>
+    public static Dictionary<string, RowEdit>? ReadRowEdits(AppSettings s)
+    {
+        try
+        {
+            var sender = s.SenderFolder;
+            if (string.IsNullOrWhiteSpace(sender) || !Directory.Exists(sender)) return null;
+            var path = Path.Combine(sender, LotConfig.Folder, RowEditsFile);
+            var map = new Dictionary<string, RowEdit>(StringComparer.OrdinalIgnoreCase);
+            if (!File.Exists(path)) return map;
+            using var doc = JsonDocument.Parse(File.ReadAllText(path, Encoding.UTF8));
+            foreach (var top in doc.RootElement.EnumerateObject())
+            {
+                if (!top.Name.Equals("rows", StringComparison.OrdinalIgnoreCase) || top.Value.ValueKind != JsonValueKind.Object) continue;
+                foreach (var p in top.Value.EnumerateObject())
+                {
+                    if (p.Value.ValueKind != JsonValueKind.Object) continue;
+                    var e = new RowEdit();
+                    foreach (var f in p.Value.EnumerateObject())
+                    {
+                        if (f.Value.ValueKind != JsonValueKind.String) continue;
+                        var v = f.Value.GetString() ?? "";
+                        if (f.Name.Equals("operator", StringComparison.OrdinalIgnoreCase)) e.Operator = v.Trim();
+                        else if (f.Name.Equals("barType", StringComparison.OrdinalIgnoreCase)) e.BarType = v.Trim();
+                        else if (f.Name.Equals("tag", StringComparison.OrdinalIgnoreCase)) e.Tag = v.Trim();
+                    }
+                    map[p.Name] = e;
+                }
+            }
+            return map;
+        }
+        catch (Exception ex) { ErrorTrap.Log("Lot row edits", ex); return null; }
+    }
+
+    /// <summary>
+    /// Ilapat ang mga pagbabago ng Dashboard. Operator at Bar type: itinatakda. Tag: ang pinili ng user ay TagManual (hindi na ginagalaw ng automatic Tag);
+    /// "" = alisin ang tag at balik sa automatic. Ang mga nailapat na Id ay nasa applied (aalisin sa file pagkatapos mai-save ang lot_tracking.json).
+    /// </summary>
+    public static bool ApplyRowEdits(LotState st, Dictionary<string, RowEdit>? edits, List<string> applied)
+    {
+        if (edits == null || edits.Count == 0) return false;
+        bool changed = false;
+        foreach (var r in st.Rows)
+        {
+            if (!edits.TryGetValue(r.Id, out var e)) continue;
+            if (e.Operator != null && !string.Equals(r.Operator, e.Operator, StringComparison.Ordinal)) { r.Operator = e.Operator; changed = true; }
+            if (e.BarType != null && !string.Equals(r.BarType, e.BarType, StringComparison.Ordinal)) { r.BarType = e.BarType; changed = true; }
+            if (e.Tag != null)
+            {
+                if (e.Tag.Length == 0)
+                {
+                    if (r.TagManual || r.Tag.Length > 0) { r.Tag = ""; r.TagManual = false; r.TagAuto = false; changed = true; AutoTag(r); }
+                }
+                else if (!string.Equals(r.Tag, e.Tag, StringComparison.Ordinal) || !r.TagManual)
+                {
+                    r.Tag = e.Tag; r.TagManual = true; r.TagAuto = false; changed = true;
+                }
+            }
+            applied.Add(r.Id);
+        }
+        return changed || applied.Count > 0;
+    }
+
+    /// <summary>Alisin sa row_edits.json ang mga nailapat na (para hindi mabalik ang mga susunod na pagbabago ng user sa TDK-TPC). Ang shiftOperators ay hindi ginagalaw.</summary>
+    public static void ConsumeRowEdits(AppSettings s, IReadOnlyCollection<string> ids)
+    {
+        if (ids.Count == 0) return;
+        try
+        {
+            var sender = s.SenderFolder;
+            if (string.IsNullOrWhiteSpace(sender)) return;
+            var path = Path.Combine(sender, LotConfig.Folder, RowEditsFile);
+            if (!File.Exists(path)) return;
+            var root = JsonNode.Parse(File.ReadAllText(path, Encoding.UTF8)) as JsonObject;
+            if (root == null) return;
+            var rowsKey = root.Select(kv => kv.Key).FirstOrDefault(k => k.Equals("rows", StringComparison.OrdinalIgnoreCase));
+            if (rowsKey == null || root[rowsKey] is not JsonObject rows) return;
+            bool any = false;
+            foreach (var id in ids)
+            {
+                var key = rows.Select(kv => kv.Key).FirstOrDefault(k => k.Equals(id, StringComparison.OrdinalIgnoreCase));
+                if (key != null && rows.Remove(key)) any = true;
+            }
+            if (!any) return;
+            var temp = path + ".tmp";
+            File.WriteAllText(temp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(false));
+            File.Move(temp, path, true);
+        }
+        catch (Exception ex) { ErrorTrap.Log("Lot row edits consume", ex); }
     }
 
     /// <summary>Ilapat ang manual na group ng Dashboard. Kapag inalis sa group (wala na sa overrides), balik sa awtomatikong group = Wafer.</summary>

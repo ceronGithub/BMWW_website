@@ -26,6 +26,7 @@ public static class TrendExport
 {
     public const string TopFolder = "trend";
     public const string PictureName = "trend_latest.png";
+    public const string LatestDataName = "trend_latest.xlsx";      // S4-11: data ng huling Run Trend (server lang), binabasa ng Dashboard
     public const string MasterTrendName = "master_trend.xlsx";
     public const string MasterPictureName = "master_trend.png";
 
@@ -148,6 +149,21 @@ public static class TrendExport
                     var path = Path.Combine(dir, name);
                     WriteWorkbook(path, s, points.ToList(), $"Trend {run.Start:yyyy-MM-dd} to {run.End:yyyy-MM-dd}", false);
                     result.Files.Add(path);
+                }
+                else if (points.Count > 0)
+                {
+                    // S4-11: ang data ng huling Run Trend, para ang Dashboard ay makaguhit ng native chart (hindi png). Pinapalitan lang ang iisang file.
+                    try
+                    {
+                        var folder = TrendFolder(target);
+                        Directory.CreateDirectory(folder);
+                        var latest = Path.Combine(folder, LatestDataName);
+                        var temp = Path.Combine(folder, "~trend_latest_tmp.xlsx");
+                        WriteWorkbook(temp, s, points.ToList(), $"Trend {run.Start:yyyy-MM-dd} to {run.End:yyyy-MM-dd}", false);
+                        File.Move(temp, latest, true);
+                        result.Files.Add(latest);
+                    }
+                    catch (Exception ex) { result.Errors.Add($"{target.Base}: {LatestDataName}: {ex.Message}"); }
                 }
 
                 if (chartsPng != null)

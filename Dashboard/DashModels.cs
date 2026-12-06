@@ -113,6 +113,7 @@ public class DashMachine
     public DashResult? Calibration { get; set; }
     public LotStateJson? Lots { get; set; }
     public Dictionary<string, string> GroupOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);   // manual na group (lot_tracking\group_overrides.json)
+    public RowEditData RowEdits { get; set; } = new();           // S4-16: Operator / Bar type / Tag na itinakda sa Dashboard (lot_tracking\row_edits.json)
     public MasterUnitProgressJson? UnitProgress { get; set; }
     public CleanupNextJson? CleanupNext { get; set; }          // machine_status\cleanup_next.json: susunod na cleanup ng machine (S4-10)
     public List<DashImage> Images { get; set; } = new();     // Master, Calibration at Trend na larawan
@@ -121,6 +122,8 @@ public class DashMachine
     public string SenderDir { get; set; } = "";
     public double? StandardReading { get; set; }             // master unit standard reading (master_unit.json)
     public string MasterTrendFile { get; set; } = "";        // trend\master_trend.xlsx (blangko kung wala)
+    public DashTrendSeries? MasterTrendSeries { get; set; }  // S4-11: data ng master_trend.xlsx para sa native chart (null = wala pa; png ang gagamitin)
+    public DashTrendSeries? LatestTrendSeries { get; set; }  // S4-11: data ng trend_latest.xlsx (isinusulat ng TDK-TPC sa server tuwing Run Trend)
 
     /// <summary>Pangalan + oras ng mga file; kapag nagbago, nagbago ang laman sa server.</summary>
     public string Signature { get; set; } = "";
@@ -332,6 +335,7 @@ public class LotRowVm
     private static readonly Regex UnitName = new(@"^(?<w>[A-Za-z0-9]{5})(?<r>\d{2})(?<b>[A-Za-z])$", RegexOptions.Compiled);
 
     public string Machine { get; set; } = "";
+    public Dictionary<string, string> ShiftOps { get; set; } = new();     // S4-16: operator ng shift ng machine na ito ("[petsa]|[Shift]" -> pangalan)
     public string Source { get; set; } = "";
     public string Barcode { get; set; } = "";
     public string Status { get; set; } = "";
@@ -427,16 +431,19 @@ public class LotRowVm
         string image = "";
         if (!string.IsNullOrWhiteSpace(r.ImageFile) && !string.IsNullOrWhiteSpace(m.SenderDir))
             image = System.IO.Path.Combine(m.SenderDir, "lot_tracking", "images", System.IO.Path.GetFileName(r.ImageFile));
+        m.RowEdits.Rows.TryGetValue(r.Id ?? "", out var edit);              // S4-16: hindi pa nailalapat ng TDK-TPC; ipakita agad
+        if (edit?.BarType is { Length: > 0 } editedBar) barType = editedBar;
         var vm = new LotRowVm
         {
             Machine = m.Name,
+            ShiftOps = m.RowEdits.ShiftOperators,
             Source = r.Source,
             Barcode = r.Unknown ? r.Barcode + "  (no barcode)" : r.Barcode ?? "",
             RawBarcode = r.Barcode ?? "",
             Status = status,
             StatusText = status == "ONGOING" ? "ONGOING MEASURE" : status,
             StatusBrush = Palette.ForStatus(status),
-            Tag = string.IsNullOrEmpty(r.Tag) ? "NO TAG" : r.Tag,
+            Tag = edit?.Tag != null ? (edit.Tag.Length == 0 ? "NO TAG" : edit.Tag) : string.IsNullOrEmpty(r.Tag) ? "NO TAG" : r.Tag,
             Group = m.GroupOverrides.TryGetValue(r.Id ?? "", out var manualGroup) ? manualGroup : r.Group,
             GroupManual = m.GroupOverrides.ContainsKey(r.Id ?? ""),
             Id = r.Id ?? "",
@@ -451,7 +458,7 @@ public class LotRowVm
             Wafer = wafer,
             RowbarNo = rowbar,
             Block = block,
-            Operator = r.Operator ?? "",
+            Operator = edit?.Operator ?? r.Operator ?? "",
             BarType = barType,
             ImagePath = image,
             UpdatedAt = r.UpdatedAt,

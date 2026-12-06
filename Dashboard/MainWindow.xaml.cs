@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     private bool _loading;
     private string _lastSignature = "";
     private string _lastSlowSignature = "";      // Master / Calibration / trend / larawan (ang mabigat na bahagi)
+    private string _trendSig = "";               // S4-11: signature ng huling nabuong native trend chart
     private bool _lastReachable;
     private List<LotRowVm> _allLots = new();
     private List<LotRowVm> _shownLots = new();                     // naka-filter (para sa mga table ng group)
@@ -53,6 +54,7 @@ public partial class MainWindow : Window
         ApplyGamesButton();
         InitLayouts();
         InitBookmarks();
+        DashChartAnimator.Attach(ImagesList);          // S4-11: replay ng draw animation ng native trend chart kada 60 segundo
         LotFilter.ItemsSource = new[] { "All", "ONGOING", "DONE" };
         LotFilter.SelectedIndex = 0;
 
@@ -524,8 +526,11 @@ public partial class MainWindow : Window
         _allLots = lots;
 
         // Trend tab: latest trend + master trend ng bawat machine (i-decode dito sa UI thread)
+        // S4-11: ang native chart ay binubuo lang kapag nagbago ang mga file ng trend (hindi nare-reset ang scroll / zoom / animation kada refresh)
+        var trendSig = string.Join("|", snap.Machines.Select(x => x.Pc + "/" + x.Sender + "/" + x.SlowSignature));
+        bool rebuildTrend = !light && trendSig != _trendSig;
         var imageCards = new List<MachineImagesVm>();
-        foreach (var m in light ? new List<DashMachine>() : snap.Machines)
+        foreach (var m in rebuildTrend ? snap.Machines : new List<DashMachine>())
         {
             var vm = new MachineImagesVm { Title = m.Name };
             vm.TrendFolder = TrendFolderOf(m, "trend");
@@ -538,9 +543,31 @@ public partial class MainWindow : Window
             var mNew = m.Images.Where(i => i.Caption.StartsWith(ImgKeys.MasterTrendMetricPrefix)).Select(i => i.Time).Max();
             if (vm.HasTrendMetrics) vm.TrendMetricsCaption = "One chart per parameter  -  latest run" + (tNew.HasValue ? ", updated " + tNew.Value.ToString("yyyy-MM-dd hh:mm:ss tt", Inv) : "");
             if (vm.HasMasterTrendMetrics) vm.MasterTrendMetricsCaption = "One chart per parameter  -  all Data source 1" + (mNew.HasValue ? ", updated " + mNew.Value.ToString("yyyy-MM-dd hh:mm:ss tt", Inv) : "");
+
+            // S4-11: native chart (animated, zoom) kapag may xlsx na; kung wala pa, ang png ang ipinapakita gaya ng dati
+            try
+            {
+                var senderName = string.IsNullOrWhiteSpace(m.Sender) ? "" : m.Sender.Trim() + "  -  ";
+                if (m.LatestTrendSeries is { Points.Count: > 0 } latest)
+                {
+                    vm.TrendNative = DashTrendChart.BuildAll(latest,
+                        "One chart per parameter  -  latest run, updated " + latest.Updated.ToString("yyyy-MM-dd hh:mm:ss tt", Inv), senderName);
+                    vm.TrendMetrics = new();
+                    vm.LatestTrend = new ImageItemVm { Caption = ImgKeys.LatestTrend };
+                }
+                if (m.MasterTrendSeries is { Points.Count: > 0 } master)
+                {
+                    var shown = master.TotalPoints > master.Points.Count ? $"latest {master.Points.Count} of {master.TotalPoints} points, " : "";
+                    vm.MasterTrendNative = DashTrendChart.BuildAll(master,
+                        "One chart per parameter  -  all Data source 1 (" + shown + "updated " + master.Updated.ToString("yyyy-MM-dd hh:mm:ss tt", Inv) + ")", "Master trend  -  ");
+                    vm.MasterTrendMetrics = new();
+                    vm.MasterTrend = new ImageItemVm { Caption = ImgKeys.MasterTrend };
+                }
+            }
+            catch (Exception ex) { DashLog.Error("Native trend chart " + m.Name, ex); }
             imageCards.Add(vm);
         }
-        if (!light) ImagesList.ItemsSource = imageCards;
+        if (rebuildTrend) { ImagesList.ItemsSource = imageCards; _trendSig = trendSig; }
 
         // KPI
         KpiMachines.Text = machines.Count.ToString(Inv);
