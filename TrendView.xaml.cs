@@ -54,6 +54,7 @@ public partial class TrendView : UserControl
     public TrendView()
     {
         InitializeComponent();
+        ChartAnimator.Attach(this);         // S4-06b / S4-07a: replay ng draw animation ng mga chart kada 60 segundo
 
         // Records of the day: nasa dialog na (hindi na sa ibaba ng page). Alisin sa page ang lalagyan nito.
         (DayTitle.Parent as Panel)?.Children.Remove(DayTitle);

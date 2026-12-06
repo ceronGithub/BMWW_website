@@ -14,7 +14,9 @@ public class DetectorEvent
     public DateTime? NewCalibrationDate { get; set; }
     public bool StatusChanged { get; set; }
     public MachineStatusData Status { get; set; } = new();
-    public bool Any => NewMaster || NewCalibration || NewMasterUnit;
+    /// <summary>S4-06a: shift key (yyyy-MM-dd|Morning) na dapat nang patakbuhin ang auto Master / Calibration Repeatability (Lunes; kumpleto na ang Master at Calibration).</summary>
+    public string? RepeatShiftKey { get; set; }
+    public bool Any => NewMaster || NewCalibration || NewMasterUnit || RepeatShiftKey != null;
 }
 
 /// <summary>
@@ -223,6 +225,9 @@ public sealed class MachineStatusDetector : IDisposable
             }
             catch (CalibrationError) { /* walang Calibration record pa */ }
             catch (Exception ex) { ErrorTrap.Log("Detector: Calibration", ex); }
+
+            // --- S4-06a: Lunes, kumpleto na ang Master at Calibration ng shift -> auto Master / Calibration Repeatability ---
+            ev.RepeatShiftKey = AutoRepeatability.Due(s, shifts, ds1);
         }
 
         // --- Master unit (Data source 4) ---

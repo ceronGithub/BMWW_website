@@ -66,7 +66,7 @@ public static class TrendCharts
         int digits = TrendConfig.Digits[metric];
 
         double width = Math.Max(MinWidth, PadLeft + PadRight + points.Count * PointGap);
-        var c = new Canvas { Width = width, Height = Height, Background = Brushes.White, ClipToBounds = true };
+        var c = new Canvas { Width = width, Height = Height, Background = Brushes.White, ClipToBounds = true, Tag = ChartAnimator.ChartTag };
 
         int outCount = points.Count(p => TrendAnalysis.StateOf(p.Record.Values[metric], limit) != LimitState.Ok);
         var title = Label(metricLabel + (outCount > 0 ? $"   (out of limit: {outCount})" : ""), 15, outCount > 0 ? Red : InkBrush, true);

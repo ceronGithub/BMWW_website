@@ -264,6 +264,11 @@
                     <Button x:Name="RangeButton" Content="MASTER REPEATABILITY" Style="{StaticResource PrimaryButton}"
                             HorizontalAlignment="Left" MinWidth="190" Padding="12,9" Margin="0,12,0,0" Click="Range_Click"/>
                     <TextBlock x:Name="RangeStatus" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,10,0,0" Visibility="Collapsed"/>
+                    <!-- S4-06a: progress bar ng auto repeatability (Lunes) -->
+                    <StackPanel x:Name="AutoRepeatPanel" Visibility="Collapsed" Margin="0,8,0,0">
+                        <TextBlock x:Name="AutoRepeatText" FontWeight="SemiBold"/>
+                        <ProgressBar x:Name="AutoRepeatBar" Minimum="0" Maximum="100" Height="8" Margin="0,4,0,0" MaxWidth="420" HorizontalAlignment="Left"/>
+                    </StackPanel>
 
                     <StackPanel x:Name="RangePanel" Visibility="Collapsed">
                         <WrapPanel x:Name="RangeStatPanel" Margin="0,14,0,0"/>

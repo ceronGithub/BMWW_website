@@ -97,12 +97,29 @@
         <!-- Content column: views + footer -->
         <Grid Grid.Column="1">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
+            <!-- S4-06a: progress bar ng auto Master / Calibration Repeatability (Lunes); pula kapag FAIL / may error -->
+            <Border x:Name="RepeatBar" Grid.Row="0" Visibility="Collapsed" Background="#EEF2F5" Padding="28,8,16,8">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock x:Name="RepeatText" FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap"/>
+                        <ProgressBar x:Name="RepeatProgress" Height="6" Minimum="0" Maximum="100" Margin="0,5,0,0"/>
+                    </StackPanel>
+                    <Button x:Name="RepeatClose" Grid.Column="1" Content="&#x2715;" Style="{StaticResource GhostButton}"
+                            Padding="10,4" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" Click="RepeatClose_Click"/>
+                </Grid>
+            </Border>
+
             <!-- Views slide in and out of this area -->
-            <Grid Grid.Row="0" ClipToBounds="True">
+            <Grid Grid.Row="1" ClipToBounds="True">
                 <Grid x:Name="HomeView">
                     <Grid.RenderTransform>
                         <TranslateTransform x:Name="HomeShift"/>
@@ -160,7 +177,7 @@
                 </Grid>
             </Grid>
 
-            <TextBlock x:Name="FooterText" Grid.Row="1" Margin="28,8,28,14" FontSize="11"
+            <TextBlock x:Name="FooterText" Grid.Row="2" Margin="28,8,28,14" FontSize="11"
                        Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
         </Grid>
     </Grid>
