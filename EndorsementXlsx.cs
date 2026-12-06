@@ -12,7 +12,8 @@ namespace Slider_lapping;
 /// Isang sheet kada machine: MASTER CORREL + chart, CALIBRATION CORREL + chart (LEVEL = hugis | kulay | text, may legend),
 /// MASTER REPEATABILITY + chart, CALIBRATION REPEATABILITY + chart, TREND (isang chart kada parameter), at ang lahat ng LOTS
 /// na na-measure sa shift (hindi pinuputol). Wala nang MASTER TREND dito (S4-18; nasa Trend page pa rin ng app).
-/// Sa Summary: sa ilalim ng machine status, COMBINE LOT MEASUREMENT (lahat ng machine, ascending ayon sa START; S4-20).
+/// Sa Summary: machine status, tapos kada machine ang MASTER / CALIBRATION CORREL, MASTER / CALIBRATION REPEATABILITY at ang TREND (trend_latest.png),
+/// at sa dulo ang COMBINE LOT MEASUREMENT (lahat ng machine, ascending ayon sa START; S4-20).
 /// Binabasa lang ang mga file; walang binabago sa Data sources.
 /// </summary>
 public static class EndorsementXlsx
@@ -82,8 +83,9 @@ public static class EndorsementXlsx
         var summary = wb.Worksheets.Add("Summary");
         BuildSummaryHeader(summary, shiftLabel);
 
-        int sumRow = 5;
+        int sumRow = 5, lotHeaderRow = 0, lotLastRow = 0, statusLastRow = 4;
         var allLots = new List<(EndorsementMachine M, LotRow R)>();
+        var details = new List<(EndorsementMachine M, string State, XLColor Color)>();
         foreach (var m in machines)
         {
             var state = m.Status == null || string.IsNullOrWhiteSpace(m.Status.State) ? "NO DATA" : m.Status.State.Trim().ToUpperInvariant();
@@ -92,6 +94,7 @@ public static class EndorsementXlsx
             var calIn = InShift(m.Status?.LastCalibrationDate);
             var lots = LotsOf(m, InShift);
             allLots.AddRange(lots.Select(r => (m, r)));
+            details.Add((m, state, stateColor));
 
             var sheet = wb.Worksheets.Add(UniqueSheetName(wb, m.Sender.Length > 0 ? m.Sender : m.Pc));
             BuildMachineSheet(s, sheet, m, state, stateColor, shiftLabel, shiftKey, InShift, lots, images);
@@ -116,8 +119,13 @@ public static class EndorsementXlsx
         if (machines.Count == 0) summary.Cell(sumRow, 1).Value = "No machines found in the Server path.";
         else
         {
-            // S4-20: COMBINE LOT MEASUREMENT sa ilalim ng machine status; parehong header ng per machine lot monitoring, ascending ayon sa START
-            int combo = sumRow + 1;
+            // Summary sheet: kada machine ang Correl (Master at Calibration), Repeatability (Master at Calibration) at Trend (trend_latest.png)
+            int detailRow = sumRow + 1;
+            foreach (var (m, state, color) in details)
+                detailRow = MachineSummaryBlock(s, summary, detailRow, m, state, color, InShift, images);
+
+            // S4-20: COMBINE LOT MEASUREMENT sa dulo; parehong header ng per machine lot monitoring, ascending ayon sa START
+            int combo = detailRow + 1;
             Section(summary, combo, "COMBINE LOT MEASUREMENT");
             combo++;
             if (allLots.Count == 0)
@@ -125,10 +133,23 @@ public static class EndorsementXlsx
                 summary.Cell(combo, 1).Value = "No lots in this shift.";
                 summary.Cell(combo, 1).Style.Font.FontColor = Gray;
             }
-            else LotTable(summary, combo, allLots, false);
+            else
+            {
+                lotHeaderRow = combo;
+                lotLastRow = LotTable(summary, combo, allLots, false) - 1;
+            }
+            statusLastRow = sumRow - 1;
         }
 
-        summary.Columns().AdjustToContents();
+        // lapad ng column: sa table ng machine status at sa lot table lang (ang mahahabang tala at ang mga chart ay hindi nagpapalapad)
+        for (int c = 1; c <= LotHeads.Length; c++)
+        {
+            var col = summary.Column(c);
+            col.AdjustToContents(4, Math.Max(4, statusLastRow));
+            double w = col.Width;
+            if (lotHeaderRow > 0) { col.AdjustToContents(lotHeaderRow, lotLastRow); w = Math.Max(w, col.Width); }
+            col.Width = Math.Min(Math.Max(w + 2, ColWidth), 60);
+        }
         if (allLots.Count == 0) summary.Column(2).Width = 6;
         summary.Column(1).Width = Math.Max(summary.Column(1).Width, 28);
 
@@ -177,6 +198,42 @@ public static class EndorsementXlsx
 
         int row = 4;
 
+        row = CorrelBlocks(s, ws, row, m, inShift, images);
+
+        // ---- MASTER REPEATABILITY at CALIBRATION REPEATABILITY (S4-18; auto tuwing Lunes, S4-06a) ----
+        row = RepeatSection(s, ws, row, "MASTER REPEATABILITY", "Master", m, inShift);
+        row = RepeatSection(s, ws, row, "CALIBRATION REPEATABILITY", "Calibration", m, inShift);
+
+        // ---- TREND (latest run, isang chart kada parameter) ----
+        // Kung walang trend na ginawa sa shift na ito, ipinapakita pa rin ang pinakabagong trend (may tala kung kailan ito huling na-update)
+        var trendFiles = m.TrendMetricFiles.Where(f => inShift(f.Time)).ToList();
+        bool trendInShift = trendFiles.Count > 0 || inShift(m.TrendLatestTime);
+        if (!trendInShift) trendFiles = m.TrendMetricFiles.ToList();
+        row = TrendSection(ws, row, "TREND (latest run)",
+            trendFiles.Select(f => (f.Label, Bytes(images, f.Path))).ToList(),
+            trendInShift || m.TrendLatestTime != null ? Bytes(images, m.TrendLatestImage) : null, "No Trend yet.",
+            !trendInShift && m.TrendLatestTime != null ? "Latest trend, updated " + m.TrendLatestTime.Value.ToString("yyyy-MM-dd hh:mm:ss tt", Inv) + " (none made in this shift yet)" : "");
+
+        // (S4-18) Wala nang MASTER TREND sa Endorsement Excel.
+
+        // ---- LOTS sa shift (lahat, hindi pinuputol) ----
+        Section(ws, row, "LOTS MEASURED IN THIS SHIFT");
+        row++;
+        if (lots.Count == 0)
+        {
+            ws.Cell(row, 1).Value = m.Lots == null ? "No data" : "No lots in this shift.";
+            ws.Cell(row, 1).Style.Font.FontColor = Gray;
+            return;
+        }
+        LotTable(ws, row, lots.Select(r => (m, r)).ToList(), true);
+    }
+
+    // ---------- mga bahagi ----------
+
+    /// <summary>MASTER CORREL at CALIBRATION CORREL (table + chart). Ginagamit ng sheet ng machine at ng Summary.</summary>
+    private static int CorrelBlocks(AppSettings s, IXLWorksheet ws, int row, EndorsementMachine m, Func<DateTime?, bool> inShift,
+        IReadOnlyDictionary<string, (byte[]? Data, string Error)> images)
+    {
         // ---- MASTER CORREL + chart ----
         bool masterIn = inShift(m.MasterImageTime) || inShift(m.Status?.LastMasterDate);
         row = CorrelSection(ws, row, "MASTER CORREL", masterIn, m.MasterRecord ?? "", m.MasterRows,
@@ -212,36 +269,51 @@ public static class EndorsementXlsx
             else { var read = ImageLoader.ReadBytes(calPng); calBytes = read.Data; }
         }
         row = CorrelSection(ws, row, "CALIBRATION CORREL", calIn, calRecord, calRows, null, "No Calibration in this shift.", images, calBytes);
+        return row;
+    }
 
-        // ---- MASTER REPEATABILITY at CALIBRATION REPEATABILITY (S4-18; auto tuwing Lunes, S4-06a) ----
+    /// <summary>Isang bloke ng machine sa Summary: pangalan + status, Correl, Repeatability at Trend (trend_latest.png).</summary>
+    private static int MachineSummaryBlock(AppSettings s, IXLWorksheet ws, int row, EndorsementMachine m, string state, XLColor stateColor,
+        Func<DateTime?, bool> inShift, IReadOnlyDictionary<string, (byte[]? Data, string Error)> images)
+    {
+        var bar = ws.Range(row, 1, row, Cols);
+        bar.Style.Fill.BackgroundColor = HeaderFill;
+        ws.Cell(row, 1).Value = m.Pc + " / " + m.Sender;
+        ws.Cell(row, 1).Style.Font.Bold = true;
+        ws.Cell(row, 1).Style.Font.FontSize = 14;
+        ws.Cell(row, 5).Value = "\u25CF";
+        ws.Cell(row, 5).Style.Font.FontColor = stateColor;
+        ws.Cell(row, 5).Style.Font.FontSize = 16;
+        ws.Cell(row, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+        ws.Cell(row, 6).Value = state;
+        ws.Cell(row, 6).Style.Font.FontColor = stateColor;
+        ws.Cell(row, 6).Style.Font.Bold = true;
+        ws.Row(row).Height = 24;
+        row += 2;
+
+        row = CorrelBlocks(s, ws, row, m, inShift, images);
         row = RepeatSection(s, ws, row, "MASTER REPEATABILITY", "Master", m, inShift);
         row = RepeatSection(s, ws, row, "CALIBRATION REPEATABILITY", "Calibration", m, inShift);
 
-        // ---- TREND (latest run, isang chart kada parameter) ----
-        // Kung walang trend na ginawa sa shift na ito, ipinapakita pa rin ang pinakabagong trend (may tala kung kailan ito huling na-update)
-        var trendFiles = m.TrendMetricFiles.Where(f => inShift(f.Time)).ToList();
-        bool trendInShift = trendFiles.Count > 0 || inShift(m.TrendLatestTime);
-        if (!trendInShift) trendFiles = m.TrendMetricFiles.ToList();
-        row = TrendSection(ws, row, "TREND (latest run)",
-            trendFiles.Select(f => (f.Label, Bytes(images, f.Path))).ToList(),
-            trendInShift || m.TrendLatestTime != null ? Bytes(images, m.TrendLatestImage) : null, "No Trend yet.",
-            !trendInShift && m.TrendLatestTime != null ? "Latest trend, updated " + m.TrendLatestTime.Value.ToString("yyyy-MM-dd hh:mm:ss tt", Inv) + " (none made in this shift yet)" : "");
-
-        // (S4-18) Wala nang MASTER TREND sa Endorsement Excel.
-
-        // ---- LOTS sa shift (lahat, hindi pinuputol) ----
-        Section(ws, row, "LOTS MEASURED IN THIS SHIFT");
+        // TREND: isang png lang, ang trend_latest.png
+        Section(ws, row, "TREND (trend_latest.png)");
         row++;
-        if (lots.Count == 0)
+        var png = Bytes(images, m.TrendLatestImage);
+        if (png == null)
         {
-            ws.Cell(row, 1).Value = m.Lots == null ? "No data" : "No lots in this shift.";
+            ws.Cell(row, 1).Value = m.TrendLatestImage == null ? "No Trend yet." : "trend_latest.png cannot be loaded.";
             ws.Cell(row, 1).Style.Font.FontColor = Gray;
-            return;
+            return row + 3;
         }
-        LotTable(ws, row, lots.Select(r => (m, r)).ToList(), true);
+        if (m.TrendLatestTime != null)
+        {
+            ws.Cell(row, 1).Value = "Updated " + Time(m.TrendLatestTime) + (inShift(m.TrendLatestTime) ? "" : "   (none made in this shift yet)");
+            ws.Cell(row, 1).Style.Font.FontColor = Gray;
+            row++;
+        }
+        int tall = Picture(ws, png, row, 1, PicWidth);
+        return row + tall + 3;
     }
-
-    // ---------- mga bahagi ----------
 
     private static int CorrelSection(IXLWorksheet ws, int row, string title, bool has, string record, List<MasterReadingRow> rows,
         string? pngPath, string emptyText, IReadOnlyDictionary<string, (byte[]? Data, string Error)> images, byte[]? pngBytes = null)
