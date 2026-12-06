@@ -54,6 +54,7 @@ public partial class SettingsView : UserControl
     public SettingsView()
     {
         InitializeComponent();
+        Loaded += (_, _) => ButtonIcons.Apply(this);       // S4-09 / S4-29: icon + smooth hover animation
     }
 
     /// <summary>Ilagay ang kasalukuyang settings sa form (tinatawag tuwing bubuksan ang Settings page).</summary>
@@ -600,5 +601,20 @@ public partial class SettingsView : UserControl
         };
         SettingsService.Save(s);
         Saved?.Invoke(this, EventArgs.Empty);
+    }
+
+    // S4-26: TDK-TPC UNINSTALLER. Gumagamit ng NAKA-SAVE na settings (hindi ang hindi pa nase-save sa form).
+    private void Uninstall_Click(object sender, RoutedEventArgs e)
+    {
+        var main = Window.GetWindow(this) as MainWindow;
+        if (main != null && main.IsMeasuring)
+        {
+            MessageBox.Show(main, "A measurement is still ongoing. Wait until it is done, then run the uninstaller again.",
+                "TDK-TPC UNINSTALLER", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        var saved = SettingsService.Load();
+        var dlg = new UninstallWindow(saved, () => main != null && main.IsMeasuring) { Owner = main };
+        dlg.ShowDialog();
     }
 }

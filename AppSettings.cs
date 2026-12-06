@@ -265,6 +265,7 @@ public static class SettingsService
 
     public static void Save(AppSettings s)
     {
+        if (Uninstaller.Finished) return;       // S4-26: pagkatapos ng uninstall, wala nang isusulat
         Directory.CreateDirectory(s.SavingPath);
         var path = Path.Combine(s.SavingPath, SettingsFileName);
         File.WriteAllText(path, JsonSerializer.Serialize(s, Opt));

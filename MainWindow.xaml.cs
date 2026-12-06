@@ -29,6 +29,9 @@ public partial class MainWindow : Window
 
     // ONGOING MEASUREMENT: naka-lock ang tab, naka-disable ang X, may indication sa tabs, taskbar at Endorsement
     private MeasureKind _ongoing = MeasureKind.None;
+
+    /// <summary>S4-26: True kung may ongoing na Master / Calibration / Master Unit / Lot (hindi puwede ang uninstall).</summary>
+    public bool IsMeasuring => OngoingProbe.Locks(_ongoing);
     private readonly Dictionary<Grid, Border> _overlays = new();
     private Border? _endorsementBanner;
     private TextBlock? _endorsementBannerText;

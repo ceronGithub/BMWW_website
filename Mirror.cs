@@ -71,6 +71,7 @@ public static class Mirror
 
     private static MirrorResult Apply(AppSettings s, string folder, string fileName, Action<string> write)
     {
+        if (Uninstaller.Finished) return new MirrorResult(true, true, null);        // S4-26: tapos na ang uninstall
         bool savingOk = false, serverOk = false;
         string? error = null;
 

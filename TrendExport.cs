@@ -141,8 +141,7 @@ public static class TrendExport
             try
             {
                 MigrateLegacy(MachineFolder(target));
-                // ang Excel ng saklaw (may bagong folder kada petsa) ay sa Saving path lang; sa server, ang picture lang
-                if (!target.IsServer)
+                // S4-31: ang Excel ng saklaw (may bagong folder kada petsa) ay sa Saving path AT sa Server path na (dating Saving lang)
                 {
                     var dir = Path.Combine(TrendFolder(target), DateTime.Today.ToString("yyyy-MM-dd"));
                     Directory.CreateDirectory(dir);
@@ -150,7 +149,7 @@ public static class TrendExport
                     WriteWorkbook(path, s, points.ToList(), $"Trend {run.Start:yyyy-MM-dd} to {run.End:yyyy-MM-dd}", false);
                     result.Files.Add(path);
                 }
-                else if (points.Count > 0)
+                if (target.IsServer && points.Count > 0)
                 {
                     // S4-11: ang data ng huling Run Trend, para ang Dashboard ay makaguhit ng native chart (hindi png). Pinapalitan lang ang iisang file.
                     try

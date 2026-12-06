@@ -326,6 +326,11 @@
                         </Border>
                     </StackPanel>
                 </Border>
+                <!-- S4-26 Uninstaller -->
+                <TextBlock Text="TDK-TPC UNINSTALLER" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
+                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"
+                           Text="Before you uninstall the app: deletes every file it created for this PC in the Saving path and the Server path, stops and removes the BATs, then asks you to finish removing the app. You see the full list first and must type the PC name. Deleting is permanent."/>
+                <Button Content="Uninstall TDK-TPC..." Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Click="Uninstall_Click"/>
                 <TextBlock Text="About" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
                 <TextBlock Text="SOFTWARE DEV. CALSE&#xD1;A, CERON MATTHEW P." FontWeight="SemiBold"/>
                 <TextBlock Text="CO-CREATOR : BMWW TEAM" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0"/>

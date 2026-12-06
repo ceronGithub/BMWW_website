@@ -20,6 +20,7 @@ public static class DashLog
 
     private static void Write(string level, string where, string message)
     {
+        if (DashUninstaller.Finished) return;       // S4-26: tapos na ang uninstall, wala nang isusulat
         try
         {
             lock (Gate)

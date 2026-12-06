@@ -17,6 +17,7 @@ public partial class SettingsInfoView : UserControl
     public SettingsInfoView()
     {
         InitializeComponent();
+        Loaded += (_, _) => ButtonIcons.Apply(this);       // S4-09 / S4-29: icon + smooth hover animation
         BuildBatSections();
 
         // Sender Sync checker: i-refresh habang nakikita ang Settings page

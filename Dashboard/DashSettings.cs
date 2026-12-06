@@ -96,6 +96,7 @@ public class DashSettings
     /// <summary>True kung na-save; ang error ay nasa log.</summary>
     public bool Save()
     {
+        if (DashUninstaller.Finished) return false;     // S4-26: tapos na ang uninstall, wala nang isusulat
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);

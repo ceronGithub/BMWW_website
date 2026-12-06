@@ -528,6 +528,11 @@ public class MachineCardVm
         var ongoing = rows.Where(r => Is(r, "ONGOING") && (DateTime.Now - (r.UpdatedAt ?? r.Start)).TotalMinutes <= 30)
             .OrderByDescending(r => r.Start).FirstOrDefault();
         var kind = m.OngoingKind;
+        // S4-03: kung walang nahuling ONGOING na Master Unit (kind blangko) pero ang master_unit_progress.json ay may master slider na
+        // ongoing at kaka-update lang (30 min), ituring na Master Unit ang sinusukat, para lumabas ang "Master unit ... Run n of 5".
+        if (kind.Length == 0 && m.UnitProgress != null &&
+            m.UnitProgress.Items.Any(i => i.Ongoing && (DateTime.Now - i.Latest).TotalMinutes <= 30))
+            kind = "Master Unit";
 
         if (ongoing != null)
         {
