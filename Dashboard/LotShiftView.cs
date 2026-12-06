@@ -9,6 +9,8 @@ namespace Dashboard;
 /// Per shift: isang table kada SHIFT + PETSA sa ilalim ng Lot tracking. Nasa loob ang lahat ng wafer at lahat ng machine sa shift na iyon
 /// (ibang-iba sa group table na kada wafer at kada machine). Naka-filter ayon sa Lot tracking filters. View lang ito; walang sinusulat sa server.
 /// Ang pagtukoy ng shift ay kapareho ng group tables (LotGroupsView.ShiftOf).
+/// Combined: ang mga group table (kada wafer at kada machine) ay nasa loob na ng shift card nila (isang table na lang kada group, may AVERAGE, BAR TYPE at TAG),
+/// kaya wala nang hiwalay na Groups section.
 /// </summary>
 public sealed class LotShiftView
 {
@@ -30,13 +32,22 @@ public sealed class LotShiftView
         return map.Values.OrderByDescending(g => g.Rows.Max(x => x.StartTime)).ToList();     // pinakabago sa taas
     }
 
-    public void Render(StackPanel host, IReadOnlyList<LotRowVm> shown, ShiftTimesJson shifts)
+    public void Render(StackPanel host, IReadOnlyList<LotRowVm> all, IReadOnlyList<LotRowVm> shown, ShiftTimesJson shifts, LotGroupsView groupsView, Window owner, Action onChanged)
     {
+        groupsView.Track(all, shifts);                   // NEW chip ng mga group
+        groupsView.ClearCards();
         var groups = Build(shown, shifts);
         int hidden = Math.Max(0, groups.Count - MaxShown);
         if (hidden > 0) groups = groups.Take(MaxShown).ToList();
         host.Children.Clear();
-        foreach (var g in groups) { FillOperators(g); host.Children.Add(BuildCard(g)); }
+        foreach (var g in groups)
+        {
+            FillOperators(g);
+            host.Children.Add(BuildCard(g, shifts, groupsView, owner, onChanged));
+            var sg = g;
+            foreach (var grp in LotGroupsView.Build(sg.Rows, shifts))      // bukas na dialog ng group = bagong laman
+                groupsView.RefreshDialog(grp, owner, onChanged, gp => BuildGrid(sg, gp.Rows, true));
+        }
         var muted = (Brush)Application.Current.FindResource("MutedBrush");
         if (hidden > 0)
             host.Children.Add(new TextBlock { Text = $"Showing the latest {MaxShown} shifts ({hidden} older hidden). Use the filters or Search wafer to find older ones.", Foreground = muted, Margin = new Thickness(4, 0, 0, 8) });
@@ -44,13 +55,14 @@ public sealed class LotShiftView
             host.Children.Add(new TextBlock { Text = "No shifts yet.", Foreground = muted, Margin = new Thickness(4, 0, 0, 8) });
     }
 
-    private FrameworkElement BuildCard(ShiftGrp g)
+    private FrameworkElement BuildCard(ShiftGrp g, ShiftTimesJson shifts, LotGroupsView groupsView, Window owner, Action onChanged)
     {
         int done = g.Rows.Count(r => r.Status == "DONE");
         int ongoing = g.Rows.Count(r => r.Status == "ONGOING");
         int machines = g.Rows.Select(r => r.Machine).Distinct(StringComparer.OrdinalIgnoreCase).Count();
-        // ang shift na may ONGOING ang bukas sa umpisa; ang pinili ng user ang nananatili kahit mag-refresh
-        bool isOpen = _open.TryGetValue(g.Key, out var chosen) ? chosen : ongoing > 0;
+        var groupList = LotGroupsView.Build(g.Rows, shifts);
+        // ang shift na may ONGOING (o may NEW na group) ang bukas sa umpisa; ang pinili ng user ang nananatili kahit mag-refresh
+        bool isOpen = _open.TryGetValue(g.Key, out var chosen) ? chosen : (ongoing > 0 || groupList.Any(x => groupsView.IsNew(x.Key)));
 
         var toggle = new Button { Style = (Style)Application.Current.FindResource("GhostButton"), Width = 30, Height = 26, Padding = new Thickness(0), Margin = new Thickness(0, 0, 8, 0), ToolTip = "Show / hide the table of this shift" };
         var title = new TextBlock
@@ -60,7 +72,7 @@ public sealed class LotShiftView
         };
         var summary = new TextBlock
         {
-            Text = $"{g.Rows.Count} lots  \u00B7  {machines} {(machines == 1 ? "machine" : "machines")}  \u00B7  {done} DONE" + (ongoing > 0 ? $"  \u00B7  {ongoing} ONGOING" : ""),
+            Text = $"{g.Rows.Count} lots  \u00B7  {machines} {(machines == 1 ? "machine" : "machines")}  \u00B7  {groupList.Count} {(groupList.Count == 1 ? "group" : "groups")}  \u00B7  {done} DONE" + (ongoing > 0 ? $"  \u00B7  {ongoing} ONGOING" : ""),
             Foreground = (Brush)Application.Current.FindResource("MutedBrush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0),
         };
         var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 0, 0, 6) };
@@ -72,7 +84,7 @@ public sealed class LotShiftView
         FrameworkElement? body = null;
         void Show()
         {
-            if (isOpen && body == null) body = BuildBody(g);
+            if (isOpen && body == null) body = BuildBody(g, groupList, groupsView, owner, onChanged);
             bodyHost.Child = isOpen ? body : null;
             toggle.Content = isOpen ? "\u25BE" : "\u25B8";
         }
@@ -172,7 +184,7 @@ public sealed class LotShiftView
     }
 
     /// <summary>S4-15: chart ng AVERAGE ng bawat rowbar ng shift (pula = labas sa limit ng wafer nito), at sa ilalim ang table.</summary>
-    private static FrameworkElement BuildBody(ShiftGrp g)
+    private static FrameworkElement BuildBody(ShiftGrp g, List<LotGroupsView.Grp> groupList, LotGroupsView groupsView, Window owner, Action onChanged)
     {
         WaferLimitUi.MarkPerWafer(g.Rows);
         var body = new StackPanel();
@@ -186,17 +198,20 @@ public sealed class LotShiftView
             });
             body.Children.Add(chart);
         }
-        body.Children.Add(BuildGrid(g));
+        // combined: isang table kada group (wafer + machine) ng shift na ito; ang limits, rename at open file location ay nasa group card
+        foreach (var grp in groupList)
+            body.Children.Add(groupsView.CardFor(grp, owner, onChanged, gp => BuildGrid(g, gp.Rows, true)));
         return body;
     }
 
-    private static DataGrid BuildGrid(ShiftGrp g)
+    /// <summary>groupMode = table ng isang group: wala ang DATE, MACHINE at WAFER (nasa header ng group) at may AVERAGE (pula kapag labas sa limit ng wafer).</summary>
+    private static DataGrid BuildGrid(ShiftGrp g, IEnumerable<LotRowVm> rows, bool groupMode)
     {
         var grid = new DataGrid
         {
             AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false, SelectionMode = DataGridSelectionMode.Single,
-            HeadersVisibility = DataGridHeadersVisibility.Column, MaxHeight = 360, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            ItemsSource = g.Rows.OrderByDescending(r => r.StartTime).ToList(),
+            HeadersVisibility = DataGridHeadersVisibility.Column, MaxHeight = groupMode ? 320 : 360, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            ItemsSource = rows.OrderByDescending(r => r.StartTime).ToList(),
         };
         // Auto = kasya ang header at laman (walang cut-off); ang REMARKS ang pumupuno sa sobrang lapad
         void Col(string header, string path, double minWidth, bool fill = false) =>
@@ -205,15 +220,33 @@ public sealed class LotShiftView
                 Header = header, Binding = new Binding(path), MinWidth = minWidth, CanUserSort = false,
                 Width = new DataGridLength(1, fill ? DataGridLengthUnitType.Star : DataGridLengthUnitType.Auto),
             });
-        Col("DATE", nameof(LotRowVm.Date), 110);
-        Col("MACHINE", nameof(LotRowVm.Machine), 150);
-        Col("WAFER", nameof(LotRowVm.Wafer), 90);
+        if (!groupMode)
+        {
+            Col("DATE", nameof(LotRowVm.Date), 110);
+            Col("MACHINE", nameof(LotRowVm.Machine), 150);
+            Col("WAFER", nameof(LotRowVm.Wafer), 90);
+        }
         Col("ROWBAR NO.", nameof(LotRowVm.RowbarNo), 115);
         Col("BLOCK", nameof(LotRowVm.Block), 80);
         Col("MEAS. NO.", nameof(LotRowVm.MeasNoText), 105);
         Col("START MEASURING TIME", nameof(LotRowVm.Start), 205);
         Col("END MEASURING TIME", nameof(LotRowVm.End), 205);
         Col("BARCODE", nameof(LotRowVm.RawBarcode), 140);
+        if (groupMode)
+        {
+            // S4-15: AVERAGE ng rowbar; pulang cell na puti ang font kapag labas sa UCL / LCL ng wafer
+            var avgStyle = new Style(typeof(TextBlock));
+            var outside = new DataTrigger { Binding = new Binding(nameof(LotRowVm.AverageOut)), Value = true };
+            outside.Setters.Add(new Setter(TextBlock.BackgroundProperty, Application.Current.FindResource("BadBrush")));
+            outside.Setters.Add(new Setter(TextBlock.ForegroundProperty, Brushes.White));
+            outside.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.Bold));
+            avgStyle.Triggers.Add(outside);
+            grid.Columns.Add(new DataGridTextColumn
+            {
+                Header = "AVERAGE", Binding = new Binding(nameof(LotRowVm.Average)), ElementStyle = avgStyle, MinWidth = 100, CanUserSort = false,
+                Width = new DataGridLength(1, DataGridLengthUnitType.Auto),
+            });
+        }
         Col("OPERATOR", nameof(LotRowVm.Operator), 120);
         grid.Columns.Add(ComboColumn("BAR TYPE", 110, _ => BarTypes, r => r.BarType, (r, v) =>
         {

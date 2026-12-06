@@ -534,13 +534,13 @@
                                                                 <ScrollViewer MaxHeight="680" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
                                                                               PreviewMouseWheel="Scroll_PreviewMouseWheel">
                                                                     <ItemsControl ItemsSource="{Binding TrendMetrics}" Margin="0,0,8,0">
-                                                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                                                         <ItemsControl.ItemTemplate>
                                                                             <DataTemplate>
-                                                                                <StackPanel Margin="0,0,10,12">
+                                                                                <StackPanel Margin="0,0,0,12">
                                                                                     <TextBlock Text="{Binding Label}" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
                                                                                     <Image Source="{Binding Source}" Tag="{Binding Label}" Cursor="Hand" ToolTip="Click to enlarge"
-                                                                                           MouseLeftButtonUp="Chart_Click" MaxHeight="320" MaxWidth="620" Stretch="Uniform" HorizontalAlignment="Center"
+                                                                                           MouseLeftButtonUp="Chart_Click" MaxHeight="520" Stretch="Uniform" HorizontalAlignment="Stretch"
                                                                                            RenderOptions.BitmapScalingMode="HighQuality"
                                                                                            Visibility="{Binding HasSource, Converter={StaticResource B2V}}"/>
                                                                                     <TextBlock Text="{Binding Note}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
@@ -572,16 +572,16 @@
                                                             <!-- Isang png kada parameter (kapareho ng Endorsement) -->
                                                             <StackPanel Visibility="{Binding HasMasterTrendMetrics, Converter={StaticResource B2V}}">
                                                                 <TextBlock Text="{Binding MasterTrendMetricsCaption}" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
-                                                                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"
-                                                                              PreviewMouseWheel="HScroll_PreviewMouseWheel">
+                                                                <ScrollViewer MaxHeight="680" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                                                              PreviewMouseWheel="Scroll_PreviewMouseWheel">
                                                                     <ItemsControl ItemsSource="{Binding MasterTrendMetrics}" Margin="0,0,8,0">
-                                                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                                                         <ItemsControl.ItemTemplate>
                                                                             <DataTemplate>
-                                                                                <StackPanel Margin="0,0,10,12">
+                                                                                <StackPanel Margin="0,0,0,12">
                                                                                     <TextBlock Text="{Binding Label}" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
                                                                                     <Image Source="{Binding Source}" Tag="{Binding Label}" Cursor="Hand" ToolTip="Click to enlarge"
-                                                                                           MouseLeftButtonUp="Chart_Click" Height="380" Stretch="Uniform" HorizontalAlignment="Center"
+                                                                                           MouseLeftButtonUp="Chart_Click" MaxHeight="520" Stretch="Uniform" HorizontalAlignment="Stretch"
                                                                                            RenderOptions.BitmapScalingMode="HighQuality"
                                                                                            Visibility="{Binding HasSource, Converter={StaticResource B2V}}"/>
                                                                                     <TextBlock Text="{Binding Note}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
@@ -640,16 +640,12 @@
                                 <!-- Sheet 3: may bagong group sa baba (lokal lang sa Dashboard) -->
                                 <Button x:Name="NewGroupChip" Style="{StaticResource GhostButton}" Margin="14,0,0,0" Visibility="Collapsed" Click="NewGroupChip_Click"/>
                             </WrapPanel>
-                            <!-- S4-12 (AB621): kaliwa = ALL MEASURE ROWBAR, kanan = PER SHIFT; ang group tables ay nasa ilalim -->
-                            <!-- Lot tracking layout fix (2026-12-06): isang page scroll lang; ang dalawang table ay may sapat na taas (440), ang groups ay nasa ilalim at lumalaki ayon sa laman -->
+                            <!-- S4-12 (AB621): ALL MEASURE ROWBAR sa taas; sa ilalim ang PER SHIFT at GROUPS na pinagsama (isang shift card, nasa loob ang group tables) -->
+                            <!-- Lot tracking layout fix (2026-12-06): isang page scroll lang; ang table ay may sapat na taas (440), ang combined ay lumalaki ayon sa laman -->
                             <ScrollViewer x:Name="LotPageScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Margin="0,0,10,0">
                             <Grid Height="440">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Grid Grid.Column="0" Margin="0,0,8,0">
+                            <Grid Margin="0">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
@@ -745,21 +741,11 @@
                             </DataGrid>
 </Border>
                             </Grid>
-                            <Grid Grid.Column="1" Margin="8,0,0,0">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="*"/>
-                                </Grid.RowDefinitions>
-                                <TextBlock Text="PER SHIFT (all machines, all wafers)" Style="{StaticResource SectionTitle}" Margin="2,0,0,8"/>
-                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" PreviewMouseWheel="Scroll_PreviewMouseWheel">
-                                    <StackPanel x:Name="LotShiftHost"/>
-                                </ScrollViewer>
                             </Grid>
-                            </Grid>
-                            <!-- Sheet 3 (BA682): isang table kada group (SHIFT | LOT UNIT | MACHINE | DATE), awtomatiko, sa ilalim ng lahat ng table -->
-                            <StackPanel x:Name="LotGroupsPanel" Margin="0,10,0,0">
-                                <TextBlock Text="Groups (per wafer, per machine)" Style="{StaticResource SectionTitle}" Margin="2,10,0,8"/>
-                                <StackPanel x:Name="LotGroupsHost"/>
+                            <!-- Sheet 3 (BA682) + PER SHIFT, pinagsama: bawat shift card ay may isang table kada group (SHIFT | LOT UNIT | MACHINE | DATE) sa loob -->
+                            <StackPanel x:Name="LotShiftPanel" Margin="0,10,0,0">
+                                <TextBlock Text="PER SHIFT &amp; GROUPS (all machines, per wafer, per machine)" Style="{StaticResource SectionTitle}" Margin="2,10,0,8"/>
+                                <StackPanel x:Name="LotShiftHost"/>
                             </StackPanel>
                             </StackPanel>
                             </ScrollViewer>

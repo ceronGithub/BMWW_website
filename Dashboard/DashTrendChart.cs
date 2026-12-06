@@ -116,12 +116,36 @@ public static class DashTrendChart
 
         // ---- zoom: [-] 100% [+] [100%] ----
         double zoom = 1;
+        double fitMin = MinWidth;                       // ang chart ay umaabot sa buong lapad ng card; kapag mas marami ang point, scroll gaya ng dati
+        DateTime shownAt = DateTime.MinValue;
+        void Hook(Canvas c) => c.Loaded += (_, _) => c.Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (shownAt != DateTime.MinValue && (DateTime.UtcNow - shownAt).TotalSeconds > 3) return;      // resize ng window: walang replay
+            if (shownAt == DateTime.MinValue) shownAt = DateTime.UtcNow;
+            sv.ScrollToRightEnd();
+            sv.UpdateLayout();
+            DashChartAnimator.Reveal(c);
+        }), DispatcherPriority.Loaded);
+        void Fit()
+        {
+            double view = sv.ViewportWidth;
+            if (double.IsNaN(view) || view <= 0) return;
+            double target = Math.Max(MinWidth, Math.Floor(view / zoom) - 2);
+            if (Math.Abs(WidthFor(points.Count, target) - WidthFor(points.Count, fitMin)) < 1) { fitMin = target; return; }
+            fitMin = target;
+            var old = canvas;
+            canvas = BuildCanvas(points, metric, limit, titleText, target);
+            canvas.LayoutTransform = old.LayoutTransform;
+            Hook(canvas);
+            sv.Content = canvas;
+        }
         var zoomText = new TextBlock { Text = "100%", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Ink, MinWidth = 44, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         void SetZoom(double z)
         {
             zoom = Math.Clamp(Math.Round(z / ZoomStep) * ZoomStep, ZoomMin, ZoomMax);
             canvas.LayoutTransform = new ScaleTransform(zoom, zoom);
             zoomText.Text = Math.Round(zoom * 100).ToString(CultureInfo.InvariantCulture) + "%";
+            Fit();
         }
         var zoomBar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(29, 8, 0, 0) };
         zoomBar.Children.Add(Pill("−", () => SetZoom(zoom - ZoomStep), "Zoom out"));
@@ -150,12 +174,8 @@ public static class DashTrendChart
         };
 
         // pagbukas: nakatutok sa pinakabagong data, tapos gumuguhit ang chart
-        canvas.Loaded += (_, _) => canvas.Dispatcher.BeginInvoke(new Action(() =>
-        {
-            sv.ScrollToRightEnd();
-            sv.UpdateLayout();
-            DashChartAnimator.Reveal(canvas);
-        }), DispatcherPriority.Loaded);
+        Hook(canvas);
+        sv.SizeChanged += (_, _) => Fit();
 
         // ---- legend ----
         var legend = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
@@ -207,10 +227,12 @@ public static class DashTrendChart
         return b;
     }
 
-    private static Canvas BuildCanvas(IList<DashTrendPoint> points, int metric, DashTrendLimit limit, string titleText)
+    private static double WidthFor(int pointCount, double minWidth) => Math.Max(minWidth, PadLeft + PadRight + pointCount * PointGap);
+
+    private static Canvas BuildCanvas(IList<DashTrendPoint> points, int metric, DashTrendLimit limit, string titleText, double minWidth = MinWidth)
     {
         int digits = Digits[metric];
-        double width = Math.Max(MinWidth, PadLeft + PadRight + points.Count * PointGap);
+        double width = WidthFor(points.Count, minWidth);
         var c = new Canvas { Width = width, Height = ChartHeight, Background = Brushes.Transparent, Tag = DashChartAnimator.ChartTag };
 
         double plotLeft = PadLeft, plotRight = width - PadRight, plotTop = PadTop, plotBottom = ChartHeight - PadBottom;

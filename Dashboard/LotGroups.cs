@@ -108,13 +108,13 @@ public sealed class LotGroupsView
 
     // ---------- UI ----------
 
-    /// <summary>Iguhit ulit ang mga table ng group. all = lahat ng lot (para sa NEW), shown = naka-filter (ang ipinapakita).</summary>
-    public void Render(StackPanel host, IReadOnlyList<LotRowVm> all, IReadOnlyList<LotRowVm> shown, ShiftTimesJson shifts, Window owner, Action onChanged)
+    /// <summary>Alamin kung alin ang bagong group (NEW chip). Ibabalik ang false kung wala pang unang data. Ginagamit ng Render at ng Per shift (kasama na ang mga group).</summary>
+    public bool Track(IReadOnlyList<LotRowVm> all, ShiftTimesJson shifts)
     {
         var allKeys = Build(all, shifts).Select(g => g.Key).ToList();
         if (!_initialized)
         {
-            if (all.Count == 0) return;                  // hintayin ang unang data: ang lahat ng nasa umpisa ay hindi "bago"
+            if (all.Count == 0) return false;            // hintayin ang unang data: ang lahat ng nasa umpisa ay hindi "bago"
             foreach (var k in allKeys) _known.Add(k);
             _initialized = true;
         }
@@ -124,6 +124,58 @@ public sealed class LotGroupsView
                 if (_known.Add(k)) _newSince[k] = DateTime.Now;
         }
         foreach (var k in _newSince.Where(p => DateTime.Now - p.Value > NewFor).Select(p => p.Key).ToList()) _newSince.Remove(k);
+        return true;
+    }
+
+    public void ClearCards() => _cards.Clear();
+
+    public bool IsNew(string key) => _newSince.ContainsKey(key);
+
+    // ---------- dialog ng group (non-modal; isa lang kada group; nare-refresh kapag nag-refresh ang Lot tracking) ----------
+
+    private static readonly Dictionary<string, GroupDetailWindow> Dialogs = new(StringComparer.OrdinalIgnoreCase);
+
+    private static void ShowDialog(Grp g, string four, Window owner, Action onChanged, Func<Grp, DataGrid> gridFactory)
+    {
+        if (Dialogs.TryGetValue(g.Key, out var open))
+        {
+            if (open.WindowState == WindowState.Minimized) open.WindowState = WindowState.Normal;
+            open.Activate();
+            return;
+        }
+        var win = new GroupDetailWindow(four, owner);
+        Dialogs[g.Key] = win;
+        win.Closed += (_, _) => Dialogs.Remove(g.Key);
+        win.Fill(BuildBody(g, owner, onChanged, gridFactory));
+        win.Show();
+    }
+
+    /// <summary>Kapag may bukas na dialog ng group, ilagay ang bagong laman (pagkatapos mag-refresh ang Lot tracking).</summary>
+    public void RefreshDialog(Grp g, Window owner, Action onChanged, Func<Grp, DataGrid> gridFactory)
+    {
+        if (Dialogs.TryGetValue(g.Key, out var win)) win.Fill(BuildBody(g, owner, onChanged, gridFactory));
+    }
+
+    /// <summary>Group card na nasa loob ng shift card (combined Per shift + Groups). gridFactory = ang table ng group (kapareho ng Per shift: may BAR TYPE / TAG at AVERAGE).</summary>
+    public FrameworkElement CardFor(Grp g, Window owner, Action onChanged, Func<Grp, DataGrid> gridFactory)
+    {
+        var card = BuildCard(g, owner, onChanged, gridFactory);
+        _cards[g.Key] = card;
+        if (card is Border b)
+        {
+            // nasa loob ng shift card (kulay panel na rin), kaya may sariling gilid para makita ang hangganan
+            b.Background = Application.Current.TryFindResource("SubtleBrush") as Brush ?? b.Background;
+            b.BorderBrush = Application.Current.TryFindResource("CardEdgeBrush") as Brush;
+            b.BorderThickness = new Thickness(1);
+            b.Margin = new Thickness(0, 4, 0, 6);
+        }
+        return card;
+    }
+
+    /// <summary>Iguhit ulit ang mga table ng group. all = lahat ng lot (para sa NEW), shown = naka-filter (ang ipinapakita).</summary>
+    public void Render(StackPanel host, IReadOnlyList<LotRowVm> all, IReadOnlyList<LotRowVm> shown, ShiftTimesJson shifts, Window owner, Action onChanged)
+    {
+        if (!Track(all, shifts)) return;
 
         var groups = Build(shown, shifts);
         const int MaxShown = 40;                         // mabigat ang daan-daang DataGrid; ang mas luma ay makikita sa filter / search
@@ -150,7 +202,7 @@ public sealed class LotGroupsView
         if (key != null && _cards.TryGetValue(key, out var el)) el.BringIntoView();
     }
 
-    private FrameworkElement BuildCard(Grp g, Window owner, Action onChanged)
+    private FrameworkElement BuildCard(Grp g, Window owner, Action onChanged, Func<Grp, DataGrid>? gridFactory = null)
     {
         var names = ReadNames(g.SenderDir);
         names.TryGetValue(g.Key, out var display);
@@ -209,15 +261,37 @@ public sealed class LotGroupsView
         FrameworkElement? body = null;
         void Show()
         {
-            if (isOpen && body == null) body = BuildBody(g, owner, onChanged);
+            if (isOpen && body == null) body = BuildBody(g, owner, onChanged, gridFactory);
             bodyHost.Child = isOpen ? body : null;
             toggle.Content = isOpen ? "\u25BE" : "\u25B8";
         }
         void Toggle() { isOpen = !isOpen; _open[g.Key] = isOpen; Show(); }
+        // combined (Per shift + Groups): ang laman ng group (limits, chart, table) ay nasa dialog, hindi na inline
+        void OpenDialog()
+        {
+            ShowDialog(g, four, owner, onChanged, gridFactory!);
+            if (_newSince.Remove(g.Key)) onChanged();
+        }
+        if (gridFactory != null)
+        {
+            isOpen = false;
+            toggle.Width = 64;
+            toggle.Content = "OPEN";
+            toggle.ToolTip = "Open the limits, chart and table of this group in a window";
+            toggle.Click += (_, _) => OpenDialog();
+        }
+        else
+        {
         Show();
         toggle.Click += (_, _) => Toggle();
         title.Cursor = System.Windows.Input.Cursors.Hand;
         title.MouseLeftButtonUp += (_, _) => Toggle();
+        }
+        if (gridFactory != null)
+        {
+            title.Cursor = System.Windows.Input.Cursors.Hand;
+            title.MouseLeftButtonUp += (_, _) => OpenDialog();
+        }
 
         var box = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
         box.Children.Add(head);
@@ -229,7 +303,7 @@ public sealed class LotGroupsView
     }
 
     /// <summary>S4-15: limits ng wafer (UCL / CL / LCL), chart ng average ng bawat rowbar, at ang table. Ang limit ay galing sa wafer_limits.json ng machine.</summary>
-    private static FrameworkElement BuildBody(Grp g, Window owner, Action onChanged)
+    private static FrameworkElement BuildBody(Grp g, Window owner, Action onChanged, Func<Grp, DataGrid>? gridFactory = null)
     {
         bool known = g.LotUnit != "UNKNOWN";
         var limit = known ? WaferLimitStore.Read(g.SenderDir, g.LotUnit) : new WaferLimit();
@@ -239,7 +313,7 @@ public sealed class LotGroupsView
         if (known) body.Children.Add(WaferLimitUi.BuildBar(g.SenderDir, g.LotUnit, limit, owner, onChanged));
         var chart = WaferLimitUi.BuildChart(g.Rows, limit);
         if (chart != null) body.Children.Add(chart);
-        body.Children.Add(BuildGrid(g));
+        body.Children.Add(gridFactory != null ? gridFactory(g) : BuildGrid(g));
         return body;
     }
 
@@ -343,5 +417,31 @@ public sealed class RenameWindow : Window
         panel.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0), Children = { ok, cancel } });
         Content = panel;
         Loaded += (_, _) => { _box.Focus(); _box.SelectAll(); };
+    }
+}
+
+/// <summary>Dialog ng isang group: limits, chart at table. Hindi nagba-block ang main window; puwedeng i-resize at i-maximize.</summary>
+public sealed class GroupDetailWindow : Window
+{
+    private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Margin = new Thickness(18, 12, 18, 18) };
+
+    public GroupDetailWindow(string title, Window owner)
+    {
+        Title = title;
+        Width = 1200; Height = 760; MinWidth = 700; MinHeight = 420;
+        ResizeMode = ResizeMode.CanResize; ShowInTaskbar = false;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Owner = owner;
+        Style = (Style)Application.Current.FindResource("AppWindow");
+        Content = _scroll;
+    }
+
+    /// <summary>Palitan ang laman; nananatili ang scroll position.</summary>
+    public void Fill(FrameworkElement body)
+    {
+        double y = _scroll.VerticalOffset;
+        _scroll.Content = body;
+        _scroll.UpdateLayout();
+        _scroll.ScrollToVerticalOffset(y);
     }
 }

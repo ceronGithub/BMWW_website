@@ -800,9 +800,9 @@ public partial class MainWindow : Window
             var sig = string.Join("|", _shownLots.Select(r => r.Key + r.Status + r.StatusText + r.End + r.Tag + r.Note + r.Operator + r.RawBarcode + r.BarType));
             if (!force && sig == _groupsSig) { UpdateGroupChip(); return; }
             _groupsSig = sig;
-            _groupsView.Render(LotGroupsHost, _allLots, _shownLots, _shiftTimes, this, () => RenderGroups(true));
-            try { _shiftView.Render(LotShiftHost, _shownLots, _shiftTimes); }
-            catch (Exception ex) { DashLog.Error("Shift tables", ex); }          // hindi dapat masira ang group tables dahil dito
+            // combined: ang mga group table ay nasa loob na ng bawat shift card (Per shift + Groups)
+            try { _shiftView.Render(LotShiftHost, _allLots, _shownLots, _shiftTimes, _groupsView, this, () => RenderGroups(true)); }
+            catch (Exception ex) { DashLog.Error("Shift and group tables", ex); }
             UpdateGroupChip();
         }
         catch (Exception ex) { DashLog.Error("Group tables", ex); }       // hindi dapat masira ang Lot tracking dahil dito
