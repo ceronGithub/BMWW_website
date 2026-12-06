@@ -38,6 +38,11 @@ public partial class SearchFilesView : UserControl
     private bool _busy;
     private bool _sending;          // True lang habang may ipinapadala (para hindi mapatungan ang huling mensahe)
     private bool _suspendCount;     // habang maramihang pagbabago ng checkbox (Select all, bagong resulta)
+    private System.Windows.Threading.DispatcherTimer? _autoTimer;   // S4-05: Latest ay kusang naghahanap kada 2 segundo
+    private CancellationTokenSource? _autoCts;
+    private bool _autoBusy;                                          // isang awtomatikong scan lang sa isang pagkakataon
+    private string _autoSig = "";                                    // lagda ng huling resulta: walang pagbabago = hindi ginagalaw ang listahan
+    private const int AutoSeconds = 2;
 
     private static readonly string AppDataDir =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Slider_lapping");
@@ -62,6 +67,68 @@ public partial class SearchFilesView : UserControl
 
         SearchMode_Changed(this, new RoutedEventArgs());
         UpdateSelectedCount();
+
+        // S4-05: awtomatikong Latest kada 2 segundo habang bukas ang page at naka-select ang Latest
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(AutoSeconds) };
+        _autoTimer = timer;
+        timer.Tick += (_, _) => _ = AutoLatestAsync();
+        Loaded += (_, _) => timer.Start();
+        Unloaded += (_, _) => { timer.Stop(); _autoCts?.Cancel(); };
+    }
+
+    /// <summary>
+    /// S4-05 (AG195): kapag naka-select ang Latest, kusang naghahanap sa CLO1A at CLO1A1 kada 2 segundo (read-only, walang binabago sa folders).
+    /// Isang scan lang sa isang pagkakataon (kapag mas matagal sa 2 segundo, nilalaktawan ang susunod); tumitigil kapag may manual na search o sending;
+    /// hindi ginagalaw ang listahan kung walang pagbabago, at nananatili ang mga check ng user kapag may bagong file.
+    /// </summary>
+    private async Task AutoLatestAsync()
+    {
+        if (_autoBusy || _busy || _sending || ModeLatest.IsChecked != true || !IsVisible || !IsLoaded) return;
+        var checkedRows = _sources.Where(r => r.IsChecked && r.HasPath).ToList();
+        if (checkedRows.Count == 0) return;
+
+        _autoBusy = true;
+        _autoCts = new CancellationTokenSource();
+        var token = _autoCts.Token;
+        try
+        {
+            var ready = new List<SearchSource>();
+            foreach (var r in checkedRows)
+                if (await PathChecker.CheckAsync(r.Value) == PathState.Found) ready.Add(new SearchSource { Label = r.Label, Path = r.Value.Trim() });
+            if (ready.Count == 0 || token.IsCancellationRequested || _busy) return;
+
+            var options = new SearchOptions { FromTicks = FileSearchEngine.GetLatestStart(DateTime.Now).Ticks, ToTicks = long.MaxValue, IncludeFolders = true };
+            var result = await Task.Run(() => FileSearchEngine.Scan(ready, options, token, null));
+            if (token.IsCancellationRequested || _busy || _sending || ModeLatest.IsChecked != true) return;
+
+            var sig = string.Join("|", result.Items.Select(i => i.FullPath + ";" + i.Modified.Ticks + ";" + i.SizeBytes));
+            if (sig == _autoSig && _items.Count == result.Items.Count) return;          // walang pagbabago
+            _autoSig = sig;
+
+            var prev = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            foreach (var it in _items) prev[it.FullPath] = it.IsChecked;
+
+            _suspendCount = true;
+            _items.Clear();
+            foreach (var it in result.Items)
+            {
+                it.IsChecked = prev.TryGetValue(it.FullPath, out var was) ? was : it.IsFile;
+                it.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(SearchItem.IsChecked)) UpdateSelectedCount(); };
+                _items.Add(it);
+            }
+            _suspendCount = false;
+            FoundText.Text = "FILES FOUND : " + _items.Count;
+            UpdateSelectedCount();
+            Show(ResultNote, $"Latest: today and yesterday | Auto-search every {AutoSeconds} s, updated {DateTime.Now:HH:mm:ss}", null, this);
+        }
+        catch (Exception) { /* tahimik: susubukan ulit sa susunod na 2 segundo */ }
+        finally
+        {
+            _suspendCount = false;
+            _autoBusy = false;
+            _autoCts?.Dispose();
+            _autoCts = null;
+        }
     }
 
     // ---------- settings / sources ----------
@@ -203,7 +270,10 @@ public partial class SearchFilesView : UserControl
     private async Task RunSearchAsync(SearchOptions options, string modeText, Button used, string usedText)
     {
         if (_busy) return;
+        _autoCts?.Cancel();                 // may manual na search: titigil ang awtomatikong Latest
+        _autoSig = "";
         SetBusy(true);
+        SearchProgress.Visibility = Visibility.Visible;      // S4-05: progress bar na "Searching..."
         used.Content = "SEARCHING...";
         SetSendStatus("");
         var started = DateTime.UtcNow;
@@ -248,6 +318,7 @@ public partial class SearchFilesView : UserControl
             _cts?.Dispose();
             _cts = null;
             used.Content = usedText;
+            SearchProgress.Visibility = Visibility.Collapsed;
             SetBusy(false);
         }
     }

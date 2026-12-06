@@ -177,6 +177,10 @@
                 </Border>
                 <TextBlock x:Name="StatusText" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,8,0,0"
                            Visibility="Collapsed"/>
+                <!-- S4-05: progress bar habang naghahanap (manual na Search) -->
+                <ProgressBar x:Name="SearchProgress" Height="8" Margin="0,8,0,0" Visibility="Collapsed" IsIndeterminate="True"
+                             BorderThickness="0" Background="{StaticResource RuleBrush}"
+                             Foreground="{StaticResource AccentBrush}"/>
 
                         <!-- Result -->
             <Grid x:Name="ResultHeader" Margin="0,24,0,8">
