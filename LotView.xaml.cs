@@ -176,7 +176,7 @@ public partial class LotView : UserControl
                         row.Sliders = sl;           // pinal na bilang (DONE na)
                         row.SliderLive = false;
                     }
-                    LotTracker.AutoTag(row);        // automatic Tag: hindi 90/70 = Incomplete (hindi ginagalaw kung ang user ang nagtakda)
+                    LotTracker.AutoTag(row);        // automatic Tag: slider count < 30 = Incomplete (hindi ginagalaw kung ang user ang nagtakda)
                     if (!avg.HasValue || !sl.HasValue) row.AverageTries++;
                     changed = true;
                 }

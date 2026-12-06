@@ -32,7 +32,8 @@ public static class LotConfig
     public const string Incomplete = "Incomplete";
     public const int LbSliders = 90;          // BAR TYPE LB
     public const int MbSliders = 70;          // BAR TYPE MB
-    public static readonly int[] FullBars = { LbSliders, MbSliders };   // kumpletong bar; kapag hindi umabot dito ang slider count = tinigil ang measure
+    public static readonly int[] FullBars = { LbSliders, MbSliders };   // kumpletong bar (para sa BAR TYPE / progress; hindi na pang-Incomplete)
+    public const int IncompleteBelow = 30;    // S4-13 (AB623): slider count na mas kaunti rito = Incomplete (hiwalay sa BAR TYPE na 90 / 70)
 
     /// <summary>Mga tag sa dropdown. Blangko = walang tag.</summary>
     public static readonly string[] Tags =
@@ -566,18 +567,17 @@ public static class LotTracker
     }
 
     /// <summary>
-    /// Automatic Tag: DONE na row na ang slider count ay hindi kumpleto (LB = 90, MB = 70; kung walang bar type, 90 o 70) = "Incomplete".
-    /// Hindi ginagalaw kapag ang user ang nagtakda ng tag (TagManual). Kapag kumpleto na pala, inaalis ang awtomatikong Incomplete.
+    /// Automatic Tag (S4-13, AB623): DONE na row na ang slider count ay MAS KAUNTI SA 30 = "Incomplete". Ang BAR TYPE (LB 90 / MB 70) ay hiwalay at hindi na batayan nito.
+    /// Hindi ginagalaw kapag ang user ang nagtakda ng tag (TagManual). Kapag 30 pataas na pala, inaalis ang awtomatikong Incomplete.
     /// Ibabalik kung may nagbago.
     /// </summary>
     public static bool AutoTag(LotRow row)
     {
         if (row.TagManual || row.Status != LotConfig.Done || !row.Sliders.HasValue || row.SliderLive) return false;
-        int? expected = row.BarType == "LB" ? LotConfig.LbSliders : row.BarType == "MB" ? LotConfig.MbSliders : null;
-        bool full = expected.HasValue ? row.Sliders.Value == expected.Value : LotConfig.FullBars.Contains(row.Sliders.Value);
+        bool incomplete = row.Sliders.Value < LotConfig.IncompleteBelow;
 
-        if (!full && row.Tag.Length == 0) { row.Tag = LotConfig.Incomplete; row.TagAuto = true; return true; }
-        if (full && row.TagAuto && row.Tag == LotConfig.Incomplete) { row.Tag = ""; row.TagAuto = false; return true; }
+        if (incomplete && row.Tag.Length == 0) { row.Tag = LotConfig.Incomplete; row.TagAuto = true; return true; }
+        if (!incomplete && row.TagAuto && row.Tag == LotConfig.Incomplete) { row.Tag = ""; row.TagAuto = false; return true; }
         return false;
     }
 

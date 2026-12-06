@@ -635,6 +635,18 @@
                                 <!-- Sheet 3: may bagong group sa baba (lokal lang sa Dashboard) -->
                                 <Button x:Name="NewGroupChip" Style="{StaticResource GhostButton}" Margin="14,0,0,0" Visibility="Collapsed" Click="NewGroupChip_Click"/>
                             </WrapPanel>
+                            <!-- S4-12 (AB621): kaliwa = ALL MEASURE ROWBAR, kanan = PER SHIFT; ang group tables ay nasa ilalim -->
+                            <Grid Grid.Row="1">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="3*"/>
+                                <ColumnDefinition Width="2*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid Grid.Column="0" Margin="0,0,8,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="ALL MEASURE ROWBAR" Style="{StaticResource SectionTitle}" Margin="2,0,0,8"/>
                             <Border Style="{StaticResource Card}" Padding="0,0,0,6" Grid.Row="1">
 <DataGrid x:Name="LotsGrid" SelectionMode="Extended" HorizontalScrollBarVisibility="Auto">
                                 <!-- Sheet 3 (AB673): DONE = green highlight, ONGOING = red highlight -->
@@ -646,6 +658,10 @@
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Status}" Value="ONGOING">
                                                 <Setter Property="Background" Value="#33C0392B"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Tag}" Value="Incomplete">
+                                                <Setter Property="Background" Value="#C0392B"/>
+                                                <Setter Property="Foreground" Value="White"/>
                                             </DataTrigger>
                                             <Trigger Property="IsMouseOver" Value="True">
                                                 <Setter Property="Background" Value="{StaticResource HoverRowBrush}"/>
@@ -664,8 +680,8 @@
                                     <DataGridTextColumn Header="BLOCK" Binding="{Binding Block}" Width="Auto" MinWidth="80" CanUserSort="False"/>
                                     <DataGridTextColumn Header="MEAS. NO." Binding="{Binding MeasNoText}" Width="Auto" MinWidth="105" CanUserSort="False"/>
                                     <DataGridTextColumn Header="MACHINE NAME" Binding="{Binding Machine}" Width="Auto" MinWidth="150" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="RECEIVE TIME" Binding="{Binding Start}" Width="Auto" MinWidth="205" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="END TIME" Binding="{Binding End}" Width="Auto" MinWidth="205" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="START MEASURING TIME" Binding="{Binding Start}" Width="Auto" MinWidth="205" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="END MEASURING TIME" Binding="{Binding End}" Width="Auto" MinWidth="205" CanUserSort="False"/>
                                     <DataGridTextColumn Header="BARCODE" Binding="{Binding BarcodeShow}" Width="Auto" MinWidth="140" CanUserSort="False"/>
                                     <DataGridTextColumn Header="OPERATOR" Binding="{Binding OperatorShow}" Width="Auto" MinWidth="120" CanUserSort="False"/>
                                     <DataGridTextColumn Header="BAR TYPE" Binding="{Binding BarType}" Width="Auto" MinWidth="100" CanUserSort="False"/>
@@ -720,12 +736,21 @@
                                 </DataGrid.Columns>
                             </DataGrid>
 </Border>
+                            </Grid>
+                            <Grid Grid.Column="1" Margin="8,0,0,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="PER SHIFT (all machines, all wafers)" Style="{StaticResource SectionTitle}" Margin="2,0,0,8"/>
+                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel x:Name="LotShiftHost"/>
+                                </ScrollViewer>
+                            </Grid>
+                            </Grid>
                             <!-- Sheet 3 (BA682): isang table kada group (SHIFT | LOT UNIT | MACHINE | DATE), awtomatiko, sa ilalim ng lahat ng table -->
                             <ScrollViewer x:Name="LotGroupsScroll" Grid.Row="2" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel>
-                                    <!-- Per shift: isang table kada shift + petsa, lahat ng wafer at machine -->
-                                    <TextBlock Text="Per shift (all machines, all wafers)" Style="{StaticResource SectionTitle}" Margin="2,0,0,8"/>
-                                    <StackPanel x:Name="LotShiftHost"/>
                                     <TextBlock Text="Groups (per wafer, per machine)" Style="{StaticResource SectionTitle}" Margin="2,10,0,8"/>
                                 <StackPanel x:Name="LotGroupsHost"/>
                                 </StackPanel>

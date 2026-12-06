@@ -108,8 +108,8 @@ public sealed class LotShiftView
         Col("ROWBAR NO.", nameof(LotRowVm.RowbarNo), 115);
         Col("BLOCK", nameof(LotRowVm.Block), 80);
         Col("MEAS. NO.", nameof(LotRowVm.MeasNoText), 105);
-        Col("RECEIVE TIME", nameof(LotRowVm.Start), 205);
-        Col("END TIME", nameof(LotRowVm.End), 205);
+        Col("START MEASURING TIME", nameof(LotRowVm.Start), 205);
+        Col("END MEASURING TIME", nameof(LotRowVm.End), 205);
         Col("BARCODE", nameof(LotRowVm.RawBarcode), 140);
         Col("OPERATOR", nameof(LotRowVm.Operator), 120);
         Col("BAR TYPE", nameof(LotRowVm.BarType), 100);
@@ -122,6 +122,8 @@ public sealed class LotShiftView
             if (e.Row.Item is not LotRowVm r) return;
             e.Row.Background = r.Status == "DONE" ? new SolidColorBrush(Color.FromArgb(0x26, 0x2E, 0x7D, 0x4F))
                              : r.Status == "ONGOING" ? new SolidColorBrush(Color.FromArgb(0x33, 0xC0, 0x39, 0x2B)) : e.Row.Background;
+            // S4-13: Incomplete = pulang row, puting font
+            if (r.Tag == "Incomplete") { e.Row.Background = new SolidColorBrush(Color.FromRgb(0xC0, 0x39, 0x2B)); e.Row.Foreground = Brushes.White; }
         };
         return grid;
     }
