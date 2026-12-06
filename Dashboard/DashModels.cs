@@ -350,6 +350,8 @@ public class LotRowVm
     public string Start { get; set; } = "";
     public string End { get; set; } = "";
     public string Average { get; set; } = "";
+    public double? AverageValue { get; set; }            // S4-15: numerong average (para sa chart at limit)
+    public bool AverageOut { get; set; }                  // S4-15: labas sa UCL / LCL ng wafer (pula sa table)
     public string Note { get; set; } = "";
     public DateTime StartTime { get; set; }
 
@@ -451,6 +453,7 @@ public class LotRowVm
             Start = Fmt.Time(r.Start),
             End = Fmt.Time(r.End),
             Average = Fmt.Num(r.Average),
+            AverageValue = r.Average,
             Note = r.Note,
             StartTime = r.Start,
             Date = r.Start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),

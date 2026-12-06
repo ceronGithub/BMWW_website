@@ -206,11 +206,11 @@ public sealed class LotGroupsView
         head.Children.Insert(0, toggle);
 
         var bodyHost = new Border();
-        DataGrid? grid = null;
+        FrameworkElement? body = null;
         void Show()
         {
-            if (isOpen && grid == null) grid = BuildGrid(g);
-            bodyHost.Child = isOpen ? grid : null;
+            if (isOpen && body == null) body = BuildBody(g, owner, onChanged);
+            bodyHost.Child = isOpen ? body : null;
             toggle.Content = isOpen ? "\u25BE" : "\u25B8";
         }
         void Toggle() { isOpen = !isOpen; _open[g.Key] = isOpen; Show(); }
@@ -225,6 +225,21 @@ public sealed class LotGroupsView
         var card = new Border { Padding = new Thickness(10, 8, 10, 10), CornerRadius = new CornerRadius(8), Child = box, Background = (Brush)Application.Current.FindResource("PanelBrush"), Margin = new Thickness(0, 0, 0, 10) };
         card.MouseLeftButtonUp += (_, _) => { if (_newSince.Remove(g.Key)) onChanged(); };      // in-click = seen (lokal lang)
         return card;
+    }
+
+    /// <summary>S4-15: limits ng wafer (UCL / CL / LCL), chart ng average ng bawat rowbar, at ang table. Ang limit ay galing sa wafer_limits.json ng machine.</summary>
+    private static FrameworkElement BuildBody(Grp g, Window owner, Action onChanged)
+    {
+        bool known = g.LotUnit != "UNKNOWN";
+        var limit = known ? WaferLimitStore.Read(g.SenderDir, g.LotUnit) : new WaferLimit();
+        WaferLimitUi.Mark(g.Rows, limit);
+
+        var body = new StackPanel();
+        if (known) body.Children.Add(WaferLimitUi.BuildBar(g.SenderDir, g.LotUnit, limit, owner, onChanged));
+        var chart = WaferLimitUi.BuildChart(g.Rows, limit);
+        if (chart != null) body.Children.Add(chart);
+        body.Children.Add(BuildGrid(g));
+        return body;
     }
 
     private static DataGrid BuildGrid(Grp g)
@@ -247,6 +262,18 @@ public sealed class LotGroupsView
         Col("START MEASURING TIME", nameof(LotRowVm.Start), 205);
         Col("END MEASURING TIME", nameof(LotRowVm.End), 205);
         Col("BARCODE", nameof(LotRowVm.RawBarcode), 140);
+        // S4-15: AVERAGE ng rowbar; pulang cell na puti ang font kapag labas sa UCL / LCL ng wafer
+        var avgStyle = new Style(typeof(TextBlock));
+        var outside = new DataTrigger { Binding = new Binding(nameof(LotRowVm.AverageOut)), Value = true };
+        outside.Setters.Add(new Setter(TextBlock.BackgroundProperty, Application.Current.FindResource("BadBrush")));
+        outside.Setters.Add(new Setter(TextBlock.ForegroundProperty, Brushes.White));
+        outside.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.Bold));
+        avgStyle.Triggers.Add(outside);
+        grid.Columns.Add(new DataGridTextColumn
+        {
+            Header = "AVERAGE", Binding = new Binding(nameof(LotRowVm.Average)), ElementStyle = avgStyle, MinWidth = 100, CanUserSort = false,
+            Width = new DataGridLength(1, DataGridLengthUnitType.Auto),
+        });
         Col("OPERATOR", nameof(LotRowVm.Operator), 120);
         Col("BAR TYPE", nameof(LotRowVm.BarType), 100);
         Col("REMARKS", nameof(LotRowVm.Note), 160, fill: true);
