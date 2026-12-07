@@ -163,7 +163,8 @@ public static class EndorsementXlsx
             if (lotHeaderRow > 0) { col.AdjustToContents(lotHeaderRow, lotLastRow); w = Math.Max(w, col.Width); }
             col.Width = Math.Min(Math.Max(w + 2, ColWidth), 60);
         }
-        if (allLots.Count == 0) summary.Column(2).Width = 6;
+        // 6 lang dati: ang column B ay may Actual / Master values sa Master Correl, kaya ######. Hindi bababa sa 11 para kasya ang 0.0000
+        if (allLots.Count == 0) summary.Column(2).Width = Math.Max(summary.Column(2).Width, 11);
         summary.Column(1).Width = Math.Max(summary.Column(1).Width, 28);
 
         foreach (var w in wb.Worksheets) XlStyle.Finish(w);         // puting background at taas ng merged cell

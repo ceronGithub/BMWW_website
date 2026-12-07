@@ -11,6 +11,13 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="B2V"/>
 
+        <!-- Tooltip ng chart ("Click to enlarge"): puting kahon, kaya itim ang font (dati puti ang font = hindi nababasa). -->
+        <Style TargetType="ToolTip">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="Foreground" Value="Black"/>
+            <Setter Property="BorderBrush" Value="#B0B0B0"/>
+        </Style>
+
         <!-- Master / Calibration Repeatability (DataContext = RepeatBlock). May scroll sa screen; kasya sa pahina sa report. -->
         <DataTemplate x:Key="RepeatBlockTemplate">
             <Border Style="{StaticResource Card}" Padding="16,14" VerticalAlignment="Top">
