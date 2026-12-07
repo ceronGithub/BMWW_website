@@ -2,19 +2,8 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- Palette: surface-plate grey, graphite ink, gauge blue, go/no-go status colors -->
-    <SolidColorBrush x:Key="PlateBrush"       Color="#E6E9EC"/>
-    <SolidColorBrush x:Key="PanelBrush"       Color="#FFFFFF"/>
-    <SolidColorBrush x:Key="InkBrush"         Color="#1B2229"/>
-    <SolidColorBrush x:Key="MutedBrush"       Color="#5E6A75"/>
-    <SolidColorBrush x:Key="RuleBrush"        Color="#CBD2D8"/>
-    <SolidColorBrush x:Key="BarBrush"         Color="#20262C"/>
-    <SolidColorBrush x:Key="BarMutedBrush"    Color="#AAB4BE"/>
-    <SolidColorBrush x:Key="AccentBrush"      Color="#1E6FD9"/>
-    <SolidColorBrush x:Key="OkBrush"          Color="#2E7D4F"/>
-    <SolidColorBrush x:Key="WarnBrush"        Color="#B7791F"/>
-    <SolidColorBrush x:Key="BadBrush"         Color="#B83227"/>
+    <!-- Palette (PlateBrush, PanelBrush, InkBrush, ..., RowLineBrush) ay nasa ThemePalette.xaml (light, TDK-TPC) at Dashboard\DashPalette.xaml (dark, Dashboard). I-merge ang palette BAGO ang Theme.xaml. -->
     <!-- Background ng mga input (TextBox / ComboBox). Puti dito; ang Dashboard (dark console) ay kinukulayan ito ng DashTheme. -->
-    <SolidColorBrush x:Key="InputBrush"       Color="#FFFFFF"/>
 
     <!-- Hover overlays (alpha included) -->
     <SolidColorBrush x:Key="OverlayLightBrush" Color="#2EFFFFFF"/>
@@ -210,16 +199,6 @@
     <!-- MODERN LOOK (Dashboard, Lot Tracking, Endorsement).               -->
     <!-- Dagdag lang: walang binago sa mga lumang key sa itaas.            -->
     <!-- ================================================================ -->
-    <SolidColorBrush x:Key="CanvasBrush"     Color="#F3F5F8"/>
-    <SolidColorBrush x:Key="CardEdgeBrush"   Color="#E1E6EB"/>
-    <SolidColorBrush x:Key="SubtleBrush"     Color="#F7F9FB"/>
-    <SolidColorBrush x:Key="HoverRowBrush"   Color="#F1F5F9"/>
-    <SolidColorBrush x:Key="SelectRowBrush"  Color="#E3EEFC"/>
-    <SolidColorBrush x:Key="AccentSoftBrush" Color="#E6EFFC"/>
-    <SolidColorBrush x:Key="OkSoftBrush"     Color="#E3F3EA"/>
-    <SolidColorBrush x:Key="WarnSoftBrush"   Color="#FAEFD9"/>
-    <SolidColorBrush x:Key="BadSoftBrush"    Color="#FAE6E3"/>
-    <SolidColorBrush x:Key="RowLineBrush"    Color="#EDF0F3"/>
 
     <LinearGradientBrush x:Key="HeaderGradientBrush" StartPoint="0,0" EndPoint="1,1">
         <GradientStop Color="#1B2229" Offset="0"/>

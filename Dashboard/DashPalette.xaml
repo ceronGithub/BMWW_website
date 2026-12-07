@@ -1,0 +1,28 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Dark Console palette ng Dashboard (kapareho ng DarkColors sa DashTheme.cs). Naka-bake na ang kulay kaya hindi na nakadepende sa pag-recolor habang tumatakbo. I-merge BAGO ang Theme.xaml. -->
+    <SolidColorBrush x:Key="PlateBrush" Color="#0B0F14"/>
+    <SolidColorBrush x:Key="PanelBrush" Color="#131A22"/>
+    <SolidColorBrush x:Key="InkBrush" Color="#E6EDF3"/>
+    <SolidColorBrush x:Key="MutedBrush" Color="#8B98A8"/>
+    <SolidColorBrush x:Key="RuleBrush" Color="#243040"/>
+    <SolidColorBrush x:Key="BarBrush" Color="#0A0E13"/>
+    <SolidColorBrush x:Key="BarMutedBrush" Color="#5B6878"/>
+    <SolidColorBrush x:Key="AccentBrush" Color="#3B82F6"/>
+    <SolidColorBrush x:Key="OkBrush" Color="#2EA043"/>
+    <SolidColorBrush x:Key="WarnBrush" Color="#D29922"/>
+    <SolidColorBrush x:Key="BadBrush" Color="#E5484D"/>
+    <SolidColorBrush x:Key="InputBrush" Color="#0E141B"/>
+    <SolidColorBrush x:Key="CanvasBrush" Color="#0B0F14"/>
+    <SolidColorBrush x:Key="CardEdgeBrush" Color="#1F2A37"/>
+    <SolidColorBrush x:Key="SubtleBrush" Color="#101720"/>
+    <SolidColorBrush x:Key="HoverRowBrush" Color="#182230"/>
+    <SolidColorBrush x:Key="SelectRowBrush" Color="#17304F"/>
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#14284A"/>
+    <SolidColorBrush x:Key="OkSoftBrush" Color="#12301E"/>
+    <SolidColorBrush x:Key="WarnSoftBrush" Color="#3A2D10"/>
+    <SolidColorBrush x:Key="BadSoftBrush" Color="#3C1A18"/>
+    <SolidColorBrush x:Key="RowLineBrush" Color="#1B2531"/>
+
+</ResourceDictionary>
