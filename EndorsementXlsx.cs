@@ -13,7 +13,7 @@ namespace Slider_lapping;
 /// MASTER REPEATABILITY + chart, CALIBRATION REPEATABILITY + chart, TREND (isang chart kada parameter), at ang lahat ng LOTS
 /// na na-measure sa shift (hindi pinuputol). Wala nang MASTER TREND dito (S4-18; nasa Trend page pa rin ng app).
 /// Sa Summary: machine status, tapos MASTER & CALIBRATION CORREL, MASTER & CALIBRATION REPEATABILITY (data at chart, kapareho ng sheet ng machine),
-/// MASTER TREND (master_trend.png) at CALIBRATION TREND (trend_latest.png), isang png kada machine sa bawat isa, at sa dulo ang
+/// MASTER TREND (master_trend.png) at MACHINE TREND (trend_latest.png), isang png kada machine sa bawat isa, at sa dulo ang
 /// COMBINE LOT MEASUREMENT (lahat ng machine, ascending ayon sa START; S4-20).
 /// Binabasa lang ang mga file; walang binabago sa Data sources.
 /// </summary>
@@ -131,7 +131,7 @@ public static class EndorsementXlsx
             });
             detailRow = SummaryGroup(summary, detailRow, "MASTER TREND (master_trend.png)", details,
                 (row, d) => TrendPng(summary, row, d.M.TrendImage, d.M.TrendTime, Bytes(images, d.M.TrendImage), InShift));
-            detailRow = SummaryGroup(summary, detailRow, "CALIBRATION TREND (trend_latest.png)", details,
+            detailRow = SummaryGroup(summary, detailRow, "MACHINE TREND (trend_latest.png)", details,
                 (row, d) => TrendPng(summary, row, d.M.TrendLatestImage, d.M.TrendLatestTime, Bytes(images, d.M.TrendLatestImage), InShift));
 
             // S4-20: COMBINE LOT MEASUREMENT sa dulo; parehong header ng per machine lot monitoring, ascending ayon sa START
