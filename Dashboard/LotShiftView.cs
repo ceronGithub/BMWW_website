@@ -43,12 +43,12 @@ public sealed class LotShiftView
         foreach (var g in groups)
         {
             FillOperators(g);
-            host.Children.Add(BuildCard(g, shifts, groupsView, owner, onChanged));
             if (ShiftDialogs.TryGetValue(g.Key, out var shiftWin)) shiftWin.Fill(BuildShiftDialogBody(g, shifts, owner, onChanged));
             var sg = g;
             foreach (var grp in LotGroupsView.Build(sg.Rows, shifts))      // bukas na dialog ng group = bagong laman
                 groupsView.RefreshDialog(grp, owner, onChanged, gp => BuildGrid(sg, gp.Rows, true));
         }
+        if (groups.Count > 0) host.Children.Add(BuildMasterDetail(groups, shifts, groupsView, owner, onChanged));
         var muted = (Brush)Application.Current.FindResource("MutedBrush");
         if (hidden > 0)
             host.Children.Add(new TextBlock { Text = $"Showing the latest {MaxShown} shifts ({hidden} older hidden). Use the filters or Search wafer to find older ones.", Foreground = muted, Margin = new Thickness(4, 0, 0, 8) });
@@ -56,14 +56,163 @@ public sealed class LotShiftView
             host.Children.Add(new TextBlock { Text = "No shifts yet.", Foreground = muted, Margin = new Thickness(4, 0, 0, 8) });
     }
 
-    private FrameworkElement BuildCard(ShiftGrp g, ShiftTimesJson shifts, LotGroupsView groupsView, Window owner, Action onChanged)
+    private string _selected = "";                                                  // napiling shift sa listahan (master-detail)
+    private readonly Dictionary<string, bool> _groupOpen = new(StringComparer.OrdinalIgnoreCase);     // bukas/sara ng group accordion
+
+    /// <summary>Master-detail: sa kaliwa ang listahan ng shift, sa kanan ang mga group (accordion) ng napiling shift.</summary>
+    private FrameworkElement BuildMasterDetail(List<ShiftGrp> groups, ShiftTimesJson shifts, LotGroupsView groupsView, Window owner, Action onChanged)
+    {
+        Brush R(string k) => (Brush)Application.Current.FindResource(k);
+        if (!groups.Any(x => x.Key == _selected))
+            _selected = (groups.FirstOrDefault(x => x.Rows.Any(r => r.Status == "ONGOING")) ?? groups[0]).Key;
+
+        var root = new Grid();
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(250) });
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        var list = new StackPanel { Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Top };
+        var detail = new Border { VerticalAlignment = VerticalAlignment.Top };
+        Grid.SetColumn(detail, 1);
+        var items = new Dictionary<string, Border>();
+
+        void ShowDetail()
+        {
+            var g = groups.First(x => x.Key == _selected);
+            groupsView.ClearCards();
+            detail.Child = BuildCard(g, shifts, groupsView, owner, onChanged, true);
+        }
+        void Paint()
+        {
+            foreach (var (key, b) in items)
+            {
+                bool sel = key == _selected;
+                b.Background = sel ? R("AccentSoftBrush") : R("PanelBrush");
+                b.BorderBrush = sel ? R("AccentBrush") : R("CardEdgeBrush");
+            }
+        }
+
+        foreach (var g in groups)
+        {
+            var key = g.Key;
+            int done = g.Rows.Count(r => r.Status == "DONE");
+            int ongoing = g.Rows.Count(r => r.Status == "ONGOING");
+            int outN = g.Rows.Count(r => r.AverageOut);
+            int machines = g.Rows.Select(r => r.Machine).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+            bool isNew = LotGroupsView.Build(g.Rows, shifts).Any(x => groupsView.IsNew(x.Key));
+
+            var line1 = new StackPanel { Orientation = Orientation.Horizontal };
+            line1.Children.Add(new TextBlock { Text = $"{g.Shift} | {g.Day}", FontWeight = FontWeights.SemiBold, FontSize = 13 });
+            if (isNew)
+                line1.Children.Add(new Border
+                {
+                    Background = R("BadBrush"), CornerRadius = new CornerRadius(8), Padding = new Thickness(7, 0, 7, 0), Margin = new Thickness(8, 0, 0, 0),
+                    Child = new TextBlock { Text = "NEW", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 10 },
+                });
+            var line2 = new TextBlock { Foreground = R("MutedBrush"), Margin = new Thickness(0, 2, 0, 0), TextWrapping = TextWrapping.Wrap };
+            line2.Inlines.Add($"{g.Rows.Count} lots  \u00B7  {machines} {(machines == 1 ? "machine" : "machines")}  \u00B7  {done} DONE");
+            if (ongoing > 0) line2.Inlines.Add(new System.Windows.Documents.Run($"  \u00B7  {ongoing} ONGOING") { Foreground = R("WarnBrush") });
+            if (outN > 0) line2.Inlines.Add(new System.Windows.Documents.Run($"  \u00B7  {outN} OUT") { Foreground = R("BadBrush"), FontWeight = FontWeights.SemiBold });
+            var inner = new StackPanel();
+            inner.Children.Add(line1);
+            inner.Children.Add(line2);
+            var item = new Border
+            {
+                Child = inner, Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
+                Margin = new Thickness(0, 0, 0, 6), Cursor = System.Windows.Input.Cursors.Hand,
+            };
+            item.MouseLeftButtonUp += (_, _) => { if (_selected == key) return; _selected = key; ShowDetail(); Paint(); };
+            items[key] = item;
+            list.Children.Add(item);
+        }
+        root.Children.Add(list);
+        root.Children.Add(detail);
+        ShowDetail();
+        Paint();
+        return root;
+    }
+
+    /// <summary>Accordion ng isang group (wafer + machine): header na may UCL / CL / LCL at bilang ng OUT; sa loob ang limits editor, chart at table na may VS LIMITS gauge.</summary>
+    private FrameworkElement BuildGroupAccordion(ShiftGrp g, LotGroupsView.Grp grp, ShiftTimesJson shifts, LotGroupsView groupsView, Window owner, Action onChanged)
+    {
+        Brush R(string k) => (Brush)Application.Current.FindResource(k);
+        string Num(double? v) => v.HasValue ? v.Value.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) : "-";
+        bool known = grp.LotUnit != "UNKNOWN";
+        var limit = known ? WaferLimitStore.Read(grp.SenderDir, grp.LotUnit) : new WaferLimit();
+        WaferLimitUi.Mark(grp.Rows, limit);
+        int outN = grp.Rows.Count(r => r.AverageOut);
+        int done = grp.Rows.Count(r => r.Status == "DONE");
+        int ongoing = grp.Rows.Count(r => r.Status == "ONGOING");
+        bool isNew = groupsView.IsNew(grp.Key);
+        bool isOpen = _groupOpen.TryGetValue(grp.Key, out var chosen) ? chosen : (isNew || ongoing > 0 || outN > 0);
+
+        var toggle = new Button { Style = (Style)Application.Current.FindResource("GhostButton"), Width = 30, Height = 26, Padding = new Thickness(0), Margin = new Thickness(0, 0, 8, 0), ToolTip = "Show / hide the limits, chart and table of this group" };
+        var title = new TextBlock
+        {
+            Text = $"{grp.LotUnit} | {grp.Machine} | {grp.Date}", FontWeight = FontWeights.SemiBold, FontSize = 14,
+            VerticalAlignment = VerticalAlignment.Center, Cursor = System.Windows.Input.Cursors.Hand,
+        };
+        var head = new StackPanel { Orientation = Orientation.Horizontal };
+        head.Children.Add(toggle);
+        head.Children.Add(title);
+        if (isNew)
+            head.Children.Add(new Border
+            {
+                Background = R("BadBrush"), CornerRadius = new CornerRadius(10), Padding = new Thickness(9, 1, 9, 1), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock { Text = "NEW", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 11 },
+            });
+        if (!limit.IsEmpty)
+        {
+            var chip = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontSize = 12 };
+            chip.Inlines.Add(new System.Windows.Documents.Run("UCL " + Num(limit.Ucl)) { Foreground = R("BadBrush") });
+            chip.Inlines.Add("   ");
+            chip.Inlines.Add(new System.Windows.Documents.Run("CL " + Num(limit.Cl)) { Foreground = R("OkBrush") });
+            chip.Inlines.Add("   ");
+            chip.Inlines.Add(new System.Windows.Documents.Run("LCL " + Num(limit.Lcl)) { Foreground = R("BadBrush") });
+            head.Children.Add(new Border
+            {
+                Child = chip, BorderBrush = R("CardEdgeBrush"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+            });
+        }
+        var sum = new TextBlock { Foreground = R("MutedBrush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
+        sum.Inlines.Add($"{grp.Rows.Count} lots  \u00B7  {done} DONE" + (ongoing > 0 ? $"  \u00B7  {ongoing} ONGOING" : ""));
+        if (outN > 0) sum.Inlines.Add(new System.Windows.Documents.Run($"  \u00B7  {outN} OUT OF LIMIT") { Foreground = R("BadBrush"), FontWeight = FontWeights.SemiBold });
+        head.Children.Add(sum);
+
+        var bodyHost = new Border { Margin = new Thickness(0, 6, 0, 0) };
+        FrameworkElement? body = null;
+        void Show()
+        {
+            if (isOpen && body == null) body = LotGroupsView.BuildBody(grp, owner, onChanged, x => BuildGrid(g, x.Rows, true));
+            bodyHost.Child = isOpen ? body : null;
+            toggle.Content = isOpen ? "\u25BE" : "\u25B8";
+        }
+        void Toggle() { isOpen = !isOpen; _groupOpen[grp.Key] = isOpen; Show(); }
+        Show();
+        toggle.Click += (_, _) => Toggle();
+        title.MouseLeftButtonUp += (_, _) => Toggle();
+
+        var box = new StackPanel();
+        box.Children.Add(head);
+        box.Children.Add(bodyHost);
+        var card = new Border
+        {
+            Child = box, Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 4, 0, 6),
+            Background = Application.Current.TryFindResource("SubtleBrush") as Brush, BorderBrush = Application.Current.TryFindResource("CardEdgeBrush") as Brush, BorderThickness = new Thickness(1),
+        };
+        card.MouseLeftButtonUp += (_, _) => { if (groupsView.MarkSeen(grp.Key)) onChanged(); };
+        groupsView.RegisterCard(grp.Key, card);
+        try { Slider_lapping.ButtonIcons.Apply(card); } catch { /* icon lang; ligtas laktawan */ }
+        return card;
+    }
+
+    private FrameworkElement BuildCard(ShiftGrp g, ShiftTimesJson shifts, LotGroupsView groupsView, Window owner, Action onChanged, bool detail = false)
     {
         int done = g.Rows.Count(r => r.Status == "DONE");
         int ongoing = g.Rows.Count(r => r.Status == "ONGOING");
         int machines = g.Rows.Select(r => r.Machine).Distinct(StringComparer.OrdinalIgnoreCase).Count();
         var groupList = LotGroupsView.Build(g.Rows, shifts);
         // ang shift na may ONGOING (o may NEW na group) ang bukas sa umpisa; ang pinili ng user ang nananatili kahit mag-refresh
-        bool isOpen = _open.TryGetValue(g.Key, out var chosen) ? chosen : (ongoing > 0 || groupList.Any(x => groupsView.IsNew(x.Key)));
+        bool isOpen = detail || (_open.TryGetValue(g.Key, out var chosen) ? chosen : (ongoing > 0 || groupList.Any(x => groupsView.IsNew(x.Key))));
 
         var toggle = new Button { Style = (Style)Application.Current.FindResource("GhostButton"), Width = 30, Height = 26, Padding = new Thickness(0), Margin = new Thickness(0, 0, 8, 0), ToolTip = "Show / hide the table of this shift" };
         var title = new TextBlock
@@ -77,7 +226,7 @@ public sealed class LotShiftView
             Foreground = (Brush)Application.Current.FindResource("MutedBrush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0),
         };
         var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 0, 0, 6) };
-        head.Children.Add(toggle);
+        if (!detail) head.Children.Add(toggle);          // master-detail: laging bukas ang napiling shift
         head.Children.Add(title);
         head.Children.Add(summary);
         var openShift = new Button { Content = "OPEN", MinWidth = 64, Style = (Style)Application.Current.FindResource("GhostButton"), Height = 26, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(14, 0, 0, 0), ToolTip = "Open this shift in a window: the limits (UCL / CL / LCL), chart and table of every wafer and machine" };
@@ -121,7 +270,7 @@ public sealed class LotShiftView
         void Toggle() { isOpen = !isOpen; _open[g.Key] = isOpen; Show(); }
         Show();
         toggle.Click += (_, _) => Toggle();
-        title.MouseLeftButtonUp += (_, _) => Toggle();
+        title.MouseLeftButtonUp += (_, _) => { if (!detail) Toggle(); };
 
         var box = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
         box.Children.Add(head);
@@ -252,7 +401,7 @@ public sealed class LotShiftView
     }
 
     /// <summary>S4-15: chart ng AVERAGE ng bawat rowbar ng shift (pula = labas sa limit ng wafer nito), at sa ilalim ang table.</summary>
-    private static FrameworkElement BuildBody(ShiftGrp g, List<LotGroupsView.Grp> groupList, ShiftTimesJson shifts, LotGroupsView groupsView, Window owner, Action onChanged)
+    private FrameworkElement BuildBody(ShiftGrp g, List<LotGroupsView.Grp> groupList, ShiftTimesJson shifts, LotGroupsView groupsView, Window owner, Action onChanged)
     {
         WaferLimitUi.MarkPerWafer(g.Rows);
         var body = new StackPanel();
@@ -268,7 +417,7 @@ public sealed class LotShiftView
         }
         // combined: isang table kada group (wafer + machine) ng shift na ito; ang limits, rename at open file location ay nasa group card
         foreach (var grp in groupList)
-            body.Children.Add(groupsView.CardFor(grp, owner, onChanged, gp => BuildGrid(g, gp.Rows, true), () => ShowShiftDialog(g, shifts, owner, onChanged)));
+            body.Children.Add(BuildGroupAccordion(g, grp, shifts, groupsView, owner, onChanged));
         return body;
     }
 
@@ -349,6 +498,11 @@ public sealed class LotShiftView
                 Width = new DataGridLength(1, DataGridLengthUnitType.Auto),
             });
         }
+        grid.Columns.Add(new DataGridTemplateColumn      // VS LIMITS (gauge laban sa UCL / CL / LCL ng wafer)
+        {
+            Header = "VS LIMITS", MinWidth = 160, CanUserSort = false, Width = new DataGridLength(1, DataGridLengthUnitType.Auto),
+            CellTemplate = new DataTemplate { VisualTree = new FrameworkElementFactory(typeof(LimitGauge)) },
+        });
         Col("OPERATOR", nameof(LotRowVm.Operator), 120);
         grid.Columns.Add(ComboColumn("BAR TYPE", 110, _ => BarTypes, r => r.BarType, (r, v) =>
         {

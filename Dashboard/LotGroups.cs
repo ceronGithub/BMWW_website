@@ -130,6 +130,8 @@ public sealed class LotGroupsView
     public void ClearCards() => _cards.Clear();
 
     public bool IsNew(string key) => _newSince.ContainsKey(key);
+    public void RegisterCard(string key, FrameworkElement card) => _cards[key] = card;      // para sa ScrollToNew ng accordion group
+    public bool MarkSeen(string key) => _newSince.Remove(key);                              // in-click = seen (lokal lang)
 
     // ---------- dialog ng group (non-modal; isa lang kada group; nare-refresh kapag nag-refresh ang Lot tracking) ----------
 

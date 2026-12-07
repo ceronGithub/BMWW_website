@@ -32,11 +32,32 @@ public static class DashTheme
         ["WarnSoftBrush"] = "#3A2D10", ["BadSoftBrush"] = "#3C1A18", ["RowLineBrush"] = "#1B2531", ["InputBrush"] = "#0E141B",
     };
 
+    // Lot tracking: bagong kulay (slate + sky-blue accent; green = OK / CL, amber = ONGOING, red = UCL / LCL / OUT OF LIMIT). Ginagamit lang habang bukas ang Lot tracking.
+    private static readonly Dictionary<string, string> LotColors = new()
+    {
+        ["PlateBrush"] = "#0A1016", ["PanelBrush"] = "#111B24", ["InkBrush"] = "#E8F0F6", ["MutedBrush"] = "#8CA0B2",
+        ["RuleBrush"] = "#223444", ["BarBrush"] = "#080D12", ["BarMutedBrush"] = "#5F7284", ["AccentBrush"] = "#38BDF8",
+        ["OkBrush"] = "#34D399", ["WarnBrush"] = "#FBBF24", ["BadBrush"] = "#F87171",
+        ["CanvasBrush"] = "#0A1016", ["CardEdgeBrush"] = "#223444", ["SubtleBrush"] = "#0E1720", ["HoverRowBrush"] = "#16232F",
+        ["SelectRowBrush"] = "#0E2E42", ["AccentSoftBrush"] = "#0E2E42", ["OkSoftBrush"] = "#0F3326",
+        ["WarnSoftBrush"] = "#3A2D0B", ["BadSoftBrush"] = "#3E1B1B", ["RowLineBrush"] = "#16232F", ["InputBrush"] = "#0C141C",
+    };
+
+    private static bool _lotOn;
+
+    /// <summary>Lot tracking redesign color: palitan ang kulay kapag Lot tracking ang bukas, ibalik ang Dark Console kapag umalis.</summary>
+    public static void ApplyLotTracking(bool on)
+    {
+        if (on == _lotOn) return;
+        _lotOn = on;
+        Apply();
+    }
+
     public static void Apply()
     {
         try
         {
-            var set = DarkColors;
+            var set = _lotOn ? LotColors : DarkColors;
             var res = Application.Current.Resources;
 
             foreach (var (key, hex) in set)
@@ -47,8 +68,8 @@ public static class DashTheme
 
             if (res["HeaderGradientBrush"] is LinearGradientBrush g && !g.IsFrozen && g.GradientStops.Count >= 2)
             {
-                g.GradientStops[0].Color = (Color)ColorConverter.ConvertFromString("#0A0E13");
-                g.GradientStops[1].Color = (Color)ColorConverter.ConvertFromString("#16202D");
+                g.GradientStops[0].Color = (Color)ColorConverter.ConvertFromString(_lotOn ? "#080D12" : "#0A0E13");
+                g.GradientStops[1].Color = (Color)ColorConverter.ConvertFromString(_lotOn ? "#13212D" : "#16202D");
             }
         }
         catch (Exception ex) { DashLog.Error("Apply theme", ex); }

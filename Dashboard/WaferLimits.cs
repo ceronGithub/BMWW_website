@@ -86,7 +86,7 @@ public static class WaferLimitUi
     /// <summary>Lagyan ng AverageOut ang bawat row (pula ang average na labas sa UCL / LCL).</summary>
     public static void Mark(IEnumerable<LotRowVm> rows, WaferLimit limit)
     {
-        foreach (var r in rows) r.AverageOut = r.AverageValue.HasValue && limit.IsOut(r.AverageValue.Value);
+        foreach (var r in rows) { r.AverageOut = r.AverageValue.HasValue && limit.IsOut(r.AverageValue.Value); r.Limit = limit; }
     }
 
     /// <summary>
@@ -236,5 +236,35 @@ public static class WaferLimitUi
         }
 
         return canvas;
+    }
+}
+
+/// <summary>VS LIMITS: maliit na gauge ng AVERAGE ng row laban sa LCL - UCL ng sariling wafer nito (berdeng banda = loob ng limit, guhit = CL, pula = labas).</summary>
+public sealed class LimitGauge : FrameworkElement
+{
+    public LimitGauge()
+    {
+        Width = 150; Height = 18;
+        DataContextChanged += (_, _) => InvalidateVisual();
+    }
+
+    protected override void OnRender(DrawingContext dc)
+    {
+        if (DataContext is not LotRowVm r || r.Limit == null || !r.AverageValue.HasValue) return;
+        var lim = r.Limit;
+        if (!lim.Ucl.HasValue || !lim.Lcl.HasValue || lim.Ucl.Value <= lim.Lcl.Value) return;
+        double u = lim.Ucl.Value, l = lim.Lcl.Value, W = ActualWidth, H = ActualHeight;
+        double span = (u - l) * 1.6, lo = (u + l) / 2 - span / 2;
+        double X(double v) => Math.Max(3, Math.Min(W - 3, (v - lo) / span * W));
+        var okSoft = (Brush)Application.Current.FindResource("OkSoftBrush");
+        var ok = (Brush)Application.Current.FindResource("OkBrush");
+        var bad = (Brush)Application.Current.FindResource("BadBrush");
+        var acc = (Brush)Application.Current.FindResource("AccentBrush");
+        dc.DrawRoundedRectangle(okSoft, null, new Rect(X(l), H / 2 - 3, Math.Max(1, X(u) - X(l)), 6), 3, 3);
+        var badPen = new Pen(bad, 1.2);
+        dc.DrawLine(badPen, new Point(X(l), 3), new Point(X(l), H - 3));
+        dc.DrawLine(badPen, new Point(X(u), 3), new Point(X(u), H - 3));
+        if (lim.Cl.HasValue) dc.DrawLine(new Pen(ok, 1.5), new Point(X(lim.Cl.Value), 2), new Point(X(lim.Cl.Value), H - 2));
+        dc.DrawEllipse(r.AverageOut ? bad : acc, null, new Point(X(r.AverageValue.Value), H / 2), 4.5, 4.5);
     }
 }

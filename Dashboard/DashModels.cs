@@ -369,6 +369,7 @@ public class LotRowVm
     public string Average { get; set; } = "";
     public double? AverageValue { get; set; }            // S4-15: numerong average (para sa chart at limit)
     public bool AverageOut { get; set; }                  // S4-15: labas sa UCL / LCL ng wafer (pula sa table)
+    public WaferLimit? Limit { get; set; }                // limit ng wafer ng row (para sa VS LIMITS gauge)
     public string Note { get; set; } = "";
     public DateTime StartTime { get; set; }
 
