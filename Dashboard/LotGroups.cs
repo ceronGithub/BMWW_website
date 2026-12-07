@@ -63,6 +63,46 @@ public sealed class LotGroupsView
         return map.Values.OrderByDescending(g => g.Rows.Max(x => x.StartTime)).ToList();
     }
 
+    /// <summary>
+    /// S5-03: idagdag sa group ang PREVIOUS ng wafer: lahat ng mas naunang row ng parehong wafer mula sa LAHAT ng machine (all = hindi naka-filter).
+    /// Kopya ang idinadagdag (PrevFrom = "[machine] \u00B7 [shift] [MM-dd]"); hindi nagbabago ang key ng group, kaya pareho pa rin ang Excel, rename at NEW.
+    /// Ang UCL / CL / LCL, OUT OF LIMIT at chart ay sinusukat sa limit ng machine ng group (BuildBody).
+    /// </summary>
+    public static Grp WithPrevious(Grp g, IReadOnlyList<LotRowVm> all, ShiftTimesJson shifts)
+    {
+        if (g.LotUnit == "UNKNOWN" || g.Rows.Count == 0) return g;
+        var first = g.Rows.Min(r => r.StartTime);
+        var inGroup = new HashSet<string>(g.Rows.Select(r => r.Key), StringComparer.OrdinalIgnoreCase);
+        var previous = all
+            .Where(r => r.Wafer.Equals(g.LotUnit, StringComparison.OrdinalIgnoreCase) && r.StartTime < first && !inGroup.Contains(r.Key))
+            .Select(r =>
+            {
+                var (shift, day) = ShiftOf(r.StartTime, shifts);
+                return r.AsPrevious($"{r.Machine} \u00B7 {shift} {(day.Length >= 10 ? day.Substring(5) : day)}");
+            })
+            .ToList();
+        if (previous.Count == 0) return g;
+        var rows = new List<LotRowVm>(g.Rows);
+        rows.AddRange(previous);
+        return g with { Rows = rows };
+    }
+
+    /// <summary>S5-03b: path ng Excel ng group ([Sender folder]\\group_lot_monitoring\\[key].xlsx).</summary>
+    public static string ExcelPath(Grp g) => string.IsNullOrWhiteSpace(g.SenderDir) ? "" : Path.Combine(g.SenderDir, Folder, g.Key + ".xlsx");
+
+    /// <summary>S5-03b: indication kung kailan huling na-update ng TDK-TPC ang Excel ng group (oras ng file sa server). Hindi nagta-throw.</summary>
+    public static string ExcelStamp(Grp g)
+    {
+        try
+        {
+            var path = ExcelPath(g);
+            if (path.Length == 0 || !File.Exists(path)) return "Excel not created yet";
+            var t = File.GetLastWriteTime(path);
+            return "Excel updated " + (t.Date == DateTime.Today ? t.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture) : t.ToString("MM-dd hh:mm tt", CultureInfo.InvariantCulture));
+        }
+        catch { return "Excel status unknown"; }
+    }
+
     // ---------- names.json ----------
 
     private static readonly Dictionary<string, (DateTime Stamp, Dictionary<string, string> Names)> NameCache = new(StringComparer.OrdinalIgnoreCase);

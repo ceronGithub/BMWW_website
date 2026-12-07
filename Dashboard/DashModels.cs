@@ -373,6 +373,19 @@ public class LotRowVm
     public string Note { get; set; } = "";
     public DateTime StartTime { get; set; }
 
+    // S5-03: bahagi ng "previous" ng wafer (mula sa mas naunang shift, kahit anong machine). Blangko = latest ng group.
+    public string PrevFrom { get; set; } = "";
+    public bool IsPrevious => PrevFrom.Length > 0;
+    public string FromText => IsPrevious ? "PREV \u00B7 " + PrevFrom : "";
+
+    /// <summary>S5-03: kopya ng row para sa previous na bahagi ng ibang group. Hindi ginagalaw ang orihinal (may sariling AverageOut at Limit ang kopya).</summary>
+    public LotRowVm AsPrevious(string from)
+    {
+        var copy = (LotRowVm)MemberwiseClone();
+        copy.PrevFrom = from;
+        return copy;
+    }
+
     // Larawang inattach sa Remarks (nasa server; binabasa lang kapag pinindot ang VIEW) at "updating" indicator
     private const double UpdatingWindowSeconds = 45;     // ONGOING na may pagbabago sa data file sa loob nito = "UPDATING"
     public string ImagePath { get; set; } = "";

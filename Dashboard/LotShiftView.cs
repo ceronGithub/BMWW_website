@@ -16,6 +16,7 @@ public sealed class LotShiftView
 {
     private const int MaxShown = 30;                     // mabigat ang daan-daang DataGrid; ang mas luma ay makikita sa filter
     private readonly Dictionary<string, bool> _open = new(StringComparer.OrdinalIgnoreCase);     // bukas/sara na pinili ng user
+    private static IReadOnlyList<LotRowVm> _allRows = Array.Empty<LotRowVm>();                  // S5-03: lahat ng lot ng lahat ng machine; pinagkukunan ng PREVIOUS ng wafer
 
     public sealed record ShiftGrp(string Key, string Shift, string Day, List<LotRowVm> Rows);
 
@@ -35,6 +36,7 @@ public sealed class LotShiftView
     public void Render(StackPanel host, IReadOnlyList<LotRowVm> all, IReadOnlyList<LotRowVm> shown, ShiftTimesJson shifts, LotGroupsView groupsView, Window owner, Action onChanged)
     {
         groupsView.Track(all, shifts);                   // NEW chip ng mga group
+        _allRows = all;
         groupsView.ClearCards();
         var groups = Build(shown, shifts);
         int hidden = Math.Max(0, groups.Count - MaxShown);
@@ -46,7 +48,7 @@ public sealed class LotShiftView
             if (ShiftDialogs.TryGetValue(g.Key, out var shiftWin)) shiftWin.Fill(BuildShiftDialogBody(g, shifts, owner, onChanged));
             var sg = g;
             foreach (var grp in LotGroupsView.Build(sg.Rows, shifts))      // bukas na dialog ng group = bagong laman
-                groupsView.RefreshDialog(grp, owner, onChanged, gp => BuildGrid(sg, gp.Rows, true));
+                groupsView.RefreshDialog(LotGroupsView.WithPrevious(grp, all, shifts), owner, onChanged, gp => BuildGrid(sg, gp.Rows, true));
         }
         if (groups.Count > 0) host.Children.Add(BuildMasterDetail(groups, shifts, groupsView, owner, onChanged));
         var muted = (Brush)Application.Current.FindResource("MutedBrush");
@@ -142,7 +144,9 @@ public sealed class LotShiftView
         int done = grp.Rows.Count(r => r.Status == "DONE");
         int ongoing = grp.Rows.Count(r => r.Status == "ONGOING");
         bool isNew = groupsView.IsNew(grp.Key);
-        bool isOpen = _groupOpen.TryGetValue(grp.Key, out var chosen) ? chosen : (isNew || ongoing > 0 || outN > 0);
+        var latest = grp.Rows.Where(r => !r.IsPrevious).ToList();          // S5-03: ang previous ay hindi nagpapabukas ng group
+        int previousN = grp.Rows.Count - latest.Count;
+        bool isOpen = _groupOpen.TryGetValue(grp.Key, out var chosen) ? chosen : (isNew || latest.Any(r => r.Status == "ONGOING" || r.AverageOut));
 
         var toggle = new Button { Style = (Style)Application.Current.FindResource("GhostButton"), Width = 30, Height = 26, Padding = new Thickness(0), Margin = new Thickness(0, 0, 8, 0), ToolTip = "Show / hide the limits, chart and table of this group" };
         var title = new TextBlock
@@ -174,8 +178,10 @@ public sealed class LotShiftView
             });
         }
         var sum = new TextBlock { Foreground = R("MutedBrush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
-        sum.Inlines.Add($"{grp.Rows.Count} lots  \u00B7  {done} DONE" + (ongoing > 0 ? $"  \u00B7  {ongoing} ONGOING" : ""));
+        sum.Inlines.Add((previousN > 0 ? $"{grp.Rows.Count} lots ({latest.Count} latest + {previousN} previous)" : $"{grp.Rows.Count} lots") + $"  \u00B7  {done} DONE" + (ongoing > 0 ? $"  \u00B7  {ongoing} ONGOING" : ""));
         if (outN > 0) sum.Inlines.Add(new System.Windows.Documents.Run($"  \u00B7  {outN} OUT OF LIMIT") { Foreground = R("BadBrush"), FontWeight = FontWeights.SemiBold });
+        sum.Inlines.Add("  \u00B7  " + LotGroupsView.ExcelStamp(grp));          // S5-03b: kailan huling na-update ang Excel ng group
+        sum.ToolTip = "Excel file of this group (updated by TDK-TPC):\n" + LotGroupsView.ExcelPath(grp);
         head.Children.Add(sum);
 
         var bodyHost = new Border { Margin = new Thickness(0, 6, 0, 0) };
@@ -210,7 +216,7 @@ public sealed class LotShiftView
         int done = g.Rows.Count(r => r.Status == "DONE");
         int ongoing = g.Rows.Count(r => r.Status == "ONGOING");
         int machines = g.Rows.Select(r => r.Machine).Distinct(StringComparer.OrdinalIgnoreCase).Count();
-        var groupList = LotGroupsView.Build(g.Rows, shifts);
+        var groupList = LotGroupsView.Build(g.Rows, shifts).Select(x => LotGroupsView.WithPrevious(x, _allRows, shifts)).ToList();     // S5-03: kasama ang previous ng wafer
         // ang shift na may ONGOING (o may NEW na group) ang bukas sa umpisa; ang pinili ng user ang nananatili kahit mag-refresh
         bool isOpen = detail || (_open.TryGetValue(g.Key, out var chosen) ? chosen : (ongoing > 0 || groupList.Any(x => groupsView.IsNew(x.Key))));
 
@@ -299,7 +305,7 @@ public sealed class LotShiftView
         WaferLimitUi.MarkPerWafer(g.Rows);
         var body = new StackPanel();
         // iisang OPEN: kada group (wafer + machine) ang limits (UCL / CL / LCL), chart at table
-        foreach (var grp in LotGroupsView.Build(g.Rows, shifts))
+        foreach (var grp in LotGroupsView.Build(g.Rows, shifts).Select(x => LotGroupsView.WithPrevious(x, _allRows, shifts)))
         {
             body.Children.Add(new TextBlock
             {
@@ -478,6 +484,7 @@ public sealed class LotShiftView
             Col("MACHINE", nameof(LotRowVm.Machine), 150);
             Col("WAFER", nameof(LotRowVm.Wafer), 90);
         }
+        else if (rows.Any(r => r.IsPrevious)) Col("FROM", nameof(LotRowVm.FromText), 200);      // S5-03: PREV = galing sa mas naunang shift / ibang machine
         Col("ROWBAR NO.", nameof(LotRowVm.RowbarNo), 115);
         Col("BLOCK", nameof(LotRowVm.Block), 80);
         Col("MEAS. NO.", nameof(LotRowVm.MeasNoText), 105);
@@ -545,6 +552,7 @@ public sealed class LotShiftView
         grid.SelectionChanged += (_, _) =>
         {
             if (grid.SelectedItem is not LotRowVm picked) return;
+            if (picked.IsPrevious) return;                  // S5-03: previous = ibang shift o machine; hindi hihingan ng operator dito
             grid.Dispatcher.BeginInvoke(new Action(() => PromptOperator(grid, g, picked)));
         };
         // green = DONE, red = ONGOING (kapareho ng main table)
@@ -553,6 +561,12 @@ public sealed class LotShiftView
             if (e.Row.Item is not LotRowVm r) return;
             e.Row.Background = r.Status == "DONE" ? new SolidColorBrush(Color.FromArgb(0x26, 0x2E, 0x7D, 0x4F))
                              : r.Status == "ONGOING" ? new SolidColorBrush(Color.FromArgb(0x33, 0xC0, 0x39, 0x2B)) : e.Row.Background;
+            // S5-03: PREVIOUS = malabo ang font; asul ang DONE na row
+            if (r.IsPrevious)
+            {
+                e.Row.Foreground = (Brush)Application.Current.FindResource("MutedBrush");
+                if (r.Status == "DONE") e.Row.Background = new SolidColorBrush(Color.FromArgb(0x24, 0x38, 0xBD, 0xF8));
+            }
             // S5: ONGOING na lampas sa karaniwang oras ng pagsukat = kahel na row, puting font
             if (r.OverdueShown) { e.Row.Background = new SolidColorBrush(Color.FromRgb(0xE6, 0x7E, 0x22)); e.Row.Foreground = Brushes.White; e.Row.FontWeight = FontWeights.SemiBold; }
             // S4-13: Incomplete = pulang row, puting font

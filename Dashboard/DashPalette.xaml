@@ -4,8 +4,8 @@
     <!-- Dark Console palette ng Dashboard (kapareho ng DarkColors sa DashTheme.cs). Naka-bake na ang kulay kaya hindi na nakadepende sa pag-recolor habang tumatakbo. I-merge BAGO ang Theme.xaml. -->
     <SolidColorBrush x:Key="PlateBrush" Color="#0B0F14"/>
     <SolidColorBrush x:Key="PanelBrush" Color="#131A22"/>
-    <SolidColorBrush x:Key="InkBrush" Color="#E6EDF3"/>
-    <SolidColorBrush x:Key="MutedBrush" Color="#8B98A8"/>
+    <SolidColorBrush x:Key="InkBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="MutedBrush" Color="#D5DCE6"/>
     <SolidColorBrush x:Key="RuleBrush" Color="#243040"/>
     <SolidColorBrush x:Key="BarBrush" Color="#0A0E13"/>
     <SolidColorBrush x:Key="BarMutedBrush" Color="#5B6878"/>

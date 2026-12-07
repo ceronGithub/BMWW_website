@@ -5,6 +5,8 @@ Test ni Ceron (2026-12-06): gumagana lahat ng Batch 1 hanggang 7. Bagong code (h
 
 BAGO (2026-12-07, slider_lapping, Dashboard): S5-01 multi-user TAG (RowEdits.cs: TagStamps + SetTag; babala bago mag-overwrite sa Per shift / group TAG, at banner kapag pinalitan ng ibang Dashboard ang TAG mo). S5-02 babala (AlertCenter.cs, AlertWatch.cs): bagong AVERAGE labas sa UCL / LCL (wafer + machine), machine na walang bagong data o UNDER-MAINT (tunog + kislap ng taskbar), at lot na ONGOING nang lampas sa karaniwang oras (kahel, OVER TIME). Settings sa dashboard_settings.json: AlertsEnabled, AlertSound, StaleMinutes (60), OverdueFactor (1.5). Hindi pa na-build / na-test.
 
+BAGO (2026-12-07, S5-03, slider_lapping): previous data ng wafer. Dashboard Per shift / group / OPEN: kasama sa table at chart ng group ang mas naunang rows ng parehong wafer mula sa LAHAT ng machine (PREV, FROM column, malabong row, putol na guhit sa chart; bilang sa UCL / CL / LCL at OUT OF LIMIT; limit ng machine ng group). TDK-TPC group Excel (group_lot_monitoring): header na ng COMBINE LOT MEASUREMENT ng Endorsement, ascending ayon sa START, kasama ang previous ng wafer ng sariling machine lang (hindi pa ibang machine = posibleng S5-04). Hindi pa na-build sa Windows / hindi pa na-test. S5-03b: puting text sa filter labels ng Lot tracking, ayos ng cutoff sa UCL / CL / LCL boxes, at indication ng Excel update (Dashboard: "Excel updated hh:mm:ss" sa group; Excel: LAST UPDATED row).
+
 ## LIST
 [~] T01 Endorsement layout: row1 header (1 col) / row2 Reading + Chart (2 cols) /
         row3 Trend + Master trend (2 cols) / row4 footer (1 col). Gayahin ang Lot Monitoring.

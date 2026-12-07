@@ -623,25 +623,25 @@
 
                     <!-- Lot tracking -->
                     <TabItem Header="Lot tracking">
-                        <Grid Margin="0,8,0,0">
+                        <Grid Margin="0,8,0,0" TextElement.Foreground="{StaticResource InkBrush}">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
                             <WrapPanel Grid.Row="0" Margin="0,0,0,8">
-                                <TextBlock Text="Machine" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <TextBlock Text="Machine" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                 <ComboBox x:Name="LotMachineFilter" Style="{StaticResource ModernCombo}" MinWidth="170" SelectionChanged="LotFilter_SelectionChanged"/>
-                                <TextBlock Text="Status" VerticalAlignment="Center" Margin="14,0,8,0"/>
+                                <TextBlock Text="Status" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="14,0,8,0"/>
                                 <ComboBox x:Name="LotFilter" Style="{StaticResource ModernCombo}" Width="140" SelectionChanged="LotFilter_SelectionChanged"/>
-                                <TextBlock Text="Tag" VerticalAlignment="Center" Margin="14,0,8,0"/>
+                                <TextBlock Text="Tag" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="14,0,8,0"/>
                                 <ComboBox x:Name="LotTagFilter" Style="{StaticResource ModernCombo}" MinWidth="200" SelectionChanged="LotFilter_SelectionChanged"/>
-                                <TextBlock Text="Search wafer" VerticalAlignment="Center" Margin="14,0,8,0"/>
+                                <TextBlock Text="Search wafer" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="14,0,8,0"/>
                                 <TextBox x:Name="LotSearchBox" Width="160" VerticalContentAlignment="Center" TextChanged="LotSearch_TextChanged"/>
                                 <TextBlock x:Name="LotCountText" VerticalAlignment="Center" Margin="14,0,0,0"
                                            Foreground="{StaticResource MutedBrush}"/>
                                 <!-- Actions: Create group / Add selected lots to a group / Remove from group (piliin ang isa o maraming row) -->
                                 <Button Content="Create group" Style="{StaticResource GhostButton}" Margin="22,0,0,0" Click="LotCreateGroup_Click" Visibility="Collapsed"/>
-                                <TextBlock Text="Add selected to" VerticalAlignment="Center" Margin="14,0,8,0" Visibility="Collapsed"/>
+                                <TextBlock Text="Add selected to" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="14,0,8,0" Visibility="Collapsed"/>
                                 <ComboBox x:Name="LotGroupPick" Style="{StaticResource ModernCombo}" MinWidth="170" DropDownOpened="LotGroupPick_DropDownOpened" Visibility="Collapsed"/>
                                 <Button Content="ADD" Style="{StaticResource GreenButton}" Margin="8,0,0,0" Click="LotAddToGroup_Click" Visibility="Collapsed"/>
                                 <Button Content="REMOVE FROM GROUP" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="LotRemoveFromGroup_Click" Visibility="Collapsed"/>

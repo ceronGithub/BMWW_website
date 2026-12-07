@@ -120,7 +120,7 @@ public static class WaferLimitUi
         TextBox Box(string label, double? value)
         {
             panel.Children.Add(new TextBlock { Text = label, Foreground = Res("MutedBrush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) });
-            var tb = new TextBox { Text = NumText(value), Width = 80, Height = 28, VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), ToolTip = "Blank = no limit" };
+            var tb = new TextBox { Text = NumText(value), Width = 96, Height = 32, Padding = new Thickness(8, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0), ToolTip = "Blank = no limit" };
             panel.Children.Add(tb);
             return tb;
         }
@@ -217,14 +217,24 @@ public static class WaferLimitUi
         for (int i = 0; i < pts.Count; i++) line.Points.Add(new Point(X(i), Y(values[i])));
         canvas.Children.Add(line);
 
+        // S5-03: ang previous (mas naunang shift o ibang machine ng wafer) ay nasa kaliwa ng putol-putol na guhit; ang latest ay nasa kanan
+        int previousCount = pts.TakeWhile(p => p.IsPrevious).Count();
+        if (previousCount > 0 && previousCount < pts.Count)
+        {
+            double sx = (X(previousCount - 1) + X(previousCount)) / 2;
+            canvas.Children.Add(new Shapes.Line { X1 = sx, X2 = sx, Y1 = T, Y2 = H - B, Stroke = Res("MutedBrush"), StrokeThickness = 1, StrokeDashArray = new DoubleCollection { 2, 3 } });
+            Draw("previous", sx - 56, T + 4, Res("AccentBrush"));
+            Draw("latest", sx + 6, T + 4, Res("MutedBrush"));
+        }
+
         for (int i = 0; i < pts.Count; i++)
         {
             bool outside = limit.IsOut(values[i]) || pts[i].AverageOut;      // AverageOut: limit ng sariling wafer ng row (PER SHIFT)
             var dot = new Shapes.Ellipse
             {
-                Width = outside ? 10 : 7, Height = outside ? 10 : 7,
+                Width = outside ? 10 : 7, Height = outside ? 10 : 7, Opacity = pts[i].IsPrevious ? 0.6 : 1,
                 Fill = outside ? Res("BadBrush") : Res("AccentBrush"), Stroke = Res("PlateBrush"), StrokeThickness = 1,
-                ToolTip = $"{pts[i].RowbarNo}{pts[i].Block}  |  {pts[i].Start}\nAverage {values[i].ToString("0.0000", CultureInfo.InvariantCulture)}" + (outside ? "\nOUT OF LIMIT" : ""),
+                ToolTip = $"{pts[i].RowbarNo}{pts[i].Block}  |  {pts[i].Start}" + (pts[i].IsPrevious ? "\nPREVIOUS: " + pts[i].PrevFrom : "") + $"\nAverage {values[i].ToString("0.0000", CultureInfo.InvariantCulture)}" + (outside ? "\nOUT OF LIMIT" : ""),
             };
             Canvas.SetLeft(dot, X(i) - dot.Width / 2); Canvas.SetTop(dot, Y(values[i]) - dot.Height / 2);
             canvas.Children.Add(dot);
