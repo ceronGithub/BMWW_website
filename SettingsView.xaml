@@ -236,7 +236,7 @@
 
                 <!-- Alarm -->
                 <TextBlock Text="Alarm (user input window)" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
-                <TextBlock Text="Type the title (or part of the title) of the window that asks the operator to do something before the measurement can continue. One per line, or separate with a semicolon. While such a window is open on this PC, the ALARM column of the ONGOING lot in the Dashboard shows USER INPUT; otherwise it shows CONTINUE. Leave it empty to turn the alarm off."
+                <TextBlock Text="Type the title (or part of the title) of the window that asks the operator to do something before the measurement can continue. One per line, or separate with a semicolon. While such a window is open on this PC, the ALARM column of the ONGOING lot in the Dashboard shows FOR CONTINUE; otherwise it shows CONTINUE RUNNING. The two windows of the Production Mode app, &quot;Move Adjust (Rowbar)&quot; and &quot;Cantilever Position Adjust&quot;, are filled in by default. Leave it empty to turn the alarm off."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                 <Border Style="{StaticResource Sheet}">
                     <Border Padding="16,12">
@@ -261,14 +261,20 @@
                             <TextBox x:Name="CleanupServerBox" Width="90" MaxLength="4"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <TextBlock Text="Run every (hours)" Width="210" VerticalAlignment="Center"/>
+                            <TextBlock Text="Run every" Width="210" VerticalAlignment="Center"/>
                             <TextBox x:Name="CleanupHoursBox" Width="90" MaxLength="3"/>
+                            <ComboBox x:Name="CleanupUnitBox" Width="110" Margin="8,0,0,0" SelectedIndex="0">
+                                <ComboBoxItem Content="Hours"/>
+                                <ComboBoxItem Content="Days"/>
+                                <ComboBoxItem Content="Months"/>
+                                <ComboBoxItem Content="Years"/>
+                            </ComboBox>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                             <TextBlock Text="Keep lot tracking rows (days)" Width="210" VerticalAlignment="Center"/>
                             <TextBox x:Name="CleanupLotBox" Width="90" MaxLength="4"/>
                         </StackPanel>
-                        <TextBlock Text="Minimum 35 days (the Trend needs 1 month + today). Hours: 1 to 168."
+                        <TextBlock Text="Minimum 35 days (the Trend needs 1 month + today). Run every: Hours 1 to 168, Days 1 to 365, Months 1 to 36, Years 1 to 10. A warning banner (all pages, also in the Dashboard) appears 2 days before the next cleanup."
                                    Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"/>
                     </StackPanel>
                 </Border>
@@ -280,14 +286,14 @@
                 <Border Style="{StaticResource Sheet}">
                     <StackPanel Margin="16,12">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Default Games password" Width="230" VerticalAlignment="Center"/>
-                            <TextBox Text="CeronMatthewCalsena@123456789" IsReadOnly="True" Width="300" FontFamily="Consolas"/>
+                            <TextBlock x:Name="GamesPasswordLabel" Text="Default Games password" Width="230" VerticalAlignment="Center"/>
+                            <TextBox x:Name="GamesPasswordBox" Text="CeronMatthewCalsena@123456789" IsReadOnly="True" Width="300" FontFamily="Consolas"/>
                         </StackPanel>
-                        <StackPanel x:Name="DefaultLockRow" Orientation="Horizontal" Margin="0,8,0,0">
+                        <StackPanel x:Name="DefaultLockRow" Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
                             <TextBlock Text="Default lock password" Width="230" VerticalAlignment="Center"/>
                             <TextBox Text="M@y121997" IsReadOnly="True" Width="300" FontFamily="Consolas"/>
                         </StackPanel>
-                        <TextBlock x:Name="GamesLockStateText" Text="The default lock password is used until you set a new lock password below."
+                        <TextBlock x:Name="GamesLockStateText" Text="Type the lock password (fixed, set by the software developer) to change the Games password."
                                    Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
                         <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,12,0,0">
                             <StackPanel>
@@ -303,11 +309,11 @@
                                     <TextBlock Text="Confirm new Games password" Width="230" VerticalAlignment="Center"/>
                                     <PasswordBox x:Name="GamesConfirmBox" Width="300" MaxLength="60"/>
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
                                     <TextBlock Text="New lock password (optional)" Width="230" VerticalAlignment="Center"/>
                                     <PasswordBox x:Name="GamesNewLockBox" Width="300" MaxLength="60"/>
                                 </StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
                                     <TextBlock Text="Confirm new lock password" Width="230" VerticalAlignment="Center"/>
                                     <PasswordBox x:Name="GamesConfirmLockBox" Width="300" MaxLength="60"/>
                                 </StackPanel>
@@ -320,6 +326,14 @@
                         </Border>
                     </StackPanel>
                 </Border>
+                <!-- S4-26 Uninstaller -->
+                <TextBlock Text="TDK-TPC UNINSTALLER" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
+                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"
+                           Text="Before you uninstall the app: deletes every file it created for this PC in the Saving path and the Server path, stops and removes the BATs, then asks you to finish removing the app. You see the full list first and must type the PC name. Deleting is permanent."/>
+                <Button Content="Uninstall TDK-TPC..." Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Click="Uninstall_Click"/>
+                <TextBlock Text="About" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
+                <TextBlock Text="SOFTWARE DEV. CALSE&#xD1;A, CERON MATTHEW P." FontWeight="SemiBold"/>
+                <TextBlock Text="CO-CREATOR : BMWW TEAM" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0"/>
             </StackPanel>
         </ScrollViewer>
 

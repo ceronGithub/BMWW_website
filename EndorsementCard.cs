@@ -122,6 +122,56 @@ public class EndorsementCard
     public bool HasLotLines => LotLines.Count > 0;
     public string LotMore { get; set; } = "";
     public bool HasLotMore => LotMore.Length > 0;
+
+    // Master / Calibration Repeatability (summary, table kada slider at chart)
+    public RepeatBlock MasterRep { get; set; } = new() { Title = "MASTER REPEATABILITY", NoDataText = "No Master Repeatability yet." };
+    public RepeatBlock CalRep { get; set; } = new() { Title = "CALIBRATION REPEATABILITY", NoDataText = "No Calibration Repeatability yet." };
+
+    // Sa screen: may scroll (pahalang / patayo) kaya buo ang text at walang putol; sa report (PDF / print) kasya sa pahina, kapareho ng dati.
+    /// <summary>Pinakamaliit na lapad ng malalaking table sa screen (lumalabas ang pahalang na scroll kapag mas makitid ang window).</summary>
+    public double TableMinWidth => ShowActions ? 900 : 0;
+    /// <summary>Pinakamaliit na lapad ng table na nasa kalahating pahina (Master reading, Repeatability).</summary>
+    public double HalfTableMinWidth => ShowActions ? 460 : 0;
+    /// <summary>Taas ng lot table sa screen bago mag-scroll (lahat ng lot ay nasa loob). Sa report: walang limit.</summary>
+    public double LotMaxHeight => ShowActions ? 460 : double.PositiveInfinity;
+}
+
+/// <summary>Isang linya ng summary ng Repeatability (Status, Repeatability %, Avg diff, ...).</summary>
+public class RepeatLine
+{
+    public string Label { get; set; } = "";
+    public string Value { get; set; } = "";
+    public Brush Brush { get; set; } = Brushes.Black;
+}
+
+/// <summary>Isang slider sa table ng Repeatability.</summary>
+public class RepeatRow
+{
+    public string Barcode { get; set; } = "";
+    public string Master { get; set; } = "-";
+    public string Last { get; set; } = "-";
+    public string ActualAvg { get; set; } = "-";
+    public string AvgDiff { get; set; } = "-";
+    public string MaxDiff { get; set; } = "-";
+}
+
+/// <summary>Master Repeatability o Calibration Repeatability ng isang machine (handa nang ipakita).</summary>
+public class RepeatBlock
+{
+    public string Title { get; set; } = "";
+    public string NoDataText { get; set; } = "No data";
+    public bool HasData { get; set; }
+    public bool NoData => !HasData;
+    public string Note { get; set; } = "";
+    public List<RepeatLine> Lines { get; set; } = new();
+    public bool HasLines => Lines.Count > 0;
+    public string LastHead { get; set; } = "LAST";
+    public List<RepeatRow> Rows { get; set; } = new();
+    public bool HasRows => Rows.Count > 0;
+    public ImageSource? Image { get; set; }
+    public bool HasImage => Image != null;
+    public string ImageNote { get; set; } = "";
+    public bool HasImageNote => ImageNote.Length > 0;
 }
 
 /// <summary>Isang linya sa lot table ng footer (parehong column ng Lot Tracking tab).</summary>

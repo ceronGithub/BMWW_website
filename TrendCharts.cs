@@ -66,7 +66,7 @@ public static class TrendCharts
         int digits = TrendConfig.Digits[metric];
 
         double width = Math.Max(MinWidth, PadLeft + PadRight + points.Count * PointGap);
-        var c = new Canvas { Width = width, Height = Height, Background = Brushes.White, ClipToBounds = true };
+        var c = new Canvas { Width = width, Height = Height, Background = Brushes.White, ClipToBounds = true, Tag = ChartAnimator.ChartTag };
 
         int outCount = points.Count(p => TrendAnalysis.StateOf(p.Record.Values[metric], limit) != LimitState.Ok);
         var title = Label(metricLabel + (outCount > 0 ? $"   (out of limit: {outCount})" : ""), 15, outCount > 0 ? Red : InkBrush, true);
@@ -76,6 +76,15 @@ public static class TrendCharts
 
         // saklaw ng Y: mga value at mga limit
         var all = points.Where(p => p.Record.Values[metric].HasValue).Select(p => p.Record.Values[metric]!.Value).ToList();
+        // S4-08: kapag may UCL at LCL, ang isang outlier (hal. R2 = 0.547 samantalang ang limit ay 0.97 - 1.01) ay hindi dapat humila sa axis.
+        // Ang saklaw ng axis = limits + 1 band (UCL - LCL) sa itaas at ibaba; ang value sa labas nito ay iguguhit sa gilid (tooltip ang tunay na value).
+        int clipped = 0;
+        if (limit.Ucl.HasValue && limit.Lcl.HasValue && limit.Ucl.Value > limit.Lcl.Value)
+        {
+            double band = limit.Ucl.Value - limit.Lcl.Value, lo = limit.Lcl.Value - band, hi = limit.Ucl.Value + band;
+            clipped = all.Count(v => v < lo || v > hi);
+            all = all.Where(v => v >= lo && v <= hi).ToList();
+        }
         foreach (var l in new[] { limit.Ucl, limit.Cl, limit.Lcl }) if (l.HasValue) all.Add(l.Value);
         double yMin = 0, yMax = 1;
         if (all.Count > 0)
@@ -84,8 +93,10 @@ public static class TrendCharts
             if (yMin == yMax) { yMin -= 1; yMax += 1; }
             else { double pad = (yMax - yMin) * PadRatio; yMin -= pad; yMax += pad; }
         }
+        if (clipped > 0)
+            Put(c, Label($"{clipped} point(s) beyond the axis (drawn at the edge; hover for the real value)", 11, AxisBrush), PadLeft, 32);
 
-        double SY(double v) => plotBottom - (v - yMin) / (yMax - yMin) * (plotBottom - plotTop);
+        double SY(double v) => plotBottom - (Math.Clamp(v, yMin, yMax) - yMin) / (yMax - yMin) * (plotBottom - plotTop);
         double SX(int i) => points.Count <= 1 ? (plotLeft + plotRight) / 2 : plotLeft + PointGap / 2 + i * PointGap;
 
         // grid at Y axis

@@ -26,12 +26,23 @@
     <Page Include="..\EndorsementPage.xaml" Link="EndorsementPage.xaml" />
     <Compile Include="..\EndorsementPage.xaml.cs" Link="EndorsementPage.xaml.cs" DependentUpon="EndorsementPage.xaml" />
     <Compile Include="..\EndorsementCard.cs" Link="EndorsementCard.cs" />
+    <!-- S4-10: banner ng cleanup (code lang, kapareho ng sa TDK-TPC; naka-link, hindi kinopya) -->
+    <Compile Include="..\CleanupBanner.cs" Link="CleanupBanner.cs" />
+    <!-- S4-24: credits strip (code lang; naka-link, hindi kinopya) -->
+    <Compile Include="..\CreditsBar.cs" Link="CreditsBar.cs" />
+    <Compile Include="..\ButtonIcons.cs" Link="ButtonIcons.cs" />
+    <Compile Include="..\PageDepth.cs" Link="PageDepth.cs" />
+    <!-- S5-05: pare-parehong style ng lahat ng Excel (naka-link, hindi kinopya) -->
+    <Compile Include="..\ExcelStyle.cs" Link="ExcelStyle.cs" />
+    <Compile Include="..\ExcelRestyler.cs" Link="ExcelRestyler.cs" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- dashboard_server_reader: nakalagay katabi ng exe; tuloy-tuloy na binabasa ang Server path at ginagawang lokal na kopya (ServerCache) -->
     <None Include="dashboard_server_reader.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="dashboard_server_reader.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- dashboard_excel_restyle.bat: ina-update ang mga umiiral nang group Excel sa bagong style (restyle-excel) -->
+    <None Include="dashboard_excel_restyle.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

@@ -41,6 +41,8 @@ public partial class CalibrationView : UserControl
     public CalibrationView()
     {
         InitializeComponent();
+        Loaded += (_, _) => { ButtonIcons.Apply(this); PageDepth.Apply(this); };   // S4-29: icon, lalim, fade-in
+        ChartAnimator.Attach(this);         // S4-06b / S4-07a: replay ng draw animation ng mga chart kada 60 segundo
 
         var today = DateTime.Today;
         RangeStart.SelectedDate = today.AddDays(-MasterConfig.RangeDefaultDays);
@@ -960,5 +962,90 @@ public partial class CalibrationView : UserControl
         {
             ShowStatus(RangeExportStatus, ErrorText(ex), Res("BadBrush"));
         }
+    }
+
+    // =====================================================================
+    //  S4-06a: AUTO CALIBRATION REPEATABILITY (Lunes, Morning / Night; kumpleto na ang Master at Calibration ng shift)
+    //  Ang compute at export ay ang dati (RunRangeAsync, ExportService.ExportRepeat); Latest per shift ang Data points.
+    // =====================================================================
+
+    private void ShowAutoRepeat(int pct, string text, Action<int, string> report)
+    {
+        AutoRepeatPanel.Visibility = Visibility.Visible;
+        AutoRepeatText.Text = text;
+        AutoRepeatBar.Value = pct;
+        report(pct, text);
+    }
+
+    public async Task<AutoRepeatOutcome> AutoRepeatAsync(DateTime shiftDay, string shiftName, Action<int, string> report)
+    {
+        var o = new AutoRepeatOutcome { Kind = "Calibration" };
+        string label = "Calibration Repeatability (auto)";
+        try
+        {
+            for (int i = 0; i < 60 && _busy; i++) await Task.Delay(500);      // hintayin ang tinatapos pa ng user
+            if (_busy) { o.Error = "The Calibration page is busy."; return o; }
+            if (!SourceOk) { o.Error = "Data source 1 is not available."; return o; }
+
+            // Range: hanggang ngayon (ang Night na lampas hatinggabi ay may file sa susunod na araw); Latest per shift, iisang shift
+            var end = DateTime.Today;
+            RangeEnd.SelectedDate = end;
+            RangeStart.SelectedDate = end.AddDays(-MasterConfig.RangeDefaultDays);
+            ModeShift.IsChecked = true;
+            foreach (var item in RangeShift.Items.OfType<ComboBoxItem>())
+                if ((item.Tag as string) == shiftName) RangeShift.SelectedItem = item;
+
+            _range = null;
+            ShowAutoRepeat(10, label + "... reading files 10%", report);
+            await RunRangeAsync();
+            var r = _range;
+            if (r == null)
+            {
+                o.Error = string.IsNullOrWhiteSpace(RangeStatus.Text) ? "No Calibration Repeatability result." : RangeStatus.Text;
+                ShowAutoRepeat(100, label + ": failed", report);
+                return o;
+            }
+
+            ShowAutoRepeat(70, label + "... saving 70%", report);
+            byte[]? png = null;
+            string? pictureError = null;
+            try { png = MasterCharts.ToPng(BuildRangeChart(r, -1, null)); }
+            catch (Exception ex) { pictureError = ex.Message; }
+
+            // pangalan ng file = araw at pangalan ng shift (hindi ang petsa ng ngayon)
+            var exported = ExportService.ExportRepeat(_settings, "Calibration", shiftDay.Date, shiftName, r, png);
+            ShowExportResult(RangeExportStatus, exported);
+            if (pictureError != null) RangeExportStatus.Text += "\nThe chart picture could not be saved: " + pictureError;
+
+            o.Status = r.Stats.Status;
+            o.Score = r.Stats.Score;
+            o.WorstBarcode = r.Stats.WorstBarcode ?? "";
+            if (exported.Files.Count == 0)
+            {
+                o.Error = string.Join("; ", exported.Errors);
+                ShowAutoRepeat(100, label + ": not saved", report);
+                return o;
+            }
+
+            o.Done = true;
+            ShowAutoRepeat(100, label + ": Done 100% (" + o.Status + ")", report);
+            return o;
+        }
+        catch (Exception ex)
+        {
+            o.Error = ex.Message;
+            ErrorTrap.Log("Auto Calibration Repeatability", ex);
+            return o;
+        }
+        finally
+        {
+            _ = HideAutoRepeatLater();
+        }
+    }
+
+    private async Task HideAutoRepeatLater()
+    {
+        await Task.Delay(6000);
+        AutoRepeatPanel.Visibility = Visibility.Collapsed;
     }
 }

@@ -102,9 +102,13 @@ public static class LotMonitoringExport
         MergeRuns(ws, rows, 9, (a, b) => string.Equals(a.Barcode, b.Barcode, StringComparison.OrdinalIgnoreCase));
         MergeRuns(ws, rows, 10, (a, b) => string.Equals(a.Barcode, b.Barcode, StringComparison.OrdinalIgnoreCase) && a.Operator == b.Operator);
 
+        // text center + wrap, header may kulay, table Dark 10 (may merge = ginagaya ang Dark 10 look; bawal ang merge sa totoong table)
+        XlStyle.Table(ws, 1, rows.Count + 1, 1, Headers.Length, "LotMonitoring");
+
         ws.SheetView.FreezeRows(1);
         ws.Columns().AdjustToContents();
         foreach (var col in ws.ColumnsUsed()) if (col.Width > 40) col.Width = 40;
+        XlStyle.Finish(ws);
 
         using var ms = new MemoryStream();
         wb.SaveAs(ms);
@@ -135,6 +139,8 @@ public static class LotMonitoringExport
 /// Kapag nagbago ang isa sa apat (hal. nagpalit ang shift), bagong group at bagong file agad.
 ///   Saving: [Saving path]\group_lot_monitoring\[PC]\[key].xlsx
 ///   Server: [Server path]\sender\[PC]\[Sender]\group_lot_monitoring\[key].xlsx   (kasama ang names.json ng Dashboard)
+/// S5-03: ang table ay kapareho ng COMBINE LOT MEASUREMENT ng Endorsement (DATE | WAFER | BAR CODE | ROWBAR | BLOCK | BAR TYPE | START | END | MACHINE | OPERATOR | STATUS | TAG | REMARKS),
+/// ascending ayon sa START, kasama ang PREVIOUS ng wafer (mas naunang row ng parehong wafer sa machine na ito; hindi pa kasama ang ibang machine). Hindi nagbabago ang key ng file.
 /// Ang Excel ay ina-update lang kapag may nagbago sa laman ng group (hindi ire-recreate kung pareho). Hindi nagta-throw.
 /// names.json = { "[key]": "[display name]" } mula sa Dashboard (rename); ang key ay hindi nagbabago kapag pinalitan ang pangalan.
 /// </summary>
@@ -145,14 +151,54 @@ public static class GroupLotMonitoringExport
 
     public static readonly string[] Headers =
     {
-        "ROWBAR NO.", "BLOCK", "RECEIVE TIME", "END TIME", "BARCODE", "OPERATOR", "BAR TYPE", "REMARKS", "STATUS", "TAG",
+        "DATE", "WAFER", "BAR CODE", "ROWBAR", "BLOCK", "BAR TYPE", "START", "END", "MACHINE", "OPERATOR", "STATUS", "TAG", "REMARKS",
     };
 
     private static readonly Dictionary<string, string> _cache = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// S5-03c: true kapag may group Excel na hindi naisulat (hal. nakabukas sa Excel kaya naka-lock). Susubukan ulit ng LotView sa bawat tick
+    /// hanggang maisulat; dati, walang nag-uulit hangga't walang bagong pagbabago sa lot, kaya hindi na umuupdate ang Excel.
+    /// </summary>
+    public static volatile bool Pending;
+
+    /// <summary>S5-03h: mga group Excel na naisulat sa huling Save (para sa indication sa Lot tracking). Palitan ng bago sa bawat Save.</summary>
+    public static volatile string[] Written = Array.Empty<string>();
+
+    /// <summary>Text para sa SaveStatus: "Group Excel updated: a.xlsx, b.xlsx (+n more)" o "" kung wala.</summary>
+    public static string WrittenText()
+    {
+        var w = Written;
+        if (w.Length == 0) return "";
+        return "Group Excel updated: " + (w.Length <= 2 ? string.Join(", ", w) : w[0] + ", " + w[1] + " (+" + (w.Length - 2) + " more)") + ".";
+    }
+
+    private static DateTime? _namesStamp;
+
+    /// <summary>
+    /// S5-03c: true kapag nagbago ang names.json (RENAME sa Dashboard) mula noong huling tingin. Ang RENAME ay hindi nagbabago ng lot row,
+    /// kaya dati hindi ito nagti-trigger ng pag-save ng Excel. Ang unang tingin ay nagtatala lang (false).
+    /// </summary>
+    public static bool NamesChanged(AppSettings s)
+    {
+        try
+        {
+            var dir = Mirror.ServerDir(s, Folder);
+            if (string.IsNullOrWhiteSpace(dir)) return false;
+            var path = Path.Combine(dir, NamesFile);
+            DateTime? stamp = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
+            if (!_everSeen) { _everSeen = true; _namesStamp = stamp; return false; }
+            if (_namesStamp == stamp) return false;
+            _namesStamp = stamp;
+            return true;
+        }
+        catch { return false; }
+    }
+    private static bool _everSeen;
+
     private static string[] Values(LotRow r) => new[]
     {
-        r.RowbarNo, r.Block, r.StartText, r.EndText, r.BarcodeText, r.Operator, r.BarTypeText, r.Note, r.StatusText, r.TagText,
+        r.DateText, r.Wafer, r.BarcodeText, r.RowbarNo, r.Block, r.BarTypeText, r.StartText, r.EndText, r.MachineText, r.Operator, r.StatusText, r.TagText, r.Note ?? "",
     };
 
     /// <summary>Key ng group: "yyyy-MM-dd_Shift_LotUnit_Machine" (ligtas sa filename).</summary>
@@ -165,7 +211,7 @@ public static class GroupLotMonitoringExport
         return t.Replace(' ', '_').Replace('/', '-').Trim('_', '-');
     }
 
-    private sealed record Grp(string Key, string Shift, string LotUnit, string Machine, string Date, List<LotRow> Rows);
+    private sealed record Grp(string Key, string Shift, string LotUnit, string Machine, string Date, List<LotRow> Rows, List<LotRow> Previous);
 
     private static List<Grp> BuildGroups(AppSettings s, IReadOnlyList<LotRow> rows)
     {
@@ -176,8 +222,15 @@ public static class GroupLotMonitoringExport
             var lot = r.Wafer;                                         // UNKNOWN-n: walang wafer, sama-sama sa "UNKNOWN"
             var key = KeyOf(a.DayKey, a.Name, lot, r.MachineText);
             if (!map.TryGetValue(key, out var g))
-                map[key] = g = new Grp(key, a.Name, lot.Length == 0 ? "UNKNOWN" : lot, r.MachineText, a.DayKey, new List<LotRow>());
+                map[key] = g = new Grp(key, a.Name, lot.Length == 0 ? "UNKNOWN" : lot, r.MachineText, a.DayKey, new List<LotRow>(), new List<LotRow>());
             g.Rows.Add(r);
+        }
+        // S5-03: PREVIOUS = mas naunang row ng parehong wafer (anumang shift o araw) sa machine na ito; ang UNKNOWN ay walang previous
+        foreach (var g in map.Values)
+        {
+            if (g.LotUnit == "UNKNOWN") continue;
+            var first = g.Rows.Min(x => x.Start);
+            g.Previous.AddRange(rows.Where(x => x.Wafer.Equals(g.LotUnit, StringComparison.OrdinalIgnoreCase) && x.Start < first));
         }
         return map.Values.ToList();
     }
@@ -186,13 +239,15 @@ public static class GroupLotMonitoringExport
     {
         try
         {
+            Pending = false;
+            var written = new List<string>();
             var groups = BuildGroups(s, rows);
             var dirs = new[] { Mirror.SavingDir(s, Folder), Mirror.ServerDir(s, Folder) };
             foreach (var g in groups)
             {
                 var names = ReadNames(Mirror.ServerDir(s, Folder));
                 names.TryGetValue(g.Key, out var display);
-                var sig = (display ?? "") + "#" + string.Join("\n", g.Rows.OrderBy(r => r.Start).Select(r => string.Join("|", Values(r))));
+                var sig = (display ?? "") + "#" + string.Join("\n", g.Rows.Concat(g.Previous).OrderBy(r => r.Start).Select(r => string.Join("|", Values(r))));
                 foreach (var dir in dirs)
                 {
                     if (string.IsNullOrWhiteSpace(dir)) continue;
@@ -206,13 +261,22 @@ public static class GroupLotMonitoringExport
                         File.WriteAllBytes(tmp, BuildXlsx(g, display));
                         File.Move(tmp, path, true);
                         lock (_cache) _cache[cacheKey] = sig;
+                        var fname = g.Key + ".xlsx";
+                        if (!written.Contains(fname)) written.Add(fname);
                     }
-                    catch (Exception ex) { ErrorTrap.Log("Group lot monitoring " + g.Key, ex); }   // naka-bukas sa Excel: susubukan ulit
+                    catch (Exception ex)
+                    {
+                        Pending = true;                                                              // naka-bukas sa Excel / hindi maabot ang server: uulitin ng LotView
+                        try { File.Delete(Path.Combine(dir, g.Key + ".xlsx.tmp")); } catch { /* ignore */ }
+                        ErrorTrap.Log("Group lot monitoring " + g.Key, ex);
+                    }
                 }
             }
+            Written = written.ToArray();
         }
-        catch (Exception ex) { ErrorTrap.Log("Group lot monitoring export", ex); }
+        catch (Exception ex) { Pending = true; ErrorTrap.Log("Group lot monitoring export", ex); }
     }
+    // (Written ay itinatakda sa dulo ng try sa Save)
 
     private static Dictionary<string, string> ReadNames(string? dir)
     {
@@ -243,25 +307,69 @@ public static class GroupLotMonitoringExport
         }
         if (!string.IsNullOrWhiteSpace(display)) { ws.Cell(5, 1).Value = "NAME"; ws.Cell(5, 1).Style.Font.Bold = true; ws.Cell(5, 2).Value = display; }
 
-        const int top = 7;
+        // S5-03b: indication na na-update ang file (oras ng huling pagbabago ng laman ng group)
+        ws.Cell(6, 1).Value = "LAST UPDATED"; ws.Cell(6, 1).Style.Font.Bold = true;
+        ws.Cell(6, 2).Value = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
+
+        const int top = 8;
         for (int c = 0; c < Headers.Length; c++) ws.Cell(top, c + 1).Value = Headers[c];
         var hr = ws.Range(top, 1, top, Headers.Length);
         hr.Style.Font.Bold = true;
         hr.Style.Fill.BackgroundColor = XLColor.FromHtml("#E4E8EE");
-        hr.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
 
-        var list = g.Rows.OrderByDescending(r => r.Start).ToList();
-        for (int i = 0; i < list.Count; i++)
+        // S5-03: ascending ayon sa START (totoong oras); kasama ang previous ng wafer
+        var list = g.Rows.Concat(g.Previous).OrderBy(r => r.Start).ThenBy(r => r.MachineText, StringComparer.OrdinalIgnoreCase).ToList();
+        int n = list.Count, first = top + 1;
+
+        // Naka-merge na column: nasa unang row ng magkakasunod na pareho ang halaga (key blangko = walang merge); kapareho ng Endorsement
+        void MergeCol(int col, Func<LotRow, string> key, Func<LotRow, string> val)
         {
-            var vals = Values(list[i]);
-            for (int c = 0; c < vals.Length; c++) ws.Cell(top + 1 + i, c + 1).Value = vals[c];
-            var line = ws.Range(top + 1 + i, 1, top + 1 + i, Headers.Length);
-            line.Style.Fill.BackgroundColor = list[i].IsOngoing ? XLColor.FromHtml("#F8D7D3") : XLColor.FromHtml("#D9EEDF");   // red = ongoing, green = done
+            int i = 0;
+            while (i < n)
+            {
+                var k = key(list[i]);
+                int j = i + 1;
+                if (k.Length > 0) while (j < n && key(list[j]) == k) j++;
+                ws.Cell(first + i, col).Value = val(list[i]);
+                if (j - i > 1) ws.Range(first + i, col, first + j - 1, col).Merge();
+                i = j;
+            }
         }
+        MergeCol(1, r => r.DateText, r => r.DateText);
+        MergeCol(2, r => r.Wafer, r => r.Wafer);
+        MergeCol(9, r => r.MachineText, r => r.MachineText);
+        MergeCol(10, r => r.Operator.Length == 0 ? "" : r.DateText + "|" + r.MachineText + "|" + r.Operator, r => r.Operator);
+
+        for (int i = 0; i < n; i++)
+        {
+            var r = list[i];
+            int row = first + i;
+            ws.Cell(row, 3).Value = r.BarcodeText;
+            ws.Cell(row, 4).Value = r.RowbarNo;
+            ws.Cell(row, 5).Value = r.Block;
+            ws.Cell(row, 6).Value = r.BarTypeText;
+            ws.Cell(row, 7).Value = r.StartText;
+            ws.Cell(row, 8).Value = r.EndText;
+            ws.Cell(row, 11).Value = r.StatusText;
+            ws.Cell(row, 11).Style.Font.FontColor = r.IsOngoing ? XLColor.FromHtml("#B7791F") : XLColor.FromHtml("#2E7D4F");      // kahel = ongoing, berde = done
+            ws.Cell(row, 11).Style.Font.Bold = true;
+            ws.Cell(row, 12).Value = r.TagText;
+            ws.Cell(row, 13).Value = r.Note ?? "";
+        }
+
+        var all = ws.Range(top, 1, Math.Max(top, first + n - 1), Headers.Length);
+        all.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        all.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+        all.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        all.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+
+        // S5-05: kulay ng header, text center + wrap, Dark 10 look (may merge), puting background
+        XlStyle.GroupSheet(ws, top, Headers.Length, first + n - 1);
 
         ws.SheetView.FreezeRows(top);
         ws.Columns().AdjustToContents();
         foreach (var col in ws.ColumnsUsed()) if (col.Width > 40) col.Width = 40;
+        XlStyle.Finish(ws);
         using var ms = new MemoryStream();
         wb.SaveAs(ms);
         return ms.ToArray();

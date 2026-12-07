@@ -10,6 +10,90 @@
     -->
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="B2V"/>
+
+        <!-- Master / Calibration Repeatability (DataContext = RepeatBlock). May scroll sa screen; kasya sa pahina sa report. -->
+        <DataTemplate x:Key="RepeatBlockTemplate">
+            <Border Style="{StaticResource Card}" Padding="16,14" VerticalAlignment="Top">
+                <StackPanel>
+                    <TextBlock Text="{Binding Title}" Style="{StaticResource CardLabel}"/>
+                    <TextBlock Text="{Binding NoDataText}" Foreground="{StaticResource MutedBrush}"
+                               Visibility="{Binding NoData, Converter={StaticResource B2V}}"/>
+                    <StackPanel Visibility="{Binding HasData, Converter={StaticResource B2V}}">
+                        <TextBlock Text="{Binding Note}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <ItemsControl ItemsSource="{Binding Lines}" Margin="0,0,0,10">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="150"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Label}" Style="{StaticResource FieldLabel}" TextWrapping="Wrap"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Value}" Foreground="{Binding Brush}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <ScrollViewer HorizontalScrollBarVisibility="{Binding DataContext.MetricScroll, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                      VerticalScrollBarVisibility="Disabled" PreviewMouseWheel="Scroll_PreviewMouseWheel"
+                                      Visibility="{Binding HasRows, Converter={StaticResource B2V}}">
+                            <StackPanel MinWidth="{Binding DataContext.HalfTableMinWidth, RelativeSource={RelativeSource AncestorType=UserControl}}">
+                                <Border Background="{StaticResource SubtleBrush}" BorderBrush="{StaticResource CardEdgeBrush}" BorderThickness="0,1,0,1">
+                                    <Grid Margin="8,7">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="1.3*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="1.2*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="BARCODE" Style="{StaticResource FieldLabel}" FontSize="10"/>
+                                        <TextBlock Grid.Column="1" Text="MASTER" Style="{StaticResource FieldLabel}" FontSize="10" TextAlignment="Right"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding LastHead}" Style="{StaticResource FieldLabel}" FontSize="10" TextAlignment="Right" TextWrapping="Wrap"/>
+                                        <TextBlock Grid.Column="3" Text="ACTUAL AVG" Style="{StaticResource FieldLabel}" FontSize="10" TextAlignment="Right"/>
+                                        <TextBlock Grid.Column="4" Text="AVG DIFF" Style="{StaticResource FieldLabel}" FontSize="10" TextAlignment="Right"/>
+                                        <TextBlock Grid.Column="5" Text="MAX DIFF" Style="{StaticResource FieldLabel}" FontSize="10" TextAlignment="Right"/>
+                                    </Grid>
+                                </Border>
+                                <ItemsControl ItemsSource="{Binding Rows}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border BorderBrush="{StaticResource RowLineBrush}" BorderThickness="0,0,0,1" Background="{StaticResource PanelBrush}">
+                                                <Grid Margin="8,6">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="1.3*"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="1.2*"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Barcode}" FontFamily="Consolas" FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Master}" FontFamily="Consolas" FontSize="11" TextAlignment="Right"/>
+                                                    <TextBlock Grid.Column="2" Text="{Binding Last}" FontFamily="Consolas" FontSize="11" TextAlignment="Right"/>
+                                                    <TextBlock Grid.Column="3" Text="{Binding ActualAvg}" FontFamily="Consolas" FontSize="11" TextAlignment="Right"/>
+                                                    <TextBlock Grid.Column="4" Text="{Binding AvgDiff}" FontFamily="Consolas" FontSize="11" TextAlignment="Right"/>
+                                                    <TextBlock Grid.Column="5" Text="{Binding MaxDiff}" FontFamily="Consolas" FontSize="11" TextAlignment="Right"/>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+
+                        <TextBlock Text="{Binding ImageNote}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap" Margin="0,10,0,0"
+                                   Visibility="{Binding HasImageNote, Converter={StaticResource B2V}}"/>
+                        <Image Source="{Binding Image}" Tag="{Binding Title}" Cursor="Hand" ToolTip="Click to enlarge" MouseLeftButtonUp="Chart_Click"
+                               Margin="0,10,0,0" Stretch="Uniform" HorizontalAlignment="Center"
+                               MaxHeight="{Binding DataContext.MasterChartMaxHeight, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                               Visibility="{Binding HasImage, Converter={StaticResource B2V}}"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
     </UserControl.Resources>
 
     <StackPanel>
@@ -45,16 +129,25 @@
                         <StackPanel>
                             <TextBlock Text="{Binding Label}" Style="{StaticResource FieldLabel}"/>
                             <TextBlock Text="{Binding Value}" Foreground="{Binding Brush}" FontSize="22" FontWeight="SemiBold"
-                                       Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Text="{Binding Sub}" Style="{StaticResource Caption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                                       Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding Sub}" Style="{StaticResource Caption}" TextWrapping="Wrap"/>
                         </StackPanel>
                     </Border>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
 
+        <!-- Tabs sa loob ng pahina (sa screen lang): Correl | Repeatability | Trend | Lots. Sa report (PDF / print) nakikita lahat. -->
+        <TabControl x:Name="SectionTabs" Style="{StaticResource PillTabs}" Margin="0,12,0,0" SelectionChanged="SectionTabs_Changed"
+                    Visibility="{Binding ShowActions, Converter={StaticResource B2V}}">
+            <TabItem Header="Correl"/>
+            <TabItem Header="Repeatability"/>
+            <TabItem Header="Trend"/>
+            <TabItem Header="Lots"/>
+        </TabControl>
+
         <!-- ROW 2: Reading at Chart (2 cols) -->
-        <Grid Margin="0,10,0,0">
+        <Grid x:Name="SecCorrel" Margin="0,10,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="1.15*"/>
                 <ColumnDefinition Width="12"/>
@@ -74,7 +167,9 @@
                         <TextBlock Text="No data" Foreground="{StaticResource MutedBrush}" Margin="16,0,16,14"
                                    Visibility="{Binding NoMaster, Converter={StaticResource B2V}}"/>
 
-                        <StackPanel Visibility="{Binding HasMasterLines, Converter={StaticResource B2V}}">
+                        <ScrollViewer HorizontalScrollBarVisibility="{Binding MetricScroll}" VerticalScrollBarVisibility="Disabled"
+                                      PreviewMouseWheel="Scroll_PreviewMouseWheel" Visibility="{Binding HasMasterLines, Converter={StaticResource B2V}}">
+                        <StackPanel MinWidth="{Binding HalfTableMinWidth}">
                             <Border Background="{StaticResource SubtleBrush}" BorderBrush="{StaticResource CardEdgeBrush}" BorderThickness="0,1,0,1">
                                 <Grid Margin="16,8">
                                     <Grid.ColumnDefinitions>
@@ -116,6 +211,7 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </StackPanel>
+                        </ScrollViewer>
 
                         <!-- Excel file ng huling Master (sa screen lang, wala sa report) -->
                         <Grid Margin="16,14,16,0" Visibility="{Binding HasMasterFileUi, Converter={StaticResource B2V}}">
@@ -125,7 +221,7 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                                 <TextBlock Text="EXCEL FILE" Style="{StaticResource CardLabel}" Margin="0,0,0,2"/>
-                                <TextBlock Text="{Binding MasterFileName}" FontFamily="Consolas" TextTrimming="CharacterEllipsis"
+                                <TextBlock Text="{Binding MasterFileName}" FontFamily="Consolas" TextWrapping="Wrap"
                                            ToolTip="{Binding MasterFile}"/>
                             </StackPanel>
                             <Button Grid.Column="1" Content="Open Path Directory" Style="{StaticResource GhostButton}"
@@ -151,10 +247,52 @@
             </StackPanel>
         </Grid>
 
+        <!-- Master / Calibration Repeatability: sa screen magkatabi; sa report magkapatong (kasya sa pahina) -->
+        <Grid x:Name="SecRepeat" Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <ContentControl Content="{Binding MasterRep}" ContentTemplate="{StaticResource RepeatBlockTemplate}">
+                <ContentControl.Style>
+                    <Style TargetType="ContentControl">
+                        <Setter Property="Grid.Row" Value="0"/>
+                        <Setter Property="Grid.Column" Value="0"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ShowActions}" Value="False">
+                                <Setter Property="Grid.ColumnSpan" Value="3"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ContentControl.Style>
+            </ContentControl>
+            <ContentControl Content="{Binding CalRep}" ContentTemplate="{StaticResource RepeatBlockTemplate}">
+                <ContentControl.Style>
+                    <Style TargetType="ContentControl">
+                        <Setter Property="Grid.Row" Value="0"/>
+                        <Setter Property="Grid.Column" Value="2"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding ShowActions}" Value="False">
+                                <Setter Property="Grid.Row" Value="1"/>
+                                <Setter Property="Grid.Column" Value="0"/>
+                                <Setter Property="Grid.ColumnSpan" Value="3"/>
+                                <Setter Property="Margin" Value="0,10,0,0"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ContentControl.Style>
+            </ContentControl>
+        </Grid>
+
         <!-- ROW 3: Trend at Master trend; isang png kada parameter.
              Screen (ShowActions): magkahiwalay na row, buong lapad (Trend sa itaas, Master trend sa ilalim).
              Report (PDF / print): 2 cols para kasya sa isang pahina. -->
-        <Grid Margin="0,10,0,0">
+        <Grid x:Name="SecTrend" Margin="0,10,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="12"/>
@@ -187,7 +325,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                             <TextBlock Text="TREND FILE" Style="{StaticResource CardLabel}" Margin="0,0,0,2"/>
-                            <TextBlock Text="{Binding TrendOpenName}" FontFamily="Consolas" TextTrimming="CharacterEllipsis"
+                            <TextBlock Text="{Binding TrendOpenName}" FontFamily="Consolas" TextWrapping="Wrap"
                                        ToolTip="{Binding TrendOpenFile}"/>
                         </StackPanel>
                         <Button Grid.Column="1" Content="Open Path Directory" Style="{StaticResource GhostButton}"
@@ -259,7 +397,7 @@
                             </Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
                                 <TextBlock Text="EXCEL FILE" Style="{StaticResource CardLabel}" Margin="0,0,0,2"/>
-                                <TextBlock Text="{Binding TrendFileName}" FontFamily="Consolas" TextTrimming="CharacterEllipsis"
+                                <TextBlock Text="{Binding TrendFileName}" FontFamily="Consolas" TextWrapping="Wrap"
                                            ToolTip="{Binding TrendFile}"/>
                             </StackPanel>
                             <Button Grid.Column="1" Content="Open Path Directory" Style="{StaticResource GhostButton}"
@@ -312,7 +450,7 @@
         </Grid>
 
         <!-- ROW 4: footer, Lot monitoring (1 col) -->
-        <StackPanel Margin="0,10,0,0">
+        <StackPanel x:Name="SecLots" Margin="0,10,0,0">
                 <!-- Lot monitoring (parehong column ng Lot Tracking tab) -->
                 <Border Style="{StaticResource Card}" Padding="16,14">
                     <StackPanel>
@@ -326,6 +464,9 @@
                             <TextBlock Text="{Binding LotSummary}" Style="{StaticResource Caption}"/>
 
                             <StackPanel Margin="0,10,0,0" Visibility="{Binding HasLotLines, Converter={StaticResource B2V}}">
+                              <ScrollViewer MaxHeight="{Binding LotMaxHeight}" HorizontalScrollBarVisibility="{Binding MetricScroll}"
+                                            VerticalScrollBarVisibility="{Binding MetricScroll}" PreviewMouseWheel="Scroll_PreviewMouseWheel">
+                                <StackPanel MinWidth="{Binding TableMinWidth}">
                                 <Border Background="{StaticResource SubtleBrush}" BorderBrush="{StaticResource CardEdgeBrush}" BorderThickness="0,1,0,1">
                                     <Grid Margin="8,7">
                                         <Grid.ColumnDefinitions>
@@ -366,20 +507,22 @@
                                                         <ColumnDefinition Width="80"/>
                                                         <ColumnDefinition Width="1.1*"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <TextBlock Text="{Binding Barcode}" FontFamily="Consolas" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Barcode}" FontFamily="Consolas" FontSize="11" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                                     <TextBlock Grid.Column="1" Text="{Binding Wafer}" FontSize="11"/>
                                                     <TextBlock Grid.Column="2" Text="{Binding Rowbar}" FontSize="11"/>
                                                     <TextBlock Grid.Column="3" Text="{Binding Block}" FontSize="11"/>
                                                     <TextBlock Grid.Column="4" Text="{Binding BarType}" FontFamily="Consolas" FontSize="11"/>
-                                                    <TextBlock Grid.Column="5" Text="{Binding Start}" FontSize="11" TextTrimming="CharacterEllipsis"/>
-                                                    <TextBlock Grid.Column="6" Text="{Binding End}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Grid.Column="5" Text="{Binding Start}" FontSize="11" TextWrapping="Wrap"/>
+                                                    <TextBlock Grid.Column="6" Text="{Binding End}" FontSize="11" TextWrapping="Wrap"/>
                                                     <TextBlock Grid.Column="7" Text="{Binding Status}" Foreground="{Binding StatusBrush}" FontSize="11" FontWeight="SemiBold"/>
-                                                    <TextBlock Grid.Column="8" Text="{Binding Tag}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Grid.Column="8" Text="{Binding Tag}" FontSize="11" TextWrapping="Wrap"/>
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                </StackPanel>
+                              </ScrollViewer>
                                 <TextBlock Text="{Binding LotMore}" Style="{StaticResource Caption}" Margin="0,8,0,0"
                                            Visibility="{Binding HasLotMore, Converter={StaticResource B2V}}"/>
                             </StackPanel>

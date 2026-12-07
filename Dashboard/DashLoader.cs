@@ -74,11 +74,12 @@ public class DashLoader
         var lotFile = new FileInfo(Path.Combine(senderDir, "lot_tracking", "lot_tracking.json"));
         var unitFile = new FileInfo(Path.Combine(senderDir, "master_unit", "master_unit.json"));
         var unitProgressFile = new FileInfo(Path.Combine(senderDir, "master_unit", "master_unit_progress.json"));
+        var cleanupFile = new FileInfo(Path.Combine(senderDir, "machine_status", "cleanup_next.json"));
 
         // mabilis na bahagi: 4 maliliit na file lang
         var head = Path.GetFileName(pcDir) + "/" + Path.GetFileName(senderDir) + "=";
         var fastSb = new StringBuilder(head);
-        foreach (var f in new[] { statusFile, ongoingFile, lotFile, unitFile, unitProgressFile, new FileInfo(GroupOverrideStore.PathOf(senderDir)) })
+        foreach (var f in new[] { statusFile, ongoingFile, lotFile, unitFile, unitProgressFile, cleanupFile, new FileInfo(GroupOverrideStore.PathOf(senderDir)) })
             if (f.Exists) fastSb.Append(f.FullName).Append('|').Append(f.LastWriteTimeUtc.Ticks).Append(';');
         var fast = fastSb.ToString();
 
@@ -91,6 +92,7 @@ public class DashLoader
         var calFile = Newest(Path.Combine(senderDir, "Correlation", "Calibration"));
         var trendDir = Path.Combine(senderDir, "trend");
         var trendXlsx = new FileInfo(TrendPath(trendDir, "master_trend", "master_trend.xlsx"));
+        var latestXlsx = new FileInfo(Path.Combine(trendDir, "trend", "trend_latest.xlsx"));      // S4-11
 
         // mga larawan: huling png ng Master at Calibration, at ang dalawang trend png
         var imageFiles = new List<(string Caption, FileInfo? File)>
@@ -108,7 +110,7 @@ public class DashLoader
         }
 
         var sig = new StringBuilder();
-        foreach (var f in new FileInfo?[] { masterFile, calFile, trendXlsx }.Concat(imageFiles.Select(i => i.File)))
+        foreach (var f in new FileInfo?[] { masterFile, calFile, trendXlsx, latestXlsx }.Concat(imageFiles.Select(i => i.File)))
             if (f != null && f.Exists) sig.Append(f.FullName).Append('|').Append(f.LastWriteTimeUtc.Ticks).Append(';');
         var slow = sig.ToString();
         _slowAt[senderDir] = DateTime.UtcNow;
@@ -125,8 +127,10 @@ public class DashLoader
             fresh.Ongoing = ReadJson<OngoingJson>(ongoingFile);
             fresh.Lots = ReadJson<LotStateJson>(lotFile);
             fresh.GroupOverrides = GroupOverrideStore.Read(senderDir);
+            fresh.RowEdits = RowEditStore.Read(senderDir);
             fresh.StandardReading = ReadJson<MasterUnitJson>(unitFile)?.StandardReading;
             fresh.UnitProgress = ReadJson<MasterUnitProgressJson>(unitProgressFile);
+            fresh.CleanupNext = ReadJson<CleanupNextJson>(cleanupFile);
             _cache[senderDir] = fresh;
             return fresh;
         }
@@ -145,10 +149,15 @@ public class DashLoader
             Calibration = calFile == null ? null : ReadResult(calFile, "Calibration"),
             Lots = ReadJson<LotStateJson>(lotFile),
             GroupOverrides = GroupOverrideStore.Read(senderDir),
+            RowEdits = RowEditStore.Read(senderDir),
             SenderDir = realSenderDir,
             StandardReading = ReadJson<MasterUnitJson>(unitFile)?.StandardReading,
             UnitProgress = ReadJson<MasterUnitProgressJson>(unitProgressFile),
+            CleanupNext = ReadJson<CleanupNextJson>(cleanupFile),
             MasterTrendFile = trendXlsx.Exists ? trendXlsx.FullName : "",
+            // S4-11: data ng native chart (binabasa lang kapag nagbago ang file; ang cache ang gamit kung hindi)
+            MasterTrendSeries = trendXlsx.Exists ? DashTrendReader.Read(trendXlsx.FullName) : null,
+            LatestTrendSeries = latestXlsx.Exists ? DashTrendReader.Read(latestXlsx.FullName) : null,
         };
         foreach (var (caption, file) in imageFiles)
             if (file != null && file.Exists) m.Images.Add(DashImageLoader.Read(caption, file.FullName));

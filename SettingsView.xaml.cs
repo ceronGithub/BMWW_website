@@ -54,6 +54,7 @@ public partial class SettingsView : UserControl
     public SettingsView()
     {
         InitializeComponent();
+        Loaded += (_, _) => { ButtonIcons.Apply(this); PageDepth.Apply(this); };       // S4-09 / S4-29: icon, smooth hover, lalim, fade-in
     }
 
     /// <summary>Ilagay ang kasalukuyang settings sa form (tinatawag tuwing bubuksan ang Settings page).</summary>
@@ -139,6 +140,7 @@ public partial class SettingsView : UserControl
         CleanupSavingBox.Text = cl.SavingDays.ToString(CultureInfo.InvariantCulture);
         CleanupServerBox.Text = cl.ServerDays.ToString(CultureInfo.InvariantCulture);
         CleanupHoursBox.Text = cl.EveryHours.ToString(CultureInfo.InvariantCulture);
+        CleanupUnitBox.SelectedIndex = Math.Max(0, Array.IndexOf(CleanupSettings.Units, cl.EveryUnit));
         CleanupLotBox.Text = cl.LotDays.ToString(CultureInfo.InvariantCulture);
     }
 
@@ -386,8 +388,9 @@ public partial class SettingsView : UserControl
     private void RefreshGamesLockState()
     {
         var server = (_items.Count > 0 ? _items[0].Value : "")?.Trim() ?? "";
-        DefaultLockRow.Visibility = Visibility.Visible;
+        DefaultLockRow.Visibility = Visibility.Collapsed;      // S4-25: hindi na ipinapakita ang lock password
         string brush = "MutedBrush", text;
+        string shownPassword = GamesLockFile.DefaultGamesPassword, passwordLabel = "Default Games password";     // ipinapakita ang aktwal na Games password ng lock file (read-only)
         try
         {
             if (server.Length == 0 || !Directory.Exists(server))
@@ -398,15 +401,21 @@ public partial class SettingsView : UserControl
             {
                 var state = GamesLockFile.Read(server);
                 var path = GamesLockFile.FilePath(server);
+                if (state.Exists && state.Valid)
+                {
+                    shownPassword = state.Password;
+                    passwordLabel = state.Password == GamesLockFile.DefaultGamesPassword ? "Default Games password" : "Current Games password";
+                }
+                else if (state.Exists) { shownPassword = ""; passwordLabel = "Current Games password"; }
                 if (!state.Exists)
-                    text = "Lock password: DEFAULT (no lock file yet). Type the default lock password shown above as the current lock password.";
+                    text = "No lock file yet: Games is LOCKED in the Dashboard. Type the lock password (set by the software developer), then click \"Reset Games password to default\" (or set a new Games password) to create the lock file.";
                 else if (!state.Valid)
                 {
                     brush = "BadBrush";
                     text = $"The lock file is not valid (it was not made by this page, or it was changed). Delete it to start again with the defaults:\n{path}";
                 }
                 else if (state.LockHash.Length == 0)
-                    text = "Lock password: DEFAULT. Type the default lock password shown above as the current lock password.";
+                    text = "Lock file found. Type the lock password (set by the software developer) to change the Games password.";
                 else
                 {
                     brush = "WarnBrush";
@@ -420,6 +429,8 @@ public partial class SettingsView : UserControl
             text = "Cannot read the lock file now: " + ex.Message;
             brush = "WarnBrush";
         }
+        GamesPasswordBox.Text = shownPassword;
+        GamesPasswordLabel.Text = passwordLabel;
         GamesLockStateText.Text = text;
         GamesLockStateText.Foreground = (Brush)FindResource(brush);
     }
@@ -428,7 +439,7 @@ public partial class SettingsView : UserControl
     {
         var newGames = GamesNewBox.Password;
         var newLock = GamesNewLockBox.Password;
-        if (newGames.Length == 0 && newLock.Length == 0) { GamesResult("Type a new Games password and / or a new lock password.", "BadBrush"); return; }
+        if (newGames.Length == 0 && newLock.Length == 0) { GamesResult("Type a new Games password.", "BadBrush"); return; }
         if (newGames.Length > 0)
         {
             if (newGames.Length < GamesLockFile.MinLength) { GamesResult($"The new Games password needs at least {GamesLockFile.MinLength} characters.", "BadBrush"); return; }
@@ -461,7 +472,7 @@ public partial class SettingsView : UserControl
             {
                 GamesResult(current.LockHash.Length > 0
                     ? "Wrong lock password. A custom lock password was set before, so the default one does not work anymore. Nothing was changed."
-                    : "Wrong lock password. The lock password is still the default shown above. Nothing was changed.", "BadBrush");
+                    : "Wrong lock password. Nothing was changed.", "BadBrush");
                 return;
             }
             GamesLockFile.Write(server, games ?? current.Password, newLock ?? GamesLockBox.Password);
@@ -489,13 +500,14 @@ public partial class SettingsView : UserControl
         string? error = null;
         TextBox? bad = null;
         int sd = 0, vd = 0, hr = 0, ld = 0;
+        var unit = CleanupSettings.Units[Math.Clamp(CleanupUnitBox.SelectedIndex, 0, CleanupSettings.Units.Length - 1)];
 
         if (!int.TryParse(CleanupSavingBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out sd) || sd < CleanupSettings.MinDays)
         { error = $"Keep in Saving path: enter a whole number of days, at least {CleanupSettings.MinDays}."; bad = CleanupSavingBox; }
         else if (!int.TryParse(CleanupServerBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out vd) || vd < CleanupSettings.MinDays)
         { error = $"Keep in Server path: enter a whole number of days, at least {CleanupSettings.MinDays}."; bad = CleanupServerBox; }
-        else if (!int.TryParse(CleanupHoursBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out hr) || hr < 1 || hr > 168)
-        { error = "Run every: enter whole hours from 1 to 168."; bad = CleanupHoursBox; }
+        else if (!int.TryParse(CleanupHoursBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out hr) || hr < 1 || hr > CleanupSettings.MaxEvery(unit))
+        { error = $"Run every: enter a whole number of {unit.ToLowerInvariant()} from 1 to {CleanupSettings.MaxEvery(unit)}."; bad = CleanupHoursBox; }
         else if (!int.TryParse(CleanupLotBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out ld) || ld < CleanupSettings.MinDays)
         { error = $"Keep lot tracking rows: enter a whole number of days, at least {CleanupSettings.MinDays}."; bad = CleanupLotBox; }
 
@@ -510,6 +522,7 @@ public partial class SettingsView : UserControl
         cleanup.SavingDays = sd;
         cleanup.ServerDays = vd;
         cleanup.EveryHours = hr;
+        cleanup.EveryUnit = unit;
         cleanup.LotDays = ld;
         return true;
     }
@@ -593,9 +606,25 @@ public partial class SettingsView : UserControl
             Shifts      = shiftTimes,
             ManualUnderMaint = ManualMaintBox.IsChecked == true,
             AlarmWindows = AlarmWindowsBox.Text.Trim(),
+            AlarmDefaultsApplied = true,                    // blangko pagkatapos ng Save = sinadyang walang bantay
             Cleanup     = cleanup,
         };
         SettingsService.Save(s);
         Saved?.Invoke(this, EventArgs.Empty);
+    }
+
+    // S4-26: TDK-TPC UNINSTALLER. Gumagamit ng NAKA-SAVE na settings (hindi ang hindi pa nase-save sa form).
+    private void Uninstall_Click(object sender, RoutedEventArgs e)
+    {
+        var main = Window.GetWindow(this) as MainWindow;
+        if (main != null && main.IsMeasuring)
+        {
+            MessageBox.Show(main, "A measurement is still ongoing. Wait until it is done, then run the uninstaller again.",
+                "TDK-TPC UNINSTALLER", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        var saved = SettingsService.Load();
+        var dlg = new UninstallWindow(saved, () => main != null && main.IsMeasuring) { Owner = main };
+        dlg.ShowDialog();
     }
 }

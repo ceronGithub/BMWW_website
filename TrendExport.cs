@@ -26,6 +26,7 @@ public static class TrendExport
 {
     public const string TopFolder = "trend";
     public const string PictureName = "trend_latest.png";
+    public const string LatestDataName = "trend_latest.xlsx";      // S4-11: data ng huling Run Trend (server lang), binabasa ng Dashboard
     public const string MasterTrendName = "master_trend.xlsx";
     public const string MasterPictureName = "master_trend.png";
 
@@ -140,14 +141,28 @@ public static class TrendExport
             try
             {
                 MigrateLegacy(MachineFolder(target));
-                // ang Excel ng saklaw (may bagong folder kada petsa) ay sa Saving path lang; sa server, ang picture lang
-                if (!target.IsServer)
+                // S4-31: ang Excel ng saklaw (may bagong folder kada petsa) ay sa Saving path AT sa Server path na (dating Saving lang)
                 {
                     var dir = Path.Combine(TrendFolder(target), DateTime.Today.ToString("yyyy-MM-dd"));
                     Directory.CreateDirectory(dir);
                     var path = Path.Combine(dir, name);
                     WriteWorkbook(path, s, points.ToList(), $"Trend {run.Start:yyyy-MM-dd} to {run.End:yyyy-MM-dd}", false);
                     result.Files.Add(path);
+                }
+                if (target.IsServer && points.Count > 0)
+                {
+                    // S4-11: ang data ng huling Run Trend, para ang Dashboard ay makaguhit ng native chart (hindi png). Pinapalitan lang ang iisang file.
+                    try
+                    {
+                        var folder = TrendFolder(target);
+                        Directory.CreateDirectory(folder);
+                        var latest = Path.Combine(folder, LatestDataName);
+                        var temp = Path.Combine(folder, "~trend_latest_tmp.xlsx");
+                        WriteWorkbook(temp, s, points.ToList(), $"Trend {run.Start:yyyy-MM-dd} to {run.End:yyyy-MM-dd}", false);
+                        File.Move(temp, latest, true);
+                        result.Files.Add(latest);
+                    }
+                    catch (Exception ex) { result.Errors.Add($"{target.Base}: {LatestDataName}: {ex.Message}"); }
                 }
 
                 if (chartsPng != null)
@@ -501,12 +516,15 @@ public static class TrendExport
                     if (limit.Lcl.HasValue) ws.Cell(r, ColLimit(m, 2)).Value = limit.Lcl.Value;
                 }
             }
+            // header may kulay, text center + wrap, Table Style Dark 10 (walang merge dito kaya totoong Excel Table)
+            XlStyle.Table(ws, 1, points.Count + 1, 1, headers.Count, "TrendData");
             for (int c = 1; c <= headers.Count; c++)
             {
                 ws.Column(c).AdjustToContents(1, Math.Min(points.Count + 1, 200));
                 if (ws.Column(c).Width > 40) ws.Column(c).Width = 40;
             }
             ws.SheetView.FreezeRows(1);
+            XlStyle.Finish(ws);
 
             // ---- Info ----
             var info = wb.Worksheets.Add("Info");
@@ -520,6 +538,7 @@ public static class TrendExport
             row++;
             info.Cell(row, 1).Value = "Value"; info.Cell(row, 2).Value = "UCL"; info.Cell(row, 3).Value = "CL"; info.Cell(row, 4).Value = "LCL";
             info.Range(row, 1, row, 4).Style.Font.Bold = true;
+            int limitHead = row;
             row++;
             for (int m = 0; m < TrendMetrics.List.Count; m++)
             {
@@ -530,12 +549,15 @@ public static class TrendExport
                 if (l.Lcl.HasValue) info.Cell(row, 4).Value = l.Lcl.Value;
                 row++;
             }
+            XlStyle.Table(info, limitHead, row - 1, 1, 4, "TrendLimits");      // Table Style Dark 10 + header may kulay
             info.Columns().AdjustToContents();
+            XlStyle.Finish(info);
 
             // ---- Charts (lalagyan ng mga chart; idinadagdag sa ibaba) ----
             var cs = wb.Worksheets.Add(ChartSheet);
             cs.Cell(1, 1).Value = "Blue line = value.  Red dashed = UCL / LCL.  Green dashed = CL.  Red dot = out of limit.  Purple diamond = cantilever changed at this point.";
             cs.Cell(1, 1).Style.Font.Bold = true;
+            XlStyle.Finish(cs);
 
             wb.SaveAs(path);
         }

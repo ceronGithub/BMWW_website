@@ -22,6 +22,8 @@ public static class MasterUnitConfig
     public const string Folder = "master_unit";
     public const string JsonFile = "master_unit.json";
     public const string CsvFile = "master_unit.csv";
+    public const string HistoryFile = "master_unit_history.json";     // S4-10b
+    public const int HistoryMaxPerBarcode = 200;
     public const string ProgressFile = "master_unit_progress.json";
     public const int ReadRetries = 3;
 }
@@ -45,6 +47,19 @@ public class MasterUnitItem
     public int ValueCount { get; set; }
     public List<string> Files { get; set; } = new();
     public DateTime ComputedAt { get; set; }
+}
+
+/// <summary>S4-10b: isang compute ng isang master slider (para sa chart ng Master Unit). Hindi ginagamit ng compute mismo.</summary>
+public class MasterUnitHistoryEntry
+{
+    public string Barcode { get; set; } = "";
+    public double Average { get; set; }
+    public DateTime At { get; set; }
+}
+
+public class MasterUnitHistory
+{
+    public List<MasterUnitHistoryEntry> Entries { get; set; } = new();
 }
 
 public class MasterUnitData
@@ -252,6 +267,7 @@ public static class MasterUnitProcessor
         var used = new HashSet<string>(state.UsedRuns, StringComparer.OrdinalIgnoreCase);
         var data = LoadData(s);
         var changed = false;
+        var newHistory = new List<MasterUnitHistoryEntry>();
 
         var byBarcode = Scan(folder).Where(r => r.Complete && !used.Contains(r.Key))
             .GroupBy(r => r.Barcode, StringComparer.OrdinalIgnoreCase);
@@ -292,6 +308,7 @@ public static class MasterUnitProcessor
                 item.ValueCount = values.Count;
                 item.Files = set.Select(r => Path.GetFileName(r.DataPath)).ToList();
                 item.ComputedAt = DateTime.Now;
+                newHistory.Add(new MasterUnitHistoryEntry { Barcode = group.Key, Average = avg.Value, At = item.ComputedAt });
 
                 foreach (var run in set) used.Add(run.Key);
                 pending.RemoveRange(0, MasterUnitConfig.RunsNeeded);
@@ -306,6 +323,7 @@ public static class MasterUnitProcessor
         data.UpdatedAt = DateTime.Now;
 
         var res = Write(s, data);
+        AppendHistory(s, newHistory);                       // S4-10b: dagdag lang; hindi apektado ang compute kapag pumalya
         state.UsedRuns = used.ToList();
         SaveState(s, state);
 
@@ -348,6 +366,38 @@ public static class MasterUnitProcessor
             if (res.AllOk) _lastProgress = json;
         }
         catch (Exception ex) { ErrorTrap.Log("Master unit progress", ex); }
+    }
+
+    /// <summary>S4-10b: dagdagan ang master_unit_history.json (Saving at Server) ng bagong compute; pinakabagong 200 kada barcode.</summary>
+    public static void AppendHistory(AppSettings s, List<MasterUnitHistoryEntry> add)
+    {
+        if (add.Count == 0) return;
+        try
+        {
+            var hist = LoadHistory(s);
+            hist.Entries.AddRange(add);
+            hist.Entries = hist.Entries
+                .GroupBy(e => e.Barcode, StringComparer.OrdinalIgnoreCase)
+                .SelectMany(g => g.OrderBy(e => e.At).TakeLast(MasterUnitConfig.HistoryMaxPerBarcode))
+                .OrderBy(e => e.At).ToList();
+            Mirror.Write(s, MasterUnitConfig.Folder, MasterUnitConfig.HistoryFile, JsonSerializer.Serialize(hist, Opt));
+        }
+        catch (Exception ex) { ErrorTrap.Log("Master unit history", ex); }
+    }
+
+    public static MasterUnitHistory LoadHistory(AppSettings s)
+    {
+        foreach (var dir in new[] { Mirror.SavingDir(s, MasterUnitConfig.Folder), Mirror.ServerDir(s, MasterUnitConfig.Folder) })
+        {
+            if (string.IsNullOrWhiteSpace(dir)) continue;
+            try
+            {
+                var p = Path.Combine(dir, MasterUnitConfig.HistoryFile);
+                if (File.Exists(p)) return JsonSerializer.Deserialize<MasterUnitHistory>(File.ReadAllText(p)) ?? new();
+            }
+            catch { }
+        }
+        return new MasterUnitHistory();
     }
 
     public static MirrorResult Write(AppSettings s, MasterUnitData data)

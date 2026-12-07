@@ -34,6 +34,17 @@ public class TrendMetricFile
     public DateTime Time { get; set; }
 }
 
+/// <summary>Pinakabagong Repeatability (Master o Calibration) ng machine: summary lines, table kada slider at chart (.png).</summary>
+public class RepeatFileData
+{
+    public string File { get; set; } = "";
+    public string? Png { get; set; }
+    public DateTime Time { get; set; }
+    public List<(string Label, string Value)> Lines { get; set; } = new();
+    public string[] Heads { get; set; } = Array.Empty<string>();
+    public List<EndorsementXlsx.RepeatTableRow> Rows { get; set; } = new();
+}
+
 public class EndorsementMachine
 {
     public string Pc { get; set; } = "";
@@ -54,6 +65,8 @@ public class EndorsementMachine
     public List<TrendMetricFile> TrendMetricFiles { get; set; } = new();        // trend_<Parameter>.png (latest run)
     public List<TrendMetricFile> MasterTrendMetricFiles { get; set; } = new();  // master_trend_<Parameter>.png
     public LotState? Lots { get; set; }
+    public RepeatFileData? MasterRepeat { get; set; }               // [Server]\...\Repeatability\Master
+    public RepeatFileData? CalibrationRepeat { get; set; }          // [Server]\...\Repeatability\Calibration
 
     /// <summary>Pinagsamang pangalan + oras ng mga file; kapag nagbago, nagbago ang laman sa server.</summary>
     public string Signature { get; set; } = "";
@@ -164,8 +177,40 @@ public static class EndorsementLoader
         // 11.4 lot monitoring
         m.Lots = ReadJson<LotState>(Path.Combine(senderDir, LotConfig.Folder, LotConfig.JsonFile), sig);
 
+        // Master / Calibration Repeatability (pinakabagong .xlsx + .png na katabi)
+        m.MasterRepeat = ReadRepeat(senderDir, "Master", sig);
+        m.CalibrationRepeat = ReadRepeat(senderDir, "Calibration", sig);
+
         m.Signature = m.Pc + "/" + m.Sender + "=" + sig;
         return m;
+    }
+
+    /// <summary>Pinakabagong Repeatability xlsx ng kind (Master / Calibration). Walang file o hindi mabasa = null (No data).</summary>
+    private static RepeatFileData? ReadRepeat(string senderDir, string kind, StringBuilder sig)
+    {
+        try
+        {
+            var dir = Path.Combine(senderDir, ExportService.RepeatFolder, kind);
+            if (!Directory.Exists(dir)) return null;
+            var newest = new DirectoryInfo(dir).EnumerateFiles("*.xlsx")
+                .Where(f => !f.Name.StartsWith("~$", StringComparison.Ordinal))
+                .OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
+            if (newest == null) return null;
+            sig.Append(newest.FullName).Append('|').Append(newest.LastWriteTimeUtc.Ticks).Append(';');
+
+            var d = new RepeatFileData { File = newest.FullName, Time = newest.LastWriteTime };
+            var png = Path.ChangeExtension(newest.FullName, ".png");
+            if (File.Exists(png))
+            {
+                d.Png = png;
+                sig.Append(png).Append('|').Append(new FileInfo(png).LastWriteTimeUtc.Ticks).Append(';');
+            }
+            d.Lines = EndorsementXlsx.ReadRepeatLines(newest.FullName);
+            var (heads, rows) = EndorsementXlsx.ReadRepeatTable(newest.FullName);
+            d.Heads = heads; d.Rows = rows;
+            return d;
+        }
+        catch (Exception ex) { ErrorTrap.Log("Endorsement repeatability " + kind, ex); return null; }
     }
 
     /// <summary>

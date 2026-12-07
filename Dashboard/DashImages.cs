@@ -1,4 +1,5 @@
 using System.IO;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -55,6 +56,10 @@ public class MachineImagesVm
     public bool HasMasterTrendMetrics => MasterTrendMetrics.Count > 0;
     public bool NoTrendMetrics => !HasTrendMetrics;
     public bool NoMasterTrendMetrics => !HasMasterTrendMetrics;
+
+    // S4-11: native chart (galing sa trend_latest.xlsx / master_trend.xlsx); kapag may laman, ang png ay itinatago
+    public FrameworkElement? TrendNative { get; set; }
+    public FrameworkElement? MasterTrendNative { get; set; }
 }
 
 /// <summary>Mga parameter ng trend, kapareho ng TrendMetrics.List ng TDK-TPC (ayos at pangalan ng png).</summary>

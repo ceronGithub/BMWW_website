@@ -22,11 +22,16 @@ public partial class MainWindow : Window
     private readonly MachineStatusDetector _detector = new();   // Sec 4: bantay sa Data source 1 at 4
     private DispatcherTimer? _cleanupTimer;     // Sec 10: scheduled cleanup (kapag naka-on sa Settings)
     private int _cleanupRunning;
+    private int _repeatRunning;                         // S4-06a: auto repeatability
+    private readonly Dictionary<string, int> _repeatTries = new();
     private DispatcherTimer? _shiftTimer;   // nagche-check kada segundo kung bagong shift na
     private string _shiftKey = "";
 
     // ONGOING MEASUREMENT: naka-lock ang tab, naka-disable ang X, may indication sa tabs, taskbar at Endorsement
     private MeasureKind _ongoing = MeasureKind.None;
+
+    /// <summary>S4-26: True kung may ongoing na Master / Calibration / Master Unit / Lot (hindi puwede ang uninstall).</summary>
+    public bool IsMeasuring => OngoingProbe.Locks(_ongoing);
     private readonly Dictionary<Grid, Border> _overlays = new();
     private Border? _endorsementBanner;
     private TextBlock? _endorsementBannerText;
@@ -105,8 +110,21 @@ public partial class MainWindow : Window
         }));
     }
 
+    /// <summary>S4-10: banner 2 araw bago ang cleanup, at isulat sa Server ang susunod na cleanup para mabasa ng Dashboard.</summary>
+    private void RefreshCleanupBanner()
+    {
+        try
+        {
+            var s = _settings;
+            CleanupBannerView.Update(CleanupService.WarningText(s, DateTime.Now));
+            _ = Task.Run(() => CleanupService.WriteNext(s));
+        }
+        catch (Exception ex) { ErrorTrap.Log("Cleanup banner", ex); }
+    }
+
     private async Task RunCleanupIfDueAsync()
     {
+        RefreshCleanupBanner();
         if (Interlocked.Exchange(ref _cleanupRunning, 1) == 1) return;
         try
         {
@@ -118,7 +136,7 @@ public partial class MainWindow : Window
             await Lot.PruneAsync(s, DateTime.Now);          // lot tracking: DONE rows na lampas sa retention
         }
         catch (Exception ex) { ErrorTrap.Log("Cleanup", ex); }
-        finally { Interlocked.Exchange(ref _cleanupRunning, 0); }
+        finally { Interlocked.Exchange(ref _cleanupRunning, 0); RefreshCleanupBanner(); }
     }
 
     // ---------- machine status detector + auto focus (Sec 4) ----------
@@ -313,6 +331,93 @@ public partial class MainWindow : Window
         // pagkatapos mag-correl, ang export ay umaabot sa saving at server (master, calibration)
         if (ev.NewMaster) { Navigate(1); await Master.AutoCorrelAsync(ev.NewMasterDate); }
         if (ev.NewCalibration) { Navigate(2); await Calibration.AutoCorrelAsync(ev.NewCalibrationDate); }
+
+        // S4-06a: Lunes, kumpleto na ang Master at Calibration ng shift = auto Master / Calibration Repeatability
+        if (ev.RepeatShiftKey != null) await RunAutoRepeatAsync(ev.RepeatShiftKey);
+    }
+
+    // ---------- S4-06a: auto Master / Calibration Repeatability ----------
+
+    private bool _repeatSticky;            // may FAIL / error na babala: hindi kusang itinatago
+
+    private void ShowRepeat(int pct, string text)
+    {
+        RepeatBar.Visibility = Visibility.Visible;
+        RepeatProgress.Visibility = Visibility.Visible;
+        RepeatProgress.Value = Math.Max(0, Math.Min(100, pct));
+        RepeatText.Text = text;
+        RepeatText.Foreground = (Brush)FindResource("InkBrush");
+    }
+
+    private void ShowRepeatWarning(string text)
+    {
+        _repeatSticky = true;
+        RepeatBar.Visibility = Visibility.Visible;
+        RepeatProgress.Visibility = Visibility.Collapsed;
+        RepeatText.Text = text;
+        RepeatText.Foreground = (Brush)FindResource("BadBrush");
+        RepeatClose.Visibility = Visibility.Visible;
+    }
+
+    private void RepeatClose_Click(object sender, RoutedEventArgs e)
+    {
+        _repeatSticky = false;
+        RepeatClose.Visibility = Visibility.Collapsed;
+        RepeatBar.Visibility = Visibility.Collapsed;
+    }
+
+    private async Task RunAutoRepeatAsync(string key)
+    {
+        if (Interlocked.Exchange(ref _repeatRunning, 1) == 1) return;
+        try
+        {
+            if (!AutoRepeatability.TryParseKey(key, out var day, out var shiftName) || AutoRepeatability.IsDone(_settings, key)) return;
+            _repeatTries.TryGetValue(key, out var tries);
+            if (tries >= 3) return;                     // hindi paulit-ulit kapag may problema (susubukan ulit pagbukas ng app)
+            _repeatTries[key] = tries + 1;
+
+            _repeatSticky = false;
+            RepeatClose.Visibility = Visibility.Collapsed;
+            ShowRepeat(0, "Master Repeatability (auto)... 0%");
+
+            Navigate(1);
+            var m = await Master.AutoRepeatAsync(day, shiftName, (p, t) => ShowRepeat(p / 2, t + " (1/2)"));
+            Navigate(2);
+            var c = await Calibration.AutoRepeatAsync(day, shiftName, (p, t) => ShowRepeat(50 + p / 2, t + " (2/2)"));
+
+            var machine = SettingsRules.MachineFolderName;
+            var problems = new List<string>();
+            foreach (var o in new[] { m, c })
+            {
+                if (o.IsFail)
+                    problems.Add($"{o.Kind} Repeatability FAIL - {machine}, {shiftName} {day:yyyy-MM-dd}, worst slider {(o.WorstBarcode.Length > 0 ? o.WorstBarcode : "-")} ({o.Score:0.##}%)");
+                else if (!o.Done)
+                    problems.Add($"{o.Kind} Repeatability (auto) did not finish - {machine}, {shiftName} {day:yyyy-MM-dd}: {o.Error}");
+            }
+
+            if (m.Done && c.Done) AutoRepeatability.MarkDone(_settings, key);       // isang beses lang kada Lunes kada shift
+
+            if (problems.Count > 0)
+            {
+                foreach (var msg in problems) ErrorTrap.Log("Auto repeatability", new Exception(msg));
+                ShowRepeatWarning(string.Join("\n", problems));
+            }
+            else
+            {
+                ShowRepeat(100, $"Master and Calibration Repeatability (auto): Done - {shiftName} {day:yyyy-MM-dd}");
+                await Task.Delay(6000);
+                if (!_repeatSticky) RepeatBar.Visibility = Visibility.Collapsed;
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Auto repeatability", ex);
+            ShowRepeatWarning("Auto Repeatability stopped: " + ex.Message);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _repeatRunning, 0);
+        }
     }
 
     // bagong shift = linisin ang result sa screen (ang mga file ay hindi binubura)
@@ -340,6 +445,7 @@ public partial class MainWindow : Window
         if (dlg.ShowDialog() != true) return;       // Cancel / Esc: walang pagbabago
 
         _settings = SettingsService.Load();         // na-save na: basahin ulit
+        RefreshCleanupBanner();                     // S4-10: bagong cleanup schedule
         _detector.UpdateSettings(_settings);        // bagong path / manual under-maint
         RefreshHome(0);                             // Search Files tab
         SettingsInfo.Show(_settings);               // Settings page

@@ -27,9 +27,18 @@ public class AppSettings
     /// <summary>
     /// ALARM (Lot tracking sa Dashboard): mga pangalan (title) ng window na humihingi ng user input bago magpatuloy ang measurement.
     /// Ang user ang nagta-type sa Settings; paghiwalayin ng ; o bagong linya. Kapag may bukas na window na may title na naglalaman
-    /// ng alinman dito (hindi sensitive sa laki ng letra), ang ALARM ng ONGOING lot ay USER INPUT; kung wala, CONTINUE. Blangko = walang bantay.
+    /// ng alinman dito (hindi sensitive sa laki ng letra), ang ALARM ng ONGOING lot ay FOR CONTINUE; kung wala, CONTINUE RUNNING. Blangko = walang bantay.
     /// </summary>
     public string AlarmWindows { get; set; } = "";
+
+    /// <summary>S4-04: ang dalawang kumpirmadong title ng window ng Production Mode app (sagot ni Ceron) na ilalagay sa Alarm.</summary>
+    public const string DefaultAlarmWindows = "Move Adjust (Rowbar)\nCantilever Position Adjust";
+
+    /// <summary>
+    /// Isang beses lang ilalagay ang DefaultAlarmWindows kapag blangko pa ang Alarm; pagkatapos nito (o kapag nag-Save ang user sa Settings)
+    /// ang blangko ay sinadya na = walang bantay, kaya hindi na ibabalik.
+    /// </summary>
+    public bool AlarmDefaultsApplied { get; set; }
 
     /// <summary>Folder ng sender sa Server path (null kung kulang ang Server path o Sender name).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
@@ -63,6 +72,11 @@ public class AppSettings
             : TrendMetrics.Defaults();
 
         AlarmWindows ??= "";
+        if (!AlarmDefaultsApplied)
+        {
+            if (string.IsNullOrWhiteSpace(AlarmWindows)) AlarmWindows = DefaultAlarmWindows;
+            AlarmDefaultsApplied = true;
+        }
         Shifts ??= new ShiftTimes();
         Cleanup ??= new CleanupSettings();
         Cleanup.Normalize();
@@ -131,7 +145,8 @@ public class CleanupSettings
     public bool Enabled { get; set; }
     public int SavingDays { get; set; } = DefaultDays;
     public int ServerDays { get; set; } = DefaultDays;
-    public int EveryHours { get; set; } = 24;
+    public int EveryHours { get; set; } = 24;           // bilang ng "Run every" (ang unit ay nasa EveryUnit; Hours ang dati kaya tugma ang lumang settings)
+    public string EveryUnit { get; set; } = "Hours";    // Hours / Days / Months / Years (S4-10: itinatakda ng user sa Settings)
     public int LotDays { get; set; } = DefaultDays;     // DONE lot rows na mas luma rito ay inaalis sa lot tracking
 
     public void Normalize()
@@ -139,8 +154,23 @@ public class CleanupSettings
         if (SavingDays < MinDays) SavingDays = DefaultDays;
         if (ServerDays < MinDays) ServerDays = DefaultDays;
         if (LotDays < MinDays) LotDays = DefaultDays;
-        if (EveryHours < 1 || EveryHours > 168) EveryHours = 24;
+        if (!Units.Contains(EveryUnit)) EveryUnit = "Hours";
+        if (EveryHours < 1 || EveryHours > MaxEvery(EveryUnit)) EveryHours = EveryUnit == "Hours" ? 24 : 1;
     }
+
+    public static readonly string[] Units = { "Hours", "Days", "Months", "Years" };
+
+    /// <summary>Pinakamalaking bilang ng "Run every" kada unit (Hours 168, Days 365, Months 36, Years 10).</summary>
+    public static int MaxEvery(string unit) => unit switch { "Days" => 365, "Months" => 36, "Years" => 10, _ => 168 };
+
+    /// <summary>Ang oras ng susunod na takbo kung ang huling takbo ay from.</summary>
+    public DateTime AddInterval(DateTime from) => EveryUnit switch
+    {
+        "Days" => from.AddDays(EveryHours),
+        "Months" => from.AddMonths(EveryHours),
+        "Years" => from.AddYears(EveryHours),
+        _ => from.AddHours(EveryHours),
+    };
 }
 
 /// <summary>Oras ng shift sa anyong "HH:MM" (ginagamit ng SettingsRules.ValidateShift).</summary>
@@ -249,6 +279,7 @@ public static class SettingsService
 
     public static void Save(AppSettings s)
     {
+        if (Uninstaller.Finished) return;       // S4-26: pagkatapos ng uninstall, wala nang isusulat
         Directory.CreateDirectory(s.SavingPath);
         var path = Path.Combine(s.SavingPath, SettingsFileName);
         File.WriteAllText(path, JsonSerializer.Serialize(s, Opt));

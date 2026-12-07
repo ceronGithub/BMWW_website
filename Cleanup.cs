@@ -64,11 +64,80 @@ public static class CleanupService
             if (p != null && File.Exists(p))
             {
                 var st = JsonSerializer.Deserialize<State>(File.ReadAllText(p));
-                if (st != null && now - st.LastRun < TimeSpan.FromHours(c.EveryHours)) return false;
+                if (st != null && now < c.AddInterval(st.LastRun)) return false;
             }
         }
         catch { /* sira ang state: ituring na due */ }
         return true;
+    }
+
+    /// <summary>Kailan ang susunod na takbo (huling takbo + "Run every"). Null kung naka-off, walang Saving path, o wala pang unang takbo.</summary>
+    public static DateTime? NextRun(AppSettings s)
+    {
+        var c = s.Cleanup;
+        if (c == null || !c.Enabled || string.IsNullOrWhiteSpace(s.SavingPath)) return null;
+        try
+        {
+            var p = StatePath(s);
+            if (p == null || !File.Exists(p)) return null;
+            var st = JsonSerializer.Deserialize<State>(File.ReadAllText(p));
+            return st == null ? null : c.AddInterval(st.LastRun);
+        }
+        catch { return null; }
+    }
+
+    /// <summary>
+    /// S4-10 (d): babala 2 araw bago ang takdang cleanup. Walang babala kung naka-off, wala pang unang takbo, o ang "Run every"
+    /// ay 2 araw o mas maikli (laging may babala sana). Null = walang ipapakita.
+    /// </summary>
+    public static string? WarningText(AppSettings s, DateTime now)
+    {
+        var c = s.Cleanup;
+        var next = NextRun(s);
+        if (c == null || next == null || (c.AddInterval(now) - now).TotalDays <= CleanupBanner.WarnDays) return null;
+        return CleanupBanner.TextFor(next.Value, now, c.SavingDays, c.ServerDays, null);
+    }
+
+    private class NextInfo
+    {
+        public bool Enabled { get; set; }
+        public DateTime? NextRun { get; set; }
+        public int SavingDays { get; set; }
+        public int ServerDays { get; set; }
+    }
+
+    /// <summary>
+    /// Isulat sa Server ([sender folder]\machine_status\cleanup_next.json) ang susunod na cleanup para mabasa ng Dashboard (read-only doon).
+    /// Hindi isinusulat kung pareho pa ang laman. Walang gagawin kung walang Server path o hindi maabot.
+    /// </summary>
+    public static void WriteNext(AppSettings s)
+    {
+        try
+        {
+            var sender = s.SenderFolder;
+            var c = s.Cleanup;
+            if (string.IsNullOrWhiteSpace(sender) || c == null) return;
+            var next = NextRun(s);
+            var now = DateTime.Now;
+            var info = new NextInfo
+            {
+                Enabled = next != null && (c.AddInterval(now) - now).TotalDays > CleanupBanner.WarnDays,
+                NextRun = next, SavingDays = c.SavingDays, ServerDays = c.ServerDays,
+            };
+            var body = JsonSerializer.Serialize(info);
+            var dir = Path.Combine(sender, "machine_status");
+            var path = Path.Combine(dir, "cleanup_next.json");
+            if (File.Exists(path))
+            {
+                try { if (File.ReadAllText(path) == body) return; } catch { /* palitan */ }
+            }
+            else if (!Directory.Exists(sender)) return;
+            Directory.CreateDirectory(dir);
+            var temp = path + ".tmp";
+            File.WriteAllText(temp, body);
+            File.Move(temp, path, true);
+        }
+        catch (Exception ex) { ErrorTrap.Log("Cleanup next", ex); }
     }
 
     private static void MarkRun(AppSettings s, DateTime now)
