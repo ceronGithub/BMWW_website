@@ -793,7 +793,7 @@ public partial class MainWindow : Window
         LotCountText.Text = $"{shown.Count} of {_allLots.Count} lots  -  updated {DateTime.Now:HH:mm:ss}";
 
         _shownLots = shown;
-        try { _overview.Render(LotOverviewHost, shown, PickLot); }
+        try { _overview.Render(LotOverviewHost, shown, PickLot, LotAttentionHost); }
         catch (Exception ex) { DashLog.Error("Lot overview", ex); }       // hindi dapat masira ang Lot tracking dahil dito
         RenderGroups(false);
     }
@@ -801,7 +801,7 @@ public partial class MainWindow : Window
     /// <summary>NEEDS ATTENTION: piliin ang row sa ALL MEASURE ROWBAR at i-scroll ito sa view.</summary>
     private void PickLot(LotRowVm r)
     {
-        try { LotsGrid.SelectedItem = r; LotsGrid.ScrollIntoView(r); LotsGrid.BringIntoView(); }
+        try { LotSubTabs.SelectedIndex = 0; LotsGrid.UpdateLayout(); LotsGrid.SelectedItem = r; LotsGrid.ScrollIntoView(r); LotsGrid.BringIntoView(); }   // balik sa Rowbar sub-tab
         catch (Exception ex) { DashLog.Error("Pick lot", ex); }
     }
 

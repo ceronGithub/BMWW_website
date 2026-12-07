@@ -224,30 +224,7 @@
                                            FontFamily="Consolas" FontSize="12" TextTrimming="CharacterEllipsis" MaxWidth="620"/>
                             </StackPanel>
                         </Border>
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Border x:Name="UpdatedBadge" Visibility="Collapsed" CornerRadius="13" Padding="10,4" Margin="0,0,12,0" VerticalAlignment="Center">
-                            <TextBlock x:Name="UpdatedBadgeText" Foreground="White" FontWeight="SemiBold" FontSize="12"/>
-                        </Border>
-                        <TextBlock x:Name="LastRefreshText" Foreground="{StaticResource MutedBrush}"
-                                   VerticalAlignment="Center" Margin="0,0,14,0"/>
-                        <Border x:Name="ConnPill" Background="{StaticResource BarMutedBrush}" CornerRadius="13" Padding="12,5">
-                            <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="8" Height="8" Fill="White" Opacity="0.9" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                <TextBlock x:Name="ConnText" Text="No server path" Foreground="White" FontWeight="SemiBold"/>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
-                        <!-- dashboard_server_reader.bat: berde = tumatakbo (lokal na kopya ang binabasa); pula = hindi tumatakbo (direkta sa server, puwedeng mag-lag). Pindot = buksan ang BAT -->
-                        <Border x:Name="ReaderPill" Background="{StaticResource BarMutedBrush}" CornerRadius="13" Padding="12,5" Margin="0,0,12,0"
-                                VerticalAlignment="Center" Cursor="Hand" MouseLeftButtonUp="ReaderPill_Click">
-                            <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="8" Height="8" Fill="White" Opacity="0.9" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                <TextBlock x:Name="ReaderText" Text="Reader: checking" Foreground="White" FontWeight="SemiBold" FontSize="12"/>
-                            </StackPanel>
-                        </Border>
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                         <Button x:Name="RefreshBtn" Style="{StaticResource RefreshButton}" Click="Refresh_Click">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="RefreshIcon" Text="&#x27F3;" FontSize="16" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
@@ -260,8 +237,38 @@
                         </Button>
                         <CheckBox x:Name="AutoRefreshBox" Content="Auto-refresh (2 s)" VerticalAlignment="Center" Margin="16,0,0,0"
                                   Style="{StaticResource SwitchCheck}" Click="AutoRefresh_Click"/>
+                        </StackPanel>
                     </StackPanel>
-                    </StackPanel>
+                    <!-- Layout 7: Status card sa kanan (Connection / Reader / Last refresh); Refresh + Auto-refresh nasa ilalim ng path sa kaliwa -->
+                    <Border x:Name="StatusCard" Grid.Column="1" Background="{StaticResource SubtleBrush}" BorderBrush="{StaticResource CardEdgeBrush}" BorderThickness="1"
+                            CornerRadius="12" Padding="16,12" MinWidth="250" Margin="24,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right">
+                        <StackPanel>
+                            <Border x:Name="UpdatedBadge" Visibility="Collapsed" CornerRadius="13" Padding="10,4" Margin="0,0,0,8" HorizontalAlignment="Right">
+                                <TextBlock x:Name="UpdatedBadgeText" Foreground="White" FontWeight="SemiBold" FontSize="12"/>
+                            </Border>
+                            <Grid Margin="0,0,0,8">
+                                <TextBlock Text="Connection" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                                <Border x:Name="ConnPill" Background="{StaticResource BarMutedBrush}" CornerRadius="13" Padding="12,5" HorizontalAlignment="Right">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="8" Height="8" Fill="White" Opacity="0.9" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBlock x:Name="ConnText" Text="No server path" Foreground="White" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <!-- dashboard_server_reader.bat: berde = tumatakbo (lokal na kopya ang binabasa); pula = hindi tumatakbo (direkta sa server, puwedeng mag-lag). Pindot = buksan ang BAT -->
+                            <Grid Margin="0,0,0,8">
+                                <TextBlock Text="Reader" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                                <Border x:Name="ReaderPill" Background="{StaticResource BarMutedBrush}" CornerRadius="13" Padding="12,5" HorizontalAlignment="Right"
+                                        Cursor="Hand" MouseLeftButtonUp="ReaderPill_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="8" Height="8" Fill="White" Opacity="0.9" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBlock x:Name="ReaderText" Text="Reader: checking" Foreground="White" FontWeight="SemiBold" FontSize="12"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <TextBlock x:Name="LastRefreshText" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right"/>
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </Border>
 
@@ -648,7 +655,10 @@
                             <StackPanel Margin="0,0,10,0">
                             <!-- Lot tracking overview: buod (LOTS / ONGOING / DONE / OUT OF LIMIT / NEEDS ATTENTION) at listahan ng NEEDS ATTENTION -->
                             <StackPanel x:Name="LotOverviewHost" Margin="0,0,0,4"/>
-                            <Grid Height="440">
+                            <!-- Layout 7: sub-tabs sa loob ng Lot tracking (isang section lang ang bukas): Rowbar | Per shift & groups | Needs attention -->
+                            <TabControl x:Name="LotSubTabs" Style="{StaticResource PillTabs}" Margin="0,4,0,0">
+                            <TabItem Header="Rowbar">
+                            <Grid Height="440" TextElement.Foreground="{DynamicResource InkBrush}">
                             <Grid Margin="0">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -752,11 +762,18 @@
 </Border>
                             </Grid>
                             </Grid>
+                            </TabItem>
+                            <TabItem Header="Per shift &amp; groups">
                             <!-- Sheet 3 (BA682) + PER SHIFT, pinagsama: bawat shift card ay may isang table kada group (SHIFT | LOT UNIT | MACHINE | DATE) sa loob -->
-                            <StackPanel x:Name="LotShiftPanel" Margin="0,10,0,0">
+                            <StackPanel x:Name="LotShiftPanel" Margin="0,10,0,0" TextElement.Foreground="{DynamicResource InkBrush}">
                                 <TextBlock Text="PER SHIFT &amp; GROUPS (all machines, per wafer, per machine)" Style="{StaticResource SectionTitle}" Margin="2,10,0,8"/>
                                 <StackPanel x:Name="LotShiftHost"/>
                             </StackPanel>
+                            </TabItem>
+                            <TabItem Header="Needs attention">
+                                <StackPanel x:Name="LotAttentionHost" Margin="0,10,0,0" TextElement.Foreground="{DynamicResource InkBrush}"/>
+                            </TabItem>
+                            </TabControl>
                             </StackPanel>
                             </ScrollViewer>
                         </Grid>

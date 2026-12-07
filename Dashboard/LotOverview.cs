@@ -21,7 +21,7 @@ public sealed class LotOverviewView
 
     private sealed record Item(LotRowVm Row, List<string> Why);
 
-    public void Render(StackPanel host, IReadOnlyList<LotRowVm> shown, Action<LotRowVm> onPick)
+    public void Render(StackPanel host, IReadOnlyList<LotRowVm> shown, Action<LotRowVm> onPick, StackPanel? attentionHost = null)
     {
         WaferLimitUi.MarkPerWafer(shown);                 // AverageOut ayon sa limit ng sariling wafer ng row
         int ongoing = shown.Count(r => r.Status == "ONGOING");
@@ -58,7 +58,9 @@ public sealed class LotOverviewView
         foreach (var it in items.Take(MaxItems)) box.Children.Add(BuildItem(it, onPick));
         if (items.Count > MaxItems)
             box.Children.Add(new TextBlock { Text = $"+ {items.Count - MaxItems} more. Use the filters to narrow the list.", Foreground = Res("MutedBrush"), Margin = new Thickness(6, 4, 0, 0) });
-        host.Children.Add(new Border { Style = (Style)Application.Current.FindResource("Card"), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 0, 0, 12), Child = box });
+        var card = new Border { Style = (Style)Application.Current.FindResource("Card"), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 0, 0, 12), Child = box };
+        if (attentionHost != null) { attentionHost.Children.Clear(); attentionHost.Children.Add(card); }   // Layout 7: nasa sariling sub-tab
+        else host.Children.Add(card);
     }
 
     private static FrameworkElement Kpi(string label, int value, string? brushKey)
@@ -88,7 +90,7 @@ public sealed class LotOverviewView
         line.Children.Add(new TextBlock
         {
             Text = $"{r.Machine}  \u00B7  {r.Wafer}  \u00B7  {r.RowbarNo}{r.Block}  \u00B7  {r.Start}",
-            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0), Foreground = Res("InkBrush"),
         });
         var row = new Border { Background = Brushes.Transparent, Padding = new Thickness(6, 4, 6, 4), CornerRadius = new CornerRadius(4), Cursor = System.Windows.Input.Cursors.Hand, Child = line, ToolTip = "Select this lot in ALL MEASURE ROWBAR" };
         var hover = Application.Current.TryFindResource("SubtleBrush") as Brush ?? Brushes.Transparent;
