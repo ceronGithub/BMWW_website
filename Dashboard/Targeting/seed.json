@@ -1,0 +1,91 @@
+{
+ "Records": [
+  {
+   "Wk": "WK17",
+   "Date": "2026-07-22 00:00:00",
+   "Document": "Mail",
+   "FlowNo": "",
+   "RequestBy": "ST",
+   "ParamType": "Hw CF",
+   "Project": "BTSDG0",
+   "WaferNo": "H5A324",
+   "LayerNo": "TL",
+   "Description": "HW CF-0.1nm",
+   "Was": "0.7",
+   "Is": "0.6",
+   "Operator": "黄旺",
+   "Checker": "晏承俊",
+   "Extra": {
+    "blk counts": "14",
+    "ABS angle target": "0.0895575",
+    "ABS Angle Target top 2 layer offset": "0.00661738",
+    "Hr mean offset": "-2.35e-05",
+    "Hr sigma": "0.00192421",
+    "HW Target": "0.208081",
+    "Hw mean offset": "-2.35e-05",
+    "Hw sigma": "0.000848714",
+    "Hw top two layer target offset(+/-0.005)": "-8.82857e-05",
+    "QST yield": "0.8432",
+    "WP EWAC mean offset(nm)": "0.00285714",
+    "WP EWAC sigma normal?": "6.64429",
+    "2PTL EWAC mean offset(nm)": "0.321454",
+    "2PTL EWAC sigma normal?": "4.74286",
+    "2PML EWAC mean offset(nm)": "0.143224",
+    "2PML EWAC sigma normal?": "4.83357",
+    "Final 结果 sign by Sr. Eng'r": "Huang W0805"
+   },
+   "Remark": ""
+  },
+  {
+   "Wk": "WK25",
+   "Date": "2026-09-17 00:00:00",
+   "Document": "Others",
+   "FlowNo": "",
+   "RequestBy": "HW",
+   "ParamType": "Hw CF",
+   "Project": "BTSDS0",
+   "WaferNo": "H5B32B",
+   "LayerNo": "TL",
+   "Description": "HWCF From0.7 to 0.6",
+   "Was": "0.7",
+   "Is": "0.6",
+   "Operator": "黄旺",
+   "Checker": "晏承俊",
+   "Extra": {},
+   "Remark": ""
+  }
+ ],
+ "Abnormal": [
+  {
+   "Wk": "WK40",
+   "Date": "12/29E",
+   "Description": "abs angle LOCK ratio out of spec(0.666 vs 0.5)",
+   "AbnormalType": "Angle Lock",
+   "Project": "BTSBK0",
+   "WaferNo": "H2A11B",
+   "BlockNo": "B",
+   "Countermeasure": "Relax spec",
+   "LayerNo": "TL",
+   "Operator": "贾冬香",
+   "Restored": "",
+   "Checker": "晏承俊",
+   "Extra": {
+    "ABS angle target": "-0.394249",
+    "ABS Angle Target top 2 layer offset": "-0.017649",
+    "Hr mean offset": "-0.00176",
+    "Hr sigma": "0.0024",
+    "HW Target": "0.385381",
+    "Hw mean offset": "-6.1e-05",
+    "Hw sigma": "0.000458",
+    "Hw top two layer target offset(+/-0.005)": "0.000612",
+    "QST yield": "0.9821",
+    "WP EWAC mean offset(nm)": "3.675",
+    "2PTL EWAC mean offset(nm)": "4.04",
+    "2PML EWAC mean offset(nm)": "-0.54",
+    "WP EWAC sigma normal?": "0.48",
+    "2PTL EWAC sigma normal?": "4"
+   },
+   "Remark": ""
+  }
+ ]
+}

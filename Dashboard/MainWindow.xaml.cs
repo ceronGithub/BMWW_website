@@ -45,6 +45,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        TargetingPage.Init(TargetingHost, _settings);                  // S4-28: Targeting tab (records, CLO1A ELG_R, KPIV/KPOV, slides)
         _alerts = new AlertWatch(new AlertCenter(AlertsHost, this, _settings), _settings);
         // S5-03h: abiso kapag na-update (o hindi ma-update) ang group Excel
         GroupExcelPatch.Notice += (msg, level) => Dispatcher.BeginInvoke(new Action(() =>
@@ -563,6 +564,7 @@ public partial class MainWindow : Window
         _allLots = lots;
         _alerts.CheckLots(lots, snap.Reachable);                      // S5: bagong AVERAGE labas sa UCL / LCL; TAG na pinalitan ng iba
         _tagsSig = TagsPage.Render(TagsHost, _allLots, _tagsSig);      // S4-22: Tags page (nagre-render lang kapag may nagbago)
+        TargetingPage.Update(_allLots);                               // S4-28: Targeting: LOTS column / lot ng wafer (konektado sa Lot tracking)
 
         // Trend tab: latest trend + master trend ng bawat machine (i-decode dito sa UI thread)
         // S4-11: ang native chart ay binubuo lang kapag nagbago ang mga file ng trend (hindi nare-reset ang scroll / zoom / animation kada refresh)

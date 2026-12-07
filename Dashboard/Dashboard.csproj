@@ -46,6 +46,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Targeting: data galing sa Excel / PPT (seed, reference, slides); naka-embed sa exe -->
+    <Resource Include="Targeting\**\*.*" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- binabasa ang .xlsx ng Master / Calibration (read-only, galing sa Server path) -->
     <PackageReference Include="ClosedXML" Version="0.104.2" />
   </ItemGroup>
