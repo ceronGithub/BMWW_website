@@ -21,34 +21,16 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="9" Margin="8,0,8,0">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="6" Margin="8,0,8,0">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
-                                <TextBlock x:Name="ic" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="Segoe UI Symbol" FontSize="16"
-                                           Width="26" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
-                                    <TextBlock.RenderTransform><ScaleTransform x:Name="icsc" ScaleX="1" ScaleY="1"/></TextBlock.RenderTransform>
-                                </TextBlock>
+                                <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="Segoe UI Symbol" FontSize="16"
+                                           Width="26" VerticalAlignment="Center"/>
                                 <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True"/>
                             </StackPanel>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="bd" Property="Background" Value="{StaticResource NavOverlayBrush}"/>
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="icsc" Storyboard.TargetProperty="ScaleX" To="1.22" Duration="0:0:0.18"/>
-                                            <DoubleAnimation Storyboard.TargetName="icsc" Storyboard.TargetProperty="ScaleY" To="1.22" Duration="0:0:0.18"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="icsc" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.2"/>
-                                            <DoubleAnimation Storyboard.TargetName="icsc" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.2"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -115,34 +97,12 @@
         <!-- Content column: views + footer -->
         <Grid Grid.Column="1">
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- S4-06a: progress bar ng auto Master / Calibration Repeatability (Lunes); pula kapag FAIL / may error -->
-            <StackPanel Grid.Row="0">
-                <!-- S4-10: babala 2 araw bago ang cleanup (marquee), lahat ng page -->
-                <local:CleanupBanner x:Name="CleanupBannerView"/>
-            <Border x:Name="RepeatBar" Visibility="Collapsed" Background="#EEF2F5" Padding="28,8,16,8">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel>
-                        <TextBlock x:Name="RepeatText" FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap"/>
-                        <ProgressBar x:Name="RepeatProgress" Height="6" Minimum="0" Maximum="100" Margin="0,5,0,0"/>
-                    </StackPanel>
-                    <Button x:Name="RepeatClose" Grid.Column="1" Content="&#x2715;" Style="{StaticResource GhostButton}"
-                            Padding="10,4" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" Click="RepeatClose_Click"/>
-                </Grid>
-            </Border>
-            </StackPanel>
-
             <!-- Views slide in and out of this area -->
-            <Grid Grid.Row="1" ClipToBounds="True">
+            <Grid Grid.Row="0" ClipToBounds="True">
                 <Grid x:Name="HomeView">
                     <Grid.RenderTransform>
                         <TranslateTransform x:Name="HomeShift"/>
@@ -200,10 +160,8 @@
                 </Grid>
             </Grid>
 
-            <TextBlock x:Name="FooterText" Grid.Row="2" Margin="28,8,28,14" FontSize="11"
+            <TextBlock x:Name="FooterText" Grid.Row="1" Margin="28,8,28,14" FontSize="11"
                        Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
-            <!-- S4-24: credits sa ilalim ng lahat ng page (hindi tinatakpan ang status bar ng settings file sa itaas nito) -->
-            <local:CreditsBar Grid.Row="3"/>
         </Grid>
     </Grid>
 </Window>

@@ -11,37 +11,9 @@ public partial class App : Application
     private bool _showing;
     private Mutex? _monitorMutex;
     private Mutex? _updaterMutex;
-    private Mutex? _restyleMutex;
-
-    private static void RunRestyle()
-    {
-        try
-        {
-            var s = SettingsService.Load();
-            var roots = new List<string>();
-            if (!string.IsNullOrWhiteSpace(s.SavingPath)) roots.Add(s.SavingPath);
-            if (!string.IsNullOrWhiteSpace(s.ServerPath)) roots.Add(System.IO.Path.Combine(s.ServerPath, "sender"));
-            var log = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Slider_lapping", "excel_restyle", "restyle.log");
-            XlRestyle.Run(roots, false, log);
-        }
-        catch (Exception ex) { ErrorTrap.Log("Excel restyle", ex); }
-        finally { Environment.Exit(0); }
-    }
 
     protected override void OnStartup(StartupEventArgs e)
     {
-        // "--restyle-excel" = walang window; ina-update ang mga umiiral nang Excel sa Saving path at Server path para pareho ng bagong style
-        // (excel_restyle.bat). Lumalabas pagkatapos. Log: %APPDATA%\Slider_lapping\excel_restyle\restyle.log
-        if (e.Args.Any(a => string.Equals(a, "--restyle-excel", StringComparison.OrdinalIgnoreCase)))
-        {
-            _restyleMutex = new Mutex(true, @"Local\TDK-TPC.ExcelRestyle", out bool createdRestyle);
-            if (!createdRestyle) { Environment.Exit(0); return; }
-            StartupUri = null;                      // huwag buksan ang MainWindow
-            ShutdownMode = ShutdownMode.OnExplicitShutdown;
-            new Thread(RunRestyle) { IsBackground = false, Name = "ExcelRestyle" }.Start();
-            return;
-        }
-
         // Sec 12: "--monitor" = project monitoring window (hiwalay sa main app; sariling single instance; read-only)
         bool monitor = e.Args.Any(a => string.Equals(a, "--monitor", StringComparison.OrdinalIgnoreCase));
         if (monitor)

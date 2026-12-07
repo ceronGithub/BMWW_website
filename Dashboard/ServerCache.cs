@@ -13,7 +13,6 @@ public class ServerReaderStatusJson
     public bool Busy { get; set; }                   // may ikot na tumatakbo (puwedeng matagal kapag mabagal ang network)
     public DateTime? CycleStartedAt { get; set; }
     public int Copied { get; set; }
-    public string GamesLock { get; set; } = "";     // SET / NOT_SET / UNKNOWN (S4-25: NOT_SET = LOCKED ang Games)
     public string Error { get; set; } = "";
 }
 

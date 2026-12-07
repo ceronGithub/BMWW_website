@@ -6,75 +6,47 @@
         Style="{StaticResource AppWindow}">
 
     <!-- Settings ng Dashboard: Server path, Games at Server reader (BAT). -->
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="24,24,24,8">
+    <StackPanel Margin="24">
 
-            <TextBlock Text="Server path" Style="{StaticResource SectionTitle}"/>
-            <TextBlock Text="The Dashboard reads machine status, Master / Calibration and lot tracking from here (read-only). Choose the folder that contains the &quot;sender&quot; folder."
-                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <TextBox x:Name="ServerBox"/>
-                <Button Grid.Column="1" Content="Browse..." Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="BrowseServer_Click"/>
-            </Grid>
+        <TextBlock Text="Server path" Style="{StaticResource SectionTitle}"/>
+        <TextBlock Text="The Dashboard reads machine status, Master / Calibration and lot tracking from here (read-only). Choose the folder that contains the &quot;sender&quot; folder."
+                   Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="ServerBox"/>
+            <Button Grid.Column="1" Content="Browse..." Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="BrowseServer_Click"/>
+        </Grid>
 
-            <TextBlock Text="Games" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
-            <CheckBox x:Name="ShowGamesBox" Content="Show the Games button (Dama, Tic-Tac-Toe, Connect 4, Memory Match, Minesweeper, Snake)"/>
-            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                <TextBlock x:Name="PasswordText" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                <Button x:Name="PasswordBtn" Style="{StaticResource GhostButton}" Click="ChangePassword_Click"/>
-            </StackPanel>
-            <TextBlock Text="Games asks for the Games password every time it is opened. The password is saved in the Server path (settings\games_password.lock) and the file is locked, so it cannot be changed here. To change the Games password or the lock password, open Slider_lapping > Settings > Change settings > Dashboard Games password (it asks for the current lock password). Each game starts only after you click START."
-                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
-
-            <TextBlock Text="Server reader (BAT)" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
-            <StackPanel Orientation="Horizontal">
-                <Ellipse x:Name="ReaderDot" Width="10" Height="10" VerticalAlignment="Center"/>
-                <TextBlock x:Name="ReaderStatusText" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="540" Margin="8,0,0,0" VerticalAlignment="Center"/>
-            </StackPanel>
-            <TextBlock Text="dashboard_server_reader.bat keeps reading the Server path in the background and keeps a local copy of the small files the Dashboard needs, so a slow or broken network cannot make the Dashboard lag. Press Open BAT, then choose [1] Install (it starts now, hidden, and again at every Windows login). [3] Start / [4] Stop are for this session only, [2] Uninstall removes it. It only reads the server; it never writes or deletes anything there. This status refreshes every 2 seconds."
-                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
-            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                <Button Content="Open BAT" Style="{StaticResource GhostButton}" Click="OpenReaderBat_Click"/>
-                <Button Content="Open BAT location" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="OpenReaderLocation_Click"/>
-            </StackPanel>
-
-            <TextBlock Text="Excel restyle (BAT)" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
-            <TextBlock Text="dashboard_excel_restyle.bat updates the group Excel files that already exist on the Server path (group_lot_monitoring) to the new look: white background, colored headers, centered wrapped text, auto fit and Table Style Dark 10. Press Open BAT and choose [1] Restyle now, or [2] Install to run it hidden at every Windows login. A file that is open in Excel is skipped and tried again the next time."
-                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
-            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                <Button Content="Open BAT" Style="{StaticResource GhostButton}" Click="OpenRestyleBat_Click"/>
-                <Button Content="Open BAT location" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="OpenRestyleLocation_Click"/>
-            </StackPanel>
-
-            <!-- S4-26 Uninstaller -->
-            <TextBlock Text="TDK-TPC DASHBOARD UNINSTALLER" Style="{StaticResource SectionTitle}" Margin="0,20,0,4"/>
-            <TextBlock Text="Before you uninstall the Dashboard: deletes every file it created on this PC (settings, log, local copy of the server files), then stops and removes the Dashboard BATs from Windows Startup. You see the full list first and must type the PC name. Nothing on the Server path is deleted (your Dashboard edits such as Tag, Operator, group names and wafer limits are shared with other PCs and stay there), and Excel files you exported are not touched. Deleting is permanent."
-                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
-            <Button Content="Uninstall Dashboard..." Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="0,10,0,0" Click="Uninstall_Click"/>
-
-            <TextBlock Text="About" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
-            <TextBlock Text="SOFTWARE DEV. CALSE&#xD1;A, CERON MATTHEW P." FontWeight="SemiBold"/>
-            <TextBlock Text="CO-CREATOR : BMWW TEAM" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0"/>
-            </StackPanel>
-        </ScrollViewer>
-        <!-- Cancel / Save ay laging nakikita sa baba -->
-        <StackPanel Grid.Row="1" Margin="24,0,24,20">
-            <TextBlock x:Name="ErrorText" Foreground="{StaticResource BadBrush}" FontWeight="SemiBold"
-                       TextWrapping="Wrap" Margin="0,16,0,0" Visibility="Collapsed"/>
-
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-                <Button Content="Cancel" Style="{StaticResource GhostButton}" Click="Cancel_Click" IsCancel="True"/>
-                <Button Content="Save" Style="{StaticResource GreenButton}" Margin="8,0,0,0" Click="Save_Click" IsDefault="True"/>
-            </StackPanel>
+        <TextBlock Text="Games" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
+        <CheckBox x:Name="ShowGamesBox" Content="Show the Games button (Dama, Tic-Tac-Toe, Connect 4, Memory Match, Minesweeper, Snake)"/>
+        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+            <TextBlock x:Name="PasswordText" VerticalAlignment="Center" Margin="0,0,12,0"/>
+            <Button x:Name="PasswordBtn" Style="{StaticResource GhostButton}" Click="ChangePassword_Click"/>
         </StackPanel>
-    </Grid>
+        <TextBlock Text="Games asks for the Games password every time it is opened. The password is saved in the Server path (settings\games_password.lock) and the file is locked, so it cannot be changed here. To change the Games password or the lock password, open Slider_lapping > Settings > Change settings > Dashboard Games password (it asks for the current lock password). Each game starts only after you click START."
+                   Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+
+        <TextBlock Text="Server reader (BAT)" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
+        <StackPanel Orientation="Horizontal">
+            <Ellipse x:Name="ReaderDot" Width="10" Height="10" VerticalAlignment="Center"/>
+            <TextBlock x:Name="ReaderStatusText" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="540" Margin="8,0,0,0" VerticalAlignment="Center"/>
+        </StackPanel>
+        <TextBlock Text="dashboard_server_reader.bat keeps reading the Server path in the background and keeps a local copy of the small files the Dashboard needs, so a slow or broken network cannot make the Dashboard lag. Press Open BAT, then choose [1] Install (it starts now, hidden, and again at every Windows login). [3] Start / [4] Stop are for this session only, [2] Uninstall removes it. It only reads the server; it never writes or deletes anything there. This status refreshes every 2 seconds."
+                   Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+            <Button Content="Open BAT" Style="{StaticResource GhostButton}" Click="OpenReaderBat_Click"/>
+            <Button Content="Open BAT location" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="OpenReaderLocation_Click"/>
+        </StackPanel>
+
+        <TextBlock x:Name="ErrorText" Foreground="{StaticResource BadBrush}" FontWeight="SemiBold"
+                   TextWrapping="Wrap" Margin="0,16,0,0" Visibility="Collapsed"/>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button Content="Cancel" Style="{StaticResource GhostButton}" Click="Cancel_Click" IsCancel="True"/>
+            <Button Content="Save" Style="{StaticResource GreenButton}" Margin="8,0,0,0" Click="Save_Click" IsDefault="True"/>
+        </StackPanel>
+    </StackPanel>
 </Window>

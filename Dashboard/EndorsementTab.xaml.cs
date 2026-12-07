@@ -166,20 +166,11 @@ public partial class EndorsementTab : UserControl
     {
         try
         {
-            // S4-23: ang folder ng KASALUKUYANG shift ([petsa]-[Shift]) ang bubuksan, hindi ang pinakabagong PDF (Morning kapag Night na)
+            var latest = DashReport.LatestPdf(_server);
+            if (latest != null) { DashReport.Reveal(latest); return; }
             var root = DashReport.Root(_server);
             if (root != null && Directory.Exists(root))
-            {
-                var key = DashShift.KeyNow(DashShift.Load(_server, out _));          // "2026-12-05|Night"
-                var shiftDir = key.Length == 0 ? null : Path.Combine(root, key.Replace('|', '-'));
-                if (shiftDir != null && Directory.Exists(shiftDir))
-                {
-                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{shiftDir}\"") { UseShellExecute = true });
-                    return;
-                }
-                ShowAction("No report for the current shift yet (" + DashShift.Label(key) + "). Opening the endorsement folder.", false);
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{root}\"") { UseShellExecute = true });
-            }
             else ShowAction(NoReport, true);
         }
         catch (Exception ex)

@@ -42,8 +42,6 @@ public partial class MasterUnitView : UserControl
     public MasterUnitView()
     {
         InitializeComponent();
-        Loaded += (_, _) => { ButtonIcons.Apply(this); PageDepth.Apply(this); };   // S4-29: icon, lalim, fade-in
-        ChartAnimator.Attach(this);                    // S4-10b: replay ng draw animation kada 60 segundo
         _timer.Tick += async (_, _) => { if (IsVisible) await LoadAsync(false); };
     }
 
@@ -91,7 +89,6 @@ public partial class MasterUnitView : UserControl
         public int PendingRuns;
         public string Ds4Message = "";
         public string Signature = "";
-        public MasterUnitHistory History = new();
     }
 
     private async Task LoadAsync(bool force)
@@ -128,13 +125,6 @@ public partial class MasterUnitView : UserControl
             }
             catch { /* sira o ginagamit pa: subukan ang susunod */ }
         }
-
-        try
-        {
-            snap.History = MasterUnitProcessor.LoadHistory(s);
-            snap.Signature += "hist:" + snap.History.Entries.Count + ":" + (snap.History.Entries.Count > 0 ? snap.History.Entries[^1].At.Ticks : 0) + ";";
-        }
-        catch { /* walang history: ang chart ay gagamit ng kasalukuyang average */ }
 
         // naghihintay na mga run sa Data source 4
         var ds4 = (s.DataSource4 ?? "").Trim();
@@ -186,52 +176,5 @@ public partial class MasterUnitView : UserControl
             ? "No master unit result yet. It is created automatically once 5 complete runs of a master slider are read after a PASS Calibration."
             : "Result file - " + snap.Source;
         StatusText.Text = snap.Ds4Message;
-        _chartData = snap.Data; _chartHistory = snap.History;
-        FillBarcodes();
-    }
-
-    // ---- S4-10b: chart ----
-    private MasterUnitData? _chartData;
-    private MasterUnitHistory _chartHistory = new();
-    private bool _fillingCombo;
-
-    private void FillBarcodes()
-    {
-        var codes = (_chartData?.Items.Select(i => i.Barcode) ?? Enumerable.Empty<string>())
-            .Concat(_chartHistory.Entries.Select(e => e.Barcode))
-            .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(b => b, StringComparer.OrdinalIgnoreCase).ToList();
-        var keep = BarcodeCombo.SelectedItem as string;
-        _fillingCombo = true;
-        BarcodeCombo.ItemsSource = codes;
-        BarcodeCombo.SelectedItem = keep != null && codes.Contains(keep, StringComparer.OrdinalIgnoreCase)
-            ? codes.First(c => string.Equals(c, keep, StringComparison.OrdinalIgnoreCase))
-            : codes.FirstOrDefault();
-        _fillingCombo = false;
-        RenderChart();
-    }
-
-    private void BarcodeCombo_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (!_fillingCombo) RenderChart();
-    }
-
-    private void RenderChart()
-    {
-        var code = BarcodeCombo.SelectedItem as string;
-        if (code == null)
-        {
-            ChartHost.Content = null;
-            ChartNote.Text = "No master unit result yet, so there is nothing to chart.";
-            return;
-        }
-        var pts = _chartHistory.Entries.Where(e => string.Equals(e.Barcode, code, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(e => e.At).Select(e => (e.At, e.Average)).ToList();
-        var item = _chartData?.Items.FirstOrDefault(i => string.Equals(i.Barcode, code, StringComparison.OrdinalIgnoreCase));
-        if (pts.Count == 0 && item != null) pts.Add((item.ComputedAt, item.Average));      // wala pang history: ang kasalukuyang average lang
-        ChartNote.Text = pts.Count <= 1
-            ? "One point so far. A new point is added every time this master slider is computed (every 5 complete runs)."
-            : pts.Count + " computes. Dashed green line = STANDARD READING.";
-        ChartHost.Content = MasterUnitChart.Build(code, pts, _chartData?.StandardReading);
-        Dispatcher.BeginInvoke(new Action(() => ChartAnimator.Replay(ChartHost)), DispatcherPriority.Loaded);
     }
 }

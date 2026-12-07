@@ -40,7 +40,6 @@ public partial class LotView : UserControl
     public LotView()
     {
         InitializeComponent();
-        Loaded += (_, _) => { ButtonIcons.Apply(this); PageDepth.Apply(this); };       // S4-09 / S4-29: icon, smooth hover, lalim, fade-in
         TagBox.ItemsSource = LotConfig.Tags.Select(t => t.Length == 0 ? "(no tag / automatic)" : t).ToList();
         StatusBox.ItemsSource = new[] { "(automatic)", LotConfig.Ongoing, LotConfig.Done };
         StatusBox.SelectedIndex = 0;
@@ -93,38 +92,8 @@ public partial class LotView : UserControl
                 await SaveAsync();
             }
             await RefreshAsync();
-            await SyncGroupExcelAsync();
         }
         catch (Exception ex) { ErrorTrap.Log("Lot tracking", ex); }
-    }
-
-    /// <summary>
-    /// S5-03c: group Excel (group_lot_monitoring) na hindi umuupdate pagkatapos mag-edit sa Dashboard (Per shift / group).
-    /// (1) RENAME sa Dashboard (names.json) ay walang binabago sa lot row, kaya hindi na-save ang Excel: ngayon binabantayan ang names.json.
-    /// (2) Kapag naka-lock ang Excel (nakabukas sa Excel), nabigo ang pagsulat at walang umuulit: ngayon inuulit hanggang maisulat.
-    /// </summary>
-    private async Task SyncGroupExcelAsync()
-    {
-        if (!_started) return;
-        var s = _settings;
-        bool renamed = await Task.Run(() => GroupLotMonitoringExport.NamesChanged(s));
-        if (!renamed && !GroupLotMonitoringExport.Pending) return;
-
-        await _saveGate.WaitAsync();
-        try
-        {
-            if (!ReferenceEquals(s, _settings)) return;
-            var rows = _state.Rows.ToList();
-            await Task.Run(() => GroupLotMonitoringExport.Save(s, rows));
-            // S5-03h: indication na na-update (o naghihintay) ang group Excel
-            var time = DateTime.Now.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture);
-            if (GroupLotMonitoringExport.Written.Length > 0)
-                SaveStatus.Text = $"{GroupLotMonitoringExport.WrittenText()} ({time})";
-            else if (GroupLotMonitoringExport.Pending)
-                SaveStatus.Text = $"A group Excel is open in Excel or not reachable ({time}). It will be updated automatically when it is closed.";
-        }
-        catch (Exception ex) { ErrorTrap.Log("Group Excel sync", ex); }
-        finally { _saveGate.Release(); }
     }
 
     // ---------- pagbabantay sa Data source 2 at 3 ----------
@@ -170,16 +139,13 @@ public partial class LotView : UserControl
                 }
                 var liveInfo = live.Select(l => (l.Id, Time: LotScanner.FileTime(l.DataPath), Sl: LotScanner.ReadSliderCount(l.DataPath))).ToList();
                 var groupOver = LotTracker.ReadGroupOverrides(s);          // manual na group galing sa Dashboard (null = hindi maabot)
-                var rowEdits = LotTracker.ReadRowEdits(s);                 // S4-16: Operator / Bar type / Tag galing sa Dashboard (null = hindi maabot)
-                return (list, ok2, ok3, ends, liveInfo, groupOver, rowEdits);
+                return (list, ok2, ok3, ends, liveInfo, groupOver);
             });
 
             if (!ReferenceEquals(s, _settings)) return;         // nagbago ang settings habang nagbabasa
 
             bool changed = LotTracker.Merge(_state, scan.list, scan.ok2, scan.ok3, scan.ends);
             changed |= LotTracker.ApplyGroupOverrides(_state, scan.groupOver);
-            var appliedEdits = new List<string>();
-            changed |= LotTracker.ApplyRowEdits(_state, scan.rowEdits, appliedEdits);
 
             if (scan.liveInfo.Count > 0)
             {
@@ -210,7 +176,7 @@ public partial class LotView : UserControl
                         row.Sliders = sl;           // pinal na bilang (DONE na)
                         row.SliderLive = false;
                     }
-                    LotTracker.AutoTag(row);        // automatic Tag: slider count < 30 = Incomplete (hindi ginagalaw kung ang user ang nagtakda)
+                    LotTracker.AutoTag(row);        // automatic Tag: hindi 90/70 = Incomplete (hindi ginagalaw kung ang user ang nagtakda)
                     if (!avg.HasValue || !sl.HasValue) row.AverageTries++;
                     changed = true;
                 }
@@ -220,8 +186,6 @@ public partial class LotView : UserControl
             {
                 Render();
                 await SaveAsync();
-                // S4-16: pagkatapos lang mai-save ang lot_tracking.json, alisin sa row_edits.json ang mga nailapat na
-                if (appliedEdits.Count > 0) await Task.Run(() => LotTracker.ConsumeRowEdits(s, appliedEdits));
             }
             else
             {
@@ -282,7 +246,7 @@ public partial class LotView : UserControl
 
             var time = DateTime.Now.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture);
             SaveStatus.Text = res.AllOk
-                ? $"Saved to Saving path and Server path at {time}. {GroupLotMonitoringExport.WrittenText()}".TrimEnd()
+                ? $"Saved to Saving path and Server path at {time}."
                 : $"Saved at {time}, but not everywhere: {res.Error}. It will be retried automatically.";
         }
         catch (Exception ex)

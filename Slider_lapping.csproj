@@ -50,8 +50,6 @@
     <None Include="slider_monitor.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- endorsement_updater.bat: walang window; ina-update ang Endorsement xlsx kapag may nabago -->
     <None Include="endorsement_updater.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <!-- excel_restyle.bat: ina-update ang mga umiiral nang Excel sa bagong style (restyle-excel) -->
-    <None Include="excel_restyle.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

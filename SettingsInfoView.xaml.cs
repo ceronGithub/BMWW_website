@@ -17,7 +17,6 @@ public partial class SettingsInfoView : UserControl
     public SettingsInfoView()
     {
         InitializeComponent();
-        Loaded += (_, _) => { ButtonIcons.Apply(this); PageDepth.Apply(this); };       // S4-09 / S4-29: icon, smooth hover, lalim, fade-in
         BuildBatSections();
 
         // Sender Sync checker: i-refresh habang nakikita ang Settings page
@@ -210,19 +209,6 @@ public partial class SettingsInfoView : UserControl
                 ("Start", "To start it by hand for this session only, choose [3] Start. To stop it, choose [4] Stop. To watch it work in the BAT window, choose [6] Watch live. The Reader button in the Dashboard header opens the same menu."),
                 ("Uninstall", "Double-click dashboard_server_reader.bat and choose [2] Uninstall. It stops the reader and removes it from Windows Startup. Nothing on the server is touched."),
                 ("Good to know", "The Dashboard header shows Reader running (green) or Reader NOT running (red). When the reader is not running, the Dashboard reads the server directly (the old way) and may lag. The Server path is the one set in the Dashboard Settings. Choose [5] Status in the BAT to see if it is running and the last log lines. The log is in %AppData%\\Dashboard\\ServerReader\\reader.log."),
-            }),
-        new("Excel Restyle (BAT)", "excel_restyle.bat", null, 0, null, new[]
-            {
-                ("Purpose", "excel_restyle.bat updates the Excel files that already exist (created before the new style) so they look like the new ones: white background, colored headers, centered wrapped text, auto fit and Table Style Dark 10. Tables with merged cells get the Dark 10 look, because Excel does not allow merged cells inside a real table."),
-                ("Files", "It looks in the Saving path and in [Server path]\\sender: group_lot_monitoring\\*.xlsx, lot_monitoring.xlsx, and the Correlation and Repeatability exports. It does not touch Endorsement_*.xlsx (the Endorsement Auto Updater rebuilds the current shift) or the trend files (rebuilt on the next Run Trend / Update Master Trend), and never a file that has a chart."),
-                ("Use", "1. Press Open excel_restyle.bat location (below).\n2. Double-click excel_restyle.bat and choose [1] Restyle now to update the old files once, or [2] Install to run it hidden at every Windows login.\nEach file is marked when it is done, so running it again only touches the files that are not updated yet."),
-                ("Good to know", "A file that is open in Excel is skipped and tried again the next time. Choose [4] Show log in the BAT to see what was updated. The log is in %AppData%\\Slider_lapping\\excel_restyle\\restyle.log. TDK-TPC.exe must be in the same folder as the BAT."),
-            }),
-        new("Dashboard Excel Restyle (BAT)", "dashboard_excel_restyle.bat", null, 0, null, new[]
-            {
-                ("Purpose", "dashboard_excel_restyle.bat does the same for the Dashboard: it updates the group Excel files that already exist ([Server path]\\sender\\...\\group_lot_monitoring\\*.xlsx) to the new style. The Dashboard already updates these files when a group is renamed; this brings the older ones to the new look."),
-                ("Use", "1. Press Open dashboard_excel_restyle.bat location (below).\n2. Double-click dashboard_excel_restyle.bat and choose [1] Restyle now, or [2] Install to run it hidden at every Windows login. TDK-TPC-Dashboard.exe must be in the same folder as the BAT. Do this on the PC where the Dashboard is used."),
-                ("Good to know", "The Server path is the one set in the Dashboard Settings. A file open in Excel is skipped and tried again the next time. Choose [4] Show log in the BAT to see what was updated (%AppData%\\Dashboard\\excel_restyle\\restyle.log). Uninstalling the Dashboard removes it from Windows Startup."),
             }),
     };
 

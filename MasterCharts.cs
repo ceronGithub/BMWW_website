@@ -100,7 +100,7 @@ public static class MasterCharts
 
     private static string Fmt(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
 
-    private static Canvas NewCanvas() => new() { Width = Width, Height = Height, Background = Brushes.White, ClipToBounds = true, Tag = ChartAnimator.ChartTag };
+    private static Canvas NewCanvas() => new() { Width = Width, Height = Height, Background = Brushes.White, ClipToBounds = true };
 
     private static void Title(Canvas c, string title)
     {

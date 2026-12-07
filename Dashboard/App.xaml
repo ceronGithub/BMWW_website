@@ -5,7 +5,6 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="DashPalette.xaml"/>
                 <ResourceDictionary Source="Theme.xaml"/>
             </ResourceDictionary.MergedDictionaries>
 
@@ -90,118 +89,6 @@
                 <Setter Property="ColumnHeaderStyle" Value="{StaticResource DashGridHeader}"/>
                 <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
                 <Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
-            </Style>
-
-            <!-- ===== Dark theme: mga bahaging light pa rin (default ng Windows). Sa Dashboard lang; hindi binago ang Theme.xaml ng TDK-TPC. ===== -->
-
-            <!-- ToolTip: madilim, kapareho ng panel -->
-            <Style TargetType="ToolTip">
-                <Setter Property="Background" Value="{StaticResource PanelBrush}"/>
-                <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
-                <Setter Property="BorderBrush" Value="{StaticResource RuleBrush}"/>
-                <Setter Property="BorderThickness" Value="1"/>
-                <Setter Property="Padding" Value="8,5"/>
-            </Style>
-
-            <!-- CheckBox: malinaw ang teksto sa dark (default ay itim ang teksto) -->
-            <Style TargetType="CheckBox">
-                <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
-                <Setter Property="Cursor" Value="Hand"/>
-                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="CheckBox">
-                            <StackPanel Orientation="Horizontal" Background="Transparent">
-                                <Border x:Name="box" Width="18" Height="18" CornerRadius="4" VerticalAlignment="Center"
-                                        Background="{StaticResource InputBrush}" BorderBrush="{StaticResource MutedBrush}" BorderThickness="1">
-                                    <Path x:Name="tick" Data="M3,9 L7,13 L15,4" Stroke="White" StrokeThickness="2" Visibility="Collapsed"
-                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                                </Border>
-                                <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"/>
-                            </StackPanel>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsChecked" Value="True">
-                                    <Setter TargetName="box" Property="Background" Value="{StaticResource AccentBrush}"/>
-                                    <Setter TargetName="box" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
-                                    <Setter TargetName="tick" Property="Visibility" Value="Visible"/>
-                                </Trigger>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="box" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
-                                </Trigger>
-                                <Trigger Property="IsEnabled" Value="False">
-                                    <Setter Property="Opacity" Value="0.5"/>
-                                </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
-            </Style>
-
-            <!-- ScrollBar: manipis at madilim (dati ay light gray ang default). Gumagana sa lahat ng ScrollViewer at DataGrid. -->
-            <Style x:Key="ScrollThumb" TargetType="Thumb">
-                <Setter Property="IsTabStop" Value="False"/>
-                <Setter Property="Focusable" Value="False"/>
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="Thumb">
-                            <Border x:Name="th" Background="{StaticResource BarMutedBrush}" CornerRadius="4" Margin="2"/>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="th" Property="Background" Value="{StaticResource MutedBrush}"/>
-                                </Trigger>
-                                <Trigger Property="IsDragging" Value="True">
-                                    <Setter TargetName="th" Property="Background" Value="{StaticResource AccentBrush}"/>
-                                </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
-            </Style>
-
-            <Style x:Key="ScrollPage" TargetType="RepeatButton">
-                <Setter Property="IsTabStop" Value="False"/>
-                <Setter Property="Focusable" Value="False"/>
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="RepeatButton">
-                            <Border Background="Transparent"/>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
-            </Style>
-
-            <Style TargetType="ScrollBar">
-                <Setter Property="Background" Value="Transparent"/>
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="ScrollBar">
-                            <Grid x:Name="Bg" Background="{StaticResource SubtleBrush}" SnapsToDevicePixels="True">
-                                <Track x:Name="PART_Track" IsDirectionReversed="True">
-                                    <Track.DecreaseRepeatButton>
-                                        <RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource ScrollPage}"/>
-                                    </Track.DecreaseRepeatButton>
-                                    <Track.Thumb>
-                                        <Thumb Style="{StaticResource ScrollThumb}"/>
-                                    </Track.Thumb>
-                                    <Track.IncreaseRepeatButton>
-                                        <RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource ScrollPage}"/>
-                                    </Track.IncreaseRepeatButton>
-                                </Track>
-                            </Grid>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="Orientation" Value="Horizontal">
-                                    <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False"/>
-                                    <Setter Property="Height" Value="12"/>
-                                    <Setter Property="MinHeight" Value="12"/>
-                                </Trigger>
-                                <Trigger Property="Orientation" Value="Vertical">
-                                    <Setter Property="Width" Value="12"/>
-                                    <Setter Property="MinWidth" Value="12"/>
-                                </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
             </Style>
         </ResourceDictionary>
     </Application.Resources>

@@ -109,33 +109,17 @@ public class DashMachine
     /// <summary>ALARM: gaano katagal (segundo) pinaniniwalaan ang USER INPUT mula sa huling heartbeat ng TDK-TPC (nagsusulat kada 2 segundo).</summary>
     public const double AlarmFreshSeconds = 30;
 
-    /// <summary>S5: huling senyales ng data ng machine (status, lot, ongoing, Master / Calibration file). Null = wala pang data.</summary>
-    public DateTime? LastDataAt
-    {
-        get
-        {
-            var all = new List<DateTime?> { Status?.UpdatedAt, Lots?.UpdatedAt, Ongoing?.UpdatedAt, Master?.FileTime, Calibration?.FileTime };
-            if (Lots != null && Lots.Rows.Count > 0) all.Add(Lots.Rows.Max(x => x.End ?? x.Start));
-            var valid = all.Where(t => t.HasValue && t.Value.Year > 2000).Select(t => t!.Value).ToList();
-            return valid.Count == 0 ? null : valid.Max();
-        }
-    }
-
     public DashResult? Master { get; set; }
     public DashResult? Calibration { get; set; }
     public LotStateJson? Lots { get; set; }
     public Dictionary<string, string> GroupOverrides { get; set; } = new(StringComparer.OrdinalIgnoreCase);   // manual na group (lot_tracking\group_overrides.json)
-    public RowEditData RowEdits { get; set; } = new();           // S4-16: Operator / Bar type / Tag na itinakda sa Dashboard (lot_tracking\row_edits.json)
     public MasterUnitProgressJson? UnitProgress { get; set; }
-    public CleanupNextJson? CleanupNext { get; set; }          // machine_status\cleanup_next.json: susunod na cleanup ng machine (S4-10)
     public List<DashImage> Images { get; set; } = new();     // Master, Calibration at Trend na larawan
 
     // para sa Endorsement tab
     public string SenderDir { get; set; } = "";
     public double? StandardReading { get; set; }             // master unit standard reading (master_unit.json)
     public string MasterTrendFile { get; set; } = "";        // trend\master_trend.xlsx (blangko kung wala)
-    public DashTrendSeries? MasterTrendSeries { get; set; }  // S4-11: data ng master_trend.xlsx para sa native chart (null = wala pa; png ang gagamitin)
-    public DashTrendSeries? LatestTrendSeries { get; set; }  // S4-11: data ng trend_latest.xlsx (isinusulat ng TDK-TPC sa server tuwing Run Trend)
 
     /// <summary>Pangalan + oras ng mga file; kapag nagbago, nagbago ang laman sa server.</summary>
     public string Signature { get; set; } = "";
@@ -171,15 +155,6 @@ public class MasterUnitProgressItemJson
     public int Complete { get; set; }
     public bool Ongoing { get; set; }
     public DateTime Latest { get; set; }
-}
-
-/// <summary>Susunod na cleanup ng isang machine; isinusulat ng TDK-TPC (CleanupService.WriteNext), binabasa lang ng Dashboard.</summary>
-public class CleanupNextJson
-{
-    public bool Enabled { get; set; }
-    public DateTime? NextRun { get; set; }
-    public int SavingDays { get; set; }
-    public int ServerDays { get; set; }
 }
 
 public class DashSnapshot
@@ -347,17 +322,12 @@ public class LotRowVm
     private static readonly Regex UnitName = new(@"^(?<w>[A-Za-z0-9]{5})(?<r>\d{2})(?<b>[A-Za-z])$", RegexOptions.Compiled);
 
     public string Machine { get; set; } = "";
-    public Dictionary<string, string> ShiftOps { get; set; } = new();     // S4-16: operator ng shift ng machine na ito ("[petsa]|[Shift]" -> pangalan)
     public string Source { get; set; } = "";
     public string Barcode { get; set; } = "";
     public string Status { get; set; } = "";
     public string StatusText { get; set; } = "";
     public Brush StatusBrush { get; set; } = Brushes.Gray;
     public string Tag { get; set; } = "";
-    // S5 (multi-user TAG): sino at kailan ang huling nagtakda ng TAG, at ilang beses na itong pinalitan
-    public int TagVersion { get; set; }
-    public string TagInstance { get; set; } = "";
-    public string TagBy { get; set; } = "";
     public string Group { get; set; } = "";
     public string Id { get; set; } = "";
     public string SenderDir { get; set; } = "";
@@ -365,26 +335,9 @@ public class LotRowVm
     public string Key => SenderDir + "|" + Id;
     public string Start { get; set; } = "";
     public string End { get; set; } = "";
-    public DateTime? EndTime { get; set; }               // S5: para sa karaniwang oras ng pagsukat (LotTiming)
     public string Average { get; set; } = "";
-    public double? AverageValue { get; set; }            // S4-15: numerong average (para sa chart at limit)
-    public bool AverageOut { get; set; }                  // S4-15: labas sa UCL / LCL ng wafer (pula sa table)
-    public WaferLimit? Limit { get; set; }                // limit ng wafer ng row (para sa VS LIMITS gauge)
     public string Note { get; set; } = "";
     public DateTime StartTime { get; set; }
-
-    // S5-03: bahagi ng "previous" ng wafer (mula sa mas naunang shift, kahit anong machine). Blangko = latest ng group.
-    public string PrevFrom { get; set; } = "";
-    public bool IsPrevious => PrevFrom.Length > 0;
-    public string FromText => IsPrevious ? "PREV \u00B7 " + PrevFrom : "";
-
-    /// <summary>S5-03: kopya ng row para sa previous na bahagi ng ibang group. Hindi ginagalaw ang orihinal (may sariling AverageOut at Limit ang kopya).</summary>
-    public LotRowVm AsPrevious(string from)
-    {
-        var copy = (LotRowVm)MemberwiseClone();
-        copy.PrevFrom = from;
-        return copy;
-    }
 
     // Larawang inattach sa Remarks (nasa server; binabasa lang kapag pinindot ang VIEW) at "updating" indicator
     private const double UpdatingWindowSeconds = 45;     // ONGOING na may pagbabago sa data file sa loob nito = "UPDATING"
@@ -395,12 +348,7 @@ public class LotRowVm
 
     public bool Updating => Status == "ONGOING" && UpdatedAt.HasValue && (DateTime.Now - UpdatedAt.Value).TotalSeconds < UpdatingWindowSeconds;
 
-    // S5: lot na matagal nang ONGOING (lampas sa karaniwang oras ng machine x Factor; tingnan ang LotTiming)
-    public double TypicalMinutes { get; set; }           // 0 = hindi pa alam (kulang ang DONE na lot)
-    public bool OverdueShown { get; set; }
-    public bool Overdue => Status == "ONGOING" && TypicalMinutes > 0 && (DateTime.Now - StartTime).TotalMinutes > TypicalMinutes * LotTiming.Factor;
-
-    public string StatusLabel() => (Status == "ONGOING" ? (Updating ? "ONGOING \u00B7 UPDATING" : "ONGOING MEASURE") : Status) + (OverdueShown ? " \u00B7 OVER TIME" : "");
+    public string StatusLabel() => Status == "ONGOING" ? (Updating ? "ONGOING \u00B7 UPDATING" : "ONGOING MEASURE") : Status;
 
     /// <summary>Ayusin ang StatusText kung nagbago ang "updating". Ibabalik kung may nagbago.</summary>
     public bool RefreshUpdating()
@@ -413,19 +361,17 @@ public class LotRowVm
             StatusText = StatusLabel();
             flipped = true;
         }
-        bool overdue = Overdue;                          // S5: lumampas na sa karaniwang oras ng pagsukat
-        if (overdue != OverdueShown) { OverdueShown = overdue; StatusText = StatusLabel(); flipped = true; }
         bool alarm = AlarmOn;                            // nag-stale ang heartbeat (TDK-TPC na-off) = bumabalik sa CONTINUE
         if (alarm != AlarmShown) { AlarmShown = alarm; flipped = true; }
         return flipped;
     }
 
-    // ALARM: FOR CONTINUE = may window (Settings > Alarm) na naghihintay ng user; CONTINUE RUNNING = tuloy ang measurement. Para sa ONGOING row lang;
+    // ALARM: USER INPUT = may window (Settings > Alarm) na naghihintay ng user; CONTINUE = tuloy ang measurement. Para sa ONGOING row lang;
     // ang DONE row ay blangko. Hindi ito nire-record sa mga bagong group table.
     public DateTime? AlarmAt { get; set; }               // UpdatedAt ng ongoing.json habang may user input
     public bool AlarmShown { get; set; }
     public bool AlarmOn => Status == "ONGOING" && AlarmAt.HasValue && (DateTime.Now - AlarmAt.Value).TotalSeconds < DashMachine.AlarmFreshSeconds;
-    public string AlarmText => Status != "ONGOING" ? "" : AlarmOn ? "FOR CONTINUE" : "CONTINUE RUNNING";
+    public string AlarmText => Status != "ONGOING" ? "" : AlarmOn ? "USER INPUT" : "CONTINUE";
     public Brush AlarmBrush => Palette.Get(AlarmOn ? "BadBrush" : "OkBrush");
 
     // Lot Monitoring header (kapareho ng TDK-TPC Lot Tracking)
@@ -471,22 +417,16 @@ public class LotRowVm
         string image = "";
         if (!string.IsNullOrWhiteSpace(r.ImageFile) && !string.IsNullOrWhiteSpace(m.SenderDir))
             image = System.IO.Path.Combine(m.SenderDir, "lot_tracking", "images", System.IO.Path.GetFileName(r.ImageFile));
-        m.RowEdits.Rows.TryGetValue(r.Id ?? "", out var edit);              // S4-16: hindi pa nailalapat ng TDK-TPC; ipakita agad
-        if (edit?.BarType is { Length: > 0 } editedBar) barType = editedBar;
         var vm = new LotRowVm
         {
             Machine = m.Name,
-            ShiftOps = m.RowEdits.ShiftOperators,
             Source = r.Source,
             Barcode = r.Unknown ? r.Barcode + "  (no barcode)" : r.Barcode ?? "",
             RawBarcode = r.Barcode ?? "",
             Status = status,
             StatusText = status == "ONGOING" ? "ONGOING MEASURE" : status,
             StatusBrush = Palette.ForStatus(status),
-            Tag = edit?.Tag != null ? (edit.Tag.Length == 0 ? "NO TAG" : edit.Tag) : string.IsNullOrEmpty(r.Tag) ? "NO TAG" : r.Tag,
-            TagVersion = m.RowEdits.TagStamps.TryGetValue(r.Id ?? "", out var tagStamp) ? tagStamp.Version : 0,
-            TagInstance = tagStamp?.Instance ?? "",
-            TagBy = tagStamp?.By ?? "",
+            Tag = string.IsNullOrEmpty(r.Tag) ? "NO TAG" : r.Tag,
             Group = m.GroupOverrides.TryGetValue(r.Id ?? "", out var manualGroup) ? manualGroup : r.Group,
             GroupManual = m.GroupOverrides.ContainsKey(r.Id ?? ""),
             Id = r.Id ?? "",
@@ -494,16 +434,14 @@ public class LotRowVm
             Start = Fmt.Time(r.Start),
             End = Fmt.Time(r.End),
             Average = Fmt.Num(r.Average),
-            AverageValue = r.Average,
-            Note = edit?.Remarks ?? r.Note,
+            Note = r.Note,
             StartTime = r.Start,
-            EndTime = r.End,
             Date = r.Start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             LotUnit = unit.Success ? wafer + rowbar + block : "",
             Wafer = wafer,
             RowbarNo = rowbar,
             Block = block,
-            Operator = edit?.Operator ?? r.Operator ?? "",
+            Operator = r.Operator ?? "",
             BarType = barType,
             ImagePath = image,
             UpdatedAt = r.UpdatedAt,
@@ -570,11 +508,6 @@ public class MachineCardVm
         var ongoing = rows.Where(r => Is(r, "ONGOING") && (DateTime.Now - (r.UpdatedAt ?? r.Start)).TotalMinutes <= 30)
             .OrderByDescending(r => r.Start).FirstOrDefault();
         var kind = m.OngoingKind;
-        // S4-03: kung walang nahuling ONGOING na Master Unit (kind blangko) pero ang master_unit_progress.json ay may master slider na
-        // ongoing at kaka-update lang (30 min), ituring na Master Unit ang sinusukat, para lumabas ang "Master unit ... Run n of 5".
-        if (kind.Length == 0 && m.UnitProgress != null &&
-            m.UnitProgress.Items.Any(i => i.Ongoing && (DateTime.Now - i.Latest).TotalMinutes <= 30))
-            kind = "Master Unit";
 
         if (ongoing != null)
         {

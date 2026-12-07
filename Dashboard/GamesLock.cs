@@ -13,7 +13,7 @@ namespace Dashboard;
 /// Ang Slider_lapping (TDK-TPC) Settings lang ang makakapag-set ng Games password at ng lock password (kailangan ang lock password).
 /// Ang Dashboard ay bumabasa lang: wala itong lock password; ang AppKey ay panloob na susi lang para mabasa ang file (hindi ang lock password).
 /// V2 ng file: may LockSalt / LockHash (hash ng lock password; para sa Slider_lapping lang) na kasama sa MAC.
-/// Kapag WALA pang lock file, LOCKED ang Games (S4-25): hindi na ito gumagawa ng default na file. Ang Slider_lapping Settings > Dashboard Games password ang gumagawa nito.
+/// Kapag wala pang lock file, ginagawa ito ng Dashboard gamit ang default password.
 /// Paalala: nasa code ang lock password, kaya proteksyon ito laban sa kusang pagpalit / pagbasa, hindi laban sa taong may access sa source code.
 /// </summary>
 public static class GamesLock
@@ -28,17 +28,6 @@ public static class GamesLock
 
     public static string? FilePath(string? serverPath) =>
         string.IsNullOrWhiteSpace(serverPath) ? null : Path.Combine(serverPath.Trim(), Folder, FileName);
-
-    public const string NotSetMessage =
-        "Games is LOCKED: no Games password has been set yet. Set it in Slider_lapping > Settings > Dashboard Games password " +
-        "(use \"Reset Games password to default\" for the default password), then try again.";
-
-    /// <summary>True kung may lock file na sa Server path. False = LOCKED ang Games. Walang ibinabato (hindi maabot = false).</summary>
-    public static bool HasLockFile(string? serverPath)
-    {
-        try { var p = FilePath(serverPath); return p != null && File.Exists(p); }
-        catch { return false; }
-    }
 
     /// <summary>True kung tama ang password. Kapag mali o hindi ma-verify, nasa error ang dahilan.</summary>
     public static bool TryUnlock(string? serverPath, string? entered, out string error)
@@ -57,20 +46,24 @@ public static class GamesLock
         {
             if (!File.Exists(path))
             {
-                error = NotSetMessage;
-                return false;                               // walang lock file = LOCKED ang Games
+                // Wala pang lock file: gawin gamit ang default password. Kung hindi maisulat, default pa rin ang password.
+                Write(path, DefaultPassword);
+                stored = DefaultPassword;
             }
-            if (!TryRead(path, out stored))
+            else
             {
-                error = "The Games password lock file is not valid (it was not made by Slider_lapping Settings). Games stays locked until the lock file is replaced.";
-                return false;
+                if (!TryRead(path, out stored))
+                {
+                    error = "The Games password lock file is not valid (it was not made by Slider_lapping Settings). Games stays locked until the lock file is replaced.";
+                    return false;
+                }
             }
         }
         catch (Exception ex)
         {
             DashLog.Error("Games lock", ex);
-            error = "Cannot read the Games password lock file: " + ex.Message;
-            return false;
+            if (File.Exists(path)) { error = "Cannot read the Games password lock file: " + ex.Message; return false; }
+            stored = DefaultPassword;                         // hindi maisulat ang bagong file
         }
 
         if (Same(entered, stored)) return true;
@@ -103,6 +96,30 @@ public static class GamesLock
     }
 
     private static readonly JsonSerializerOptions Opt = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
+
+    /// <summary>Isulat ang lock file (pansamantalang file muna, saka palitan).</summary>
+    private static void Write(string path, string password)
+    {
+        var salt = RandomNumberGenerator.GetBytes(16);
+        var iv = RandomNumberGenerator.GetBytes(16);
+        var (encKey, macKey) = Keys(salt);
+
+        using var aes = Aes.Create();
+        aes.Key = encKey;
+        var data = aes.EncryptCbc(Encoding.UTF8.GetBytes(password), iv, PaddingMode.PKCS7);
+        var mac = HMACSHA256.HashData(macKey, iv.Concat(data).ToArray());
+
+        var body = JsonSerializer.Serialize(new LockFile
+        {
+            Salt = Convert.ToBase64String(salt), Iv = Convert.ToBase64String(iv),
+            Data = Convert.ToBase64String(data), Mac = Convert.ToBase64String(mac)
+        }, Opt);
+
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temp = path + ".tmp";
+        File.WriteAllText(temp, body, new UTF8Encoding(false));
+        File.Move(temp, path, true);
+    }
 
     /// <summary>Basahin ang lock file. False kung sira o hindi ginawa gamit ang lock password.</summary>
     private static bool TryRead(string path, out string password)

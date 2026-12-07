@@ -9,44 +9,9 @@ namespace Slider_lapping;
 /// <summary>Isang pahina ng Endorsement para sa isang machine (tingnan ang EndorsementPage.xaml). DataContext = EndorsementCard.</summary>
 public partial class EndorsementPage : UserControl
 {
-    // Napiling tab (Correl / Repeatability / Trend / Lots) kada machine; nananatili kahit mag-refresh ang pahina.
-    private static readonly Dictionary<string, int> TabByMachine = new();
-    private bool _restoring;
-
     public EndorsementPage()
     {
         InitializeComponent();
-        DataContextChanged += (_, _) => ApplyTab(true);
-    }
-
-    private void SectionTabs_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        e.Handled = true;                                   // huwag nang umakyat sa tab ng machine
-        if (_restoring || DataContext is not EndorsementCard { ShowActions: true } c) return;
-        TabByMachine[c.Key] = SectionTabs.SelectedIndex;
-        ApplyTab(false);
-    }
-
-    /// <summary>Screen: isang section lang ang nakikita ayon sa tab. Report (PDF / print): nakikita lahat, kapareho ng dati.</summary>
-    private void ApplyTab(bool restore)
-    {
-        if (SecLots == null || SectionTabs == null || DataContext is not EndorsementCard c) return;
-        if (!c.ShowActions)
-        {
-            SecCorrel.Visibility = SecRepeat.Visibility = SecTrend.Visibility = SecLots.Visibility = Visibility.Visible;
-            return;
-        }
-        if (restore)
-        {
-            _restoring = true;
-            SectionTabs.SelectedIndex = TabByMachine.TryGetValue(c.Key, out var saved) ? saved : 0;
-            _restoring = false;
-        }
-        int i = SectionTabs.SelectedIndex < 0 ? 0 : SectionTabs.SelectedIndex;
-        SecCorrel.Visibility = i == 0 ? Visibility.Visible : Visibility.Collapsed;
-        SecRepeat.Visibility = i == 1 ? Visibility.Visible : Visibility.Collapsed;
-        SecTrend.Visibility = i == 2 ? Visibility.Visible : Visibility.Collapsed;
-        SecLots.Visibility = i == 3 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // Open Path Directory: buksan sa Explorer ang folder ng file (naka-select ang file)
