@@ -668,7 +668,7 @@
                                 <TextBlock Text="ALL MEASURE ROWBAR" Style="{StaticResource SectionTitle}" Margin="0,0,0,2"/>
                                 <!-- S5-03f: saan nagbabago ng measured rowbar -->
                                 <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                           Text="This table is read-only. To modify a measured rowbar (Operator, Bar type, Tag), go to Lot tracking &gt; Per shift &amp; groups in this Dashboard, or to Lot tracking in Slider_lapping on the machine PC (select the row, then SET OPERATOR / SET BAR TYPE / SET TAG; Barcode, Status and Remarks are set only in Slider_lapping)."/>
+                                           Text="This table is read-only. To modify a measured rowbar (Operator, Bar type, Remarks, Tag), go to Lot tracking &gt; Per shift &amp; groups &gt; MODIFY in this Dashboard, or to Lot tracking in Slider_lapping on the machine PC (select the row, then SET OPERATOR / SET BAR TYPE / SET TAG; Barcode and Status are set only in Slider_lapping)."/>
                             </StackPanel>
                             <Border Style="{StaticResource Card}" Padding="0,0,0,6" Grid.Row="1">
 <DataGrid x:Name="LotsGrid" IsReadOnly="True" SelectionMode="Extended" HorizontalScrollBarVisibility="Auto">

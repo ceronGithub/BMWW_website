@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 namespace Dashboard;
 
@@ -50,7 +51,7 @@ public sealed class LotShiftView
             foreach (var grp in LotGroupsView.Build(sg.Rows, shifts))      // bukas na dialog ng group = bagong laman
                 groupsView.RefreshDialog(LotGroupsView.WithPrevious(grp, all, shifts), owner, onChanged, gp => BuildGrid(sg, gp.Rows, true));
         }
-        if (groups.Count > 0) host.Children.Add(BuildMasterDetail(groups, shifts, groupsView, owner, onChanged));
+        if (groups.Count > 0) host.Children.Add(BuildTimeline(groups, shifts, groupsView, owner, onChanged));          // Layout 7: Timeline
         var muted = (Brush)Application.Current.FindResource("MutedBrush");
         if (hidden > 0)
             host.Children.Add(new TextBlock { Text = $"Showing the latest {MaxShown} shifts ({hidden} older hidden). Use the filters or Search wafer to find older ones.", Foreground = muted, Margin = new Thickness(4, 0, 0, 8) });
@@ -132,6 +133,45 @@ public sealed class LotShiftView
         return root;
     }
 
+    private readonly HashSet<string> _seenShifts = new(StringComparer.OrdinalIgnoreCase);       // animation: isang beses lang kada shift (hindi inuulit sa bawat refresh)
+
+    /// <summary>Timeline: lahat ng shift sa isang patayong linya (pinakabago sa taas). Bawat shift ay card na may mga group (chart + table, kasama ang previous). Bukas ang pinakabago.</summary>
+    private FrameworkElement BuildTimeline(List<ShiftGrp> groups, ShiftTimesJson shifts, LotGroupsView groupsView, Window owner, Action onChanged)
+    {
+        Brush R(string k) => (Brush)Application.Current.FindResource(k);
+        var root = new StackPanel();
+        for (int i = 0; i < groups.Count; i++)
+        {
+            var g = groups[i];
+            var card = BuildCard(g, shifts, groupsView, owner, onChanged, false, i == 0);
+            var item = new Grid();
+            item.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(26) });
+            item.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+            item.Children.Add(new Border { Width = 2, Background = R("CardEdgeBrush"), HorizontalAlignment = HorizontalAlignment.Center });
+            item.Children.Add(new System.Windows.Shapes.Ellipse
+            {
+                Width = 12, Height = 12, Fill = R("AccentBrush"), HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 16, 0, 0),
+            });
+            Grid.SetColumn(card, 1);
+            item.Children.Add(card);
+            if (_seenShifts.Add(g.Key)) FadeIn(item, i);
+            root.Children.Add(item);
+        }
+        return root;
+    }
+
+    /// <summary>Animation: lumilitaw (fade) at umaangat nang bahagya. Ang sunod-sunod na item ay may kaunting delay.</summary>
+    private static void FadeIn(FrameworkElement el, int index)
+    {
+        var tt = new TranslateTransform(0, 14);
+        el.RenderTransform = tt;
+        el.Opacity = 0;
+        var delay = TimeSpan.FromMilliseconds(Math.Min(index, 8) * 70);
+        el.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(350)) { BeginTime = delay });
+        tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(14, 0, TimeSpan.FromMilliseconds(350)) { BeginTime = delay, EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+    }
+
     /// <summary>Accordion ng isang group (wafer + machine): header na may UCL / CL / LCL at bilang ng OUT; sa loob ang limits editor, chart at table na may VS LIMITS gauge.</summary>
     private FrameworkElement BuildGroupAccordion(ShiftGrp g, LotGroupsView.Grp grp, ShiftTimesJson shifts, LotGroupsView groupsView, Window owner, Action onChanged)
     {
@@ -211,14 +251,14 @@ public sealed class LotShiftView
         return card;
     }
 
-    private FrameworkElement BuildCard(ShiftGrp g, ShiftTimesJson shifts, LotGroupsView groupsView, Window owner, Action onChanged, bool detail = false)
+    private FrameworkElement BuildCard(ShiftGrp g, ShiftTimesJson shifts, LotGroupsView groupsView, Window owner, Action onChanged, bool detail = false, bool openDefault = false)
     {
         int done = g.Rows.Count(r => r.Status == "DONE");
         int ongoing = g.Rows.Count(r => r.Status == "ONGOING");
         int machines = g.Rows.Select(r => r.Machine).Distinct(StringComparer.OrdinalIgnoreCase).Count();
         var groupList = LotGroupsView.Build(g.Rows, shifts).Select(x => LotGroupsView.WithPrevious(x, _allRows, shifts)).ToList();     // S5-03: kasama ang previous ng wafer
         // ang shift na may ONGOING (o may NEW na group) ang bukas sa umpisa; ang pinili ng user ang nananatili kahit mag-refresh
-        bool isOpen = detail || (_open.TryGetValue(g.Key, out var chosen) ? chosen : (ongoing > 0 || groupList.Any(x => groupsView.IsNew(x.Key))));
+        bool isOpen = detail || (_open.TryGetValue(g.Key, out var chosen) ? chosen : (openDefault || ongoing > 0 || groupList.Any(x => groupsView.IsNew(x.Key))));
 
         var toggle = new Button { Style = (Style)Application.Current.FindResource("GhostButton"), Width = 30, Height = 26, Padding = new Thickness(0), Margin = new Thickness(0, 0, 8, 0), ToolTip = "Show / hide the table of this shift" };
         var title = new TextBlock
@@ -235,7 +275,7 @@ public sealed class LotShiftView
         if (!detail) head.Children.Add(toggle);          // master-detail: laging bukas ang napiling shift
         head.Children.Add(title);
         head.Children.Add(summary);
-        var openShift = new Button { Content = "OPEN", MinWidth = 64, Style = (Style)Application.Current.FindResource("GhostButton"), Height = 26, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(14, 0, 0, 0), ToolTip = "Open this shift in a window: the limits (UCL / CL / LCL), chart and table of every wafer and machine" };
+        var openShift = new Button { Content = "MODIFY", MinWidth = 76, Style = (Style)Application.Current.FindResource("GhostButton"), Height = 26, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(14, 0, 0, 0), ToolTip = "Modify this shift in a window: the Operator, Bar type, Remarks and Tag of every rowbar, with the limits (UCL / CL / LCL) and chart of every wafer and machine" };
         openShift.Click += (_, _) => ShowShiftDialog(g, shifts, owner, onChanged);
         head.Children.Add(openShift);
 
@@ -305,6 +345,11 @@ public sealed class LotShiftView
     {
         WaferLimitUi.MarkPerWafer(g.Rows);
         var body = new StackPanel();
+        body.Children.Add(new TextBlock
+        {
+            Text = "MODIFY: change the Operator, Bar type, Remarks and Tag of the latest rowbars (press Enter or click away to save). PREVIOUS rows are locked.",
+            Foreground = (Brush)Application.Current.FindResource("MutedBrush"), Margin = new Thickness(2, 0, 0, 2), TextWrapping = TextWrapping.Wrap,
+        });
         // iisang OPEN: kada group (wafer + machine) ang limits (UCL / CL / LCL), chart at table
         foreach (var grp in LotGroupsView.Build(g.Rows, shifts).Select(x => LotGroupsView.WithPrevious(x, _allRows, shifts)))
         {
@@ -314,7 +359,7 @@ public sealed class LotShiftView
                 Margin = new Thickness(2, 14, 0, 6),
             });
             var gp = grp;
-            body.Children.Add(LotGroupsView.BuildBody(gp, owner, onChanged, x => BuildGrid(g, x.Rows, true)));
+            body.Children.Add(LotGroupsView.BuildBody(gp, owner, onChanged, x => BuildGrid(g, x.Rows, true, true)));
         }
         return body;
     }
@@ -327,11 +372,13 @@ public sealed class LotShiftView
             open.Activate();
             return;
         }
-        var win = new GroupDetailWindow($"{g.Shift} | {g.Day}", owner);
+        var win = new GroupDetailWindow($"MODIFY | {g.Shift} | {g.Day}", owner);
         ShiftDialogs[g.Key] = win;
         win.WindowState = WindowState.Maximized;          // full screen
         win.Closed += (_, _) => ShiftDialogs.Remove(g.Key);
-        win.Fill(BuildShiftDialogBody(g, shifts, owner, onChanged));
+        var dialogBody = BuildShiftDialogBody(g, shifts, owner, onChanged);
+        win.Fill(dialogBody);
+        FadeIn(dialogBody, 0);
         win.Show();
     }
 
@@ -371,7 +418,7 @@ public sealed class LotShiftView
 
     /// <summary>Column na dropdown (BAR TYPE, TAG). Ang pinili ay isinusulat sa row_edits.json ng machine (read-only ang iba pang column).</summary>
     private static DataGridTemplateColumn ComboColumn(string header, double minWidth, Func<LotRowVm, IEnumerable<string>> options,
-        Func<LotRowVm, string> current, Action<LotRowVm, string> apply)
+        Func<LotRowVm, string> current, Action<LotRowVm, string> apply, bool lockPrevious = false)
     {
         var factory = new FrameworkElementFactory(typeof(ComboBox));
         factory.SetValue(FrameworkElement.MarginProperty, new Thickness(2, 1, 2, 1));
@@ -380,6 +427,7 @@ public sealed class LotShiftView
         {
             if (s is not ComboBox cb || cb.DataContext is not LotRowVm r) return;
             cb.Tag = true;                                   // hindi pa user ang nagpapalit
+            if (lockPrevious && r.IsPrevious) cb.IsEnabled = false;          // MODIFY: naka-lock ang PREVIOUS
             var list = options(r).ToList();
             var cur = current(r);
             if (cur.Length > 0 && !list.Contains(cur)) list.Insert(0, cur);
@@ -404,6 +452,48 @@ public sealed class LotShiftView
         {
             Header = header, MinWidth = minWidth, CanUserSort = false, Width = new DataGridLength(1, DataGridLengthUnitType.Auto),
             CellTemplate = new DataTemplate { VisualTree = factory }
+        };
+    }
+
+    /// <summary>Column na mae-edit na text (OPERATOR, REMARKS) sa MODIFY dialog. Isinusulat kapag umalis sa cell o pinindot ang Enter; naka-lock ang PREVIOUS na row.</summary>
+    private static DataGridTemplateColumn TextColumn(string header, double minWidth, Func<LotRowVm, string> current, Action<LotRowVm, string> apply, bool fill = false)
+    {
+        var factory = new FrameworkElementFactory(typeof(TextBox));
+        factory.SetValue(FrameworkElement.MarginProperty, new Thickness(2, 1, 2, 1));
+        factory.SetValue(FrameworkElement.MinWidthProperty, minWidth - 14);
+        factory.SetValue(Control.VerticalContentAlignmentProperty, VerticalAlignment.Center);
+        factory.AddHandler(FrameworkElement.LoadedEvent, new RoutedEventHandler((s, _) =>
+        {
+            if (s is not TextBox tb || tb.DataContext is not LotRowVm r) return;
+            tb.Text = current(r);
+            tb.IsEnabled = !r.IsPrevious;
+        }));
+        void Commit(TextBox tb)
+        {
+            if (tb.DataContext is not LotRowVm r || r.IsPrevious) return;
+            var v = tb.Text.Trim();
+            if (v == current(r)) return;
+            try { apply(r, v); }
+            catch (Exception ex)
+            {
+                DashLog.Error("Row edit " + header, ex);
+                MessageBox.Show(Window.GetWindow(tb), "Could not save the change to the server:\n" + ex.Message, "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Warning);
+                tb.Text = current(r);
+            }
+        }
+        factory.AddHandler(FrameworkElement.LostFocusEvent, new RoutedEventHandler((s, _) => { if (s is TextBox tb) Commit(tb); }));
+        factory.AddHandler(UIElement.PreviewKeyDownEvent, new System.Windows.Input.KeyEventHandler((s, e) =>
+        {
+            if (e.Key != System.Windows.Input.Key.Enter || s is not TextBox tb) return;
+            Commit(tb);
+            System.Windows.Input.Keyboard.ClearFocus();
+            e.Handled = true;
+        }));
+        return new DataGridTemplateColumn
+        {
+            Header = header, MinWidth = minWidth, CanUserSort = false,
+            Width = new DataGridLength(1, fill ? DataGridLengthUnitType.Star : DataGridLengthUnitType.Auto),
+            CellTemplate = new DataTemplate { VisualTree = factory },
         };
     }
 
@@ -463,7 +553,7 @@ public sealed class LotShiftView
     }
 
     /// <summary>groupMode = table ng isang group: wala ang DATE, MACHINE at WAFER (nasa header ng group). May AVERAGE ang dalawa (pula kapag labas sa limit ng wafer).</summary>
-    private static DataGrid BuildGrid(ShiftGrp g, IEnumerable<LotRowVm> rows, bool groupMode)
+    private static DataGrid BuildGrid(ShiftGrp g, IEnumerable<LotRowVm> rows, bool groupMode, bool modify = false)
     {
         var grid = new DataGrid
         {
@@ -511,14 +601,27 @@ public sealed class LotShiftView
             Header = "VS LIMITS", MinWidth = 160, CanUserSort = false, Width = new DataGridLength(1, DataGridLengthUnitType.Auto),
             CellTemplate = new DataTemplate { VisualTree = new FrameworkElementFactory(typeof(LimitGauge)) },
         });
-        Col("OPERATOR", nameof(LotRowVm.Operator), 120);
+        if (modify)
+            grid.Columns.Add(TextColumn("OPERATOR", 120, r => r.Operator, (r, v) =>
+            {
+                RowEditStore.Update(r.SenderDir, d => d.Row(r.Id).Operator = v);
+                r.Operator = v;
+                GroupExcelPatch.PatchRowAsync(r.SenderDir, r.Barcode, r.Start, v, null, null);
+            }));
+        else Col("OPERATOR", nameof(LotRowVm.Operator), 120);
         grid.Columns.Add(ComboColumn("BAR TYPE", 110, _ => BarTypes, r => r.BarType, (r, v) =>
         {
             RowEditStore.Update(r.SenderDir, d => d.Row(r.Id).BarType = v);
             r.BarType = v;
             GroupExcelPatch.PatchRowAsync(r.SenderDir, r.Barcode, r.Start, null, v, null);     // S5-03d
-        }));
-        Col("REMARKS", nameof(LotRowVm.Note), 160, fill: true);
+        }, modify));
+        if (modify)
+            grid.Columns.Add(TextColumn("REMARKS", 160, r => r.Note, (r, v) =>
+            {
+                RowEditStore.Update(r.SenderDir, d => d.Row(r.Id).Remarks = v);          // ilalapat ng TDK-TPC sa lot_tracking.json (Note)
+                r.Note = v;
+            }, fill: true));
+        else Col("REMARKS", nameof(LotRowVm.Note), 160, fill: true);
         Col("STATUS", nameof(LotRowVm.StatusText), 170);
         var tagOptions = BaseTags.Concat(g.Rows.Select(r => r.Tag)).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         grid.Columns.Add(ComboColumn("TAG", 190, _ => tagOptions, r => r.Tag, (r, v) =>
@@ -550,12 +653,12 @@ public sealed class LotShiftView
             AlertWatch.NoteMyTag(r, version, v);
             // ang kulay ng row (Incomplete = pula) ay inuulit pagkatapos ng pagpili
             grid.Dispatcher.BeginInvoke(new Action(() => grid.Items.Refresh()));
-        }));
+        }, modify));
         // S4-16: pagpili ng row = hihingin ang operator ng shift (isang beses lang)
         grid.SelectionChanged += (_, _) =>
         {
             if (grid.SelectedItem is not LotRowVm picked) return;
-            if (picked.IsPrevious) return;                  // S5-03: previous = ibang shift o machine; hindi hihingan ng operator dito
+            if (modify || picked.IsPrevious) return;        // MODIFY: operator ay mae-edit sa bawat row; S5-03: previous = ibang shift o machine; hindi hihingan ng operator dito
             grid.Dispatcher.BeginInvoke(new Action(() => PromptOperator(grid, g, picked)));
         };
         // green = DONE, red = ONGOING (kapareho ng main table)

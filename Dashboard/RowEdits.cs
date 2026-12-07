@@ -13,6 +13,7 @@ public class RowEdit
     public string? Operator { get; set; }
     public string? BarType { get; set; }
     public string? Tag { get; set; }
+    public string? Remarks { get; set; }        // Remarks (Note) na itinakda sa Dashboard (MODIFY); "" = blangko
 }
 
 /// <summary>S5: sino ang huling nagtakda ng TAG ng row. Nananatili ito kahit nailapat na ng TDK-TPC ang edit (ang "rows" lang ang inaalis nito). Version = bilang ng pagbabago ng TAG ng row.</summary>

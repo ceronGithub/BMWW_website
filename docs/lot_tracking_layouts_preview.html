@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lot tracking: 12 layouts</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#0B0F14;--panel:#131A22;--ink:#fff;--mut:#D5DCE6;--rule:#243040;--acc:#3B82F6;--ok:#2EA043;--warn:#D29922;--bad:#E5484D;--sub:#101720;--hov:#182230;--accs:#14284A;--oks:#12301E;--bads:#3C1A18;--warns:#3A2D10;color-scheme:dark}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#F3F5F8;--panel:#fff;--ink:#101820;--mut:#516070;--rule:#D5DCE6;--sub:#EEF1F5;--hov:#E6ECF4;--accs:#DCE9FD;--oks:#DDF3E3;--bads:#FBE0E1;--warns:#F8EBCB;color-scheme:light}}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:13px/1.4 "Segoe UI",system-ui,sans-serif;padding:14px}
+h1{font-size:18px;margin:0 0 4px}.mut{color:var(--mut)}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+button{font:inherit;color:var(--ink);cursor:pointer}
+.pick button{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:5px 10px}
+.pick button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.stage{border:1px solid var(--rule);border-radius:12px;padding:12px;background:var(--bg);min-height:420px}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:10px 12px}
+.row{display:flex;gap:10px;flex-wrap:wrap}.col{display:flex;flex-direction:column;gap:10px}
+.grow{flex:1;min-width:0}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.filters span{color:var(--mut)}
+.fake{background:var(--sub);border:1px solid var(--rule);border-radius:6px;padding:3px 9px;min-width:70px}
+.kpis{display:grid;gap:8px;grid-template-columns:repeat(5,1fr)}
+.kpis.v{grid-template-columns:1fr}.kpis.s{grid-template-columns:repeat(5,auto);justify-content:start}
+.kpi small{display:block;color:var(--mut);font-weight:600;font-size:11px}.kpi b{font-size:22px;font-weight:600}
+.k-on b{color:var(--acc)}.k-ok b{color:var(--ok)}.k-bad b{color:var(--bad)}
+.tabs>.bar{display:flex;gap:6px;margin-bottom:8px}.tabs>.bar button{background:var(--panel);border:1px solid var(--rule);border-radius:16px;padding:4px 12px}
+.tabs>.bar button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.tabs>.pane{display:none}.tabs>.pane.on{display:block}
+.tabs.under>.bar{border-bottom:1px solid var(--rule);gap:18px}.tabs.under>.bar button{background:none;border:0;border-radius:0;padding:6px 2px;border-bottom:2px solid transparent}
+.tabs.under>.bar button.on{background:none;color:var(--acc);border-bottom-color:var(--acc)}
+.tabs.left{display:flex;gap:10px}.tabs.left>.bar{flex-direction:column;min-width:150px}.tabs.left>.bar button{border-radius:8px;text-align:left}.tabs.left>.pane{flex:1;min-width:0}
+.tabs.bottom{display:flex;flex-direction:column}.tabs.bottom>.bar{order:2;margin:8px 0 0;justify-content:space-around}.tabs.bottom>.bar button{flex:1;border-radius:8px}
+.wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;white-space:nowrap}
+th{font-size:11px;color:var(--mut);text-align:left;padding:5px 8px;border-bottom:1px solid var(--rule)}
+td{padding:5px 8px;border-bottom:1px solid var(--rule)}
+tr.DONE{background:var(--oks)}tr.ONGOING{background:var(--bads)}
+.pill{display:inline-block;border-radius:9px;padding:0 8px;font-size:11px;font-weight:600;color:#fff;background:var(--warn)}
+.pill.bad{background:var(--bad)}.pill.ok{background:var(--ok)}.pill.on{background:var(--acc)}
+h3{font-size:12px;letter-spacing:.04em;margin:0 0 6px}
+.att{display:flex;gap:6px;align-items:center;padding:5px 6px;border-radius:5px}.att:hover{background:var(--hov)}
+.grid3{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+.lane{background:var(--sub);border-radius:8px;padding:8px;flex:1;min-width:200px}.lane .card{margin-top:6px}
+details{margin-bottom:8px}summary{cursor:pointer;font-weight:600;padding:6px 10px;background:var(--panel);border:1px solid var(--rule);border-radius:8px}
+details>div{padding-top:8px}
+.item{cursor:pointer}.item.on{background:var(--accs)}
+.note{margin-top:10px;color:var(--mut)}
+</style></head><body>
+<h1>Dashboard &gt; Lot tracking: 12 layout options</h1>
+<div class="mut">Preview lang ito (sample data). Pareho ang laman sa bawat layout: filters, 5 KPI, at ang 3 tab: Rowbar, Per shift &amp; groups, Needs attention.</div>
+<div class="pick" id="pick"></div>
+<div id="desc" style="margin-bottom:8px"></div>
+<div class="stage" id="stage"></div>
+<div class="note">Pumili ng numero at sabihin mo sa akin. Isa lang ang ilalagay sa app, at hindi ko gagalawin ang ibang design at code.</div>
+<script>
+const R=[
+["2026-12-07","BA682-01","W12","R03","A",1,"MC-01","06:12","06:58","BC1001","Ana","Std","DONE","","G1"],
+["2026-12-07","BA682-02","W12","R04","B",2,"MC-02","07:05","","BC1002","Ben","Std","ONGOING","Re-measure","G1"],
+["2026-12-07","AB621-07","W08","R01","A",1,"MC-01","07:30","08:20","BC1003","Ana","HD","DONE","","G2"],
+["2026-12-07","AB621-08","W08","R02","A",1,"MC-03","08:01","","BC1004","Cy","HD","ONGOING","","G2"],
+["2026-12-06","AB673-03","W05","R07","C",3,"MC-02","19:40","20:31","BC0990","Ben","Std","DONE","On hold","G3"],
+["2026-12-06","AB673-04","W05","R08","C",1,"MC-03","20:10","20:59","BC0991","Cy","Std","DONE","","G3"]];
+const C=["DATE","LOT UNIT","WAFER","ROWBAR","BLK","MEAS","MACHINE","START","END","BARCODE","OPERATOR","TYPE","STATUS","TAG","GROUP"];
+const att=[["OVER TIME","MC-02 · W12 · R04B · 07:05",0],["OUT OF LIMIT","MC-03 · W08 · R02A · 08:01",1],["ON HOLD","MC-02 · W05 · R07C · 19:40",0]];
+const sh=[["DS 2026-12-07",[["G1",["BA682-01","BA682-02"]],["G2",["AB621-07","AB621-08"]]]],["NS 2026-12-06",[["G3",["AB673-03","AB673-04"]]]]];
+const K=[["LOTS",6,""],["ONGOING",2,"k-on"],["DONE",4,"k-ok"],["OUT OF LIMIT",1,"k-bad"],["NEEDS ATTENTION",3,"k-bad"]];
+const pill=s=>`<span class="pill ${s=="DONE"?"ok":s=="ONGOING"?"bad":"on"}">${s}</span>`;
+const filters=()=>`<div class="filters card"><span>Machine</span><span class="fake">All</span><span>Status</span><span class="fake">All</span><span>Tag</span><span class="fake">All</span><span>Search wafer</span><span class="fake">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span><span>6 of 6 lots</span></div>`;
+const kpis=(m="")=>`<div class="kpis ${m}">${K.map(k=>`<div class="card kpi ${k[2]}"><small>${k[0]}</small><b>${k[1]}</b></div>`).join("")}</div>`;
+const chips=()=>`<div class="row" style="gap:6px">${K.map(k=>`<span class="card kpi ${k[2]}" style="padding:3px 10px"><small style="display:inline">${k[0]}</small> <b style="font-size:14px">${k[1]}</b></span>`).join("")}</div>`;
+const table=(cols)=>{cols=cols||C.map((_,i)=>i);return `<div class="wrap card" style="padding:0"><table><tr>${cols.map(i=>`<th>${C[i]}</th>`).join("")}</tr>${R.map(r=>`<tr class="${r[12]}">${cols.map(i=>`<td>${i==12?pill(r[i]):r[i]||"-"}</td>`).join("")}</tr>`).join("")}</table></div>`};
+const shifts=()=>sh.map(s=>`<div class="card" style="margin-bottom:8px"><h3>${s[0]}</h3>${s[1].map(g=>`<div class="mut" style="margin:6px 0 2px">${g[0]}</div><div class="wrap"><table><tr><th>SHIFT</th><th>LOT UNIT</th><th>MACHINE</th><th>DATE</th><th>AVERAGE</th><th>VS LIMITS</th></tr>${g[1].map(l=>`<tr><td>${s[0].slice(0,2)}</td><td>${l}</td><td>MC-0${1+l.length%3}</td><td>${s[0].slice(3)}</td><td>${(2.1+l.length/10).toFixed(2)}</td><td>${pill("DONE")}</td></tr>`).join("")}</table></div>`).join("")}</div>`).join("");
+const attn=()=>`<div class="card"><h3>NEEDS ATTENTION</h3>${att.map(a=>`<div class="att"><span class="pill ${a[2]?"bad":""}">${a[0]}</span>${a[1]}</div>`).join("")}</div>`;
+const TN=["Rowbar","Per shift & groups","Needs attention"];
+const tabs=(cls,panes,names=TN)=>`<div class="tabs ${cls}"><div class="bar">${names.map((n,i)=>`<button class="${i?"":"on"}">${n}</button>`).join("")}</div>${panes.map((p,i)=>`<div class="pane ${i?"":"on"}">${p}</div>`).join("")}</div>`;
+const P=()=>[`<h3>ALL MEASURE ROWBAR</h3>`+table(),shifts(),attn()];
+const lane=(t,f)=>`<div class="lane"><h3>${t}</h3>${R.filter(f).map(r=>`<div class="card"><b>${r[1]}</b> ${pill(r[12])}<div class="mut">${r[6]} · ${r[2]} · ${r[3]}${r[4]} · ${r[7]}</div></div>`).join("")}</div>`;
+const L=[
+["Classic (kasalukuyan)","Filters, KPI row, pill tabs. Ito ang dati.",()=>filters()+`<div style="height:8px"></div>`+kpis()+`<div style="height:8px"></div>`+tabs("",P())],
+["Left Tabs","Vertical na tab rail sa kaliwa, mas maluwag ang table.",()=>filters()+`<div style="height:8px"></div>`+kpis()+`<div style="height:8px"></div>`+tabs("left",P())],
+["Side KPIs","KPI nakatayo sa kaliwa, tabs sa kanan.",()=>filters()+`<div class="row" style="margin-top:8px;flex-wrap:nowrap"><div style="width:170px">${kpis("v")}</div><div class="grow">${tabs("",P())}</div></div>`],
+["Split View","Walang tab: Rowbar sa kaliwa, Needs attention at Per shift sa kanan.",()=>filters()+kpis().replace("kpis","kpis s")+`<div class="row" style="margin-top:8px;flex-wrap:nowrap"><div class="grow" style="flex:2"><h3>ALL MEASURE ROWBAR</h3>${table([1,2,3,6,12,13])}</div><div class="grow col">${attn()}<div>${shifts()}</div></div></div>`],
+["Filter Sidebar","Filters sa kaliwang panel, buong lapad ang content.",()=>`<div class="row" style="flex-wrap:nowrap"><div class="card col" style="width:170px"><h3>FILTERS</h3>${["Machine","Status","Tag","Search wafer"].map(x=>`<span class="mut">${x}</span><span class="fake">All</span>`).join("")}<span class="mut">6 of 6 lots</span></div><div class="grow">${kpis()}<div style="height:8px"></div>${tabs("",P())}</div></div>`],
+["Underline Tabs","Maliit na KPI chips, underline tabs, malinis na itsura.",()=>filters()+`<div style="height:8px"></div>`+chips()+`<div style="height:10px"></div>`+tabs("under",P())],
+["Accordion","Tatlong section na pwedeng buksan o isara, magkakasunod.",()=>filters()+`<div style="height:8px"></div>`+kpis()+`<div style="height:8px"></div>`+TN.map((n,i)=>`<details ${i?"":"open"}><summary>${n}</summary><div>${P()[i]}</div></details>`).join("")],
+["Attention First","Needs attention sa itaas bilang hero, sa ilalim ang tabs.",()=>filters()+`<div class="row" style="margin-top:8px;flex-wrap:nowrap"><div style="width:42%">${attn()}</div><div class="grow">${kpis().replace("repeat(5","repeat(3")}</div></div><div style="height:8px"></div>${tabs("under",P().slice(0,2),TN.slice(0,2))}`],
+["Kanban by Status","Mga lot na nakahilera ayon sa status: Ongoing, Done, Needs attention.",()=>filters()+`<div style="height:8px"></div>`+chips()+`<div class="row" style="margin-top:10px;flex-wrap:nowrap">${lane("ONGOING",r=>r[12]=="ONGOING")}${lane("DONE",r=>r[12]=="DONE")}${lane("NEEDS ATTENTION",r=>r[13])}</div><div style="margin-top:10px">${tabs("under",[shifts()],["Per shift & groups"])}</div>`],
+["Card Grid","Bawat rowbar ay card, madaling basahin sa maliit na screen.",()=>filters()+`<div style="height:8px"></div>`+kpis()+`<div style="height:8px"></div>`+tabs("",[`<div class="grid3">${R.map(r=>`<div class="card"><b>${r[1]}</b> ${pill(r[12])}<div class="mut">${r[6]} · ${r[2]} · ${r[3]}${r[4]}<br>Meas. ${r[5]} · ${r[10]} · ${r[7]}-${r[8]||"..."}<br>${r[13]||"no tag"} · ${r[14]}</div></div>`).join("")}</div>`,shifts(),attn()])],
+["Master / Detail","Listahan ng lot sa kaliwa, detalye ng napili sa kanan.",()=>filters()+`<div class="row" style="margin-top:8px;flex-wrap:nowrap"><div class="card" style="width:38%" id="ml">${R.map((r,i)=>`<div class="att item ${i?"":"on"}" data-i="${i}"><b>${r[1]}</b>${pill(r[12])}</div>`).join("")}</div><div class="grow"><div class="card" id="md"></div><div style="height:8px"></div>${tabs("under",[shifts(),attn()],TN.slice(1))}</div></div>`],
+["Command Bar + Bottom Tabs","KPI chips at filters sa iisang bar sa taas, ang tabs ay nasa ibaba.",()=>`<div class="card col" style="gap:8px">${chips()}<div class="filters"><span>Machine</span><span class="fake">All</span><span>Status</span><span class="fake">All</span><span>Tag</span><span class="fake">All</span><span>Search</span><span class="fake">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span></div></div><div style="height:8px"></div>${tabs("bottom",P())}`]
+];
+const pk=document.getElementById("pick"),st=document.getElementById("stage"),ds=document.getElementById("desc");
+function show(i){[...pk.children].forEach((b,j)=>b.classList.toggle("on",i==j));ds.innerHTML=`<b>${i+1}. ${L[i][0]}</b> <span class="mut">${L[i][1]}</span>`;st.innerHTML=L[i][2]();detail(0)}
+function detail(i){const d=document.getElementById("md");if(!d)return;const r=R[i];d.innerHTML=`<h3>${r[1]} ${pill(r[12])}</h3><div class="mut">${C.map((c,k)=>c+": "+(r[k]||"-")).slice(2,14).join(" · ")}</div>`}
+L.forEach((l,i)=>{const b=document.createElement("button");b.textContent=i+1+". "+l[0];b.onclick=()=>show(i);pk.appendChild(b)});
+st.addEventListener("click",e=>{const b=e.target.closest(".tabs>.bar>button");if(b){const t=b.closest(".tabs"),k=[...b.parentNode.children].indexOf(b);[...b.parentNode.children].forEach((x,j)=>x.classList.toggle("on",j==k));[...t.children].filter(c=>c.classList.contains("pane")).forEach((p,j)=>p.classList.toggle("on",j==k))}
+const it=e.target.closest(".item");if(it){document.querySelectorAll(".item").forEach(x=>x.classList.remove("on"));it.classList.add("on");detail(+it.dataset.i)}});
+show(0);
+</script></body></html>

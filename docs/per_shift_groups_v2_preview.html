@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Per shift &amp; groups v2: 15 layouts</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#0B0F14;--panel:#131A22;--ink:#fff;--mut:#D5DCE6;--rule:#243040;--acc:#3B82F6;--ok:#2EA043;--warn:#D29922;--bad:#E5484D;--sub:#101720;--hov:#182230;--accs:#14284A;--oks:#12301E;--bads:#3C1A18;color-scheme:dark}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#F3F5F8;--panel:#fff;--ink:#101820;--mut:#516070;--rule:#D5DCE6;--sub:#EEF1F5;--hov:#E6ECF4;--accs:#DCE9FD;--oks:#DDF3E3;--bads:#FBE0E1;color-scheme:light}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:13px/1.4 "Segoe UI",system-ui,sans-serif;padding:14px}
+h1{font-size:18px;margin:0 0 4px}.mut{color:var(--mut)}button,select{font:inherit;color:var(--ink)}button{cursor:pointer}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pick button,.gb{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:5px 10px;transition:.2s}
+.pick button:hover,.gb:hover{transform:translateY(-1px);border-color:var(--acc)}
+.pick button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.gb{padding:2px 9px;font-size:11px;margin-right:4px;cursor:default;display:inline-block}
+.gb.mod{background:var(--acc);border-color:var(--acc);color:#fff;cursor:pointer;font-weight:600}
+.stage{border:1px solid var(--rule);border-radius:12px;padding:12px;min-height:420px}
+.stage>*{animation:up .45s ease both}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:10px 12px;margin-bottom:10px;animation:up .5s ease both;transition:.2s}
+.card:hover{border-color:var(--acc)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.nw{flex-wrap:nowrap;align-items:flex-start}
+.g{flex:1;min-width:0}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}.grid .card{margin:0}
+.bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.bar button{background:var(--panel);border:1px solid var(--rule);border-radius:16px;padding:4px 12px;transition:.2s}
+.bar button.on{background:var(--accs);border-color:var(--acc)}
+.bar.u{border-bottom:1px solid var(--rule);gap:18px}.bar.u button{background:none;border:0;border-radius:0;border-bottom:2px solid transparent;padding:6px 2px}.bar.u button.on{color:var(--acc);border-bottom-color:var(--acc)}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}
+th{font-size:11px;color:var(--mut);text-align:left;padding:4px 8px;border-bottom:1px solid var(--rule)}
+td{padding:4px 8px;border-bottom:1px solid var(--rule)}
+tr{animation:up .4s ease both;animation-delay:calc(var(--i,0)*45ms)}
+tr.DONE{background:var(--oks)}tr.ONGOING{background:var(--bads)}tr.P{background:var(--accs);opacity:.65}tr.hd td{background:var(--sub);font-weight:600}
+td.o{background:var(--bad);color:#fff;font-weight:600}
+.pill{display:inline-block;border-radius:9px;padding:0 8px;font-size:11px;font-weight:600;color:#fff;background:var(--warn)}
+.pill.bad{background:var(--bad)}.pill.ok{background:var(--ok)}.pill.on{background:var(--acc)}
+.lim{border:1px solid var(--rule);border-radius:6px;padding:1px 8px;font-size:11px}
+.trk{position:relative;width:100px;height:6px;background:var(--rule);border-radius:3px;display:inline-block;vertical-align:middle}
+.trk i{position:absolute;top:-3px;width:4px;height:12px;border-radius:2px;background:var(--ok)}.trk i.o{background:var(--bad)}
+.red{color:var(--bad);font-weight:600}.yl{color:var(--warn)}
+.sel{cursor:pointer}.sel.on{background:var(--accs);border-color:var(--acc)}
+details{margin-bottom:8px}summary{cursor:pointer;padding:8px 10px;background:var(--panel);border:1px solid var(--rule);border-radius:8px}
+.tl{border-left:2px solid var(--rule);margin-left:6px;padding-left:14px}.tl>div{position:relative}.tl>div:before{content:"";position:absolute;left:-21px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--acc)}
+.cell{text-align:center;border-radius:6px;padding:4px;cursor:pointer;transition:.2s}.cell:hover{transform:scale(1.06)}
+.stk{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--rule)}.stk i{display:block;transform-origin:left;animation:gw .9s ease both}
+.bb{height:10px;border-radius:5px;background:var(--acc);transform-origin:left;animation:gw .9s ease both}
+.ln{stroke-dasharray:1;animation:dr 1.2s ease-out both}.pt{animation:pop .4s ease both;transform-box:fill-box;transform-origin:center}
+.pulse{fill:none;stroke:var(--warn);stroke-width:2;animation:pl 1.4s ease-out infinite;transform-box:fill-box;transform-origin:center}
+.chart{display:block;width:100%;height:auto}
+.note{margin-top:10px;color:var(--mut)}
+#bk{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:14px;z-index:9;animation:fd .25s ease}
+#bk.on{display:flex}#dl{background:var(--bg);border:1px solid var(--acc);border-radius:12px;width:min(1000px,100%);max-height:90vh;overflow:auto;padding:14px;animation:pp .35s cubic-bezier(.2,.9,.3,1.2)}
+select{background:var(--sub);border:1px solid var(--rule);border-radius:6px;padding:2px 4px}
+.ft{display:flex;gap:8px;justify-content:flex-end;position:sticky;bottom:-14px;background:var(--bg);padding:10px 0}
+.ft button{border:1px solid var(--rule);background:var(--panel);border-radius:8px;padding:6px 16px}.ft .sv{background:var(--ok);border-color:var(--ok);color:#fff}
+@keyframes up{from{opacity:0;transform:translateY(10px)}}@keyframes gw{from{transform:scaleX(0)}}@keyframes dr{from{stroke-dashoffset:1}}
+@keyframes pop{from{transform:scale(0);opacity:0}}@keyframes pl{from{transform:scale(.6);opacity:1}to{transform:scale(2.4);opacity:0}}
+@keyframes fd{from{opacity:0}}@keyframes pp{from{opacity:0;transform:translateY(24px) scale(.94)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<h1>Lot tracking &gt; Per shift &amp; groups v2: 15 layouts</h1>
+<div class="mut">Preview lang (sample data). May chart, previous + latest sa iisang view (asul at malabo ang PREVIOUS), at ang MODIFY ay nagbubukas ng dialog. Pindutin ang asul na MODIFY sa kahit anong layout.</div>
+<div class="pick" id="pick"></div><div id="desc" style="margin-bottom:8px"></div><div class="stage" id="stage"></div>
+<div class="note">Pumili ng numero at sabihin mo sa akin. Isa lang ang ilalagay sa app, at hindi ko gagalawin ang ibang design at code.</div>
+<div id="bk"><div id="dl"></div></div>
+<script>
+const SH=[{n:"DS",d:"2026-12-07",nw:1},{n:"NS",d:"2026-12-06"},{n:"DS",d:"2026-12-06"}];
+const GD=[[0,"BA682","W12","MC-01",1.9,2.2,2.5],[0,"AB621","W08","MC-03",1.8,2.1,2.4],[1,"AB673","W05","MC-02",1.9,2.2,2.5],[1,"BA682","W12","MC-02",1.9,2.2,2.5],[2,"AB621","W08","MC-01",1.8,2.1,2.4],[2,"AB673","W05","MC-03",1.9,2.2,2.5]];
+const OP=["Ana","Ben","Cy"],TY=["Std","HD"],TG=["","","Re-measure","On hold"],FR=["NS 2026-12-05 · MC-02","DS 2026-12-05 · MC-01"];
+const G=GD.map((d,gi)=>({s:d[0],lot:d[1],w:d[2],m:d[3],lcl:d[4],cl:d[5],ucl:d[6],
+prev:[0,1].map(k=>({rb:"R0"+(k+5),b:"A",me:1,st:"19:"+(10+k*20),en:"19:5"+k,av:+(d[5]+((gi+k)%3-1)*.07).toFixed(2),op:OP[k],ty:"Std",S:"DONE",tg:"",p:1,fr:FR[k]})),
+rows:[0,1,2,3].map(k=>{const sd=(gi*7+k*5)%9,on=gi==0&&k==3||gi==1&&k==2;return{rb:"R0"+(k+1),b:"AB"[k%2],me:1+(k==2),st:`0${6+k}:${10+sd*3}`,en:on?"":`0${6+k}:${50+k}`,av:on?null:+(d[4]-.12+sd*.09).toFixed(2),op:OP[(gi+k)%3],ty:TY[k%2],S:on?"ONGOING":"DONE",tg:TG[(gi+k)%4],p:0,fr:""}})}));
+const all=g=>[...g.prev,...g.rows],out=(g,r)=>r.av!=null&&(r.av<g.lcl||r.av>g.ucl);
+const cn=g=>({n:g.rows.length,d:g.rows.filter(r=>r.S=="DONE").length,o:g.rows.filter(r=>r.S=="ONGOING").length,x:g.rows.filter(r=>out(g,r)).length});
+const gs=s=>G.filter(g=>g.s==s),sc=s=>gs(s).reduce((a,g)=>{const c=cn(g);return{n:a.n+c.n,d:a.d+c.d,o:a.o+c.o,x:a.x+c.x}},{n:0,d:0,o:0,x:0});
+const pill=r=>r.p?'<span class="pill on">PREV · DONE</span>':`<span class="pill ${r.S=="DONE"?"ok":"bad"}">${r.S}</span>`;
+const sum=c=>`<span class="mut">${c.n} lots · ${c.d} done</span>${c.o?` <span class="yl">· ${c.o} ongoing</span>`:""}${c.x?` <span class="red">· ${c.x} OUT OF LIMIT</span>`:""}`;
+const lim=g=>`<span class="lim"><span class="red">UCL ${g.ucl}</span> · <span style="color:var(--ok)">CL ${g.cl}</span> · <span class="red">LCL ${g.lcl}</span></span>`;
+const tools=i=>`<span class="gb mod" data-mod="${i}">MODIFY</span>`+["RENAME","OPEN FILE LOCATION","EXPORT TO EXCEL"].map(t=>`<span class="gb">${t}</span>`).join("");
+const sh=(i,t=1)=>`<div class="card"><div class="row"><b>${SH[i].n} · ${SH[i].d}</b>${SH[i].nw?'<span class="pill bad">NEW</span>':""}${sum(sc(i))}${t?`<span style="margin-left:auto">${tools(i)}</span>`:""}</div></div>`;
+const gh=g=>`<b>${g.lot} · ${g.w} · ${g.m}</b> ${lim(g)} ${sum(cn(g))}`;
+const vs=(g,r)=>r.av==null?"-":`<span class="trk"><i class="${out(g,r)?"o":""}" style="left:${Math.max(0,Math.min(100,(r.av-g.lcl+.3)/(g.ucl-g.lcl+.6)*100))}%"></i></span>`;
+const tbl=(g,c)=>{const H=c?["ROWBAR","FROM","AVERAGE","VS LIMITS","STATUS","TAG"]:["ROWBAR","BLOCK","FROM","MEAS","START","END","AVERAGE","VS LIMITS","OPERATOR","BAR TYPE","STATUS","TAG"];
+return`<div class="wrap"><table><tr>${H.map(h=>`<th>${h}</th>`).join("")}</tr>${all(g).map((r,i)=>{const m={ROWBAR:r.rb,BLOCK:r.b,FROM:r.p?r.fr:"-",MEAS:r.me,START:r.st,END:r.en||"-",AVERAGE:`<b>${r.av??"-"}</b>`,"VS LIMITS":vs(g,r),OPERATOR:r.op,"BAR TYPE":r.ty,STATUS:pill(r),TAG:r.tg||"NO TAG"};
+return`<tr class="${r.p?"P":r.S}" style="--i:${i}">${H.map(h=>`<td class="${h=="AVERAGE"&&out(g,r)?"o":""}">${m[h]}</td>`).join("")}</tr>`}).join("")}</table></div>`};
+const line=(g,h=130,sm)=>{const R=all(g),n=R.length,W=400,lo=g.lcl-.35,hi=g.ucl+.35,y=v=>h-6-(v-lo)/(hi-lo)*(h-12),x=i=>14+i*(372/(n-1)),st=372/(n-1);
+const P=R.map((r,i)=>r.av==null?null:[x(i),y(r.av),r,i]).filter(Boolean),dv=x(g.prev.length)-st/2;
+const L=(v,c,t)=>`<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-dasharray="4 3" opacity=".8"/>${sm?"":`<text x="4" y="${y(v)-3}" fill="${c}" font-size="9">${t} ${v}</text>`}`;
+return`<svg class="chart" viewBox="0 0 ${W} ${h}">${L(g.ucl,"#E5484D","UCL")}${L(g.cl,"#2EA043","CL")}${L(g.lcl,"#E5484D","LCL")}<line x1="${dv}" x2="${dv}" y1="0" y2="${h}" style="stroke:var(--rule)"/>${sm?"":`<text x="${dv-4}" y="11" text-anchor="end" font-size="9" style="fill:var(--mut)">PREVIOUS</text><text x="${dv+4}" y="11" font-size="9" style="fill:var(--mut)">LATEST</text>`}<polyline class="ln" pathLength="1" fill="none" stroke="#3B82F6" stroke-width="2" points="${P.map(q=>q[0]+","+q[1]).join(" ")}"/>${P.map(q=>`<circle class="pt" style="animation-delay:${.5+q[3]*.07}s;${q[2].p?"fill:none;stroke:#3B82F6;stroke-width:2;opacity:.6":"fill:"+(out(g,q[2])?"#E5484D":"#3B82F6")}" cx="${q[0]}" cy="${q[1]}" r="${sm?3:4.5}"/>`).join("")}${R.map((r,i)=>r.av==null?`<circle class="pulse" cx="${x(i)}" cy="${y(g.cl)}" r="5"/>`:"").join("")}</svg>`};
+const stk=c=>`<div class="stk"><i style="width:${c.d/c.n*100}%;background:var(--ok)"></i><i style="width:${c.o/c.n*100}%;background:var(--warn)"></i></div>`;
+const avg=g=>{const v=g.rows.filter(r=>r.av!=null).map(r=>r.av);return v.reduce((a,b)=>a+b,0)/v.length};
+const bars=s=>gs(s).map(g=>`<div style="margin:6px 0"><div class="row"><span style="width:110px">${g.lot} ${g.w}</span><div class="g"><div class="bb" style="width:${Math.min(100,avg(g)/g.ucl*100)}%"></div></div><b>${avg(g).toFixed(2)}</b></div></div>`).join("");
+let S=0,Gi=0,cur=0;const gg=()=>gs(S)[Gi]||gs(S)[0];
+const blk=(g,m)=>`<div class="card"><div class="row" style="margin-bottom:6px">${gh(g)}</div>${m=="c"?line(g)+tbl(g):m=="s"?`<div class="row nw"><div style="width:42%">${line(g)}</div><div class="g">${tbl(g,1)}</div></div>`:tbl(g,1)}</div>`;
+const chips=()=>`<div class="bar">${SH.map((s,i)=>`<button data-s="${i}" class="${i==S?"on":""}">${s.n} ${s.d}${s.nw?" · NEW":""}</button>`).join("")}</div>`;
+const under=()=>chips().replace('class="bar"','class="bar u"');
+const gtabs=()=>`<div class="bar u">${gs(S).map((g,i)=>`<button data-g="${i}" class="${i==Gi?"on":""}">${g.lot} · ${g.w} · ${g.m}</button>`).join("")}</div>`;
+const scard=i=>{const c=sc(i);return`<div class="card sel ${i==S?"on":""}" data-s="${i}"><b>${SH[i].n} · ${SH[i].d}</b>${SH[i].nw?' <span class="pill bad">NEW</span>':""}<div>${sum(c)}</div>${stk(c)}</div>`};
+const gcard=(g,i)=>`<div class="card sel ${i==Gi?"on":""}" data-g="${i}"><b>${g.lot} ${g.w}</b> <span class="mut">${g.m}</span>${line(g,60,1)}${sum(cn(g))}</div>`;
+const L=[
+["Classic + Chart","Shift chips, shift card, bawat group may chart sa taas ng table.",()=>chips()+sh(S)+gs(S).map(g=>blk(g,"c")).join("")],
+["Chart Beside Table","Chart sa kaliwa, compact table sa kanan, kada group.",()=>chips()+sh(S)+gs(S).map(g=>blk(g,"s")).join("")],
+["Group Tabs + Chart","Underline tabs ng shift at group; isang chart at table lang.",()=>under()+sh(S)+gtabs()+blk(gg(),"c")],
+["Left Rail + Status Bar","Shift rail na may status bar, groups sa kanan.",()=>`<div class="row nw"><div style="width:210px">${SH.map((_,i)=>scard(i)).join("")}</div><div class="g">${sh(S)}${gs(S).map(g=>blk(g,"c")).join("")}</div></div>`],
+["Accordion + Chart","Collapsible; bukas ang may ongoing o out of limit.",()=>chips()+sh(S)+gs(S).map(g=>{const c=cn(g);return`<details ${c.o||c.x?"open":""}><summary>${gh(g)}</summary>${line(g,110)}${tbl(g,1)}</details>`}).join("")],
+["Analytics Tiles","Status bar at average bars sa taas, detalye ng napiling group sa ibaba.",()=>chips()+sh(S)+`<div class="grid" style="margin-bottom:10px"><div class="card"><b>STATUS</b>${stk(sc(S))}<div class="mut">${sum(sc(S))}</div></div><div class="card"><b>AVERAGE PER GROUP</b>${bars(S)}</div></div>`+gtabs()+blk(gg(),"c")],
+["Timeline","Lahat ng shift sa isang timeline, may chart kada group.",()=>`<div class="tl">${SH.map((_,i)=>`<div>${sh(i)}<div class="grid">${gs(i).map(g=>blk(g,"c")).join("")}</div></div>`).join("")}</div>`],
+["3-Pane","Shift | group (may sparkline) | chart + table.",()=>`<div class="row nw"><div style="width:170px">${SH.map((_,i)=>scard(i)).join("")}</div><div style="width:210px">${gs(S).map(gcard).join("")}</div><div class="g">${blk(gg(),"c")}</div></div>`],
+["Heatmap Matrix","Group x shift na may kulay ng status; i-click para sa chart at table.",()=>`<div class="card wrap"><table><tr><th>GROUP</th>${SH.map(s=>`<th>${s.n} ${s.d}</th>`).join("")}</tr>${["BA682 W12","AB621 W08","AB673 W05"].map(k=>`<tr><td>${k}</td>${SH.map((_,i)=>{const g=G.find(g=>g.s==i&&k==g.lot+" "+g.w);if(!g)return"<td></td>";const c=cn(g);return`<td><div class="cell" data-s="${i}" data-g="${gs(i).indexOf(g)}" style="background:${c.x?"var(--bads)":c.o?"var(--accs)":"var(--oks)"}">${g.m}<br>${c.x?`<span class="red">${c.x} OUT</span>`:c.o?"ongoing":"OK"}</div></td>`}).join("")}</tr>`).join("")}</table></div>`+sh(S)+blk(gg(),"c")],
+["Previous vs Latest","Magkatabi ang PREVIOUS at LATEST na table, chart sa ibabaw.",()=>chips()+sh(S)+gtabs()+(g=>`<div class="card"><div class="row">${gh(g)}</div>${line(g,150)}<div class="row nw" style="margin-top:8px"><div class="g"><b class="mut">PREVIOUS</b>${tbl({...g,rows:[]},1)}</div><div class="g"><b class="mut">LATEST</b>${tbl({...g,prev:[]},1)}</div></div></div>`)(gg())],
+["Chart Hero","Malaking chart sa taas, group chips, table sa ilalim.",()=>chips()+sh(S)+gtabs()+`<div class="card">${line(gg(),210)}</div>`+blk(gg(),"t")],
+["Machine Lanes","Lane kada machine, may sparkline ang bawat group.",()=>chips()+sh(S)+`<div class="row nw">${["MC-01","MC-02","MC-03"].map(m=>`<div class="g" style="background:var(--sub);border-radius:8px;padding:8px"><b>${m}</b>${gs(S).filter(g=>g.m==m).map(g=>`<div class="card"><div>${gh(g)}</div>${line(g,70,1)}${tbl(g,1)}</div>`).join("")||'<div class="mut">no group</div>'}</div>`).join("")}</div>`],
+["Flat Table + Sparkline","Isang table, header row kada group na may sparkline.",()=>chips()+sh(S)+`<div class="card wrap"><table><tr>${["ROWBAR","FROM","AVERAGE","VS LIMITS","OPERATOR","STATUS","TAG"].map(h=>`<th>${h}</th>`).join("")}</tr>${gs(S).map(g=>`<tr class="hd"><td colspan="3">${gh(g)}</td><td colspan="4"><div style="width:220px">${line(g,50,1)}</div></td></tr>`+all(g).map((r,i)=>`<tr class="${r.p?"P":r.S}" style="--i:${i}"><td>${r.rb}${r.b}</td><td>${r.p?r.fr:"-"}</td><td class="${out(g,r)?"o":""}">${r.av??"-"}</td><td>${vs(g,r)}</td><td>${r.op}</td><td>${pill(r)}</td><td>${r.tg||"NO TAG"}</td></tr>`).join("")).join("")}</table></div>`],
+["Rowbar Cards","Bawat rowbar ay card; malabo ang previous.",()=>chips()+sh(S)+gs(S).map(g=>`<div class="card"><div class="row">${gh(g)}</div>${line(g,100,1)}<div class="grid" style="margin-top:8px">${all(g).map((r,i)=>`<div class="card" style="${r.p?"opacity:.6;background:var(--accs);":""}animation-delay:${i*50}ms"><b>${r.rb}${r.b}</b> ${pill(r)}<div class="mut">${r.p?r.fr:"Meas "+r.me+" · "+r.op+" · "+r.ty}</div>AVG <span class="${out(g,r)?"red":""}">${r.av??"-"}</span> ${vs(g,r)}</div>`).join("")}</div></div>`).join("")],
+["Toolbar + Split + Big Chart","Toolbar, stats strip, group list kaliwa, chart at table kanan.",()=>`<div class="card"><div class="row"><b>PER SHIFT &amp; GROUPS</b><span style="margin-left:auto">${tools(S)}</span></div></div>`+chips()+`<div class="card">${stk(sc(S))}<div style="margin-top:4px">${sum(sc(S))}</div></div><div class="row nw"><div style="width:230px">${gs(S).map(gcard).join("")}</div><div class="g">${blk(gg(),"c")}</div></div>`]
+];
+const pk=document.getElementById("pick"),st=document.getElementById("stage"),ds=document.getElementById("desc"),bk=document.getElementById("bk"),dl=document.getElementById("dl");
+function draw(){[...pk.children].forEach((b,j)=>b.classList.toggle("on",j==cur));ds.innerHTML=`<b>${cur+1}. ${L[cur][0]}</b> <span class="mut">${L[cur][1]}</span>`;st.innerHTML=L[cur][2]()}
+const sel=(o,v,d)=>`<select ${d?"disabled":""}>${o.map(x=>`<option ${x==v?"selected":""}>${x||"NO TAG"}</option>`).join("")}</select>`;
+function modify(i){dl.innerHTML=`<div class="row"><h3 style="margin:0">MODIFY · ${SH[i].n} ${SH[i].d}</h3><span class="mut">PREVIOUS ay naka-lock; LATEST lang ang mababago.</span></div>`+gs(i).map(g=>`<div class="card" style="margin-top:10px"><div class="row" style="margin-bottom:6px">${gh(g)}</div>${line(g,110)}<div class="wrap"><table><tr>${["ROWBAR","FROM","AVERAGE","OPERATOR","BAR TYPE","TAG","STATUS"].map(h=>`<th>${h}</th>`).join("")}</tr>${all(g).map((r,k)=>`<tr class="${r.p?"P":r.S}" style="--i:${k}"><td>${r.rb}${r.b}</td><td>${r.p?r.fr:"-"}</td><td>${r.av??"-"}</td><td>${sel(OP,r.op,r.p)}</td><td>${sel(TY,r.ty,r.p)}</td><td>${sel(["","Incomplete","Re-measure","Rework","On hold"],r.tg,r.p)}</td><td>${pill(r)}</td></tr>`).join("")}</table></div></div>`).join("")+`<div class="ft"><button data-x>CANCEL</button><button class="sv" data-x>SAVE</button></div>`;bk.classList.add("on")}
+L.forEach((l,i)=>{const b=document.createElement("button");b.textContent=i+1+". "+l[0];b.onclick=()=>{cur=i;S=0;Gi=0;draw()};pk.appendChild(b)});
+document.addEventListener("click",e=>{const m=e.target.closest("[data-mod]");if(m)return modify(+m.dataset.mod);if(e.target==bk||e.target.closest("[data-x]"))return bk.classList.remove("on");
+const a=e.target.closest("#stage [data-s]"),b=e.target.closest("#stage [data-g]");if(!a&&!b)return;if(a){if(+a.dataset.s!=S)Gi=0;S=+a.dataset.s}if(b)Gi=+b.dataset.g;draw()});
+document.addEventListener("keydown",e=>{if(e.key=="Escape")bk.classList.remove("on")});
+draw();
+</script></body></html>

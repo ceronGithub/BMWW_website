@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Per shift &amp; groups: 15 layouts</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#0B0F14;--panel:#131A22;--ink:#fff;--mut:#D5DCE6;--rule:#243040;--acc:#3B82F6;--ok:#2EA043;--warn:#D29922;--bad:#E5484D;--sub:#101720;--hov:#182230;--accs:#14284A;--oks:#12301E;--bads:#3C1A18;color-scheme:dark}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]){--bg:#F3F5F8;--panel:#fff;--ink:#101820;--mut:#516070;--rule:#D5DCE6;--sub:#EEF1F5;--hov:#E6ECF4;--accs:#DCE9FD;--oks:#DDF3E3;--bads:#FBE0E1;color-scheme:light}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:13px/1.4 "Segoe UI",system-ui,sans-serif;padding:14px}
+h1{font-size:18px;margin:0 0 4px}.mut{color:var(--mut)}button{font:inherit;color:var(--ink);cursor:pointer}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.pick button,.gb{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:5px 10px}
+.pick button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.gb{padding:2px 9px;font-size:11px;margin-right:4px;cursor:default}
+.stage{border:1px solid var(--rule);border-radius:12px;padding:12px;min-height:420px}
+.card{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.nw{flex-wrap:nowrap;align-items:flex-start}
+.g{flex:1;min-width:0}.col{display:flex;flex-direction:column}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}.grid .card{margin:0}
+.bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.bar button{background:var(--panel);border:1px solid var(--rule);border-radius:16px;padding:4px 12px}
+.bar button.on{background:var(--accs);border-color:var(--acc)}
+.bar.u{border-bottom:1px solid var(--rule);gap:18px}.bar.u button{background:none;border:0;border-radius:0;border-bottom:2px solid transparent;padding:6px 2px}.bar.u button.on{color:var(--acc);border-bottom-color:var(--acc)}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;white-space:nowrap}
+th{font-size:11px;color:var(--mut);text-align:left;padding:4px 8px;border-bottom:1px solid var(--rule)}td{padding:4px 8px;border-bottom:1px solid var(--rule)}
+tr.DONE{background:var(--oks)}tr.ONGOING{background:var(--bads)}tr.hd td{background:var(--sub);font-weight:600}
+td.o{background:var(--bad);color:#fff;font-weight:600}
+.pill{display:inline-block;border-radius:9px;padding:0 8px;font-size:11px;font-weight:600;color:#fff;background:var(--warn)}
+.pill.bad{background:var(--bad)}.pill.ok{background:var(--ok)}.pill.on{background:var(--acc)}
+.lim{border:1px solid var(--rule);border-radius:6px;padding:1px 8px;font-size:11px}
+.trk{position:relative;width:110px;height:6px;background:var(--rule);border-radius:3px;display:inline-block;vertical-align:middle}
+.trk i{position:absolute;top:-3px;width:4px;height:12px;border-radius:2px;background:var(--ok)}.trk i.o{background:var(--bad)}
+.red{color:var(--bad);font-weight:600}.yl{color:var(--warn)}
+.sel{cursor:pointer}.sel.on{background:var(--accs);border-color:var(--acc)}.sel:hover{background:var(--hov)}
+details{margin-bottom:8px}summary{cursor:pointer;padding:8px 10px;background:var(--panel);border:1px solid var(--rule);border-radius:8px}
+.tl{border-left:2px solid var(--rule);margin-left:6px;padding-left:14px}.tl>div{position:relative}.tl>div:before{content:"";position:absolute;left:-21px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--acc)}
+.cell{text-align:center;border-radius:6px;padding:4px;cursor:pointer;background:var(--sub)}
+.note{margin-top:10px;color:var(--mut)}
+</style></head><body>
+<h1>Lot tracking &gt; Per shift &amp; groups: 15 layout options</h1>
+<div class="mut">Preview lang (sample data). Pareho ang laman sa lahat: shift (NEW, OPEN, RENAME, OPEN FILE LOCATION, EXPORT TO EXCEL), group kada wafer at machine, UCL / CL / LCL, at table na may AVERAGE at VS LIMITS.</div>
+<div class="pick" id="pick"></div><div id="desc" style="margin-bottom:8px"></div><div class="stage" id="stage"></div>
+<div class="note">Pumili ng numero at sabihin mo sa akin. Isa lang ang ilalagay sa app, at hindi ko gagalawin ang ibang design at code.</div>
+<script>
+const SH=[{n:"DS",d:"2026-12-07",nw:1},{n:"NS",d:"2026-12-06"},{n:"DS",d:"2026-12-06"}];
+const GD=[[0,"BA682","W12","MC-01",1.9,2.2,2.5],[0,"AB621","W08","MC-03",1.8,2.1,2.4],[1,"AB673","W05","MC-02",1.9,2.2,2.5],[1,"BA682","W12","MC-02",1.9,2.2,2.5],[2,"AB621","W08","MC-01",1.8,2.1,2.4],[2,"AB673","W05","MC-03",1.9,2.2,2.5]];
+const OP=["Ana","Ben","Cy"],TY=["Std","HD"],TG=["","","Re-measure","On hold"];
+const G=GD.map((d,gi)=>({s:d[0],lot:d[1],w:d[2],m:d[3],lcl:d[4],cl:d[5],ucl:d[6],rows:[0,1,2,3].map(k=>{const sd=(gi*7+k*5)%9,on=gi==0&&k==3||gi==1&&k==2;return{rb:"R0"+(k+1),b:"AB"[k%2],me:1+(k==2),st:`0${6+k}:${10+sd*3}`,en:on?"":`0${6+k}:${50+k}`,bc:"BC"+(1000+gi*10+k),av:on?null:+(d[4]-.12+sd*.09).toFixed(2),op:OP[(gi+k)%3],ty:TY[k%2],S:on?"ONGOING":"DONE",tg:TG[(gi+k)%4]}})}));
+const out=(g,r)=>r.av!=null&&(r.av<g.lcl||r.av>g.ucl);
+const cn=g=>({n:g.rows.length,d:g.rows.filter(r=>r.S=="DONE").length,o:g.rows.filter(r=>r.S=="ONGOING").length,x:g.rows.filter(r=>out(g,r)).length});
+const gs=s=>G.filter(g=>g.s==s);
+const sc=s=>gs(s).reduce((a,g)=>{const c=cn(g);return{n:a.n+c.n,d:a.d+c.d,o:a.o+c.o,x:a.x+c.x}},{n:0,d:0,o:0,x:0});
+const pill=s=>`<span class="pill ${s=="DONE"?"ok":"bad"}">${s}</span>`;
+const sum=c=>`<span class="mut">${c.n} lots · ${c.d} done</span>${c.o?` <span class="yl">· ${c.o} ongoing</span>`:""}${c.x?` <span class="red">· ${c.x} OUT OF LIMIT</span>`:""}`;
+const lim=g=>`<span class="lim"><span class="red">UCL ${g.ucl}</span> · <span style="color:var(--ok)">CL ${g.cl}</span> · <span class="red">LCL ${g.lcl}</span></span>`;
+const tools=()=>["OPEN","RENAME","OPEN FILE LOCATION","EXPORT TO EXCEL"].map(t=>`<span class="gb">${t}</span>`).join("");
+const sh=(i,t=1)=>`<div class="row"><b>${SH[i].n} · ${SH[i].d}</b>${SH[i].nw?'<span class="pill bad">NEW</span>':""}${sum(sc(i))}${t?`<span style="margin-left:auto">${tools()}</span>`:""}</div>`;
+const gh=g=>`<b>${g.lot} · ${g.w} · ${g.m}</b> ${lim(g)} ${sum(cn(g))}`;
+const vs=(g,r)=>r.av==null?"-":`<span class="trk"><i class="${out(g,r)?"o":""}" style="left:${Math.max(0,Math.min(100,(r.av-g.lcl+.3)/(g.ucl-g.lcl+.6)*100))}%"></i></span>`;
+const tbl=(g,c)=>{const H=c?["ROWBAR","MEAS","AVERAGE","VS LIMITS","STATUS","TAG"]:["ROWBAR","BLOCK","MEAS","START","END","BARCODE","AVERAGE","VS LIMITS","OPERATOR","BAR TYPE","STATUS","TAG"];
+return`<div class="wrap"><table><tr>${H.map(h=>`<th>${h}</th>`).join("")}</tr>${g.rows.map(r=>{const a=`<td class="${out(g,r)?"o":""}">${r.av??"-"}</td>`;const f=c?[r.rb,r.me,0,vs(g,r),pill(r.S),r.tg||"NO TAG"]:[r.rb,r.b,r.me,r.st,r.en||"-",r.bc,0,vs(g,r),r.op,r.ty,pill(r.S),r.tg||"NO TAG"];return`<tr class="${r.S}">${f.map((x,i)=>H[i]=="AVERAGE"?a:`<td>${x}</td>`).join("")}</tr>`}).join("")}</table></div>`};
+const spark=g=>{const y=v=>60-(v-g.lcl+.4)/(g.ucl-g.lcl+.8)*56,p=g.rows.map((r,i)=>r.av==null?null:[10+i*70,y(r.av)]).filter(Boolean);
+return`<svg viewBox="0 0 240 64" width="100%" height="64"><line x1="0" x2="240" y1="${y(g.ucl)}" y2="${y(g.ucl)}" stroke="#E5484D" stroke-dasharray="4"/><line x1="0" x2="240" y1="${y(g.cl)}" y2="${y(g.cl)}" stroke="#2EA043" stroke-dasharray="4"/><line x1="0" x2="240" y1="${y(g.lcl)}" y2="${y(g.lcl)}" stroke="#E5484D" stroke-dasharray="4"/><polyline fill="none" stroke="#3B82F6" stroke-width="2" points="${p.map(q=>q.join(",")).join(" ")}"/>${p.map((q,i)=>`<circle cx="${q[0]}" cy="${q[1]}" r="4" fill="${out(g,g.rows[i])?"#E5484D":"#3B82F6"}"/>`).join("")}</svg>`};
+let S=0,Gi=0,cur=0;
+const blk=(g,c,sp)=>`<div class="card"><div class="row" style="margin-bottom:6px">${gh(g)}</div>${sp?spark(g):""}${tbl(g,c)}</div>`;
+const chips=()=>`<div class="bar">${SH.map((s,i)=>`<button data-s="${i}" class="${i==S?"on":""}">${s.n} ${s.d}${s.nw?" · NEW":""}</button>`).join("")}</div>`;
+const under=()=>chips().replace('class="bar"','class="bar u"');
+const gtabs=()=>`<div class="bar u">${gs(S).map((g,i)=>`<button data-g="${i}" class="${i==Gi?"on":""}">${g.lot} · ${g.w} · ${g.m}</button>`).join("")}</div>`;
+const scard=i=>{const c=sc(i);return`<div class="card sel ${i==S?"on":""}" data-s="${i}"><b>${SH[i].n} · ${SH[i].d}</b>${SH[i].nw?' <span class="pill bad">NEW</span>':""}<div>${sum(c)}</div></div>`};
+const L=[
+["Classic (kasalukuyan)","Shift chips, shift card, group tables nakapatong.",()=>chips()+`<div class="card">${sh(S)}</div>`+gs(S).map(g=>blk(g)).join("")],
+["Underline Shift Tabs","Mga shift bilang underline tabs, mas malinis.",()=>under()+`<div class="card">${sh(S)}</div>`+gs(S).map(g=>blk(g)).join("")],
+["Left Shift Rail","Listahan ng shift sa kaliwa, groups sa kanan.",()=>`<div class="row nw"><div style="width:210px">${SH.map((_,i)=>scard(i)).join("")}</div><div class="g"><div class="card">${sh(S)}</div>${gs(S).map(g=>blk(g)).join("")}</div></div>`],
+["Accordion Groups","Bawat group ay collapsible; bukas lang ang may ongoing o out of limit.",()=>chips()+`<div class="card">${sh(S)}</div>`+gs(S).map(g=>{const c=cn(g);return`<details ${c.o||c.x?"open":""}><summary>${gh(g)}</summary><div>${tbl(g)}</div></details>`}).join("")],
+["Group Tabs","Isang table lang ang bukas, may tab kada group.",()=>chips()+`<div class="card">${sh(S)}</div>`+gtabs()+blk(gs(S)[Gi]||gs(S)[0])],
+["Two-Column Groups","Magkatabi ang mga group, compact na table.",()=>chips()+`<div class="card">${sh(S)}</div><div class="grid">${gs(S).map(g=>blk(g,1)).join("")}</div>`],
+["Timeline","Lahat ng shift sa isang timeline, nasa loob ang groups.",()=>`<div class="tl">${SH.map((_,i)=>`<div><div class="card">${sh(i)}</div>${gs(i).map(g=>blk(g,1)).join("")}</div>`).join("")}</div>`],
+["Shift Cards + Drill","Buod ng bawat shift sa taas, i-click para lumabas ang groups.",()=>`<div class="grid" style="margin-bottom:10px">${SH.map((_,i)=>scard(i)).join("")}</div><div class="card">${sh(S)}</div>`+gs(S).map(g=>blk(g)).join("")],
+["Heatmap Matrix","Group x shift na may bilang ng out of limit; i-click ang cell.",()=>`<div class="card wrap"><table><tr><th>GROUP</th>${SH.map(s=>`<th>${s.n} ${s.d}</th>`).join("")}</tr>${["BA682 W12","AB621 W08","AB673 W05"].map(k=>`<tr><td>${k}</td>${SH.map((_,i)=>{const g=G.find(g=>g.s==i&&k==g.lot+" "+g.w);if(!g)return"<td></td>";const c=cn(g);return`<td><div class="cell" data-s="${i}" data-g="${gs(i).indexOf(g)}" style="background:${c.x?"var(--bads)":c.o?"var(--accs)":"var(--oks)"}">${g.m}<br>${c.x?`<span class="red">${c.x} OUT</span>`:c.o?"ongoing":"OK"}</div></td>`}).join("")}</tr>`).join("")}</table></div>`+blk(gs(S)[Gi]||gs(S)[0])],
+["3-Pane","Shift | group | table, parang email client.",()=>`<div class="row nw"><div style="width:180px">${SH.map((_,i)=>scard(i)).join("")}</div><div style="width:200px">${gs(S).map((g,i)=>`<div class="card sel ${i==Gi?"on":""}" data-g="${i}"><b>${g.lot} ${g.w}</b><div class="mut">${g.m}</div>${sum(cn(g))}</div>`).join("")}</div><div class="g">${blk(gs(S)[Gi]||gs(S)[0])}</div></div>`],
+["Control Chart","May chart ng AVERAGE na may UCL / CL / LCL sa bawat group.",()=>chips()+`<div class="card">${sh(S)}</div>`+gs(S).map(g=>blk(g,1,1)).join("")],
+["By Machine Lanes","Mga lane kada machine, nasa loob ang groups ng shift.",()=>chips()+`<div class="card">${sh(S)}</div><div class="row nw">${["MC-01","MC-02","MC-03"].map(m=>`<div class="g" style="background:var(--sub);border-radius:8px;padding:8px"><b>${m}</b>${gs(S).filter(g=>g.m==m).map(g=>blk(g,1)).join("")||'<div class="mut">no group</div>'}</div>`).join("")}</div>`],
+["Flat Grouped Table","Isang malaking table, may header row kada group.",()=>chips()+`<div class="card">${sh(S)}<div class="wrap" style="margin-top:6px"><table><tr>${["GROUP","ROWBAR","MEAS","AVERAGE","VS LIMITS","OPERATOR","STATUS","TAG"].map(h=>`<th>${h}</th>`).join("")}</tr>${gs(S).map(g=>`<tr class="hd"><td colspan="8">${gh(g)}</td></tr>`+g.rows.map(r=>`<tr class="${r.S}"><td>${g.w}</td><td>${r.rb}${r.b}</td><td>${r.me}</td><td class="${out(g,r)?"o":""}">${r.av??"-"}</td><td>${vs(g,r)}</td><td>${r.op}</td><td>${pill(r.S)}</td><td>${r.tg||"NO TAG"}</td></tr>`).join("")).join("")}</table></div></div>`],
+["Rowbar Cards","Bawat rowbar ay card, maganda sa maliit na screen.",()=>chips()+`<div class="card">${sh(S)}</div>`+gs(S).map(g=>`<div class="card"><div class="row">${gh(g)}</div><div class="grid" style="margin-top:8px">${g.rows.map(r=>`<div class="card ${r.S=="ONGOING"?"":""}"><b>${r.rb}${r.b}</b> ${pill(r.S)}<div class="mut">Meas ${r.me} · ${r.op} · ${r.ty}</div>AVG <span class="${out(g,r)?"red":""}">${r.av??"-"}</span> ${vs(g,r)}<div class="mut">${r.tg||"NO TAG"}</div></div>`).join("")}</div></div>`).join("")],
+["Toolbar + Split","Toolbar sa taas, shift strip, group list kaliwa at table kanan.",()=>`<div class="card"><div class="row"><b>PER SHIFT &amp; GROUPS</b><span style="margin-left:auto">${tools()}</span></div></div>`+chips()+`<div class="row nw"><div style="width:230px">${gs(S).map((g,i)=>`<div class="card sel ${i==Gi?"on":""}" data-g="${i}"><b>${g.lot} · ${g.w}</b><div class="mut">${g.m}</div>${lim(g)}<div>${sum(cn(g))}</div></div>`).join("")}</div><div class="g">${blk(gs(S)[Gi]||gs(S)[0],0,1)}</div></div>`]
+];
+const pk=document.getElementById("pick"),st=document.getElementById("stage"),ds=document.getElementById("desc");
+function draw(){[...pk.children].forEach((b,j)=>b.classList.toggle("on",j==cur));ds.innerHTML=`<b>${cur+1}. ${L[cur][0]}</b> <span class="mut">${L[cur][1]}</span>`;st.innerHTML=L[cur][2]()}
+L.forEach((l,i)=>{const b=document.createElement("button");b.textContent=i+1+". "+l[0];b.onclick=()=>{cur=i;S=0;Gi=0;draw()};pk.appendChild(b)});
+st.addEventListener("click",e=>{const a=e.target.closest("[data-s]"),b=e.target.closest("[data-g]");if(!a&&!b)return;if(a){if(+a.dataset.s!=S)Gi=0;S=+a.dataset.s}if(b)Gi=+b.dataset.g;draw()});
+draw();
+</script></body></html>

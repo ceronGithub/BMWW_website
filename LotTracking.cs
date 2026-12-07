@@ -504,6 +504,7 @@ public static class LotTracker
         public string? Operator { get; set; }
         public string? BarType { get; set; }
         public string? Tag { get; set; }        // null = walang pagbabago; "" = alisin ang tag
+        public string? Remarks { get; set; }    // null = walang pagbabago; "" = blangko ang Remarks
     }
 
     /// <summary>null = hindi maabot ang server / hindi mabasa (walang babaguhin); walang file = walang laman.</summary>
@@ -531,6 +532,7 @@ public static class LotTracker
                         if (f.Name.Equals("operator", StringComparison.OrdinalIgnoreCase)) e.Operator = v.Trim();
                         else if (f.Name.Equals("barType", StringComparison.OrdinalIgnoreCase)) e.BarType = v.Trim();
                         else if (f.Name.Equals("tag", StringComparison.OrdinalIgnoreCase)) e.Tag = v.Trim();
+                        else if (f.Name.Equals("remarks", StringComparison.OrdinalIgnoreCase)) e.Remarks = v.Trim();
                     }
                     map[p.Name] = e;
                 }
@@ -553,6 +555,7 @@ public static class LotTracker
             if (!edits.TryGetValue(r.Id, out var e)) continue;
             if (e.Operator != null && !string.Equals(r.Operator, e.Operator, StringComparison.Ordinal)) { r.Operator = e.Operator; changed = true; }
             if (e.BarType != null && !string.Equals(r.BarType, e.BarType, StringComparison.Ordinal)) { r.BarType = e.BarType; changed = true; }
+            if (e.Remarks != null && !string.Equals(r.Note, e.Remarks, StringComparison.Ordinal)) { r.Note = e.Remarks; changed = true; }
             if (e.Tag != null)
             {
                 if (e.Tag.Length == 0)

@@ -495,7 +495,7 @@ public class LotRowVm
             End = Fmt.Time(r.End),
             Average = Fmt.Num(r.Average),
             AverageValue = r.Average,
-            Note = r.Note,
+            Note = edit?.Remarks ?? r.Note,
             StartTime = r.Start,
             EndTime = r.End,
             Date = r.Start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
