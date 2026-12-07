@@ -1,0 +1,81 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Per shift &amp; groups: 30 chart layouts</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--plate:#0B0F14;--panel:#131A22;--mut:#D5DCE6;--rule:#243040;--acc:#3B82F6;--ok:#2EA043;--warn:#D29922;--bad:#E5484D;--sub:#101720;--line:#1B2531;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--plate);color:#fff;font:12.5px/1.4 "Segoe UI",system-ui,sans-serif;padding:14px}
+h1{font-size:18px;margin:0 0 4px}.sub,.mut{color:var(--mut)}.sub{margin:0 0 12px}
+nav{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:14px}nav a{color:var(--mut);background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:1px 8px;text-decoration:none}
+section{margin:0 0 24px}h2{font-size:14px;margin:0 0 6px}h2 small{color:var(--mut);font-weight:400;margin-left:6px}
+.f{background:var(--plate);border:1px solid var(--rule);border-radius:8px;padding:10px;overflow-x:auto}
+.c{background:var(--panel);border:1px solid #1F2A37;border-radius:7px;padding:8px 10px;margin-bottom:8px}
+.g{display:grid;gap:8px}.fl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{background:var(--sub);border:1px solid var(--rule);border-radius:5px;padding:1px 8px}
+.p{display:inline-block;border-radius:10px;padding:0 8px;font-size:10.5px;font-weight:600;white-space:nowrap}.ou{background:#C0392B}.dn{background:var(--ok)}.on{background:var(--acc)}
+table{border-collapse:collapse;width:100%;min-width:260px}th{text-align:left;font-size:10px;color:var(--mut);padding:3px 6px;border-bottom:1px solid var(--rule)}td{padding:3px 6px;border-bottom:1px solid var(--line)}
+.gz{position:relative;height:6px;width:90px;background:var(--sub);border-radius:3px}.gz i{position:absolute;top:-2px;width:3px;height:10px;background:#fff}.gz b{position:absolute;left:15%;right:15%;top:0;bottom:0;background:#12301E}
+.n{font-size:20px;font-weight:600}.tab{padding:2px 11px;border-radius:12px;background:var(--panel)}.tab.a{background:var(--acc)}
+</style></head><body>
+<h1>Lot tracking &gt; Per shift &amp; groups: 30 chart layouts</h1>
+<p class="sub">Mock-up (sample data). Pula = AVERAGE na labas sa UCL/LCL ng wafer. Walang binago sa code ng repo.</p>
+<nav id="nav"></nav><div id="out"></div>
+<script>
+const SH=["A 06-14","B 14-22","C 22-06"],CL=["#3B82F6","#2EA043","#D29922","#A78BFA"];
+const G=[{lot:"LU2481",m:"BA682",d:"12-07",u:1.2,c:1,l:.8,sh:0,v:[.98,1.03,1.07,1.12,1.22,1.05,.95,1.01]},{lot:"LU2479",m:"AB621",d:"12-07",u:1.2,c:1,l:.8,sh:0,v:[1,.96,.78,.9,1.04,1.1,1,.99]},{lot:"LU2477",m:"AB673",d:"12-07",u:1.2,c:1,l:.8,sh:1,v:[1.02,1.06,.99,1.1,1.15,1.08,1.04,1]},{lot:"LU2470",m:"BA313",d:"12-06",u:1.2,c:1,l:.8,sh:2,v:[.92,.88,.97,1,1.18,1.25,1.1,1.02]}];
+const out=(g,v)=>v>g.u||v<g.l,nO=g=>g.v.filter(v=>out(g,v)).length,mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+const ys=(v,h)=>h-8-(v-.7)/.6*(h-16),xs=(i,n,w)=>10+i*(w-20)/(n-1||1);
+const svg=(w,h,b)=>`<svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block;min-width:150px">${b}</svg>`;
+const LN=(g,w,h)=>[[g.u,"var(--bad)"],[g.c,"var(--ok)"],[g.l,"var(--bad)"]].map(([v,c])=>`<line x1="0" x2="${w}" y1="${ys(v,h)}" y2="${ys(v,h)}" stroke="${c}" stroke-dasharray="4 3"/>`).join("");
+const pts=(g,w,h)=>g.v.map((v,i)=>`${xs(i,g.v.length,w)},${ys(v,h)}`).join(" ");
+const dot=(g,w,h,r=3)=>g.v.map((v,i)=>`<circle cx="${xs(i,g.v.length,w)}" cy="${ys(v,h)}" r="${r}" fill="${out(g,v)?"var(--bad)":"var(--acc)"}"/>`).join("");
+const cc=(g,w=360,h=120)=>svg(w,h,LN(g,w,h)+`<polyline points="${pts(g,w,h)}" fill="none" stroke="var(--acc)" stroke-width="1.5"/>`+dot(g,w,h));
+const bars=(g,w=360,h=120)=>svg(w,h,LN(g,w,h)+g.v.map((v,i)=>`<rect x="${xs(i,8,w)-9}" y="${ys(v,h)}" width="18" height="${h-8-ys(v,h)}" fill="${out(g,v)?"var(--bad)":"var(--acc)"}"/>`).join(""));
+const dots=(g,w=360,h=120)=>svg(w,h,`<rect x="0" y="${ys(g.u,h)}" width="${w}" height="${ys(g.l,h)-ys(g.u,h)}" fill="#12301E"/>`+LN(g,w,h)+dot(g,w,h,4));
+const area=(g,w=360,h=120)=>svg(w,h,LN(g,w,h)+`<polygon points="10,${h-8} ${pts(g,w,h)} ${w-10},${h-8}" fill="#14284A" stroke="var(--acc)"/>`+dot(g,w,h,2.5));
+const step=(g,w=360,h=120)=>svg(w,h,LN(g,w,h)+`<path d="M${g.v.map((v,i)=>`${xs(i,8,w)} ${ys(v,h)}`).join(" H")}" fill="none" stroke="var(--acc)" stroke-width="1.5"/>`+dot(g,w,h,2.5));
+const lol=(g,w=360,h=120)=>svg(w,h,LN(g,w,h)+g.v.map((v,i)=>`<line x1="${xs(i,8,w)}" x2="${xs(i,8,w)}" y1="${ys(g.c,h)}" y2="${ys(v,h)}" stroke="#5B6878"/>`).join("")+dot(g,w,h,4));
+const hist=(g,w=200,h=90)=>{const b=[0,0,0,0,0,0];g.v.forEach(v=>b[Math.max(0,Math.min(5,Math.floor((v-.7)/.1)))]++);return svg(w,h,b.map((n,i)=>`<rect x="${8+i*31}" y="${h-10-n*14}" width="26" height="${n*14}" fill="${i<1||i>4?"var(--bad)":"var(--acc)"}"/>`).join("")+`<line x1="0" x2="${w}" y1="${h-10}" y2="${h-10}" stroke="#5B6878"/>`)};
+const spark=(g,w=110,h=26)=>svg(w,h,`<polyline points="${pts(g,w,h)}" fill="none" stroke="var(--acc)"/>`+dot(g,w,h,2));
+const gz=(g,v)=>`<div class="gz"><b></b><i style="left:${Math.max(2,Math.min(96,15+(v-g.l)/(g.u-g.l)*70))}%;background:${out(g,v)?"var(--bad)":"#fff"}"></i></div>`;
+const tb=(g,n=8)=>`<table><tr><th>ROWBAR</th><th>AVERAGE</th><th>VS LIMITS</th><th>BAR</th><th>TAG</th></tr>${g.v.slice(0,n).map((v,i)=>`<tr><td>RB${i+1}</td><td style="${out(g,v)?"background:var(--bad)":""}">${v.toFixed(2)}</td><td>${gz(g,v)}</td><td>${i%3?"LB":"MB"}</td><td>${out(g,v)?'<span class="p ou">OUT</span>':""}</td></tr>`).join("")}</table>`;
+const chip=g=>`<span class="chip"><b style="color:var(--bad)">UCL ${g.u}</b> <b style="color:var(--ok)">CL ${g.c}</b> <b style="color:var(--bad)">LCL ${g.l}</b></span>`;
+const gh=g=>`<div class="fl"><b>▾ ${g.lot} | ${g.m} | ${g.d}</b>${chip(g)}<span class="mut">8 lots · ${8-nO(g)} in limit</span>${nO(g)?`<span class="p ou">${nO(g)} OUT OF LIMIT</span>`:""}</div>`;
+const sH=i=>`<div class="fl" style="margin-bottom:6px"><b>▾ SHIFT ${SH[i]} | 12-07</b><span class="mut">${G.filter(g=>g.sh==i).length*8} lots · ${G.filter(g=>g.sh==i).length} groups</span><span class="chip">MODIFY</span><span class="chip">RENAME</span><span class="chip">EXPORT TO EXCEL</span></div>`;
+const cd=(b,s="")=>`<div class="c" style="${s}">${b}</div>`,grid=(n,b)=>`<div class="g" style="grid-template-columns:repeat(${n},minmax(0,1fr))">${b}</div>`;
+const shifts=f=>[0,1,2].map(i=>cd(sH(i)+G.filter(g=>g.sh==i).map(g=>cd(gh(g)+f(g),"background:var(--sub)")).join(""))).join("");
+const inl=(g,c)=>`<div class="fl"><b style="width:130px">${g.lot} ${g.m}</b><div style="flex:1;min-width:160px">${c}</div>${nO(g)?`<span class="p ou">${nO(g)} OUT</span>`:'<span class="p dn">OK</span>'}</div>`;
+const L=[
+["Current style","Shift card, group accordion, chart left + table",()=>shifts(g=>grid(2,cc(g)+tb(g)))],
+["Chart on top","Full-width control chart, table under",()=>shifts(g=>cc(g,720,110)+tb(g))],
+["Table left, chart right","Swap of current",()=>shifts(g=>grid(2,tb(g)+cc(g)))],
+["Charts only (collapsed tables)","Fast scan of limits",()=>shifts(g=>cc(g,720,70))],
+["Bars with limit lines","Bar per rowbar",()=>shifts(g=>grid(2,bars(g)+tb(g,5)))],
+["Dots on limit band","Strip plot, green band = in limit",()=>shifts(g=>dots(g,720,90))],
+["Sparkline table","One row per group",()=>cd(`<table><tr><th>SHIFT</th><th>LOT UNIT</th><th>MACHINE</th><th>TREND</th><th>UCL/CL/LCL</th><th>OUT</th></tr>${G.map(g=>`<tr><td>${SH[g.sh]}</td><td>${g.lot}</td><td>${g.m}</td><td style="width:130px">${spark(g)}</td><td>${g.u}/${g.c}/${g.l}</td><td>${nO(g)?`<span class="p ou">${nO(g)}</span>`:"0"}</td></tr>`).join("")}</table>`)],
+["VS LIMITS gauge focus","Wide gauge per rowbar",()=>G.map(g=>cd(gh(g)+g.v.map((v,i)=>`<div class="fl"><span style="width:44px">RB${i+1}</span><div style="flex:1;max-width:420px"><div class="gz" style="width:100%"><b></b><i style="left:${Math.max(2,Math.min(96,15+(v-g.l)/(g.u-g.l)*70))}%;background:${out(g,v)?"var(--bad)":"#fff"}"></i></div></div><span>${v.toFixed(2)}</span></div>`).join(""))).join("")],
+["Small multiples","One mini chart per group",()=>grid(2,G.map(g=>cd(`<b>${g.lot} | ${g.m}</b> <span class="mut">${SH[g.sh]}</span>${cc(g,300,90)}`)).join(""))],
+["Timeline with charts","Vertical line, newest on top",()=>[0,1,2].map(i=>`<div class="fl" style="align-items:stretch"><div style="width:14px;border-left:2px solid var(--rule);position:relative"><span style="position:absolute;left:-7px;top:10px;width:12px;height:12px;border-radius:50%;background:var(--acc)"></span></div><div style="flex:1">${cd(sH(i)+grid(2,G.filter(g=>g.sh==i).map(g=>cc(g,300,80)).join("")))}</div></div>`).join("")],
+["Shift status stacks","In limit / out / ongoing per shift",()=>cd(svg(420,130,[0,1,2].map(i=>{const gs=G.filter(g=>g.sh==i),o=gs.reduce((a,g)=>a+nO(g),0),t=gs.length*8,on=i==0?2:0,d=t-o-on;const s=1.4;return`<text x="6" y="${24+i*38}" fill="#D5DCE6" font-size="11">${SH[i]}</text><rect x="70" y="${12+i*38}" width="${d*s*3}" height="20" fill="var(--ok)"/><rect x="${70+d*s*3}" y="${12+i*38}" width="${on*s*3}" height="20" fill="var(--acc)"/><rect x="${70+(d+on)*s*3}" y="${12+i*38}" width="${o*s*3}" height="20" fill="var(--bad)"/>`}).join(""))+'<div class="mut">green done · blue ongoing · red out of limit</div>')],
+["Heatmap machine × shift","OUT OF LIMIT count",()=>cd(`<table style="min-width:0"><tr><th></th>${SH.map(s=>`<th>${s}</th>`).join("")}</tr>${G.map(g=>`<tr><td>${g.m}</td>${SH.map((s,i)=>{const n=i==g.sh?nO(g):-1;return`<td><div style="padding:8px;text-align:center;border-radius:4px;background:${n<0?"var(--sub)":n?`rgba(229,72,77,${.3+n*.25})`:"#12301E"}">${n<0?"·":n}</div></td>`}).join("")}</tr>`).join("")}</table>`)],
+["Histogram per group","Distribution of AVERAGE",()=>grid(2,G.map(g=>cd(`<b>${g.lot} | ${g.m}</b>${hist(g)}<div class="mut">red bins = beyond limits</div>`)).join(""))],
+["Box plot per machine","Shared scale",()=>cd(svg(420,150,G.map((g,i)=>{const s=[...g.v].sort(),q=k=>s[Math.floor(k*(s.length-1))],x=50+i*95;return`<line x1="${x}" x2="${x}" y1="${ys(s[0],150)}" y2="${ys(s[7],150)}" stroke="#5B6878"/><rect x="${x-18}" y="${ys(q(.75),150)}" width="36" height="${ys(q(.25),150)-ys(q(.75),150)}" fill="#14284A" stroke="var(--acc)"/><line x1="${x-18}" x2="${x+18}" y1="${ys(q(.5),150)}" y2="${ys(q(.5),150)}" stroke="#fff"/><text x="${x-16}" y="146" fill="#D5DCE6" font-size="10">${g.m}</text>`}).join("")+LN(G[0],420,150)))],
+["Area chart","Filled trend with limits",()=>shifts(g=>area(g,720,100))],
+["Step chart","Value held until next rowbar",()=>shifts(g=>step(g,720,100))],
+["Lollipop from CL","Distance from centre line",()=>shifts(g=>lol(g,720,100))],
+["Donut per shift","Share in limit",()=>grid(3,[0,1,2].map(i=>{const gs=G.filter(g=>g.sh==i),t=gs.length*8,o=gs.reduce((a,g)=>a+nO(g),0),p=Math.round((t-o)/t*100);return cd(`<div style="text-align:center"><b>${SH[i]}</b><div style="width:100px;height:100px;border-radius:50%;margin:8px auto;background:conic-gradient(var(--ok) 0 ${p}%,var(--bad) ${p}%);display:grid;place-items:center"><div style="width:64px;height:64px;border-radius:50%;background:var(--panel);display:grid;place-items:center" class="n">${p}%</div></div><span class="mut">${t} lots · ${o} out</span></div>`)}).join(""))],
+["Master-detail","Shift list left, group chart right",()=>`<div class="g" style="grid-template-columns:150px 1fr">${cd([0,1,2].map((i,k)=>`<div style="padding:6px;border-radius:5px;background:${k?"":"#17304F"}">${SH[i]}<br><span class="mut">${G.filter(g=>g.sh==i).length} groups</span></div>`).join(""))}<div>${G.filter(g=>g.sh==0).map(g=>cd(gh(g)+cc(g,500,100)+tb(g,4))).join("")}</div></div>`],
+["Tabs per group","One group open at a time",()=>`<div class="fl" style="margin-bottom:8px">${G.map((g,i)=>`<span class="tab ${i?"":"a"}">${g.lot} ${g.m}</span>`).join("")}</div>`+cd(gh(G[0])+grid(2,cc(G[0])+tb(G[0])))],
+["Overlay by machine","All machines, shared scale",()=>cd(svg(520,160,G.map((g,i)=>`<polyline points="${pts(g,520,160)}" fill="none" stroke="${CL[i]}" stroke-width="1.5"/>`).join("")+LN(G[0],520,160))+`<div class="fl">${G.map((g,i)=>`<span style="color:${CL[i]}">● ${g.m}</span>`).join("")}</div>`)],
+["Overlay shift A groups","Compare two groups of one shift",()=>cd(svg(520,150,G.filter(g=>g.sh==0).map((g,i)=>`<polyline points="${pts(g,520,150)}" fill="none" stroke="${CL[i]}" stroke-width="2"/>`+dot(g,520,150,2.5)).join("")+LN(G[0],520,150))+'<div class="mut">LU2481 BA682 (blue) vs LU2479 AB621 (green)</div>')],
+["Ring gauges","% inside limits per group",()=>grid(4,G.map(g=>{const p=Math.round((8-nO(g))/8*100);return cd(`<div style="text-align:center"><div style="width:84px;height:84px;border-radius:50%;margin:0 auto 6px;background:conic-gradient(${p>90?"var(--ok)":"var(--warn)"} 0 ${p}%,var(--sub) ${p}%);display:grid;place-items:center"><div style="width:56px;height:56px;border-radius:50%;background:var(--panel);display:grid;place-items:center" class="n">${p}</div></div>${g.lot}<br><span class="mut">${g.m}</span></div>`)}).join(""))],
+["Bullet charts","Latest AVERAGE vs limits",()=>cd(G.map(g=>{const v=g.v[7];return`<div class="fl" style="margin:6px 0"><b style="width:120px">${g.lot} ${g.m}</b><div class="gz" style="flex:1;max-width:400px;height:12px"><b></b><i style="height:18px;left:${Math.max(2,Math.min(96,15+(v-g.l)/(g.u-g.l)*70))}%"></i></div><span>${v.toFixed(2)}</span></div>`}).join(""))],
+["Trend across shifts","Mean AVERAGE per shift",()=>{const m=[0,1,2].map(i=>mean(G.filter(g=>g.sh==i).flatMap(g=>g.v)));return cd(svg(420,130,LN(G[0],420,130)+`<polyline fill="none" stroke="var(--acc)" stroke-width="2" points="${m.map((v,i)=>`${60+i*150},${ys(v,130)}`).join(" ")}"/>`+m.map((v,i)=>`<circle cx="${60+i*150}" cy="${ys(v,130)}" r="4" fill="var(--acc)"/><text x="${40+i*150}" y="126" fill="#D5DCE6" font-size="10">${SH[i]}</text>`).join("")))}],
+["KPI cards with sparkline","Number + trend per group",()=>grid(4,G.map(g=>cd(`<span class="mut">${g.lot} ${g.m}</span><div class="n" style="color:${nO(g)?"var(--bad)":"var(--ok)"}">${nO(g)} out</div>${spark(g)}<span class="mut">mean ${mean(g.v).toFixed(2)}</span>`)).join(""))],
+["Dense strip","One row per group, inline chart",()=>cd(G.map(g=>inl(g,cc(g,420,40))).join(""))],
+["Shift × day dot grid","Calendar view",()=>cd(`<table style="min-width:0"><tr><th></th>${["12-05","12-06","12-07"].map(d=>`<th>${d}</th>`).join("")}</tr>${SH.map((s,i)=>`<tr><td>${s}</td>${[0,1,2].map(d=>`<td>${[0,1,2,3].map(k=>`<span style="color:${(d+i+k)%5==0?"var(--bad)":"var(--ok)"}">●</span>`).join(" ")}</td>`).join("")}</tr>`).join("")}</table>`)],
+["Pareto of OUT OF LIMIT","By machine, sorted + cumulative",()=>{const a=G.map(g=>[g.m,nO(g)]).sort((x,y)=>y[1]-x[1]),t=a.reduce((s,x)=>s+x[1],0);let c=0;return cd(svg(420,130,a.map(([m,n],i)=>`<rect x="${30+i*90}" y="${110-n*40}" width="50" height="${n*40}" fill="var(--bad)"/><text x="${34+i*90}" y="124" fill="#D5DCE6" font-size="10">${m}</text>`).join("")+`<polyline fill="none" stroke="var(--warn)" points="${a.map(([m,n],i)=>{c+=n;return`${55+i*90},${110-c/t*95}`}).join(" ")}"/>`))}],
+["Chart wall","2×2: control, histogram, pareto, mini bars + table",()=>grid(2,cd("<b>Control chart</b>"+cc(G[0],300,100))+cd("<b>Histogram</b>"+hist(G[3],300,100))+cd("<b>Rowbar bars</b>"+bars(G[1],300,100))+cd("<b>Area</b>"+area(G[2],300,100)))+cd(tb(G[0],4))]
+];
+document.getElementById("nav").innerHTML=L.map((l,i)=>`<a href="#l${i+1}">${i+1}</a>`).join("");
+document.getElementById("out").innerHTML=L.map((l,i)=>`<section id="l${i+1}"><h2>${i+1}. ${l[0]}<small>${l[1]}</small></h2><div class="f">${l[2]()}</div></section>`).join("");
+</script></body></html>

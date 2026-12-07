@@ -15,6 +15,7 @@ namespace Dashboard;
 /// </summary>
 public sealed class LotShiftView
 {
+    private const bool LaneChart = true;                // true = overview + lane kada group (layout 7); false = dating iisang chart ng shift
     private const int MaxShown = 30;                     // mabigat ang daan-daang DataGrid; ang mas luma ay makikita sa filter
     private readonly Dictionary<string, bool> _open = new(StringComparer.OrdinalIgnoreCase);     // bukas/sara na pinili ng user
     private static IReadOnlyList<LotRowVm> _allRows = Array.Empty<LotRowVm>();                  // S5-03: lahat ng lot ng lahat ng machine; pinagkukunan ng PREVIOUS ng wafer
@@ -502,15 +503,34 @@ public sealed class LotShiftView
     {
         WaferLimitUi.MarkPerWafer(g.Rows);
         var body = new StackPanel();
-        var chart = WaferLimitUi.BuildChart(g.Rows, new WaferLimit());
-        if (chart != null)
+        if (LaneChart)
         {
-            body.Children.Add(new TextBlock
+            // layout 7: overview (normalized) sa taas, at isang lane kada group (wafer + machine) na may sariling limits; kasama ang previous / latest
+            var lanes = groupList.Select(grp => new ShiftLaneChart.Lane(grp.LotUnit, grp.Machine,
+                grp.LotUnit == "UNKNOWN" ? new WaferLimit() : WaferLimitStore.Read(grp.SenderDir, grp.LotUnit), grp.Rows)).ToList();
+            var laneChart = ShiftLaneChart.Build(lanes);
+            if (laneChart != null)
             {
-                Text = "AVERAGE per rowbar (red = outside the limits of its wafer; set the limits in the wafer group tables below)",
-                Foreground = (Brush)Application.Current.FindResource("MutedBrush"), Margin = new Thickness(2, 0, 0, 4),
-            });
-            body.Children.Add(chart);
+                body.Children.Add(new TextBlock
+                {
+                    Text = "AVERAGE per rowbar of the whole shift (red = outside the limits of its wafer; hollow = previous, filled = latest)",
+                    Foreground = (Brush)Application.Current.FindResource("MutedBrush"), Margin = new Thickness(2, 0, 0, 4), TextWrapping = TextWrapping.Wrap,
+                });
+                body.Children.Add(laneChart);
+            }
+        }
+        else
+        {
+            var chart = WaferLimitUi.BuildChart(g.Rows, new WaferLimit());
+            if (chart != null)
+            {
+                body.Children.Add(new TextBlock
+                {
+                    Text = "AVERAGE per rowbar (red = outside the limits of its wafer; set the limits in the wafer group tables below)",
+                    Foreground = (Brush)Application.Current.FindResource("MutedBrush"), Margin = new Thickness(2, 0, 0, 4),
+                });
+                body.Children.Add(chart);
+            }
         }
         // combined: isang table kada group (wafer + machine) ng shift na ito; ang limits, rename at open file location ay nasa group card
         foreach (var grp in groupList)

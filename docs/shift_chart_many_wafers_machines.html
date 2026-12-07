@@ -1,0 +1,61 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Shift chart: many wafers and machines</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--plate:#0B0F14;--panel:#131A22;--mut:#D5DCE6;--rule:#243040;--acc:#3B82F6;--ok:#2EA043;--bad:#E5484D;--sub:#101720;--line:#1B2531;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--plate);color:#fff;font:12.5px/1.4 "Segoe UI",system-ui,sans-serif;padding:14px}
+h1{font-size:18px;margin:0 0 4px}.mut{color:var(--mut)}nav{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0 14px}
+nav a{color:var(--mut);background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:1px 8px;text-decoration:none}
+section{margin:0 0 24px}h2{font-size:14px;margin:0 0 2px}h2 small{color:var(--mut);font-weight:400;margin-left:6px}
+.note{color:var(--mut);margin:0 0 6px}.f{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:10px;overflow-x:auto}
+.fl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:6px}.chip{background:var(--sub);border:1px solid var(--rule);border-radius:12px;padding:1px 9px}
+.g{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}.cell{background:var(--sub);border:1px solid var(--line);border-radius:6px;padding:6px}
+.p{display:inline-block;border-radius:10px;padding:0 8px;font-size:10.5px;font-weight:600;background:#C0392B;white-space:nowrap}
+</style></head><body>
+<h1>Shift chart kapag marami na (wafer at machine)</h1>
+<p class="mut" style="margin:0">Mock-up, sample data: 5 groups (wafer + machine), may previous (galing sa naunang shift / ibang machine) at latest. Walang binago sa code ng repo.</p>
+<nav id="nav"></nav><div id="out"></div>
+<script>
+let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+const MN=["BA682","AB621","AB673","BA313"],MC={BA682:"#3B82F6",AB621:"#2EA043",AB673:"#D29922",BA313:"#A78BFA"},WC=["#3B82F6","#2EA043","#D29922","#A78BFA","#22D3EE"];
+const GR=[["W07","BA682",1,.2],["W03","AB621",2.5,.5],["W11","AB673",.6,.1],["W02","BA313",1.8,.3],["W09","BA682",1.2,.25]];
+const R=[];GR.forEach(([w,m,c,sp],gi)=>{const u=c+sp,l=c-sp;
+for(let i=0;i<4;i++)R.push({w,m:MN[(MN.indexOf(m)+1+i%3)%4],t:-400+i*80+gi*9,v:c+(rnd()-.5)*sp*1.5,p:1,u,c,l,gi,rb:"RB"+(i+1)});
+for(let i=0;i<7;i++){let v=c+(rnd()-.5)*sp*1.7;if((gi*7+i)%11==4)v=u+sp*.15;if((gi*5+i)%13==6)v=l-sp*.12;R.push({w,m,t:10+i*55+gi*23,v,p:0,u,c,l,gi,rb:"RB"+(i+5)})}});
+const out=r=>r.v>r.u||r.v<r.l,nz=r=>(r.v-r.c)/(r.u-r.c),T=(a)=>[...a].sort((x,y)=>x.t-y.t),LA=R.filter(r=>!r.p);
+const svg=(w,h,b)=>`<svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block;min-width:${Math.min(w,520)}px">${b}</svg>`;
+const tx=(x,y,t,c="#D5DCE6",a="start")=>`<text x="${x}" y="${y}" fill="${c}" font-size="10" text-anchor="${a}">${t}</text>`;
+const yz=(z,h)=>h-8-(z+2)/4*(h-16);
+const col=(r,by)=>by=="m"?MC[r.m]:WC[r.gi];
+const pt=(r,x,y,by)=>{const o=out(r),c=col(r,by);return r.p?`<circle cx="${x}" cy="${y}" r="4" fill="none" stroke="${c}" stroke-width="1.5" opacity=".65"/>`:`<circle cx="${x}" cy="${y}" r="${o?5.5:4}" fill="${o?"var(--bad)":c}" stroke="${o?"#fff":"#0B0F14"}"/>`};
+const leg=by=>`<div class="fl">${by=="m"?MN.map(m=>`<span style="color:${MC[m]}">● ${m}</span>`).join(""):GR.map((g,i)=>`<span style="color:${WC[i]}">● ${g[0]}</span>`).join("")}<span class="mut">○ previous · ● latest · <b style="color:var(--bad)">●</b> out of limit</span></div>`;
+// normalized chart: 0 = CL, ±1 = UCL / LCL ng sariling wafer
+const norm=(rows,w=720,h=170,by="m",time=0,split=0)=>{rows=T(rows);const n=rows.length,X=(r,i)=>time?10+(r.t+420)/900*(w-20):10+i*(w-20)/(n-1);
+let b=`<rect x="0" y="${yz(1,h)}" width="${w}" height="${yz(-1,h)-yz(1,h)}" fill="#12301E"/>`+[[1,"UCL","var(--bad)"],[0,"CL","var(--ok)"],[-1,"LCL","var(--bad)"]].map(([z,t,c])=>`<line x1="0" x2="${w}" y1="${yz(z,h)}" y2="${yz(z,h)}" stroke="${c}" stroke-dasharray="4 3"/>`+tx(w-4,yz(z,h)-2,t,"#fff","end")).join("");
+if(time)b+=`<line x1="${X({t:0})}" x2="${X({t:0})}" y1="0" y2="${h}" stroke="#5B6878" stroke-dasharray="2 3"/>`+tx(X({t:0})+4,12,"shift start")+tx(X({t:0})-4,12,"previous","#3B82F6","end");
+if(split){const k=rows.findIndex(r=>!r.p),x=(X(0,k-1)+X(0,k))/2;b+=`<line x1="${x}" x2="${x}" y1="0" y2="${h}" stroke="#5B6878" stroke-dasharray="2 3"/>`+tx(x-4,12,"previous","#3B82F6","end")+tx(x+4,12,"latest")}
+return svg(w,h,b+rows.map((r,i)=>pt(r,X(r,i),yz(Math.max(-1.95,Math.min(1.95,nz(r))),h),by)).join(""))};
+const lane=(rows,w=720,h=56,x0=90,tlab=1)=>{rows=T(rows);const r0=rows[0],lo=Math.min(r0.l,...rows.map(r=>r.v))-.05*(r0.u-r0.l),hi=Math.max(r0.u,...rows.map(r=>r.v))+.05*(r0.u-r0.l),Y=v=>h-4-(v-lo)/(hi-lo)*(h-8),X=r=>x0+(r.t+420)/900*(w-x0-8);
+let b=tx(2,14,r0.w,"#fff")+tx(2,27,r0.m)+[[r0.u,"var(--bad)"],[r0.c,"var(--ok)"],[r0.l,"var(--bad)"]].map(([v,c])=>`<line x1="${x0}" x2="${w}" y1="${Y(v)}" y2="${Y(v)}" stroke="${c}" stroke-dasharray="4 3"/>`).join("")+`<line x1="${X({t:0})}" x2="${X({t:0})}" y1="0" y2="${h}" stroke="#5B6878" stroke-dasharray="2 3"/>`;
+b+=`<polyline fill="none" stroke="#5B6878" points="${rows.map(r=>X(r)+","+Y(r.v)).join(" ")}"/>`+rows.map(r=>pt(r,X(r),Y(r.v),"m")).join("");return svg(w,h,b)};
+const grp=i=>R.filter(r=>r.gi==i);
+const cur=()=>{const rows=T(LA),n=rows.length,w=720,h=170,lo=Math.min(...rows.map(r=>r.v)),hi=Math.max(...rows.map(r=>r.v)),X=i=>10+i*(w-20)/(n-1),Y=v=>h-14-(v-lo)/(hi-lo)*(h-28);
+return svg(w,h,`<polyline fill="none" stroke="var(--acc)" stroke-width="1.5" points="${rows.map((r,i)=>X(i)+","+Y(r.v)).join(" ")}"/>`+rows.map((r,i)=>`<circle cx="${X(i)}" cy="${Y(r.v)}" r="${out(r)?5:3.5}" fill="${out(r)?"var(--bad)":"var(--acc)"}"/>`).join(""))};
+const L=[
+["Current (ayon sa code ngayon)","Isang linya, walang previous, walang limit lines",()=>cur()+'<div class="fl mut">Magkakahalo ang wafer at machine; ang linya ay nagdudugtong ng magkaibang wafer; pula o asul lang ang kulay.</div>'],
+["Kulay kada machine","Normalized: 0 = CL, ±1 = UCL/LCL ng sariling wafer",()=>norm(LA,720,170,"m")+leg("m")],
+["Kulay kada wafer","Parehong chart, kulay ayon sa wafer",()=>norm(LA,720,170,"w")+leg("w")],
+["May previous at latest (hati)","Previous sa kaliwa, putol-putol na guhit, latest sa kanan",()=>norm(R,720,170,"m",0,1)+leg("m")],
+["May totoong oras (shift start)","X axis ayon sa oras, previous bago ang shift start",()=>norm(R,720,170,"m",1)+leg("m")],
+["Lane kada wafer (may sariling limits)","Isang maliit na chart kada group, parehong time axis",()=>GR.map((g,i)=>lane(grp(i))).join("")+leg("m")],
+["Lane na may overview sa taas","Inirerekomenda: overview + lanes",()=>norm(R,720,130,"m",1)+GR.map((g,i)=>lane(grp(i),720,46)).join("")+leg("m")],
+["Small multiples","Grid, isang cell kada group",()=>`<div class="g">${GR.map((g,i)=>`<div class="cell"><b>${g[0]} | ${g[1]}</b>${lane(grp(i),300,90,10)}</div>`).join("")}</div>`],
+["Heat strip","Isang cell kada rowbar, row kada wafer",()=>GR.map((g,i)=>`<div class="fl" style="margin:4px 0"><b style="width:70px">${g[0]} ${g[1]}</b>${T(grp(i)).map(r=>`<span title="${r.rb} ${r.v.toFixed(2)}" style="width:22px;height:18px;border-radius:3px;background:${out(r)?"var(--bad)":r.p?"#14284A":"var(--ok)"};opacity:${r.p?.8:1}"></span>`).join("")}</div>`).join("")+'<div class="mut">asul = previous · berde = latest sa limit · pula = out of limit</div>'],
+["Out of limit lang","Listahan ng pulang point, may wafer at machine",()=>T(R).filter(out).map(r=>`<div class="fl" style="border-bottom:1px solid var(--line);padding:4px 0"><span class="p">${r.v>r.u?"ABOVE UCL":"BELOW LCL"}</span><b>${r.w} · ${r.m} · ${r.rb}</b><span class="mut">${r.v.toFixed(3)} vs ${r.l.toFixed(2)}–${r.u.toFixed(2)} ${r.p?"· PREVIOUS":""}</span></div>`).join("")],
+["Range bars kada wafer","Min–max ng shift laban sa LCL–UCL",()=>GR.map((g,i)=>{const v=grp(i).map(r=>r.v),lo=Math.min(...v),hi=Math.max(...v),a=g[2]-g[3]*1.6,b=g[2]+g[3]*1.6,X=x=>(x-a)/(b-a)*100;return`<div class="fl"><b style="width:100px">${g[0]} ${g[1]}</b><div style="flex:1;min-width:200px;height:12px;position:relative;background:var(--sub);border-radius:3px"><i style="position:absolute;left:${X(g[2]-g[3])}%;width:${X(g[2]+g[3])-X(g[2]-g[3])}%;top:0;bottom:0;background:#12301E"></i><i style="position:absolute;left:${Math.max(0,X(lo))}%;width:${Math.min(100,X(hi))-Math.max(0,X(lo))}%;top:3px;height:6px;background:var(--acc);border-radius:3px"></i></div></div>`}).join("")],
+["Malawak na scroll","Isang point kada rowbar, may label lahat",()=>`<div style="min-width:1400px">${norm(R,1400,170,"m",0,1)}</div>`+leg("m")],
+["Overview + out list","Compact: chart sa taas, pulang points sa ilalim",()=>norm(R,720,110,"w",1)+leg("w")+`<div class="fl">${T(R).filter(out).map(r=>`<span class="chip"><b style="color:var(--bad)">●</b> ${r.w} ${r.m} ${r.rb}</span>`).join("")}</div>`]
+];
+document.getElementById("nav").innerHTML=L.map((l,i)=>`<a href="#l${i+1}">${i+1}</a>`).join("");
+document.getElementById("out").innerHTML=L.map((l,i)=>`<section id="l${i+1}"><h2>${i+1}. ${l[0]}</h2><p class="note">${l[1]}</p><div class="f">${l[2]()}</div></section>`).join("");
+</script></body></html>

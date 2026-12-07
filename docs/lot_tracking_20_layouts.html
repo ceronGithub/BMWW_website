@@ -1,0 +1,64 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Lot tracking: 20 layouts</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--plate:#0B0F14;--panel:#131A22;--ink:#fff;--mut:#D5DCE6;--rule:#243040;--acc:#3B82F6;--ok:#2EA043;--warn:#D29922;--bad:#E5484D;--sub:#101720;--hov:#182230;--accs:#14284A;--oks:#12301E;--bads:#3C1A18;--line:#1B2531;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--plate);color:var(--ink);font:13px/1.4 "Segoe UI",system-ui,sans-serif;padding:14px}
+h1{font-size:18px;margin:0 0 4px}.sub{color:var(--mut);margin:0 0 14px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}nav a{color:var(--mut);background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:2px 9px;text-decoration:none;font-size:12px}
+section{margin:0 0 26px}h2{font-size:14px;margin:0 0 6px}h2 small{color:var(--mut);font-weight:400;margin-left:6px}
+.f{background:var(--plate);border:1px solid var(--rule);border-radius:8px;padding:10px;overflow-x:auto}
+.c{background:var(--panel);border:1px solid #1F2A37;border-radius:6px;padding:8px 10px}
+.g{display:grid;gap:8px}.fl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.k{font-size:10px;color:var(--mut);font-weight:600}.n{font-size:22px;font-weight:600}
+.p{display:inline-block;border-radius:10px;padding:1px 8px;font-size:10.5px;font-weight:600;color:#fff;white-space:nowrap}
+.on{background:var(--acc)}.dn{background:var(--ok)}.ov{background:#E67E22}.ou,.in{background:#C0392B}.tg{background:#334155}
+table{border-collapse:collapse;width:100%;min-width:520px}th{text-align:left;font-size:10px;color:var(--mut);padding:4px 7px;border-bottom:1px solid var(--rule)}
+td{padding:4px 7px;border-bottom:1px solid var(--line);white-space:nowrap}tr.DONE td:first-child{box-shadow:inset 3px 0 var(--ok)}tr.ONGOING td:first-child{box-shadow:inset 3px 0 var(--bad)}
+.chip{background:var(--sub);border:1px solid var(--rule);border-radius:4px;padding:3px 8px;color:var(--mut)}.btn{background:var(--ok);border-radius:4px;padding:3px 10px;font-weight:600}
+.mut{color:var(--mut)}.t{font-weight:600;font-size:11px;color:var(--mut);margin:0 0 5px}
+.bar{height:8px;border-radius:4px;background:var(--acc)}.row{padding:5px 6px;border-bottom:1px solid var(--line)}
+.tile{border-radius:6px;padding:8px;min-height:64px;border:1px solid var(--rule)}
+</style></head><body>
+<h1>Dashboard &gt; Lot tracking: 20 layouts</h1>
+<p class="sub">Mock-up lang (sample data). Walang binago sa code ng repo. Parehong fields ng LotsGrid, filters, KPIs, NEEDS ATTENTION at PER SHIFT &amp; GROUPS.</p>
+<nav id="nav"></nav><div id="out"></div>
+<script>
+const R=[["12-07","LU2481","W07","RB012","BA682","06:10","ONGOING","","G1","over"],["12-07","LU2481","W07","RB011","BA682","05:20","DONE","","G1",""],["12-07","LU2479","W03","RB004","AB621","05:48","ONGOING","","G2",""],["12-07","LU2479","W03","RB003","AB621","04:55","DONE","Re-measure","G2","out"],["12-07","LU2477","W11","RB020","AB673","04:12","DONE","","G3",""],["12-07","LU2477","W11","RB019","AB673","03:30","DONE","Incomplete","G3",""],["12-06","LU2470","W02","RB008","BA313","22:40","DONE","On hold","G4","out"],["12-06","LU2468","W09","RB015","BA313","21:05","DONE","","G4",""],["12-06","LU2466","W05","RB002","BA682","19:30","DONE","","G1",""],["12-06","LU2465","W01","RB001","AB621","18:12","DONE","Rework","G2",""]].map(a=>({d:a[0],lot:a[1],w:a[2],rb:a[3],m:a[4],t:a[5],s:a[6],tag:a[7],g:a[8],x:a[9]}));
+const M=["BA682","AB621","AB673","BA313"],SH=["A 06-14","B 14-22","C 22-06"];
+const pc=r=>r.x=="over"?"ov":r.tag=="Incomplete"?"in":r.s=="ONGOING"?"on":"dn",pt=r=>r.x=="over"?"OVER TIME":r.s=="ONGOING"?"ONGOING MEASURE":"DONE";
+const P=r=>`<span class="p ${pc(r)}">${pt(r)}</span>`,O=r=>r.x=="out"?'<span class="p ou">OUT OF LIMIT</span>':"",T=r=>r.tag?`<span class="p tg">${r.tag}</span>`:"";
+const A=R.filter(r=>r.x||r.tag&&r.tag!="Passed");
+const K=(l,v,c)=>`<div class="c"><div class="k">${l}</div><div class="n" style="color:${c||"#fff"}">${v}</div></div>`;
+const KS=(g=5)=>`<div class="g" style="grid-template-columns:repeat(${g},1fr)">${K("LOTS",48)}${K("ONGOING",6,"var(--acc)")}${K("DONE",40,"var(--ok)")}${K("OUT OF LIMIT",3,"var(--bad)")}${K("NEEDS ATTENTION",A.length,"var(--bad)")}</div>`;
+const FB=`<div class="fl mut"><span>Machine</span><span class="chip">All ▾</span><span>Status</span><span class="chip">All ▾</span><span>Tag</span><span class="chip">All ▾</span><span>Search wafer</span><span class="chip">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span><span>48 lots</span></div>`;
+const TB=(rows,cols=["d","lot","w","rb","m","t","s","tag","g"])=>{const H={d:"DATE",lot:"LOT UNIT",w:"WAFER",rb:"ROWBAR",m:"MACHINE",t:"START",s:"STATUS",tag:"TAG",g:"GROUP"};return`<table><tr>${cols.map(c=>`<th>${H[c]}</th>`).join("")}</tr>${rows.map(r=>`<tr class="${r.s}">${cols.map(c=>`<td>${c=="s"?P(r)+" "+O(r):c=="tag"?T(r):r[c]}</td>`).join("")}</tr>`).join("")}</table>`};
+const AT=rs=>rs.map(r=>`<div class="row">${P(r)} ${O(r)} ${T(r)} <span class="mut">${r.m} · ${r.w} · ${r.rb}</span></div>`).join("");
+const card=(t,b,s="")=>`<div class="c" style="${s}"><div class="t">${t}</div>${b}</div>`;
+const tabs=a=>`<div class="fl" style="margin:8px 0">${a.map((x,i)=>`<span class="p" style="background:${i?"var(--panel)":"var(--acc)"};padding:3px 12px;font-size:11.5px">${x}</span>`).join("")}</div>`;
+const by=(k,l)=>l.map(v=>[v,R.filter(r=>r[k]==v)]);
+const L=[
+["Classic (current)","KPIs, sub-tabs, table",()=>FB+"<br>"+KS()+tabs(["Rowbar","Per shift & groups","Needs attention"])+card("ALL MEASURE ROWBAR",TB(R))],
+["Filter sidebar","Filters left, table right",()=>`<div class="g" style="grid-template-columns:150px 1fr">${card("FILTERS",["Machine","Status","Tag","Wafer"].map(x=>`<div class="mut" style="margin:6px 0 2px">${x}</div><div class="chip">All ▾</div>`).join("")+'<div class="btn" style="margin-top:12px;text-align:center">ADD TO GROUP</div>')}<div>${KS(5)}<br>${card("ROWBAR",TB(R))}</div></div>`],
+["Table + attention rail","Needs attention always visible",()=>`<div class="g" style="grid-template-columns:2fr 1fr">${card("ALL MEASURE ROWBAR",TB(R,["lot","w","rb","m","s"]))}${card("NEEDS ATTENTION",AT(A))}</div>`],
+["Status kanban","ONGOING | DONE | ATTENTION",()=>`<div class="g" style="grid-template-columns:repeat(3,1fr)">${[["ONGOING",R.filter(r=>r.s=="ONGOING")],["DONE",R.filter(r=>r.s=="DONE"&&!r.x)],["ATTENTION",A]].map(([n,l])=>card(n+" · "+l.length,l.map(r=>`<div class="row"><b>${r.lot}</b> ${r.w} ${r.rb}<br><span class="mut">${r.m} · ${r.t}</span> ${T(r)}</div>`).join(""))).join("")}</div>`],
+["Machine columns","One column per machine",()=>`<div class="g" style="grid-template-columns:repeat(4,minmax(150px,1fr))">${by("m",M).map(([m,l])=>card(m+" · "+l.length,l.map(r=>`<div class="row">${P(r)}<br>${r.lot} ${r.w} ${r.rb}</div>`).join(""))).join("")}</div>`],
+["Per-shift cards","Shift card, group tables inside",()=>SH.map((s,i)=>card("SHIFT "+s,TB(R.slice(i*3,i*3+3),["lot","m","d","s"]),"margin-bottom:8px")).join("")],
+["Dense console","Tiny rows, many lots on screen",()=>`<div style="font-size:11px">${TB([...R,...R],["d","lot","w","rb","m","t","s","tag"])}</div>`],
+["Lot cards","Card grid, one card per lot",()=>`<div class="g" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${R.map(r=>card(r.lot+" · "+r.w,`${P(r)} ${O(r)}<div class="mut" style="margin-top:6px">${r.m} · ${r.rb} · ${r.t}</div>${T(r)}`)).join("")}</div>`],
+["Master-detail","List left, selected lot detail right",()=>`<div class="g" style="grid-template-columns:1fr 1.3fr">${card("LOTS",R.map((r,i)=>`<div class="row" style="${i==2?"background:var(--sel,#17304F)":""}">${r.lot} ${r.w} ${P(r)}</div>`).join(""))}${card("LU2479 · W03 · RB003",`<div class="fl">${P(R[3])} ${O(R[3])} ${T(R[3])}</div><p class="mut">Machine AB621 · Start 04:55 · Group G2<br>Operator: —   Bar type: LB   Remarks: —</p><div class="fl"><span class="chip">VIEW IMAGE</span><span class="chip">SET TAG</span><span class="chip">MODIFY</span></div>`)}</div>`],
+["Attention hero","NEEDS ATTENTION on top, big",()=>`<div class="c" style="background:var(--bads);border-color:var(--bad)"><div class="t" style="color:#fff">⚠ ${A.length} LOTS NEED ATTENTION</div>${AT(A)}</div><br>${KS(4).replace(/(<div class="c">.*?<\/div><\/div>)/,"")}<br>${card("ROWBAR",TB(R,["lot","w","rb","m","s"]))}`],
+["Group accordion","Collapsible per group",()=>["G1","G2","G3","G4"].map((g,i)=>card(`${i?"▸":"▾"} ${g} · ${R.filter(r=>r.g==g).length} rowbars`,i?"":TB(R.filter(r=>r.g==g),["lot","w","rb","m","s"]),"margin-bottom:6px")).join("")],
+["Heatmap","Machine × shift counts",()=>`<table style="min-width:0"><tr><th></th>${SH.map(s=>`<th>${s}</th>`).join("")}</tr>${M.map((m,i)=>`<tr><td><b>${m}</b></td>${SH.map((s,j)=>{const n=(i*3+j*2)%5+1;return`<td><div class="tile" style="background:rgba(59,130,246,${n/6});text-align:center;font-size:20px;font-weight:600">${n}</div></td>`}).join("")}</tr>`).join("")}</table>`],
+["Ring summary","Donut + table",()=>`<div class="g" style="grid-template-columns:170px 1fr"><div class="c" style="text-align:center"><div style="width:120px;height:120px;border-radius:50%;margin:6px auto;background:conic-gradient(var(--ok) 0 83%,var(--acc) 83% 96%,var(--bad) 96%);display:grid;place-items:center"><div style="width:80px;height:80px;border-radius:50%;background:var(--panel);display:grid;place-items:center" class="n">48</div></div><span class="mut">40 done · 6 ongoing · 2 hold</span></div>${card("ROWBAR",TB(R,["lot","w","m","s"]))}</div>`],
+["Gantt swimlanes","Time bars per machine",()=>M.map((m,i)=>`<div class="fl" style="margin:6px 0"><b style="width:56px">${m}</b><div style="flex:1;position:relative;height:22px;background:var(--sub);border-radius:4px"><div class="bar" style="position:absolute;left:${6+i*9}%;width:${22+i*5}%;top:7px;background:var(--ok)"></div><div class="bar" style="position:absolute;left:${60+i*4}%;width:${12+i*3}%;top:7px"></div></div></div>`).join("")+'<div class="mut" style="text-align:right">06:00 ······ 14:00 ······ 22:00</div>'],
+["Tag board","Columns per tag",()=>`<div class="g" style="grid-template-columns:repeat(4,1fr)">${["Incomplete","Re-measure","Rework","On hold"].map(t=>card(t,R.filter(r=>r.tag==t).map(r=>`<div class="row">${r.lot} ${r.w} ${r.rb}<br><span class="mut">${r.m}</span></div>`).join("")||'<span class="mut">none</span>')).join("")}</div>`],
+["Wafer groups","Tables per wafer",()=>["W07","W03","W11"].map(w=>card("WAFER "+w,TB(R.filter(r=>r.w==w),["lot","rb","m","t","s"]),"margin-bottom:6px")).join("")],
+["Activity feed","Newest events first",()=>R.map(r=>`<div class="row"><span class="mut">${r.t}</span> &nbsp;${r.m} measured <b>${r.lot} ${r.w} ${r.rb}</b> ${P(r)} ${O(r)}</div>`).join("")],
+["Chart over table","Status bars per machine + table",()=>`<div class="fl" style="align-items:end;height:90px;margin-bottom:8px">${M.map((m,i)=>`<div style="flex:1;text-align:center"><div class="bar" style="height:${30+i*14}px;background:var(--ok)"></div><div class="mut">${m}</div></div>`).join("")}</div>${card("ROWBAR",TB(R,["lot","w","m","s","tag"]))}`],
+["Tile mosaic","Colour tiles by status",()=>`<div class="g" style="grid-template-columns:repeat(auto-fill,minmax(110px,1fr))">${R.map(r=>`<div class="tile" style="background:${r.x=="over"?"#E67E22":r.s=="ONGOING"?"var(--bads)":"var(--oks)"}"><b>${r.lot}</b><br>${r.w} ${r.rb}<br><span class="mut">${r.m}</span></div>`).join("")}</div>`],
+["Command bar","Search-first, chips, one list",()=>`<div class="c" style="font-size:15px;padding:12px">🔍 <span class="mut">Search wafer, lot, machine, tag…</span></div><div class="fl" style="margin:8px 0">${["ONGOING 6","DONE 40","OUT OF LIMIT 3","ATTENTION "+A.length].map(x=>`<span class="p" style="background:var(--accs);padding:3px 11px">${x}</span>`).join("")}</div>${TB(R,["lot","w","rb","m","s"])}`]
+];
+document.getElementById("nav").innerHTML=L.map((l,i)=>`<a href="#l${i+1}">${i+1}</a>`).join("");
+document.getElementById("out").innerHTML=L.map((l,i)=>`<section id="l${i+1}"><h2>${i+1}. ${l[0]}<small>${l[1]}</small></h2><div class="f">${l[2]()}</div></section>`).join("");
+</script></body></html>
