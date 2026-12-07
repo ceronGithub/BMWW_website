@@ -272,13 +272,47 @@ public sealed class LotShiftView
         return body;
     }
 
+    /// <summary>
+    /// Scroll ng table: gumagalaw ang sariling vertical scroll ng table hangga't may natitirang row; kapag nasa taas / baba na (o kasya na ang lahat)
+    /// ipinapasa ang mouse wheel sa page para hindi ma-stuck ang scroll ng window. Ang horizontal scroll ay may scrollbar sa ilalim ng table (Shift + wheel din).
+    /// </summary>
+    private static void ForwardWheel(DataGrid grid)
+    {
+        grid.PreviewMouseWheel += (_, e) =>
+        {
+            if (e.Handled || System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Shift) return;
+            var sv = FindScroll(grid);
+            if (sv != null && sv.ScrollableHeight > 0)
+            {
+                bool atTop = sv.VerticalOffset <= 0 && e.Delta > 0;
+                bool atBottom = sv.VerticalOffset >= sv.ScrollableHeight && e.Delta < 0;
+                if (!atTop && !atBottom) return;
+            }
+            if (grid.Parent is not UIElement parent) return;
+            e.Handled = true;
+            parent.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = UIElement.MouseWheelEvent, Source = grid });
+        };
+    }
+
+    private static ScrollViewer? FindScroll(DependencyObject root)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is ScrollViewer sv) return sv;
+            var deeper = FindScroll(child);
+            if (deeper != null) return deeper;
+        }
+        return null;
+    }
+
     /// <summary>groupMode = table ng isang group: wala ang DATE, MACHINE at WAFER (nasa header ng group). May AVERAGE ang dalawa (pula kapag labas sa limit ng wafer).</summary>
     private static DataGrid BuildGrid(ShiftGrp g, IEnumerable<LotRowVm> rows, bool groupMode)
     {
         var grid = new DataGrid
         {
             AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false, SelectionMode = DataGridSelectionMode.Single,
-            HeadersVisibility = DataGridHeadersVisibility.Column, MaxHeight = groupMode ? 320 : 360, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HeadersVisibility = DataGridHeadersVisibility.Column, MaxHeight = groupMode ? 320 : 360, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             ItemsSource = rows.OrderByDescending(r => r.StartTime).ToList(),
         };
         // Auto = kasya ang header at laman (walang cut-off); ang REMARKS ang pumupuno sa sobrang lapad
@@ -288,6 +322,7 @@ public sealed class LotShiftView
                 Header = header, Binding = new Binding(path), MinWidth = minWidth, CanUserSort = false,
                 Width = new DataGridLength(1, fill ? DataGridLengthUnitType.Star : DataGridLengthUnitType.Auto),
             });
+        ForwardWheel(grid);
         if (!groupMode)
         {
             Col("DATE", nameof(LotRowVm.Date), 110);
