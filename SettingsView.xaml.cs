@@ -390,6 +390,7 @@ public partial class SettingsView : UserControl
         var server = (_items.Count > 0 ? _items[0].Value : "")?.Trim() ?? "";
         DefaultLockRow.Visibility = Visibility.Collapsed;      // S4-25: hindi na ipinapakita ang lock password
         string brush = "MutedBrush", text;
+        string shownPassword = GamesLockFile.DefaultGamesPassword, passwordLabel = "Default Games password";     // ipinapakita ang aktwal na Games password ng lock file (read-only)
         try
         {
             if (server.Length == 0 || !Directory.Exists(server))
@@ -400,6 +401,12 @@ public partial class SettingsView : UserControl
             {
                 var state = GamesLockFile.Read(server);
                 var path = GamesLockFile.FilePath(server);
+                if (state.Exists && state.Valid)
+                {
+                    shownPassword = state.Password;
+                    passwordLabel = state.Password == GamesLockFile.DefaultGamesPassword ? "Default Games password" : "Current Games password";
+                }
+                else if (state.Exists) { shownPassword = ""; passwordLabel = "Current Games password"; }
                 if (!state.Exists)
                     text = "No lock file yet: Games is LOCKED in the Dashboard. Type the lock password (set by the software developer), then click \"Reset Games password to default\" (or set a new Games password) to create the lock file.";
                 else if (!state.Valid)
@@ -422,6 +429,8 @@ public partial class SettingsView : UserControl
             text = "Cannot read the lock file now: " + ex.Message;
             brush = "WarnBrush";
         }
+        GamesPasswordBox.Text = shownPassword;
+        GamesPasswordLabel.Text = passwordLabel;
         GamesLockStateText.Text = text;
         GamesLockStateText.Foreground = (Brush)FindResource(brush);
     }

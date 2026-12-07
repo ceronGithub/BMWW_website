@@ -34,6 +34,7 @@ public partial class MainWindow : Window
     private bool _lastReachable;
     private List<LotRowVm> _allLots = new();
     private string _tagsSig = "";
+    private readonly LotOverviewView _overview = new();
     private List<LotRowVm> _shownLots = new();                     // naka-filter (para sa mga table ng group)
     private readonly LotGroupsView _groupsView = new();
     private readonly LotShiftView _shiftView = new();
@@ -792,7 +793,16 @@ public partial class MainWindow : Window
         LotCountText.Text = $"{shown.Count} of {_allLots.Count} lots  -  updated {DateTime.Now:HH:mm:ss}";
 
         _shownLots = shown;
+        try { _overview.Render(LotOverviewHost, shown, PickLot); }
+        catch (Exception ex) { DashLog.Error("Lot overview", ex); }       // hindi dapat masira ang Lot tracking dahil dito
         RenderGroups(false);
+    }
+
+    /// <summary>NEEDS ATTENTION: piliin ang row sa ALL MEASURE ROWBAR at i-scroll ito sa view.</summary>
+    private void PickLot(LotRowVm r)
+    {
+        try { LotsGrid.SelectedItem = r; LotsGrid.ScrollIntoView(r); LotsGrid.BringIntoView(); }
+        catch (Exception ex) { DashLog.Error("Pick lot", ex); }
     }
 
     // ---------- mga table ng group (Sheet 3, BA682) ----------

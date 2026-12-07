@@ -286,8 +286,8 @@
                 <Border Style="{StaticResource Sheet}">
                     <StackPanel Margin="16,12">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Default Games password" Width="230" VerticalAlignment="Center"/>
-                            <TextBox Text="CeronMatthewCalsena@123456789" IsReadOnly="True" Width="300" FontFamily="Consolas"/>
+                            <TextBlock x:Name="GamesPasswordLabel" Text="Default Games password" Width="230" VerticalAlignment="Center"/>
+                            <TextBox x:Name="GamesPasswordBox" Text="CeronMatthewCalsena@123456789" IsReadOnly="True" Width="300" FontFamily="Consolas"/>
                         </StackPanel>
                         <StackPanel x:Name="DefaultLockRow" Orientation="Horizontal" Margin="0,8,0,0" Visibility="Collapsed">
                             <TextBlock Text="Default lock password" Width="230" VerticalAlignment="Center"/>

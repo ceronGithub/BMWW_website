@@ -646,6 +646,8 @@
                             <!-- Lot tracking layout fix (2026-12-06): isang page scroll lang; ang table ay may sapat na taas (440), ang combined ay lumalaki ayon sa laman -->
                             <ScrollViewer x:Name="LotPageScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Margin="0,0,10,0">
+                            <!-- Lot tracking overview: buod (LOTS / ONGOING / DONE / OUT OF LIMIT / NEEDS ATTENTION) at listahan ng NEEDS ATTENTION -->
+                            <StackPanel x:Name="LotOverviewHost" Margin="0,0,0,4"/>
                             <Grid Height="440">
                             <Grid Margin="0">
                             <Grid.RowDefinitions>
