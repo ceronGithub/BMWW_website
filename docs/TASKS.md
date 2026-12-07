@@ -20,6 +20,8 @@ BAGO (2026-12-07, S5-03g, slider_lapping): AUTO-UPDATE ng group Excel. Dashboard
 
 BAGO (2026-12-07, S5-03h, slider_lapping): MESSAGE / INDICATION kapag na-update ang group Excel. Dashboard: toast (kanang-ibaba) na "Excel updated: [file].xlsx" kapag naisulat ng GroupExcelPatch (GroupExcelPatch.Notice, naka-subscribe sa MainWindow); kahel na babala "is open or not reachable... will be written automatically" sa unang pagkabigo; pula kapag sumuko pagkalipas ng 10 minuto. Dati na ring may "Excel updated hh:mm:ss" sa shift card (S5-03b). Slider_lapping: Lot tracking SaveStatus ay nagsasabi ng "Group Excel updated: [file], ..." pagkatapos ng Save, at "open in Excel or not reachable... updated automatically" kapag Pending (GroupLotMonitoringExport.Written / WrittenText). Hindi pa na-build / na-test sa Windows.
 
+BAGO (2026-12-07, S5-06, slider_lapping): CHARTS AUDIT (docs/CHARTS_AUDIT.md). Lahat ng chart ay Canvas + wipe-replay animation; dalawa lang ang walang animation: Dashboard wafer / group chart (WaferLimits.cs) at Per shift lane chart (ShiftLaneChart.cs). AYOS: tinag sa DashChartAnimator + host.Loaded replay + DashChartAnimator.Attach(LotPageScroll) (MainWindow.xaml.cs), replay kada 60 segundo. Hindi ginalaw ang design. Tunay na live chart (LiveCharts2) HINDI pa ginawa (PNG export, custom features, hindi ma-test); mungkahi: pilot sa Master Unit AVERAGE TREND, hinihintay ang "sige". Hindi pa na-build / na-test sa Windows.
+
 ## LIST
 [~] T01 Endorsement layout: row1 header (1 col) / row2 Reading + Chart (2 cols) /
         row3 Trend + Master trend (2 cols) / row4 footer (1 col). Gayahin ang Lot Monitoring.

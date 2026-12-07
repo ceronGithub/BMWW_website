@@ -43,6 +43,7 @@ public static class ShiftLaneChart
         // sumusunod ang lapad sa lalagyan, kapareho ng dating chart; iginuguhit ulit kapag nagbago ang lapad
         double lastWidth = 640;
         var host = new Border { Margin = new Thickness(2, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Stretch, Child = Draw(list, lastWidth) };
+        host.Loaded += (_, _) => DashChartAnimator.Replay(host);        // draw animation sa unang labas ng chart (kapareho ng Trend)
         host.SizeChanged += (_, e) =>
         {
             double w = Math.Max(420, Math.Min(1400, e.NewSize.Width));
@@ -123,7 +124,7 @@ public static class ShiftLaneChart
         var root = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left };
 
         // ---------- OVERVIEW (normalized) ----------
-        var ov = new Canvas { Width = W, Height = OverviewH };
+        var ov = new Canvas { Width = W, Height = OverviewH, Tag = DashChartAnimator.ChartTag };
         ov.Children.Add(new Shapes.Rectangle { Width = W, Height = OverviewH, Fill = Res("PlateBrush"), RadiusX = 6, RadiusY = 6 });
         double OY(double z) => 16 + (OverviewH - 26) * (2 - Math.Max(-1.95, Math.Min(1.95, z))) / 4;
         var band = new Shapes.Rectangle { Width = plotR - plotL, Height = OY(-1) - OY(1), Fill = Res("OkSoftBrush") };
@@ -161,7 +162,7 @@ public static class ShiftLaneChart
         root.Children.Add(legend);
 
         // ---------- LANES (isa kada wafer + machine, sariling limits) ----------
-        var lc = new Canvas { Width = W, Height = lanes.Count * LaneH + 18 };
+        var lc = new Canvas { Width = W, Height = lanes.Count * LaneH + 18, Tag = DashChartAnimator.ChartTag };
         lc.Children.Add(new Shapes.Rectangle { Width = W, Height = lc.Height, Fill = Res("PlateBrush"), RadiusX = 6, RadiusY = 6 });
         bool dividerLabelled = false;
         for (int i = 0; i < lanes.Count; i++)

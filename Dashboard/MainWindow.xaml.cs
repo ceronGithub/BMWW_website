@@ -63,6 +63,7 @@ public partial class MainWindow : Window
         InitLayouts();
         InitBookmarks();
         DashChartAnimator.Attach(ImagesList);          // S4-11: replay ng draw animation ng native trend chart kada 60 segundo
+        DashChartAnimator.Attach(LotPageScroll);       // Lot tracking: wafer / group chart at shift lane chart, parehong animation kada 60 segundo
         LotFilter.ItemsSource = new[] { "All", "ONGOING", "DONE" };
         LotFilter.SelectedIndex = 0;
 

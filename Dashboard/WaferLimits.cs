@@ -159,6 +159,7 @@ public static class WaferLimitUi
         // sumusunod ang lapad ng chart sa lapad ng lalagyan (hindi na napuputol sa makitid na panel); iginuguhit ulit kapag nagbago ang lapad
         double lastWidth = 640;
         var host = new Border { Margin = new Thickness(2, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Stretch, Child = DrawChart(pts, limit, lastWidth) };
+        host.Loaded += (_, _) => DashChartAnimator.Replay(host);        // draw animation sa unang labas ng chart (kapareho ng Trend)
         host.SizeChanged += (_, e) =>
         {
             double w = Math.Max(360, Math.Min(1100, e.NewSize.Width));
@@ -188,7 +189,7 @@ public static class WaferLimitUi
         double X(int i) => pts.Count == 1 ? L + (W - L - R) / 2 : L + (W - L - R) * i / (pts.Count - 1);
         double Y(double v) => T + (H - T - B) * (max - v) / (max - min);
 
-        var canvas = new Canvas { Width = W, Height = H, HorizontalAlignment = HorizontalAlignment.Left, ClipToBounds = false };
+        var canvas = new Canvas { Width = W, Height = H, HorizontalAlignment = HorizontalAlignment.Left, ClipToBounds = false, Tag = DashChartAnimator.ChartTag };
         canvas.Children.Add(new Shapes.Rectangle { Width = W, Height = H, Fill = Res("PlateBrush"), RadiusX = 6, RadiusY = 6 });
 
         void Draw(string text, double x, double y, Brush brush)
