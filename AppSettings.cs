@@ -32,7 +32,11 @@ public class AppSettings
     public string AlarmWindows { get; set; } = "";
 
     /// <summary>S4-04: ang dalawang kumpirmadong title ng window ng Production Mode app (sagot ni Ceron) na ilalagay sa Alarm.</summary>
-    public const string DefaultAlarmWindows = "Move Adjust (Rowbar)\nCantilever Position Adjust";
+    public const string DefaultAlarmWindows = "Move Adjust (Rowbar)\nCantilever Position Adjust\nRecv Process";
+
+    /// <summary>S6-03: isang beses lang idadagdag ang "Recv Process" (error dialog ng machine, may OK) sa Alarm ng mga naka-save nang Settings.</summary>
+    public const string ErrorAlarmWindow = "Recv Process";
+    public bool ErrorAlarmApplied { get; set; }
 
     /// <summary>
     /// Isang beses lang ilalagay ang DefaultAlarmWindows kapag blangko pa ang Alarm; pagkatapos nito (o kapag nag-Save ang user sa Settings)
@@ -76,6 +80,13 @@ public class AppSettings
         {
             if (string.IsNullOrWhiteSpace(AlarmWindows)) AlarmWindows = DefaultAlarmWindows;
             AlarmDefaultsApplied = true;
+        }
+        if (!ErrorAlarmApplied)
+        {
+            // S6-03: dagdagan lang kung may laman na ang Alarm at wala pa ang title; ang blangko ay sinadyang walang bantay (hindi ginagalaw)
+            if (!string.IsNullOrWhiteSpace(AlarmWindows) && !UserInputProbe.Keywords(AlarmWindows).Contains(ErrorAlarmWindow, StringComparer.OrdinalIgnoreCase))
+                AlarmWindows = AlarmWindows.TrimEnd() + "\n" + ErrorAlarmWindow;
+            ErrorAlarmApplied = true;
         }
         Shifts ??= new ShiftTimes();
         Cleanup ??= new CleanupSettings();

@@ -466,30 +466,85 @@ public partial class MainWindow : Window
     private string _ongoingKey = "";
     private HashSet<string> _ongoingSet = new();
 
+    private Dictionary<string, bool> _needsSet = new();                       // S6-01: Name:Kind -> kasalukuyang naghihintay ng user
+    private readonly DispatcherTimer _doneTimer = new() { Interval = TimeSpan.FromSeconds(30) };
+    private bool _doneTimerHooked;
+
     private void HandleOngoing(DashSnapshot snap)
     {
-        var current = snap.Machines.Where(m => m.OngoingKind.Length > 0)
-            .Select(m => (Name: m.Name, Kind: m.OngoingKind)).ToList();
-        var key = string.Join("|", current.Select(c => c.Name + ":" + c.Kind).OrderBy(x => x));
+        // S6-01: kasama ang machine na may bukas na Alarm window (kailangan ng user) kahit anong klase ng measurement
+        var current = snap.Machines.Where(m => m.OngoingKind.Length > 0 || m.NeedsUser)
+            .Select(m => (Name: m.Name, Kind: m.OngoingKind.Length > 0 ? m.OngoingKind : "Measurement", Needs: m.NeedsUser, Window: m.NeedsUserWindow)).ToList();
+        var key = string.Join("|", current.Select(c => c.Name + ":" + c.Kind + (c.Needs ? "!" + c.Window : "")).OrderBy(x => x));
         if (key == _ongoingKey) return;
         _ongoingKey = key;
 
         var now = current.Select(c => c.Name + ":" + c.Kind).ToHashSet();
         var started = current.Where(c => !_ongoingSet.Contains(c.Name + ":" + c.Kind)).ToList();
+        // S6-02: tapos na ang Master / Calibration / Master Unit (nawala sa listahan ng ongoing)
+        var finished = _ongoingSet.Where(k => !now.Contains(k) && !k.EndsWith(":Lot") && !k.EndsWith(":Measurement")).OrderBy(x => x).ToList();
         _ongoingSet = now;
+        var newlyNeeding = current.Where(c => c.Needs && !(_needsSet.TryGetValue(c.Name + ":" + c.Kind, out var was) && was)).ToList();
+        _needsSet = current.ToDictionary(c => c.Name + ":" + c.Kind, c => c.Needs);
+
+        foreach (var f in finished)
+        {
+            var i = f.LastIndexOf(':');
+            Toast($"{f.Substring(0, i)}: {f.Substring(i + 1)} measurement is DONE.", ToastKind.Ok);
+        }
+        foreach (var c in newlyNeeding)
+            Toast($"{c.Name}: needs user interaction" + (c.Window.Length > 0 ? " - " + c.Window : "") + ".", ToastKind.Warn);
 
         if (current.Count == 0)
         {
-            OngoingHost.Visibility = Visibility.Collapsed; OngoingHost.Child = null;
             TaskbarItemInfo = null;                          // tapos na ang measurement: bumabalik sa normal ang taskbar icon
+            if (finished.Count > 0)
+            {
+                // indication na tapos na: berdeng dialog na nawawala pagkalipas ng 30 segundo
+                var done = new StackPanel();
+                done.Children.Add(new TextBlock { Text = "\u2714  MEASUREMENT DONE", FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White });
+                foreach (var f in finished)
+                {
+                    var i = f.LastIndexOf(':');
+                    done.Children.Add(new TextBlock { Text = f.Substring(0, i) + "  -  " + f.Substring(i + 1), Foreground = Brushes.White, Margin = new Thickness(0, 4, 0, 0) });
+                }
+                OngoingHost.Child = new Border
+                {
+                    Background = Palette.Get("OkBrush"), CornerRadius = new CornerRadius(8), Padding = new Thickness(18, 10, 18, 12),
+                    Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top,
+                    Child = done,
+                };
+                OngoingHost.Visibility = Visibility.Visible;
+                if (!_doneTimerHooked)
+                {
+                    _doneTimerHooked = true;
+                    _doneTimer.Tick += (_, _) =>
+                    {
+                        _doneTimer.Stop();
+                        if (_ongoingKey.Length == 0) { OngoingHost.Visibility = Visibility.Collapsed; OngoingHost.Child = null; }
+                    };
+                }
+                _doneTimer.Stop(); _doneTimer.Start();
+            }
+            else { OngoingHost.Visibility = Visibility.Collapsed; OngoingHost.Child = null; }
             return;
         }
+        _doneTimer.Stop();
 
         // dialog (walang X): nananatili hangga't may ongoing; nawawala kapag tapos na
         var card = new StackPanel();
         card.Children.Add(new TextBlock { Text = "\u25CF  ONGOING MEASUREMENT", FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White });
         foreach (var c in current)
+        {
             card.Children.Add(new TextBlock { Text = c.Name + "  -  " + c.Kind, Foreground = Brushes.White, Margin = new Thickness(0, 4, 0, 0) });
+            if (c.Needs)
+                card.Children.Add(new Border
+                {
+                    Background = Palette.Get("WarnBrush"), CornerRadius = new CornerRadius(4), Padding = new Thickness(8, 3, 8, 3), Margin = new Thickness(0, 2, 0, 0),
+                    Child = new TextBlock { Text = "\u26A0  NEEDS USER INTERACTION" + (c.Window.Length > 0 ? "  -  " + c.Window : ""), Foreground = Brushes.Black, FontWeight = FontWeights.SemiBold },
+                });
+        }
+        bool anyNeeds = current.Any(c => c.Needs);
         OngoingHost.Child = new Border
         {
             Background = Palette.Get("BadBrush"), CornerRadius = new CornerRadius(8), Padding = new Thickness(18, 10, 18, 12),
@@ -499,14 +554,15 @@ public partial class MainWindow : Window
         Panel.SetZIndex(OngoingHost, 100);
         OngoingHost.Visibility = Visibility.Visible;
 
-        // taskbar icon nagiging pula habang may ongoing (kapareho ng TDK-TPC; puwede pa ring i-minimize, hindi naka-lock ang Dashboard)
+        // taskbar icon nagiging pula habang may ongoing; dilaw (paused) kapag kailangan ang user
         TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo
         {
-            ProgressState = System.Windows.Shell.TaskbarItemProgressState.Error, ProgressValue = 1.0,
+            ProgressState = anyNeeds ? System.Windows.Shell.TaskbarItemProgressState.Paused : System.Windows.Shell.TaskbarItemProgressState.Error, ProgressValue = 1.0,
         };
 
-        // ituon sa tab na may bagong ongoing
+        // ituon sa tab na may bagong ongoing / na naghihintay ng user
         if (started.Count > 0) FocusTabFor(started[0].Kind);
+        else if (newlyNeeding.Count > 0) FocusTabFor(newlyNeeding[0].Kind);
     }
 
     private void FocusTabFor(string kind)
@@ -838,7 +894,10 @@ public partial class MainWindow : Window
         try
         {
             // huwag muling iguhit kung walang nagbago (mabigat kapag marami ang group)
-            var sig = string.Join("|", _shownLots.Select(r => r.Key + r.Status + r.StatusText + r.End + r.Tag + r.Note + r.Operator + r.RawBarcode + r.BarType));
+            var sig = string.Join("|", _shownLots.Select(r => r.Key + r.Status + r.StatusText + r.End + r.Tag + r.Note + r.Operator + r.RawBarcode + r.BarType))
+                    // AVERAGE: minsan nahuhuli itong isulat ng machine kaysa sa DONE; kung wala ito rito, hindi naiguguhit ulit ang average at chart.
+                    // _allLots (hindi lang _shownLots) dahil ang PREVIOUS ng wafer ay puwedeng galing sa row na naka-filter.
+                    + "#" + string.Join("|", _allLots.Select(r => r.Key + r.Average));
             if (!force && sig == _groupsSig) { UpdateGroupChip(); return; }
             _groupsSig = sig;
             // combined: ang mga group table ay nasa loob na ng bawat shift card (Per shift + Groups)
@@ -961,6 +1020,8 @@ public partial class MainWindow : Window
     private void Toast(string message, ToastKind kind)
     {
         ToastText.Text = message;
+        // S6-05: Info = puting box, kaya itim ang text (dati puti sa puti); ang Ok / Warn / Bad ay may kulay kaya puti ang text
+        ToastText.Foreground = kind == ToastKind.Info ? Brushes.Black : Brushes.White;
         ToastHost.Background = Palette.Get(kind switch
         {
             ToastKind.Ok => "OkBrush",

@@ -109,6 +109,10 @@ public class DashMachine
     /// <summary>ALARM: gaano katagal (segundo) pinaniniwalaan ang USER INPUT mula sa huling heartbeat ng TDK-TPC (nagsusulat kada 2 segundo).</summary>
     public const double AlarmFreshSeconds = 30;
 
+    /// <summary>S6-01: may window (Settings > Alarm, kasama ang error dialog) na naghihintay ng user; kahit anong klase ng measurement (Master / Calibration / Master Unit / Lot).</summary>
+    public bool NeedsUser => Ongoing is { UserInput: true } && (DateTime.Now - Ongoing.UpdatedAt).TotalSeconds < AlarmFreshSeconds;
+    public string NeedsUserWindow => Ongoing?.AlarmWindow ?? "";
+
     /// <summary>S5: huling senyales ng data ng machine (status, lot, ongoing, Master / Calibration file). Null = wala pang data.</summary>
     public DateTime? LastDataAt
     {

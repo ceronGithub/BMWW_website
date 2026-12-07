@@ -1,983 +1,556 @@
-using System.Diagnostics;
-using System.Globalization;
-using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Shell;
 using System.Windows.Threading;
 
-namespace Dashboard;
+namespace Slider_lapping;
 
-public enum ToastKind { Info, Ok, Warn, Bad }
-
-/// <summary>
-/// Dashboard (read-only): machine status, Master / Calibration, at lot tracking ng lahat ng machine sa Server path.
-/// Kusang nagre-refresh kada 2 segundo (status, ongoing at lot ng mga machine); ang Master / Calibration, trend at larawan ay sinusuri kada ilang segundo. Ang tables ay ina-update lang kapag may nabago.
-/// </summary>
 public partial class MainWindow : Window
 {
-    private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    private const double NavHeight = 44;   // dapat pareho sa Height ng SideNavItem sa XAML
+    private const double SlideDistance = 40;
 
-    private readonly DashSettings _settings = DashSettings.Load();
-    private readonly DashLoader _loader = new();
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(2) };
-    private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(3) };
-    private readonly DispatcherTimer _badgeTimer = new() { Interval = TimeSpan.FromSeconds(12) };     // gaano katagal makikita ang "Data updated" badge
+    private AppSettings _settings = new();
+    private int _page;                      // 0 = Search Files, 1 = Master, 2 = Calibration, 3 = Trend, 4 = Lot Tracking, 5 = Settings, 6 = Endorsement, 7 = Master Unit (huling tab)
+    private readonly FrameworkElement[] _views;
+    private readonly TranslateTransform[] _shifts;
 
-    private readonly Slider_lapping.CleanupBanner _cleanupBanner = new();
-    private bool _ready;
-    private bool _loading;
-    private string _lastSignature = "";
-    private string _lastSlowSignature = "";      // Master / Calibration / trend / larawan (ang mabigat na bahagi)
-    private string _trendSig = "";               // S4-11: signature ng huling nabuong native trend chart
-    private bool _lastReachable;
-    private List<LotRowVm> _allLots = new();
-    private string _tagsSig = "";
-    private readonly LotOverviewView _overview = new();
-    private List<LotRowVm> _shownLots = new();                     // naka-filter (para sa mga table ng group)
-    private readonly LotGroupsView _groupsView = new();
-    private readonly LotShiftView _shiftView = new();
-    private ShiftTimesJson _shiftTimes = new();
-    private string _groupsSig = "";
-    private AlertWatch _alerts = null!;                            // S5: babala (out-of-limit, machine tumigil, TAG conflict)
+    private readonly MachineStatusDetector _detector = new();   // Sec 4: bantay sa Data source 1 at 4
+    private DispatcherTimer? _cleanupTimer;     // Sec 10: scheduled cleanup (kapag naka-on sa Settings)
+    private int _cleanupRunning;
+    private int _repeatRunning;                         // S4-06a: auto repeatability
+    private readonly Dictionary<string, int> _repeatTries = new();
+    private DispatcherTimer? _shiftTimer;   // nagche-check kada segundo kung bagong shift na
+    private string _shiftKey = "";
+
+    // ONGOING MEASUREMENT: naka-lock ang tab, naka-disable ang X, may indication sa tabs, taskbar at Endorsement
+    private MeasureKind _ongoing = MeasureKind.None;
+
+    /// <summary>S4-26: True kung may ongoing na Master / Calibration / Master Unit / Lot (hindi puwede ang uninstall).</summary>
+    public bool IsMeasuring => OngoingProbe.Locks(_ongoing);
+    private readonly Dictionary<Grid, Border> _overlays = new();
+    private Border? _endorsementBanner;
+    private TextBlock? _endorsementBannerText;
 
     public MainWindow()
     {
         InitializeComponent();
-        TargetingPage.Init(TargetingHost, _settings);                  // S4-28: Targeting tab (records, CLO1A ELG_R, KPIV/KPOV, slides)
-        _alerts = new AlertWatch(new AlertCenter(AlertsHost, this, _settings), _settings);
-        // S5-03h: abiso kapag na-update (o hindi ma-update) ang group Excel
-        GroupExcelPatch.Notice += (msg, level) => Dispatcher.BeginInvoke(new Action(() =>
-            Toast(msg, level == "ok" ? ToastKind.Ok : level == "bad" ? ToastKind.Bad : ToastKind.Warn)));
-        GridWheel.Register();                       // wheel sa loob ng DataGrid: kapag dulo na ang grid, ang page ang gagalaw
-        PreviewKeyDown += MainWindow_PreviewKeyDown;
-
-        // S4-10: banner ng cleanup (marquee) sa ilalim ng header; nakatago hanggang may machine na malapit na ang cleanup
-        Grid.SetRow(_cleanupBanner, 1);
-        _cleanupBanner.Margin = new Thickness(28, 8, 28, 0);
-        _cleanupBanner.VerticalAlignment = VerticalAlignment.Top;
-        ContentGrid.Children.Add(_cleanupBanner);
-
-        AutoRefreshBox.IsChecked = _settings.AutoRefresh;
-        ApplyGamesButton();
-        InitLayouts();
-        InitBookmarks();
-        DashChartAnimator.Attach(ImagesList);          // S4-11: replay ng draw animation ng native trend chart kada 60 segundo
-        DashChartAnimator.Attach(LotPageScroll);       // Lot tracking: wafer / group chart at shift lane chart, parehong animation kada 60 segundo
-        LotFilter.ItemsSource = new[] { "All", "ONGOING", "DONE" };
-        LotFilter.SelectedIndex = 0;
-
-        _timer.Tick += async (_, _) => { if (_settings.AutoRefresh) await RefreshAsync(false); };
-        _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); FadeToast(0); };
-        _badgeTimer.Tick += (_, _) => { _badgeTimer.Stop(); UpdatedBadge.Visibility = Visibility.Collapsed; };
-
-        Loaded += async (_, _) =>
+        _views = new FrameworkElement[] { HomeView, MasterHost, CalibrationHost, TrendHost, LotHost, SettingsHost, EndorsementHost, MasterUnitHost };
+        _shifts = new[] { HomeShift, MasterShift, CalibrationShift, TrendShift, LotShift, SettingsShift, EndorsementShift, MasterUnitShift };
+        SettingsInfo.ChangeRequested += (_, _) => OpenChangeDialog();
+        Search.ChangeSendToPathRequested += (_, _) => OpenChangeDialog("Send to path");
+        Master.CorrelExported += async (_, _) =>      // Sec 6.4: master correl export -> auto trend at master trend
         {
-            try { Slider_lapping.ButtonIcons.Apply(this); Slider_lapping.PageDepth.Apply(this); }   // S4-29: icon, lalim, fade-in
-            catch (Exception ex) { DashLog.Error("Button icons", ex); }
-            _ready = true;
-            UpdatePathText();
-            NotifyShortcut(afterSetup: false);        // naka-set na ang Server path: gawin ang shortcut sa Desktop (tahimik, minsan lang)
-            await RefreshAsync(true);
-            _timer.Start();
+            try { await Trend.AutoGenerateAsync(); }
+            catch (Exception ex) { ErrorTrap.Log("Auto trend", ex); }
         };
     }
 
-    // Dashboard shortcut sa Desktop.
-    // afterSetup = true: kakasave lang ng Settings -> laging may message (nagawa / existing na / hindi nagawa).
-    // afterSetup = false: pagbukas ng Dashboard -> tahimik, mag-message lang kapag bagong nagawa.
-    private void NotifyShortcut(bool afterSetup)
+    private void Window_Loaded(object sender, RoutedEventArgs e)
     {
-        var r = DashShortcut.Ensure(_settings, afterSetup);
+        _settings = SettingsService.Load();
+        RefreshHome(250);
+        SettingsInfo.Show(_settings);
+        Master.Refresh(_settings);
+        Calibration.Refresh(_settings);
+        Trend.Refresh(_settings);
+        Master.FollowCurrentShift();                // shift dropdown = kasalukuyang shift (Shift settings)
+        Calibration.FollowCurrentShift();
+        NotifyShortcut();                           // kumpleto na ang paths -> shortcut sa Desktop
+        StartPersistence();                         // ibalik ang result ng shift na ito + bantay sa bagong shift
+        StartDetector();                            // machine status + auto focus + auto correl (Sec 4)
+        Lot.Start(_settings);                       // Sec 9: lot tracking (DS2 at DS3), tuloy-tuloy ang bantay
+        Endorsement.Start(_settings);               // Sec 11: read-only mula sa Server path
+        MasterUnit.Start(_settings);                // Master Unit tab: binabasa ang resulta ng awtomatikong compute (Data source 4)
+        StartCleanup();                             // Sec 10: scheduled cleanup ng lumang export files
+
+        // first run / kulang ang settings: buksan agad ang popup para makapag-setup
+        if (!_settings.IsComplete)
+            Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => OpenChangeDialog()));
+    }
+
+    // ---------- persistence ng result at bagong shift ----------
+
+    private async void StartPersistence()
+    {
+        _shiftKey = ShiftClock.KeyNow(_settings.Shifts);
+        _shiftTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _shiftTimer.Tick += (_, _) => CheckNewShift();
+        _shiftTimer.Start();
+
+        try
+        {
+            // isa-isa para hindi sabay-sabay ang pagbasa sa Data source 1
+            await Master.RestoreAsync(_settings);
+            await Calibration.RestoreAsync(_settings);
+            await Trend.RestoreAsync(_settings);
+            await Trend.ShowExistingMasterAsync(_settings);     // Sec 6.3: ipakita ang umiiral na master_trend
+        }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Restore results", ex);
+        }
+    }
+
+    // ---------- scheduled cleanup (Sec 10) ----------
+
+    private void StartCleanup()
+    {
+        _cleanupTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(10) };
+        _cleanupTimer.Tick += async (_, _) => await RunCleanupIfDueAsync();
+        _cleanupTimer.Start();
+        Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(async () =>
+        {
+            await Task.Delay(TimeSpan.FromMinutes(1));      // huwag sabayan ang pagbukas ng app
+            await RunCleanupIfDueAsync();
+        }));
+    }
+
+    /// <summary>S4-10: banner 2 araw bago ang cleanup, at isulat sa Server ang susunod na cleanup para mabasa ng Dashboard.</summary>
+    private void RefreshCleanupBanner()
+    {
+        try
+        {
+            var s = _settings;
+            CleanupBannerView.Update(CleanupService.WarningText(s, DateTime.Now));
+            _ = Task.Run(() => CleanupService.WriteNext(s));
+        }
+        catch (Exception ex) { ErrorTrap.Log("Cleanup banner", ex); }
+    }
+
+    private async Task RunCleanupIfDueAsync()
+    {
+        RefreshCleanupBanner();
+        if (Interlocked.Exchange(ref _cleanupRunning, 1) == 1) return;
+        try
+        {
+            var s = _settings;
+            if (!CleanupService.IsDue(s, DateTime.Now)) return;
+            if (Master.IsBusy || Calibration.IsBusy || Trend.IsBusy) return;       // subukan ulit mamaya
+            var result = await Task.Run(() => CleanupService.Run(s, DateTime.Now));
+            foreach (var err in result.Errors) ErrorTrap.Log("Cleanup", new Exception(err));
+            await Lot.PruneAsync(s, DateTime.Now);          // lot tracking: DONE rows na lampas sa retention
+        }
+        catch (Exception ex) { ErrorTrap.Log("Cleanup", ex); }
+        finally { Interlocked.Exchange(ref _cleanupRunning, 0); RefreshCleanupBanner(); }
+    }
+
+    // ---------- machine status detector + auto focus (Sec 4) ----------
+
+    private void StartDetector()
+    {
+        // may ibang nagbukas ulit ng app (shortcut / .bat): ilabas sa harap ang tumatakbo na
+        SingleInstance.ListenForShow(() => Dispatcher.BeginInvoke(new Action(BringToFront)));
+        Closed += (_, _) => _detector.Dispose();
+
+        _detector.Detected += ev => Dispatcher.BeginInvoke(new Action(async () =>
+        {
+            try { await OnDetectedAsync(ev); }
+            catch (Exception ex) { ErrorTrap.Log("Auto correl", ex); }
+        }));
+        _detector.OngoingChanged += kind => Dispatcher.BeginInvoke(new Action(() => SetOngoing(kind)));
+        _detector.Start(_settings);
+    }
+
+    // ---------- ongoing measurement ----------
+
+    [DllImport("user32.dll")] private static extern IntPtr GetSystemMenu(IntPtr hWnd, bool bRevert);
+    [DllImport("user32.dll")] private static extern bool EnableMenuItem(IntPtr hMenu, uint uIDEnableItem, uint uEnable);
+    private const uint ScClose = 0xF060, MfByCommand = 0, MfEnabled = 0, MfGrayed = 1;
+
+    /// <summary>I-gray ang X button (title bar) habang may ongoing measurement. Puwede pa ring i-minimize.</summary>
+    private void SetCloseEnabled(bool on)
+    {
+        var h = new WindowInteropHelper(this).Handle;
+        if (h == IntPtr.Zero) return;
+        var menu = GetSystemMenu(h, false);
+        if (menu != IntPtr.Zero) EnableMenuItem(menu, ScClose, MfByCommand | (on ? MfEnabled : MfGrayed));
+    }
+
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        if (OngoingProbe.Locks(_ongoing))
+        {
+            e.Cancel = true;
+            MessageBox.Show(this, "A measurement is still ongoing. TDK-TPC can be minimized, but it cannot be closed until the measurement is done.",
+                "Ongoing measurement", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        base.OnClosing(e);
+    }
+
+    private Grid? HostFor(MeasureKind k) => k switch
+    {
+        MeasureKind.Master => MasterHost,
+        MeasureKind.Calibration => CalibrationHost,
+        MeasureKind.MasterUnit => MasterUnitHost,
+        MeasureKind.Lot => LotHost,
+        _ => null,
+    };
+
+    private static string KindName(MeasureKind k) => k switch
+    {
+        MeasureKind.Master => "Master",
+        MeasureKind.Calibration => "Calibration",
+        MeasureKind.MasterUnit => "Master Unit",
+        MeasureKind.Lot => "Lot",
+        _ => "",
+    };
+
+    private Button? NavFor(MeasureKind k) => k switch
+    {
+        MeasureKind.Master => NavMaster,
+        MeasureKind.Calibration => NavCalibration,
+        MeasureKind.MasterUnit => NavMasterUnit,
+        MeasureKind.Lot => NavLot,
+        _ => null,
+    };
+
+    private static int PageFor(MeasureKind k) => k switch
+    {
+        MeasureKind.Master => 1,
+        MeasureKind.Calibration => 2,
+        MeasureKind.MasterUnit => 7,
+        MeasureKind.Lot => 4,
+        _ => -1,
+    };
+
+    /// <summary>Dialog na nasa ibabaw ng tab page. Walang X: nawawala lang kapag tapos na ang measurement.</summary>
+    private Border BuildOverlay(string kindName)
+    {
+        var card = new StackPanel { Width = 420 };
+        card.Children.Add(new TextBlock
+        {
+            Text = "\u25CF  ONGOING MEASUREMENT",
+            FontSize = 20, FontWeight = FontWeights.SemiBold,
+            Foreground = (Brush)FindResource("BadBrush"),
+        });
+        card.Children.Add(new TextBlock
+        {
+            Text = $"{kindName} measurement is running. This tab is locked until it is finished; it will unlock and update by itself.",
+            Margin = new Thickness(0, 10, 0, 16), TextWrapping = TextWrapping.Wrap,
+            Foreground = (Brush)FindResource("InkBrush"),
+        });
+        card.Children.Add(new ProgressBar { IsIndeterminate = true, Height = 6 });
+
+        var overlay = new Border
+        {
+            Background = new SolidColorBrush(Color.FromArgb(205, 20, 24, 32)),
+            Visibility = Visibility.Collapsed,
+            Child = new Border
+            {
+                Background = Brushes.White, CornerRadius = new CornerRadius(10), Padding = new Thickness(28),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                Child = card,
+            },
+        };
+        Panel.SetZIndex(overlay, 100);
+        return overlay;
+    }
+
+    private void ClearOngoingUi()
+    {
+        foreach (var (host, overlay) in _overlays)
+        {
+            overlay.Visibility = Visibility.Collapsed;
+            if (host.Children.Count > 0 && host.Children[0] is FrameworkElement view) view.IsEnabled = true;
+        }
+        NavMaster.Content = "Master";
+        NavCalibration.Content = "Calibration";
+        NavLot.Content = "Lot Tracking";
+        NavMasterUnit.Content = "Master Unit";
+        if (_endorsementBanner != null) _endorsementBanner.Visibility = Visibility.Collapsed;
+        TaskbarItemInfo = null;
+        SetCloseEnabled(true);
+    }
+
+    private void SetOngoing(MeasureKind kind)
+    {
+        if (kind == _ongoing) return;
+        var wasIdle = _ongoing == MeasureKind.None;
+        _ongoing = kind;
+        ClearOngoingUi();
+        if (kind == MeasureKind.None) return;
+
+        var name = KindName(kind);
+
+        // tab indication
+        if (NavFor(kind) is { } nav) nav.Content = nav.Content + "  \u25CF";
+
+        // Endorsement indication
+        if (_endorsementBanner == null)
+        {
+            _endorsementBannerText = new TextBlock { Foreground = Brushes.White, FontWeight = FontWeights.SemiBold };
+            _endorsementBanner = new Border
+            {
+                Background = (Brush)FindResource("BadBrush"), CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 10, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top,
+                IsHitTestVisible = false, Child = _endorsementBannerText,
+            };
+            Panel.SetZIndex(_endorsementBanner, 100);
+            EndorsementHost.Children.Add(_endorsementBanner);
+        }
+        _endorsementBannerText!.Text = $"\u25CF ONGOING MEASUREMENT: {name}";
+        _endorsementBanner.Visibility = Visibility.Visible;
+
+        if (!OngoingProbe.Locks(kind)) return;
+
+        // lock ang tab page + dialog
+        var host = HostFor(kind)!;
+        if (!_overlays.TryGetValue(host, out var overlay))
+        {
+            overlay = BuildOverlay(name);
+            _overlays[host] = overlay;
+            host.Children.Add(overlay);
+        }
+        overlay.Visibility = Visibility.Visible;
+        if (host.Children[0] is FrameworkElement view) view.IsEnabled = false;
+
+        // X disabled, taskbar icon nagiging pula (puwede pa ring i-minimize)
+        SetCloseEnabled(false);
+        TaskbarItemInfo = new TaskbarItemInfo { ProgressState = TaskbarItemProgressState.Error, ProgressValue = 1.0 };
+
+        // pagbukas / pagsimula: ilabas at ituon sa tab na may measurement
+        if (wasIdle) BringToFront();
+        Navigate(PageFor(kind));
+    }
+
+    private void BringToFront() => SingleInstance.BringToFront(this);
+
+    private async Task OnDetectedAsync(DetectorEvent ev)
+    {
+        if (!ev.Any) return;
+        if (ev.NewMasterUnit) MasterUnit.NotifyUpdated();       // awtomatiko na ang compute; i-refresh lang ang tab
+        BringToFront();         // naka-close = binuksan na ng .bat; naka-minimize / naka-hide = ilalabas dito
+
+        // pagkatapos mag-correl, ang export ay umaabot sa saving at server (master, calibration)
+        if (ev.NewMaster) { Navigate(1); await Master.AutoCorrelAsync(ev.NewMasterDate); }
+        if (ev.NewCalibration) { Navigate(2); await Calibration.AutoCorrelAsync(ev.NewCalibrationDate); }
+
+        // S4-06a: Lunes, kumpleto na ang Master at Calibration ng shift = auto Master / Calibration Repeatability
+        if (ev.RepeatShiftKey != null) await RunAutoRepeatAsync(ev.RepeatShiftKey);
+    }
+
+    // ---------- S4-06a: auto Master / Calibration Repeatability ----------
+
+    private bool _repeatSticky;            // may FAIL / error na babala: hindi kusang itinatago
+
+    private void ShowRepeat(int pct, string text)
+    {
+        RepeatBar.Visibility = Visibility.Visible;
+        RepeatProgress.Visibility = Visibility.Visible;
+        RepeatProgress.Value = Math.Max(0, Math.Min(100, pct));
+        RepeatText.Text = text;
+        RepeatText.Foreground = (Brush)FindResource("InkBrush");
+    }
+
+    private void ShowRepeatWarning(string text)
+    {
+        _repeatSticky = true;
+        RepeatBar.Visibility = Visibility.Visible;
+        RepeatProgress.Visibility = Visibility.Collapsed;
+        RepeatText.Text = text;
+        RepeatText.Foreground = (Brush)FindResource("BadBrush");
+        RepeatClose.Visibility = Visibility.Visible;
+    }
+
+    private void RepeatClose_Click(object sender, RoutedEventArgs e)
+    {
+        _repeatSticky = false;
+        RepeatClose.Visibility = Visibility.Collapsed;
+        RepeatBar.Visibility = Visibility.Collapsed;
+    }
+
+    private async Task RunAutoRepeatAsync(string key)
+    {
+        if (Interlocked.Exchange(ref _repeatRunning, 1) == 1) return;
+        try
+        {
+            if (!AutoRepeatability.TryParseKey(key, out var day, out var shiftName) || AutoRepeatability.IsDone(_settings, key)) return;
+            _repeatTries.TryGetValue(key, out var tries);
+            if (tries >= 3) return;                     // hindi paulit-ulit kapag may problema (susubukan ulit pagbukas ng app)
+            _repeatTries[key] = tries + 1;
+
+            _repeatSticky = false;
+            RepeatClose.Visibility = Visibility.Collapsed;
+            ShowRepeat(0, "Master Repeatability (auto)... 0%");
+
+            Navigate(1);
+            var m = await Master.AutoRepeatAsync(day, shiftName, (p, t) => ShowRepeat(p / 2, t + " (1/2)"));
+            Navigate(2);
+            var c = await Calibration.AutoRepeatAsync(day, shiftName, (p, t) => ShowRepeat(50 + p / 2, t + " (2/2)"));
+
+            var machine = SettingsRules.MachineFolderName;
+            var problems = new List<string>();
+            foreach (var o in new[] { m, c })
+            {
+                if (o.IsFail)
+                    problems.Add($"{o.Kind} Repeatability FAIL - {machine}, {shiftName} {day:yyyy-MM-dd}, worst slider {(o.WorstBarcode.Length > 0 ? o.WorstBarcode : "-")} ({o.Score:0.##}%)");
+                else if (!o.Done)
+                    problems.Add($"{o.Kind} Repeatability (auto) did not finish - {machine}, {shiftName} {day:yyyy-MM-dd}: {o.Error}");
+            }
+
+            if (m.Done && c.Done) AutoRepeatability.MarkDone(_settings, key);       // isang beses lang kada Lunes kada shift
+
+            if (problems.Count > 0)
+            {
+                foreach (var msg in problems) ErrorTrap.Log("Auto repeatability", new Exception(msg));
+                ShowRepeatWarning(string.Join("\n", problems));
+            }
+            else
+            {
+                ShowRepeat(100, $"Master and Calibration Repeatability (auto): Done - {shiftName} {day:yyyy-MM-dd}");
+                await Task.Delay(6000);
+                if (!_repeatSticky) RepeatBar.Visibility = Visibility.Collapsed;
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Auto repeatability", ex);
+            ShowRepeatWarning("Auto Repeatability stopped: " + ex.Message);
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _repeatRunning, 0);
+        }
+    }
+
+    // bagong shift = linisin ang result sa screen (ang mga file ay hindi binubura)
+    private void CheckNewShift()
+    {
+        var key = ShiftClock.KeyNow(_settings.Shifts);
+        if (key == _shiftKey) return;
+        if (Master.IsBusy || Calibration.IsBusy || Trend.IsBusy) return;     // subukan ulit sa susunod na segundo
+
+        var finishedShift = _shiftKey;
+        _shiftKey = key;
+        _ = Endorsement.SaveShiftReportAsync(_settings, finishedShift);     // Sec 11.5: PDF ng shift na katatapos (isang pahina kada machine)
+        Master.ClearResults();
+        Calibration.ClearResults();
+        Trend.ClearResults();
+        Master.FollowCurrentShift();                // bagong shift: sumunod ang shift dropdown
+        Calibration.FollowCurrentShift();
+    }
+
+    // ---------- change settings (popup dialog) ----------
+    // Ang Settings page ay read-only. Dito lang nag-e-edit: sa popup.
+    private void OpenChangeDialog(string? highlightLabel = null)
+    {
+        var dlg = new SettingsDialog(_settings, highlightLabel) { Owner = this };
+        if (dlg.ShowDialog() != true) return;       // Cancel / Esc: walang pagbabago
+
+        _settings = SettingsService.Load();         // na-save na: basahin ulit
+        RefreshCleanupBanner();                     // S4-10: bagong cleanup schedule
+        _detector.UpdateSettings(_settings);        // bagong path / manual under-maint
+        RefreshHome(0);                             // Search Files tab
+        SettingsInfo.Show(_settings);               // Settings page
+        Master.Refresh(_settings);                  // Master tab
+        Calibration.Refresh(_settings);             // Calibration tab
+        Trend.Refresh(_settings);                   // Trend tab
+        Master.FollowCurrentShift();                // baka nagbago ang Shift settings
+        Calibration.FollowCurrentShift();
+        Lot.UpdateSettings(_settings);              // Lot Tracking tab
+        Endorsement.UpdateSettings(_settings);      // Endorsement tab
+        MasterUnit.UpdateSettings(_settings);       // Master Unit tab
+        NotifyShortcut(afterSetup: true);           // kakatapos lang mag-setup -> gawin ang shortcut at laging may message
+    }
+
+    // TDK-TPC shortcut sa Desktop.
+    // afterSetup = true: kakatapos lang mag-setup ng paths -> laging may message (nagawa / existing na / hindi nagawa).
+    // afterSetup = false: pagbukas ng app -> tahimik, mag-message lang kapag bagong nagawa.
+    private void NotifyShortcut(bool afterSetup = false)
+    {
+        var r = DesktopShortcut.Ensure(_settings, afterSetup);
         string? text = r.State switch
         {
-            DashShortcutState.Created => "The TDK-TPC Dashboard shortcut was created on your Desktop.",
-            DashShortcutState.Updated => "The Dashboard shortcut on your Desktop already existed, so it was updated to point to this app.",
-            DashShortcutState.AlreadyExists when afterSetup => "The Dashboard shortcut already exists on your Desktop. Nothing was created.",
-            DashShortcutState.Failed when afterSetup => r.Message,
+            ShortcutState.Created => "The TDK-TPC shortcut (exe) was created on your Desktop.",
+            ShortcutState.Updated => "The TDK-TPC shortcut on your Desktop already existed, so it was updated to point to this app.",
+            ShortcutState.AlreadyExists when afterSetup => "The TDK-TPC shortcut (exe) already exists on your Desktop. Nothing was created.",
+            ShortcutState.Failed when afterSetup => r.Message,
             _ => null,
         };
         if (text == null) return;
-        Toast(text, r.State == DashShortcutState.Failed ? ToastKind.Bad : r.State == DashShortcutState.AlreadyExists ? ToastKind.Info : ToastKind.Ok);
+
+        MessageBox.Show(this, text, "TDK-TPC", MessageBoxButton.OK,
+            r.State == ShortcutState.Failed ? MessageBoxImage.Warning : MessageBoxImage.Information);
     }
 
-    /// <summary>Ipakita o itago ang Games button ayon sa Settings.</summary>
-    private void ApplyGamesButton()
+    private void NavHome_Click(object sender, RoutedEventArgs e) => Navigate(0);
+    private void NavMaster_Click(object sender, RoutedEventArgs e) => Navigate(1);
+    private void NavCalibration_Click(object sender, RoutedEventArgs e) => Navigate(2);
+    private void NavTrend_Click(object sender, RoutedEventArgs e) => Navigate(3);
+    private void NavLot_Click(object sender, RoutedEventArgs e) => Navigate(4);
+    private void NavSettings_Click(object sender, RoutedEventArgs e) => Navigate(5);
+    private void NavEndorsement_Click(object sender, RoutedEventArgs e) => Navigate(6);
+    private void NavMasterUnit_Click(object sender, RoutedEventArgs e) => Navigate(7);
+
+    // ---------- page transition ----------
+    private void Navigate(int to)
     {
-        GamesBtn.Visibility = _settings.ShowGames ? Visibility.Visible : Visibility.Collapsed;
-    }
+        if (_page == to) return;
+        int from = _page;
+        _page = to;
 
-    private GamesWindow? _games;                         // bukas pero puwedeng nakatago (Ctrl + I)
-    private DateTime _lastCtrl = DateTime.MinValue;
+        MoveNav(to);
 
-    /// <summary>Games: hiwalay na window (hindi tab).</summary>
-    private void Games_Click(object sender, RoutedEventArgs e) => OpenGames();
+        int dir = to > from ? 1 : -1;
+        FrameworkElement outView = _views[from];
+        TranslateTransform outShift = _shifts[from];
+        FrameworkElement inView = _views[to];
+        TranslateTransform inShift = _shifts[to];
 
-    /// <summary>Buksan ang Games. Kapag nakatago lang (Ctrl + I), ibabalik nang hindi na humihingi ng password.</summary>
-    private void OpenGames()
-    {
-        if (!_settings.ShowGames) return;
-        if (_games != null)
+        Motion.SwapOut(outView, outShift, -dir * SlideDistance, () =>
         {
-            _games.Show();
-            _games.WindowState = WindowState.Maximized;
-            _games.Activate();
-            return;
-        }
-        if (!GamesPasswordWindow.Unlock(this, _settings)) return;      // may password ang Games
-        _games = new GamesWindow { Owner = this };
-        _games.Closed += (_, _) => _games = null;
-        _games.Show();
-    }
-
-    /// <summary>Dalawang beses na Ctrl (mabilis) = buksan ulit ang nakatagong Games. Anumang ibang key sa pagitan = hindi bibilangin.</summary>
-    private void MainWindow_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-    {
-        var key = e.Key == System.Windows.Input.Key.System ? e.SystemKey : e.Key;
-        if (key is System.Windows.Input.Key.LeftCtrl or System.Windows.Input.Key.RightCtrl)
-        {
-            if (e.IsRepeat) return;
-            var now = DateTime.UtcNow;
-            if ((now - _lastCtrl).TotalMilliseconds < 500) { _lastCtrl = DateTime.MinValue; OpenGames(); }
-            else _lastCtrl = now;
-        }
-        else _lastCtrl = DateTime.MinValue;
-    }
-
-    // ---------- buttons ----------
-
-    /// <summary>Sidebar: ang napiling item ang binubuksang tab ng MainTabs.</summary>
-    private void Nav_Checked(object sender, RoutedEventArgs e)
-    {
-        if (MainTabs == null || sender is not RadioButton rb || !int.TryParse(rb.Tag as string, out var i)) return;
-        if (i >= 0 && i < MainTabs.Items.Count) MainTabs.SelectedIndex = i;
-        if (_railOpen) _ = SetRail(false);      // sumasara ang sidenav pagkatapos pumili ng page, para hindi matakpan ang kaliwang bahagi ng table
-    }
-
-    private void MainTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!ReferenceEquals(e.OriginalSource, MainTabs)) return;      // galing sa loob (tables), hindi sa tab
-        if (MainTabs.SelectedItem is TabItem t && PageTitle != null) PageTitle.Text = (t.Header as string) ?? "";
-    }
-
-    private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync(true);
-
-    // ---------- Bookmark rail (sidenav, parang sa w3schools: click para bumukas) ----------
-    // Pindot sa bookmark = dumudulas palabas; pagkatapos ng slide, saka mag-re-refresh (para hindi mauntal ang animation).
-    // Pindot ulit sa bookmark = sara. Transform lang ang ina-animate, kaya smooth kahit may laman ang dashboard.
-    private const double RailWidth = 210;
-    private bool _railOpen;
-
-    private Task SetRail(bool open)
-    {
-        if (_railOpen == open) return Task.CompletedTask;
-        _railOpen = open;
-
-        var done = new TaskCompletionSource();
-        var dur = TimeSpan.FromMilliseconds(420);
-        var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
-        var panel = new DoubleAnimation(open ? 0 : -RailWidth, dur) { EasingFunction = ease };
-        var tab = new DoubleAnimation(open ? RailWidth : 0, dur) { EasingFunction = ease };
-        tab.Completed += (_, _) => done.TrySetResult();
-        Timeline.SetDesiredFrameRate(panel, 60);
-        Timeline.SetDesiredFrameRate(tab, 60);
-
-        _activeBm.PanelHost.IsHitTestVisible = open;                   // ang panel ng aktibong bookmark
-        _activeBm.PanelShift.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, panel);   // mula sa kasalukuyang posisyon, kaya smooth kahit pinindot habang gumagalaw
-        foreach (var b in _bms)                                        // sabay-sabay na lumalabas ang lahat ng bookmark tab
-            b.TabShift.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, tab);
-        return done.Task;
-    }
-
-    private async void Bookmark_Click(object sender, RoutedEventArgs e)
-    {
-        if (!ReferenceEquals(_activeBm, _bmBmww)) { await SwitchBookmark(_bmBmww); return; }   // galing sa ibang bookmark pabalik sa BMWW
-        bool open = !_railOpen;
-        var slide = SetRail(open);
-        if (!open) return;
-
-        await slide;                                                   // hintayin matapos ang slide bago ang mabigat na refresh
-        if (sender is FrameworkElement fe)
-            fe.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.55, TimeSpan.FromMilliseconds(260)) { AutoReverse = true });   // pulso habang nagre-refresh
-        await RefreshAsync(true);
-    }
-
-    private async void Settings_Click(object sender, RoutedEventArgs e)
-    {
-        var dlg = new SettingsWindow(_settings) { Owner = this };
-        if (dlg.ShowDialog() != true) return;
-
-        var r = dlg.Result;
-        _settings.ServerPath = r.ServerPath;
-        _settings.ShowGames = r.ShowGames;
-        _settings.GamesPasswordSalt = r.GamesPasswordSalt;
-        _settings.GamesPasswordHash = r.GamesPasswordHash;
-        ApplyGamesButton();
-
-        if (_settings.Save()) Toast("Settings saved.", ToastKind.Ok);
-        else Toast("Could not save the settings. See the log.", ToastKind.Bad);
-
-        UpdatePathText();
-        NotifyShortcut(afterSetup: true);          // kakatapos lang mag-setup ng Server path -> shortcut sa Desktop
-        await RefreshAsync(true);
-    }
-
-    private void AutoRefresh_Click(object sender, RoutedEventArgs e)
-    {
-        _settings.AutoRefresh = AutoRefreshBox.IsChecked == true;
-        _settings.Save();
-        Toast(_settings.AutoRefresh ? "Auto-refresh on." : "Auto-refresh off.", ToastKind.Info);
-    }
-
-    private void ResultsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        var row = ResultsGrid.SelectedItem as ResultRow;
-        ReadingsGrid.ItemsSource = row?.Readings;
-        ReadingsTitle.Text = row == null ? "Readings" : $"Readings - {row.Machine} ({row.Kind})";
-        ChartImage.Source = row?.Chart;
-        ChartImage.Tag = row == null ? "Chart" : $"{row.Machine} - {row.Kind}";
-        ChartNoteText.Text = row == null ? "" : row.Chart != null ? "" : (row.ChartNote.Length > 0 ? row.ChartNote : $"No {row.Kind} image from this machine yet.");
-    }
-
-    private void LotFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_ready) ApplyLotFilter();
-    }
-
-    // ---------- refresh ----------
-
-    private async Task RefreshAsync(bool manual)
-    {
-        if (_loading) return;
-
-        var server = (_settings.ServerPath ?? "").Trim();
-        _loading = true;
-        if (manual) { RefreshBtn.IsEnabled = false; SetRefreshSpin(true); }
-        try
-        {
-            // background thread: ang Server path
-            var work = await Task.Run(() =>
-            {
-                // tumatakbo ang dashboard_server_reader.bat = lokal na kopya ng server ang binabasa (walang network sa window); kung hindi, direkta sa server
-                var reader = ServerCache.Check(server);
-                var readFrom = reader.UseCache ? ServerCache.CacheDir : null;
-                var snap = server.Length == 0 ? new DashSnapshot() : _loader.Load(server, readFrom);
-                bool shiftFound = false;
-                var shifts = server.Length == 0 ? new ShiftTimesJson() : DashShift.Load(readFrom ?? server, out shiftFound);   // isinulat ng TDK-TPC
-                return (Snap: snap, Shifts: shifts, ShiftFound: shiftFound, Reader: reader);
-            });
-
-            LastRefreshText.Text = "Last refresh " + DateTime.Now.ToString("hh:mm:ss tt", Inv);
-            _shiftTimes = work.Shifts;
-            ApplyReader(work.Reader, server);
-            ApplyServer(work.Snap, server, manual, work.Reader);
-            _alerts.CheckMachines(work.Snap);             // S5: nakabase sa oras, kaya kada refresh kahit walang bagong file
-            EndorsementHost.Update(work.Snap, work.Shifts, work.ShiftFound, server, manual);   // muling iginuguhit lang kapag may nabago o nagpalit ang shift
-
-            if (manual)
-            {
-                if (server.Length == 0) Toast("Set the Server path in Settings.", ToastKind.Warn);
-                else if (work.Snap.FromCache && work.Reader.Status is { Reachable: false })
-                    Toast("Server not reachable. Showing the last data from the reader.", ToastKind.Warn);
-                else Toast(work.Snap.Reachable ? "Refreshed." : "Server not reachable.",
-                    work.Snap.Reachable ? ToastKind.Ok : ToastKind.Bad);
-            }
-        }
-        catch (Exception ex)
-        {
-            DashLog.Error("Refresh", ex);
-            SetConnection("Error", "BadBrush");
-            if (manual) Toast("Could not refresh: " + ex.Message + "  (log: " + DashLog.FilePath + ")", ToastKind.Bad);
-        }
-        finally
-        {
-            _loading = false;
-            RefreshBtn.IsEnabled = true;
-            SetRefreshSpin(false);
-        }
-    }
-
-    /// <summary>Umiikot ang ⟳ habang nagre-refresh (manual lang, para hindi laging gumagalaw kapag auto-refresh).</summary>
-    private void SetRefreshSpin(bool on)
-    {
-        try
-        {
-            if (on)
-                RefreshSpin.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty,
-                    new DoubleAnimation(0, 360, TimeSpan.FromSeconds(0.9)) { RepeatBehavior = RepeatBehavior.Forever });
-            else
-                RefreshSpin.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, null);
-        }
-        catch (Exception ex) { DashLog.Error("Refresh spin", ex); }
-    }
-
-    // ---------- Server path (machines, Master / Calibration, lots) ----------
-
-    /// <summary>S4-10: babala 2 araw bago ang cleanup ng pinakamalapit na machine (galing sa cleanup_next.json ng bawat machine).</summary>
-    private void UpdateCleanupBanner(DashSnapshot snap)
-    {
-        try
-        {
-            var now = DateTime.Now;
-            string? text = null;
-            DateTime best = DateTime.MaxValue;
-            foreach (var m in snap.Machines)
-            {
-                var c = m.CleanupNext;
-                if (c == null || !c.Enabled || c.NextRun == null || c.NextRun.Value >= best) continue;
-                var t = Slider_lapping.CleanupBanner.TextFor(c.NextRun.Value, now, c.SavingDays, c.ServerDays, m.Pc + " / " + m.Sender);
-                if (t == null) continue;
-                best = c.NextRun.Value;
-                text = t;
-            }
-            _cleanupBanner.Update(text);
-        }
-        catch (Exception ex) { DashLog.Error("Cleanup banner", ex); }
-    }
-
-    private void ApplyServer(DashSnapshot snap, string server, bool manual, ServerReaderInfo? reader = null)
-    {
-        UpdateCleanupBanner(snap);
-        if (server.Length == 0)
-        {
-            SetConnection("No server path", "BarMutedBrush");
-            if (manual || _lastSignature != "" || _lastReachable)
-            {
-                _lastSignature = "";
-                _lastReachable = false;
-                Render(snap, "Set the Server path in Settings to start.");
-            }
-            return;
-        }
-
-        if (snap.FromCache && reader?.Status is { Reachable: false } st)
-            // ang reader ang hindi makarating sa server; ang huling kopya ang ipinapakita (hindi nagla-lag ang window)
-            SetConnection("Server not reachable - last data " + (st.LastOkAt?.ToString("hh:mm:ss tt", Inv) ?? "-"), "BadBrush");
-        else
-            SetConnection(snap.Reachable ? "Server connected" : "Server not reachable", snap.Reachable ? "OkBrush" : "BadBrush");
-
-        bool changed = manual || snap.Signature != _lastSignature || snap.Reachable != _lastReachable;
-        if (!changed)
-        {
-            // walang bagong file: pero ang "UPDATING" ng ONGOING na lot ay mawawala kapag matagal nang walang pagbabago
-            bool flipped = false;
-            foreach (var l in _allLots) flipped |= l.RefreshUpdating();
-            if (flipped) ApplyLotFilter();
-            return;
-        }
-
-        bool hadData = _lastSignature != "" && _lastReachable;
-        var slowSig = string.Join("\n", snap.Machines.Select(m => m.SlowSignature));
-        bool light = !manual && hadData && snap.Reachable && slowSig == _lastSlowSignature;      // status / ongoing / lot lang ang nagbago
-        _lastSignature = snap.Signature;
-        _lastSlowSignature = slowSig;
-        _lastReachable = snap.Reachable;
-        if (!manual && hadData && snap.Reachable)
-        {
-            Toast("Data updated.", ToastKind.Info);      // indication na may bagong data
-            ShowUpdatedBadge();                          // nananatili ng ilang segundo sa header
-        }
-        try
-        {
-            Render(snap, snap.Reachable
-                ? "No machines found in the sender folder."
-                : "Cannot find the sender folder in the Server path:\n" + snap.Root, light);
-        }
-        finally
-        {
-            HandleOngoing(snap);      // kahit may error sa pag-render, naa-update pa rin ang ONGOING banner
-        }
-    }
-
-    // ---------- dashboard_server_reader.bat (indication kung tumatakbo ang reader) ----------
-
-    private string _readerSig = "";
-
-    /// <summary>Berde = tumatakbo ang reader; pula = hindi tumatakbo / hindi naka-install (direkta sa server ang basa, puwedeng mag-lag).</summary>
-    private void ApplyReader(ServerReaderInfo reader, string server)
-    {
-        // S4-25: sinasabi ng reader (status.json GamesLock) kung may games_password.lock sa server; wala = LOCKED ang Games
-        GamesBtn.ToolTip = reader.State == ServerReaderState.Running && reader.Status?.GamesLock == "NOT_SET"
-            ? "Games is LOCKED: no Games password has been set (Slider_lapping > Settings > Dashboard Games password)."
-            : null;
-        if (reader.Signature == _readerSig) return;
-        bool first = _readerSig == "";
-        _readerSig = reader.Signature;
-
-        string text, brush, tip;
-        var last = reader.Status?.LastOkAt?.ToString("hh:mm:ss tt", Inv) ?? "-";
-        switch (reader.State)
-        {
-            case ServerReaderState.Running when reader.UseCache && reader.Status is { Reachable: false }:
-                text = "Reader running - server not reachable"; brush = "WarnBrush";
-                tip = $"The reader cannot reach the Server path now. The Dashboard shows the last data (copied {last}).\n{reader.Status?.Error}\nClick to open the reader BAT.";
-                break;
-            case ServerReaderState.Running when reader.UseCache:
-                text = "Reader running"; brush = "OkBrush";
-                tip = $"dashboard_server_reader.bat is running. The Dashboard reads its local copy of the server (last full copy {last}).\nClick to open the reader BAT.";
-                break;
-            case ServerReaderState.Running:
-                text = "Reader running - waiting for the first copy"; brush = "WarnBrush";
-                tip = "The reader is running but has not copied the Server path yet (or its Server path is different). The Dashboard reads the server directly until then.\n" + reader.Status?.Error;
-                break;
-            case ServerReaderState.NotRunning:
-                text = "Reader NOT running"; brush = "BadBrush";
-                tip = "dashboard_server_reader.bat is installed but not running, so the Dashboard reads the server directly and may lag or show errors.\nClick, then choose [3] Start in the BAT menu.";
-                break;
-            default:
-                text = "Reader not installed"; brush = "BadBrush";
-                tip = "dashboard_server_reader.bat is not installed, so the Dashboard reads the server directly and may lag or show errors.\nClick, then choose [1] Install in the BAT menu.";
-                break;
-        }
-        ReaderText.Text = text;
-        ReaderPill.Background = Palette.Get(brush);
-        ReaderPill.ToolTip = tip;
-
-        if (reader.State != ServerReaderState.Running && server.Length > 0)
-            Toast(first ? "The server reader is not running. The Dashboard reads the server directly and may lag. Click the red Reader button."
-                        : "The server reader stopped. The Dashboard now reads the server directly and may lag.", ToastKind.Bad);
-    }
-
-    private void ReaderPill_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => OpenReaderBat();
-
-    /// <summary>Buksan ang menu ng dashboard_server_reader.bat (Install / Uninstall / Start / Stop / Status / Watch live).</summary>
-    private void OpenReaderBat()
-    {
-        var bat = ServerCache.ReaderBat;
-        try
-        {
-            if (!File.Exists(bat))
-            {
-                Toast("dashboard_server_reader.bat was not found next to the Dashboard: " + bat, ToastKind.Bad);
-                return;
-            }
-            Process.Start(new ProcessStartInfo(bat) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(bat)! });
-        }
-        catch (Exception ex)
-        {
-            DashLog.Error("Open reader bat", ex);
-            Toast("Cannot open the reader BAT: " + ex.Message, ToastKind.Bad);
-        }
-    }
-
-    // ---------- ongoing measurement (indication lang; hindi nila nila-lock ang Dashboard dahil lahat ng machine ang mino-monitor) ----------
-
-    private string _ongoingKey = "";
-    private HashSet<string> _ongoingSet = new();
-
-    private void HandleOngoing(DashSnapshot snap)
-    {
-        var current = snap.Machines.Where(m => m.OngoingKind.Length > 0)
-            .Select(m => (Name: m.Name, Kind: m.OngoingKind)).ToList();
-        var key = string.Join("|", current.Select(c => c.Name + ":" + c.Kind).OrderBy(x => x));
-        if (key == _ongoingKey) return;
-        _ongoingKey = key;
-
-        var now = current.Select(c => c.Name + ":" + c.Kind).ToHashSet();
-        var started = current.Where(c => !_ongoingSet.Contains(c.Name + ":" + c.Kind)).ToList();
-        _ongoingSet = now;
-
-        if (current.Count == 0)
-        {
-            OngoingHost.Visibility = Visibility.Collapsed; OngoingHost.Child = null;
-            TaskbarItemInfo = null;                          // tapos na ang measurement: bumabalik sa normal ang taskbar icon
-            return;
-        }
-
-        // dialog (walang X): nananatili hangga't may ongoing; nawawala kapag tapos na
-        var card = new StackPanel();
-        card.Children.Add(new TextBlock { Text = "\u25CF  ONGOING MEASUREMENT", FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White });
-        foreach (var c in current)
-            card.Children.Add(new TextBlock { Text = c.Name + "  -  " + c.Kind, Foreground = Brushes.White, Margin = new Thickness(0, 4, 0, 0) });
-        OngoingHost.Child = new Border
-        {
-            Background = Palette.Get("BadBrush"), CornerRadius = new CornerRadius(8), Padding = new Thickness(18, 10, 18, 12),
-            Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top,
-            Child = card,
-        };
-        Panel.SetZIndex(OngoingHost, 100);
-        OngoingHost.Visibility = Visibility.Visible;
-
-        // taskbar icon nagiging pula habang may ongoing (kapareho ng TDK-TPC; puwede pa ring i-minimize, hindi naka-lock ang Dashboard)
-        TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo
-        {
-            ProgressState = System.Windows.Shell.TaskbarItemProgressState.Error, ProgressValue = 1.0,
-        };
-
-        // ituon sa tab na may bagong ongoing
-        if (started.Count > 0) FocusTabFor(started[0].Kind);
-    }
-
-    private void FocusTabFor(string kind)
-    {
-        if (kind == "Lot") { MainTabs.SelectedIndex = 1; SyncNav("1"); return; }
-        MainTabs.SelectedIndex = 0; SyncNav("0");
-        DashboardTabs.SelectedIndex = kind == "Master" || kind == "Calibration" ? 1 : 0;      // Master Unit = Machines
-    }
-
-    /// <summary>I-check ang sidebar item na tugma sa tab (para sumunod ang highlight).</summary>
-    private void SyncNav(string tag)
-    {
-        foreach (var rb in FindVisual<RadioButton>(this))
-            if (rb.GroupName == "Nav" && rb.Tag as string == tag) { rb.IsChecked = true; break; }
-    }
-
-    private static IEnumerable<T> FindVisual<T>(DependencyObject root) where T : DependencyObject
-    {
-        int n = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
-        for (int i = 0; i < n; i++)
-        {
-            var c = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
-            if (c is T t) yield return t;
-            foreach (var d in FindVisual<T>(c)) yield return d;
-        }
-    }
-
-    /// <summary>light = true: ang machine cards, Machines table at lot lang ang ina-update (mabilis); hindi ginagalaw ang Master / Calibration at trend (napapanatili ang scroll at napili).</summary>
-    private void Render(DashSnapshot snap, string emptyMessage, bool light = false)
-    {
-        var machines = new List<MachineRow>();
-        var results = new List<ResultRow>();
-        var lots = new List<LotRowVm>();
-        int issues = 0;
-
-        foreach (var m in snap.Machines)
-        {
-            machines.Add(MachineRow.From(m));
-
-            foreach (var r in light ? Array.Empty<DashResult?>() : new[] { m.Master, m.Calibration })
-            {
-                if (r == null) continue;
-                var row = ResultRow.From(m, r);
-                AttachChart(row, m, r.Kind == "Master" ? ImgKeys.MasterChart : ImgKeys.CalibrationChart);
-                results.Add(row);
-                if (row.Status == "FAIL" || row.Status == "WARNING") issues++;
-            }
-
-            if (m.Lots != null)
-                foreach (var l in m.Lots.Rows) lots.Add(LotRowVm.From(m, l));
-        }
-        lots = lots.OrderByDescending(l => l.StartTime).ToList();
-        LotRowVm.ApplyMeasNo(lots);
-        LotTiming.Apply(lots);                                        // S5: karaniwang oras ng pagsukat; OVER TIME kapag lumampas
-        _allLots = lots;
-        _alerts.CheckLots(lots, snap.Reachable);                      // S5: bagong AVERAGE labas sa UCL / LCL; TAG na pinalitan ng iba
-        _tagsSig = TagsPage.Render(TagsHost, _allLots, _tagsSig);      // S4-22: Tags page (nagre-render lang kapag may nagbago)
-        TargetingPage.Update(_allLots);                               // S4-28: Targeting: LOTS column / lot ng wafer (konektado sa Lot tracking)
-
-        // Trend tab: latest trend + master trend ng bawat machine (i-decode dito sa UI thread)
-        // S4-11: ang native chart ay binubuo lang kapag nagbago ang mga file ng trend (hindi nare-reset ang scroll / zoom / animation kada refresh)
-        var trendSig = string.Join("|", snap.Machines.Select(x => x.Pc + "/" + x.Sender + "/" + x.SlowSignature));
-        bool rebuildTrend = !light && trendSig != _trendSig;
-        var imageCards = new List<MachineImagesVm>();
-        foreach (var m in rebuildTrend ? snap.Machines : new List<DashMachine>())
-        {
-            var vm = new MachineImagesVm { Title = m.Name };
-            vm.TrendFolder = TrendFolderOf(m, "trend");
-            vm.MasterTrendFolder = TrendFolderOf(m, "master_trend");
-            FillImage(vm.LatestTrend, m, ImgKeys.LatestTrend);
-            FillImage(vm.MasterTrend, m, ImgKeys.MasterTrend);
-            vm.TrendMetrics = DashEndorsement.Metrics(m, ImgKeys.TrendMetricPrefix, _ => true);
-            vm.MasterTrendMetrics = DashEndorsement.Metrics(m, ImgKeys.MasterTrendMetricPrefix, _ => true);
-            var tNew = m.Images.Where(i => i.Caption.StartsWith(ImgKeys.TrendMetricPrefix)).Select(i => i.Time).Max();
-            var mNew = m.Images.Where(i => i.Caption.StartsWith(ImgKeys.MasterTrendMetricPrefix)).Select(i => i.Time).Max();
-            if (vm.HasTrendMetrics) vm.TrendMetricsCaption = "One chart per parameter  -  latest run" + (tNew.HasValue ? ", updated " + tNew.Value.ToString("yyyy-MM-dd hh:mm:ss tt", Inv) : "");
-            if (vm.HasMasterTrendMetrics) vm.MasterTrendMetricsCaption = "One chart per parameter  -  all Data source 1" + (mNew.HasValue ? ", updated " + mNew.Value.ToString("yyyy-MM-dd hh:mm:ss tt", Inv) : "");
-
-            // S4-11: native chart (animated, zoom) kapag may xlsx na; kung wala pa, ang png ang ipinapakita gaya ng dati
-            try
-            {
-                var senderName = string.IsNullOrWhiteSpace(m.Sender) ? "" : m.Sender.Trim() + "  -  ";
-                if (m.LatestTrendSeries is { Points.Count: > 0 } latest)
-                {
-                    vm.TrendNative = DashTrendChart.BuildAll(latest,
-                        "One chart per parameter  -  latest run, updated " + latest.Updated.ToString("yyyy-MM-dd hh:mm:ss tt", Inv), senderName);
-                    vm.TrendMetrics = new();
-                    vm.LatestTrend = new ImageItemVm { Caption = ImgKeys.LatestTrend };
-                }
-                if (m.MasterTrendSeries is { Points.Count: > 0 } master)
-                {
-                    var shown = master.TotalPoints > master.Points.Count ? $"latest {master.Points.Count} of {master.TotalPoints} points, " : "";
-                    vm.MasterTrendNative = DashTrendChart.BuildAll(master,
-                        "One chart per parameter  -  all Data source 1 (" + shown + "updated " + master.Updated.ToString("yyyy-MM-dd hh:mm:ss tt", Inv) + ")", "Master trend  -  ");
-                    vm.MasterTrendMetrics = new();
-                    vm.MasterTrend = new ImageItemVm { Caption = ImgKeys.MasterTrend };
-                }
-            }
-            catch (Exception ex) { DashLog.Error("Native trend chart " + m.Name, ex); }
-            imageCards.Add(vm);
-        }
-        if (rebuildTrend) { ImagesList.ItemsSource = imageCards; _trendSig = trendSig; }
-
-        // KPI
-        KpiMachines.Text = machines.Count.ToString(Inv);
-        KpiOperational.Text = machines.Count(x => x.State == "OPERATIONAL").ToString(Inv);
-        KpiUnderMaint.Text = machines.Count(x => x.State == "UNDER-MAINT").ToString(Inv);
-        if (!light) KpiIssues.Text = issues.ToString(Inv);
-        KpiLots.Text = lots.Count(l => l.Status == "ONGOING").ToString(Inv);
-
-        // Machine cards (sa taas): panatilihin ang scroll position kapag nag-refresh
-        var cardOffset = MachineCardsScroll.VerticalOffset;
-        MachineCards.ItemsSource = snap.Machines.Select(MachineCardVm.From).ToList();
-        MachineCardsScroll.ScrollToVerticalOffset(cardOffset);
-
-        // tables
-        MachinesGrid.ItemsSource = machines;
-
-        if (!light)
-        {
-            var selectedKey = (ResultsGrid.SelectedItem as ResultRow)?.Key;
-            ResultsGrid.ItemsSource = results;
-            ResultsGrid.SelectedItem = results.FirstOrDefault(r => r.Key == selectedKey) ?? results.FirstOrDefault();
-        }
-
-        ApplyLotFilter();
-
-        EmptyText.Text = emptyMessage;
-        EmptyText.Visibility = machines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    // Pindot sa chart ng Trend tab: bubukas na malaki (parehong dialog ng Endorsement)
-    private void Chart_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
-    {
-        if (sender is not Image { Source: { } source } img) return;
-        try { Slider_lapping.EndorsementPage.ShowChartDialog(this, img.Tag as string ?? "Chart", source); }
-        catch (Exception ex)
-        {
-            DashLog.Error("Trend chart enlarge", ex);
-            MessageBox.Show(this, $"Cannot open the chart:\n{ex.Message}", "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-        e.Handled = true;
-    }
-
-    // May sariling scroll ang listahan ng chart; kapag nasa dulo na, ipasa ang gulong sa labas (kapareho ng Endorsement)
-    // trend\\trend at trend\\master_trend sa server; kung wala pa ang subfolder, ang trend\\ mismo
-    private static string TrendFolderOf(DashMachine m, string sub)
-    {
-        if (string.IsNullOrWhiteSpace(m.SenderDir)) return "";
-        var dir = System.IO.Path.Combine(m.SenderDir, "trend", sub);
-        return System.IO.Directory.Exists(dir) ? dir : System.IO.Path.Combine(m.SenderDir, "trend");
-    }
-
-    private void OpenTrendFolder_Click(object sender, RoutedEventArgs e)
-    {
-        var dir = (sender as Button)?.Tag as string ?? "";
-        if (dir.Length == 0 || !System.IO.Directory.Exists(dir)) { Toast("The folder was not found on the server.", ToastKind.Warn); return; }
-        try { Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true }); }
-        catch (Exception ex) { DashLog.Error("Open trend folder", ex); Toast("Could not open the folder.", ToastKind.Bad); }
-    }
-
-    // master trend: ang mouse wheel ay gumagalaw pa-gilid; kapag dulo na, ang buong page ang gagalaw
-    private void HScroll_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
-    {
-        if (sender is not ScrollViewer sv || sv.ScrollableWidth <= 0) return;
-        bool left = e.Delta > 0;
-        if (left ? sv.HorizontalOffset <= 0 : sv.HorizontalOffset >= sv.ScrollableWidth) return;
-        sv.ScrollToHorizontalOffset(sv.HorizontalOffset - e.Delta);
-        e.Handled = true;
-    }
-
-    private void Scroll_PreviewMouseWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
-    {
-        if (sender is not ScrollViewer sv || e.Handled) return;
-        bool up = e.Delta > 0;
-        bool canMove = up ? sv.VerticalOffset > 0 : sv.VerticalOffset < sv.ScrollableHeight;
-        if (sv.ScrollableHeight > 0 && canMove) return;
-        e.Handled = true;
-        System.Windows.DependencyObject? parent = System.Windows.Media.VisualTreeHelper.GetParent(sv);
-        while (parent != null && parent is not ScrollViewer) parent = System.Windows.Media.VisualTreeHelper.GetParent(parent);
-        (parent as ScrollViewer)?.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
-        {
-            RoutedEvent = UIElement.MouseWheelEvent,
-            Source = sender
+            if (_page != from)                     // hindi pa bumalik ang user sa view na ito
+                outView.Visibility = Visibility.Collapsed;
         });
+        Motion.SwapIn(inView, inShift, dir * SlideDistance, 140);
+
+        if (to == 7) MasterUnit.ShowTab();
+        else if (to == 6) Endorsement.ShowTab();
+        else if (to == 5) SettingsInfo.Show(_settings, 220);
+        else if (to == 4) Lot.ShowTab();
+        else if (to == 3) Trend.Refresh(_settings);
+        else if (to == 2) Calibration.Refresh(_settings);
+        else if (to == 1) Master.Refresh(_settings);
+        else RefreshHome(240);
     }
 
-    private static void FillImage(ImageItemVm item, DashMachine m, string caption)
+    private void MoveNav(int index)
     {
-        var img = m.Images.FirstOrDefault(i => i.Caption == caption);
-        if (img == null) { item.Note = "Not available yet."; return; }
-        if (img.Data == null) { item.Note = $"Cannot be loaded ({img.Error}): {img.Path}"; return; }
-        item.Source = DashImageLoader.Decode(img.Data, out var decodeError);
-        if (item.Source == null) item.Note = $"Cannot be loaded ({decodeError}): {img.Path}";
+        IndicatorShift.BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(index * NavHeight, TimeSpan.FromMilliseconds(380)) { EasingFunction = Motion.EaseOut });
+
+        NavHome.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(index == 0 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
+        NavMaster.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(index == 1 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
+        NavCalibration.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(index == 2 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
+        NavTrend.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(index == 3 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
+        NavLot.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(index == 4 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
+        NavSettings.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(index == 5 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
+        NavEndorsement.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(index == 6 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
+        NavMasterUnit.BeginAnimation(OpacityProperty,
+            new DoubleAnimation(index == 7 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
     }
 
-    private static void AttachChart(ResultRow row, DashMachine m, string caption)
+    // ---------- Search Files tab at footer ----------
+    private void RefreshHome(double baseDelayMs)
     {
-        var tmp = new ImageItemVm();
-        FillImage(tmp, m, caption);
-        row.Chart = tmp.Source;
-        row.ChartNote = tmp.Note == "Not available yet." ? "" : tmp.Note;
-    }
+        Search.Refresh(_settings, baseDelayMs);
 
-    /// <summary>VIEW sa Lot tracking: buksan ang larawang inattach ng user (nasa Server path). Binabasa sa background; Esc = isara.</summary>
-    private async void LotImage_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement { Tag: string path } || path.Length == 0) return;
-
-        var img = await Task.Run(() => DashImageLoader.Read("Lot image", path));
-        System.Windows.Media.ImageSource? src = null;
-        string error = img.Error;
-        if (img.Data != null)
-        {
-            src = DashImageLoader.Decode(img.Data, out var decodeError);
-            if (src == null) error = decodeError;
-        }
-
-        UIElement content = src != null
-            ? new ScrollViewer
-            {
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                Content = new Image { Source = src, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(12) },
-            }
-            : new TextBlock
-            {
-                Text = $"Cannot open the image.\n{error}\n{path}",
-                Foreground = Palette.Get("BadBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(20),
-            };
-
-        var win = new Window
-        {
-            Title = "Lot image  -  " + System.IO.Path.GetFileName(path),
-            Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Width = 900, Height = 650,
-            Background = Palette.Get("CanvasBrush"), Foreground = Palette.Get("InkBrush"),
-            Content = content,
-        };
-        win.KeyDown += (_, k) => { if (k.Key == System.Windows.Input.Key.Escape) win.Close(); };
-        win.Show();
-    }
-
-    private void LotSearch_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (_ready) ApplyLotFilter();
-    }
-
-    private void ApplyLotFilter()
-    {
-        // Tag filter: ire-rebuild lang ang listahan kapag may bagong tag (hindi nawawala ang pinili)
-        const string AllTags = "All tags";
-        var tags = new List<string> { AllTags };
-        tags.AddRange(_allLots.Select(l => l.Tag).Where(t => t.Length > 0).Distinct().OrderBy(t => t));
-        var current = LotTagFilter.SelectedItem as string ?? AllTags;
-        if (!(LotTagFilter.ItemsSource is List<string> old && old.SequenceEqual(tags)))
-        {
-            LotTagFilter.SelectionChanged -= LotFilter_SelectionChanged;
-            LotTagFilter.ItemsSource = tags;
-            LotTagFilter.SelectedItem = tags.Contains(current) ? current : AllTags;
-            LotTagFilter.SelectionChanged += LotFilter_SelectionChanged;
-            current = LotTagFilter.SelectedItem as string ?? AllTags;
-        }
-
-        // Machine filter: hiwalay ang lot tracking ng bawat machine (ire-rebuild lang kapag may bagong machine)
-        const string AllMachines = "All machines";
-        var machines = new List<string> { AllMachines };
-        machines.AddRange(_allLots.Select(l => l.Machine).Where(t => t.Length > 0).Distinct().OrderBy(t => t));
-        var curMachine = LotMachineFilter.SelectedItem as string ?? AllMachines;
-        if (!(LotMachineFilter.ItemsSource is List<string> oldM && oldM.SequenceEqual(machines)))
-        {
-            LotMachineFilter.SelectionChanged -= LotFilter_SelectionChanged;
-            LotMachineFilter.ItemsSource = machines;
-            LotMachineFilter.SelectedItem = machines.Contains(curMachine) ? curMachine : AllMachines;
-            LotMachineFilter.SelectionChanged += LotFilter_SelectionChanged;
-            curMachine = LotMachineFilter.SelectedItem as string ?? AllMachines;
-        }
-
-        var filter = LotFilter.SelectedItem as string ?? "All";
-        var search = LotSearchBox.Text.Trim();
-        IEnumerable<LotRowVm> q = _allLots;
-        if (curMachine != AllMachines) q = q.Where(l => l.Machine == curMachine);
-        if (filter != "All") q = q.Where(l => l.Status == filter);
-        if (current != AllTags) q = q.Where(l => l.Tag == current);
-        if (search.Length > 0)
-            q = q.Where(l => l.Wafer.Contains(search, StringComparison.OrdinalIgnoreCase)
-                          || l.RawBarcode.Contains(search, StringComparison.OrdinalIgnoreCase));
-        var shown = q.ToList();
-        LotRowVm.ApplyMerge(shown);          // DATE / WAFER / BARCODE / OPERATOR: naka-merge sa unang row ng magkakasunod na pareho
-        // napapanatili ang napiling rows habang nagre-refresh (para magamit ang Add to group / Remove)
-        // Search wafer: "Can only change SelectedItems collection in multiple selection modes" ang error kapag ginalaw ang
-        // SelectedItems habang nagbabago ang laman ng grid. Lahat ng galaw sa selection ay nasa try; kapag pumalpak, walang piniling row lang.
-        var selected = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        try { foreach (var x in LotsGrid.SelectedItems.OfType<LotRowVm>()) selected.Add(x.Key); }
-        catch (Exception ex) { DashLog.Error("Read selection", ex); }
-        LotsGrid.ItemsSource = shown;
-        if (selected.Count > 0)
-        {
-            try
-            {
-                if (LotsGrid.SelectionMode == DataGridSelectionMode.Extended)
-                    foreach (var r in shown.Where(r => selected.Contains(r.Key))) LotsGrid.SelectedItems.Add(r);
-            }
-            catch (Exception ex)
-            {
-                DashLog.Error("Restore selection", ex);      // hindi dapat masira ang refresh dahil sa selection
-                try { LotsGrid.UnselectAll(); } catch { /* wala nang magagawa */ }
-            }
-        }
-        LotCountText.Text = $"{shown.Count} of {_allLots.Count} lots  -  updated {DateTime.Now:HH:mm:ss}";
-
-        _shownLots = shown;
-        try { _overview.Render(LotOverviewHost, shown, PickLot, LotAttentionHost); }
-        catch (Exception ex) { DashLog.Error("Lot overview", ex); }       // hindi dapat masira ang Lot tracking dahil dito
-        RenderGroups(false);
-    }
-
-    /// <summary>NEEDS ATTENTION: piliin ang row sa ALL MEASURE ROWBAR at i-scroll ito sa view.</summary>
-    private void PickLot(LotRowVm r)
-    {
-        try { LotSubTabs.SelectedIndex = 0; LotsGrid.UpdateLayout(); LotsGrid.SelectedItem = r; LotsGrid.ScrollIntoView(r); LotsGrid.BringIntoView(); }   // balik sa Rowbar sub-tab
-        catch (Exception ex) { DashLog.Error("Pick lot", ex); }
-    }
-
-    // ---------- mga table ng group (Sheet 3, BA682) ----------
-
-    private void RenderGroups(bool force)
-    {
-        try
-        {
-            // huwag muling iguhit kung walang nagbago (mabigat kapag marami ang group)
-            var sig = string.Join("|", _shownLots.Select(r => r.Key + r.Status + r.StatusText + r.End + r.Tag + r.Note + r.Operator + r.RawBarcode + r.BarType))
-                    // AVERAGE: minsan nahuhuli itong isulat ng machine kaysa sa DONE; kung wala ito rito, hindi naiguguhit ulit ang average at chart.
-                    // _allLots (hindi lang _shownLots) dahil ang PREVIOUS ng wafer ay puwedeng galing sa row na naka-filter.
-                    + "#" + string.Join("|", _allLots.Select(r => r.Key + r.Average));
-            if (!force && sig == _groupsSig) { UpdateGroupChip(); return; }
-            _groupsSig = sig;
-            // combined: ang mga group table ay nasa loob na ng bawat shift card (Per shift + Groups)
-            try { _shiftView.Render(LotShiftHost, _allLots, _shownLots, _shiftTimes, _groupsView, this, () => RenderGroups(true)); }
-            catch (Exception ex) { DashLog.Error("Shift and group tables", ex); }
-            UpdateGroupChip();
-        }
-        catch (Exception ex) { DashLog.Error("Group tables", ex); }       // hindi dapat masira ang Lot tracking dahil dito
-    }
-
-    private void UpdateGroupChip()
-    {
-        int n = _groupsView.NewCount;
-        NewGroupChip.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (n > 0) NewGroupChip.Content = n == 1 ? "1 new group \u2193" : n + " new groups \u2193";
-    }
-
-    private void NewGroupChip_Click(object sender, RoutedEventArgs e) => _groupsView.ScrollToNew();
-
-    // ---------- manual na group (Create / Add / Remove) ----------
-
-    private List<string> GroupChoices()
-    {
-        var list = GroupOverrideStore.ReadTitles(_settings.ServerPath);
-        foreach (var g in _allLots.Where(l => l.GroupManual).Select(l => l.Group).Distinct())
-            if (!list.Contains(g, StringComparer.OrdinalIgnoreCase)) list.Add(g);
-        return list.OrderBy(t => t, StringComparer.OrdinalIgnoreCase).ToList();
-    }
-
-    private void LotGroupPick_DropDownOpened(object? sender, EventArgs e)
-    {
-        var current = LotGroupPick.SelectedItem as string;
-        LotGroupPick.ItemsSource = GroupChoices();
-        if (current != null) LotGroupPick.SelectedItem = current;
-    }
-
-    private void LotActionMessage(string text) => LotActionText.Text = text;
-
-    private void LotCreateGroup_Click(object sender, RoutedEventArgs e)
-    {
-        var server = (_settings.ServerPath ?? "").Trim();
-        if (server.Length == 0 || !System.IO.Directory.Exists(server)) { LotActionMessage("The Server path was not found."); return; }
-        var dlg = new GroupTitleWindow { Owner = this };
-        if (dlg.ShowDialog() != true) return;
-        try
-        {
-            GroupOverrideStore.AddTitle(server, dlg.Title_);
-            LotGroupPick.ItemsSource = GroupChoices();
-            LotGroupPick.SelectedItem = LotGroupPick.Items.OfType<string>().FirstOrDefault(t => string.Equals(t, dlg.Title_, StringComparison.OrdinalIgnoreCase));
-            LotActionMessage($"Group \"{dlg.Title_}\" created. Select lots, then press ADD.");
-        }
-        catch (Exception ex) { DashLog.Error("Create group", ex); LotActionMessage("Cannot create the group: " + ex.Message); }
-    }
-
-    private void LotAddToGroup_Click(object sender, RoutedEventArgs e)
-    {
-        var group = LotGroupPick.SelectedItem as string;
-        var rows = LotsGrid.SelectedItems.OfType<LotRowVm>().Where(r => r.Id.Length > 0 && r.SenderDir.Length > 0).ToList();
-        if (string.IsNullOrWhiteSpace(group)) { LotActionMessage("Choose a group first (or press Create group)."); return; }
-        if (rows.Count == 0) { LotActionMessage("Select one or more lots in the table first."); return; }
-        ApplyGroup(rows, group);
-    }
-
-    private void LotRemoveFromGroup_Click(object sender, RoutedEventArgs e)
-    {
-        var rows = LotsGrid.SelectedItems.OfType<LotRowVm>().Where(r => r.GroupManual).ToList();
-        if (rows.Count == 0) { LotActionMessage("Select one or more lots that are in a group you added."); return; }
-        ApplyGroup(rows, null);
-    }
-
-    private void LotRowRemove_Click(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.DataContext is LotRowVm row) ApplyGroup(new List<LotRowVm> { row }, null);
-    }
-
-    /// <summary>Isulat ang group (o alisin kapag group = null) sa group_overrides.json ng bawat machine ng mga napiling row. Kusang nilalapat ito ng TDK-TPC.</summary>
-    private void ApplyGroup(List<LotRowVm> rows, string? group)
-    {
-        try
-        {
-            foreach (var byMachine in rows.GroupBy(r => r.SenderDir))
-                GroupOverrideStore.Set(byMachine.Key, byMachine.Select(r => r.Id), group);
-            foreach (var r in rows)
-            {
-                r.GroupManual = group != null;
-                if (group != null) r.Group = group;
-            }
-            LotActionMessage(group == null ? $"{rows.Count} lot(s) removed from their group." : $"{rows.Count} lot(s) added to \"{group}\".");
-            _ = RefreshAsync(true);          // basahin ulit mula sa server (ang Group ay mula sa group_overrides.json)
-        }
-        catch (Exception ex) { DashLog.Error("Lot group", ex); LotActionMessage("Cannot save the group: " + ex.Message); }
-    }
-
-    // ---------- header helpers ----------
-
-    private void UpdatePathText()
-    {
-        var p = (_settings.ServerPath ?? "").Trim();
-        ServerPathText.Text = p.Length == 0 ? "No Server path set" : p;
-    }
-
-    /// <summary>Berdeng "Data updated hh:mm:ss" sa header; nawawala pagkalipas ng ilang segundo.</summary>
-    private void ShowUpdatedBadge()
-    {
-        UpdatedBadge.Background = Palette.Get("OkBrush");
-        UpdatedBadgeText.Text = "\u25CF  Data updated " + DateTime.Now.ToString("hh:mm:ss tt", Inv);
-        UpdatedBadge.Visibility = Visibility.Visible;
-        _badgeTimer.Stop();
-        _badgeTimer.Start();
-    }
-
-    private void SetConnection(string text, string brushKey)
-    {
-        ConnText.Text = text;
-        ConnPill.Background = Palette.Get(brushKey);
-    }
-
-    // ---------- toast ----------
-
-    private void Toast(string message, ToastKind kind)
-    {
-        ToastText.Text = message;
-        ToastHost.Background = Palette.Get(kind switch
-        {
-            ToastKind.Ok => "OkBrush",
-            ToastKind.Warn => "WarnBrush",
-            ToastKind.Bad => "BadBrush",
-            _ => "InkBrush",
-        });
-        FadeToast(1);
-        _toastTimer.Stop();
-        _toastTimer.Start();
-    }
-
-    private void FadeToast(double to)
-    {
-        ToastHost.BeginAnimation(OpacityProperty, new DoubleAnimation(to, TimeSpan.FromMilliseconds(180)));
+        FooterText.Text = SettingsService.CurrentFilePath is { } f
+            ? $"Settings file: {f}"
+            : "Settings file: not saved yet";
     }
 }

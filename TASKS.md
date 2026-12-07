@@ -24,6 +24,8 @@ BAGO (2026-12-07, S5-06, slider_lapping): CHARTS AUDIT (docs/CHARTS_AUDIT.md). L
 
 BAGO (2026-12-07, S6, slider_lapping): sinuri ang bagong improvement.xlsx laban sa code (10c11ce). Nasa SHEET 6 (dulo ng file) ang status. Docs lang ang binago; walang code na ginalaw.
 
+BAGO (2026-12-08, S6 batch 1, slider_lapping): (1) AYOS: ang b499ccd ay na-overwrite ang root MainWindow.xaml.cs (TDK-TPC) ng kopya ng Dashboard; ibinalik mula sa 10c11ce, at ang 3-linyang AVERAGE sig fix ay nasa Dashboard\\MainWindow.xaml.cs na. (2) S6-05: itim na ang text ng puting toast ("Data updated." atbp.). (3) S6-01: Dashboard banner / toast / dilaw na taskbar na "NEEDS USER INTERACTION" para sa kahit anong measurement (DashMachine.NeedsUser). (4) S6-02: berdeng "MEASUREMENT DONE" dialog (30 segundo) + toast kapag natapos ang Master / Calibration / Master Unit. (5) S6-03: "Recv Process" (error dialog ng machine, nasa screenshot) ay default na sa Settings > Alarm (isang beses idadagdag sa mga naka-save na; AppSettings.ErrorAlarmApplied). Hindi pa na-build / na-test sa Windows (walang dotnet). Susunod: S6-04, S6-06, S6-07.
+
 ## LIST
 [~] T01 Endorsement layout: row1 header (1 col) / row2 Reading + Chart (2 cols) /
         row3 Trend + Master trend (2 cols) / row4 footer (1 col). Gayahin ang Lot Monitoring.
@@ -271,12 +273,12 @@ Mga file: Dashboard\RowEdits.cs (bago; RowEditStore, OperatorWindow), Dashboard\
 Static check lang: hindi na-build / na-run. [ ] = hindi pa, [~] = parte o may code pero hindi pa na-test. Ang nasa () ay cell o item number sa Excel.
 
 ### HINDI PA IMPLEMENTED
-[ ] S6-01 (BH5, BV5, AO169) Indication sa Dashboard na kailangan ng user interaction habang Master / Calibration.
+[~] S6-01 (BH5, BV5, AO169) Indication sa Dashboard na kailangan ng user interaction habang Master / Calibration.
         HandleOngoing (Dashboard\MainWindow.xaml.cs) ay hindi binabasa ang UserInput; sa lot rows lang gumagana ang alarm.
-[ ] S6-02 (BX110) Indication na tapos na ang Master / Calibration. Nawawala lang ang ONGOING banner.
-[ ] S6-03 (F180) Error habang tumatakbo ang machine: walang error detection; wala sa default Alarm windows ang error dialog sa screenshot.
+[~] S6-02 (BX110) Indication na tapos na ang Master / Calibration. Nawawala lang ang ONGOING banner.
+[~] S6-03 (F180) Error habang tumatakbo ang machine: walang error detection; wala sa default Alarm windows ang error dialog sa screenshot.
 [ ] S6-04 (#4) ALARM column sa Lot tracking > Per shift (ayon sa Alarm ng Slider lapping > Settings). Nasa Rowbar table lang.
-[ ] S6-05 (AA414) "Font color black": puting box sa kanang-ibaba. ToastHost: puti ang InkBrush background at puti ang text.
+[~] S6-05 (AA414) "Font color black": puting box sa kanang-ibaba. ToastHost: puti ang InkBrush background at puti ang text.
         Chart tooltip ang binago sa 7cb174a, kaya hindi ito naayos.
 [ ] S6-06 (G118, AH118) Late lumalabas ang ONGOING (pagkatapos na ng measurement). Walang nakitang fix.
 [ ] S6-07 (DD190) Parang nag-a-update lang ang Dashboard kapag nakapag-measure na ang dalawang machine. Walang nakitang fix.
