@@ -12,8 +12,9 @@ namespace Slider_lapping;
 /// Isang sheet kada machine: MASTER CORREL + chart, CALIBRATION CORREL + chart (LEVEL = hugis | kulay | text, may legend),
 /// MASTER REPEATABILITY + chart, CALIBRATION REPEATABILITY + chart, TREND (isang chart kada parameter), at ang lahat ng LOTS
 /// na na-measure sa shift (hindi pinuputol). Wala nang MASTER TREND dito (S4-18; nasa Trend page pa rin ng app).
-/// Sa Summary: machine status, tapos kada machine ang MASTER / CALIBRATION CORREL, MASTER / CALIBRATION REPEATABILITY at ang TREND (trend_latest.png),
-/// at sa dulo ang COMBINE LOT MEASUREMENT (lahat ng machine, ascending ayon sa START; S4-20).
+/// Sa Summary: machine status, tapos MASTER & CALIBRATION CORREL, MASTER & CALIBRATION REPEATABILITY (data at chart, kapareho ng sheet ng machine),
+/// MASTER TREND (master_trend.png) at CALIBRATION TREND (trend_latest.png), isang png kada machine sa bawat isa, at sa dulo ang
+/// COMBINE LOT MEASUREMENT (lahat ng machine, ascending ayon sa START; S4-20).
 /// Binabasa lang ang mga file; walang binabago sa Data sources.
 /// </summary>
 public static class EndorsementXlsx
@@ -119,10 +120,19 @@ public static class EndorsementXlsx
         if (machines.Count == 0) summary.Cell(sumRow, 1).Value = "No machines found in the Server path.";
         else
         {
-            // Summary sheet: kada machine ang Correl (Master at Calibration), Repeatability (Master at Calibration) at Trend (trend_latest.png)
+            // Summary sheet: bawat grupo ay may bloke kada machine (kapareho ng laman ng sheet ng machine)
             int detailRow = sumRow + 1;
-            foreach (var (m, state, color) in details)
-                detailRow = MachineSummaryBlock(s, summary, detailRow, m, state, color, InShift, images);
+            detailRow = SummaryGroup(summary, detailRow, "MASTER & CALIBRATION CORREL", details,
+                (row, d) => CorrelBlocks(s, summary, row, d.M, InShift, images));
+            detailRow = SummaryGroup(summary, detailRow, "MASTER & CALIBRATION REPEATABILITY", details, (row, d) =>
+            {
+                row = RepeatSection(s, summary, row, "MASTER REPEATABILITY", "Master", d.M, InShift);
+                return RepeatSection(s, summary, row, "CALIBRATION REPEATABILITY", "Calibration", d.M, InShift);
+            });
+            detailRow = SummaryGroup(summary, detailRow, "MASTER TREND (master_trend.png)", details,
+                (row, d) => TrendPng(summary, row, d.M.TrendImage, d.M.TrendTime, Bytes(images, d.M.TrendImage), InShift));
+            detailRow = SummaryGroup(summary, detailRow, "CALIBRATION TREND (trend_latest.png)", details,
+                (row, d) => TrendPng(summary, row, d.M.TrendLatestImage, d.M.TrendLatestTime, Bytes(images, d.M.TrendLatestImage), InShift));
 
             // S4-20: COMBINE LOT MEASUREMENT sa dulo; parehong header ng per machine lot monitoring, ascending ayon sa START
             int combo = detailRow + 1;
@@ -272,12 +282,29 @@ public static class EndorsementXlsx
         return row;
     }
 
-    /// <summary>Isang bloke ng machine sa Summary: pangalan + status, Correl, Repeatability at Trend (trend_latest.png).</summary>
-    private static int MachineSummaryBlock(AppSettings s, IXLWorksheet ws, int row, EndorsementMachine m, string state, XLColor stateColor,
-        Func<DateTime?, bool> inShift, IReadOnlyDictionary<string, (byte[]? Data, string Error)> images)
+    /// <summary>Isang grupo sa Summary (hal. MASTER &amp; CALIBRATION CORREL): title, tapos isang bloke kada machine (pangalan + status, at ang laman).</summary>
+    private static int SummaryGroup(IXLWorksheet ws, int row, string title, List<(EndorsementMachine M, string State, XLColor Color)> details,
+        Func<int, (EndorsementMachine M, string State, XLColor Color), int> body)
     {
         var bar = ws.Range(row, 1, row, Cols);
-        bar.Style.Fill.BackgroundColor = HeaderFill;
+        bar.Style.Fill.BackgroundColor = Ink;
+        bar.Style.Font.FontColor = XLColor.White;
+        bar.Style.Font.Bold = true;
+        bar.Style.Font.FontSize = 14;
+        ws.Cell(row, 1).Value = title;
+        ws.Row(row).Height = 24;
+        row += 2;
+        foreach (var d in details)
+        {
+            MachineTitle(ws, row, d.M, d.State, d.Color);
+            row = body(row + 2, d) + 1;
+        }
+        return row + 1;
+    }
+
+    private static void MachineTitle(IXLWorksheet ws, int row, EndorsementMachine m, string state, XLColor stateColor)
+    {
+        ws.Range(row, 1, row, Cols).Style.Fill.BackgroundColor = HeaderFill;
         ws.Cell(row, 1).Value = m.Pc + " / " + m.Sender;
         ws.Cell(row, 1).Style.Font.Bold = true;
         ws.Cell(row, 1).Style.Font.FontSize = 14;
@@ -289,30 +316,24 @@ public static class EndorsementXlsx
         ws.Cell(row, 6).Style.Font.FontColor = stateColor;
         ws.Cell(row, 6).Style.Font.Bold = true;
         ws.Row(row).Height = 24;
-        row += 2;
+    }
 
-        row = CorrelBlocks(s, ws, row, m, inShift, images);
-        row = RepeatSection(s, ws, row, "MASTER REPEATABILITY", "Master", m, inShift);
-        row = RepeatSection(s, ws, row, "CALIBRATION REPEATABILITY", "Calibration", m, inShift);
-
-        // TREND: isang png lang, ang trend_latest.png
-        Section(ws, row, "TREND (trend_latest.png)");
-        row++;
-        var png = Bytes(images, m.TrendLatestImage);
+    /// <summary>Isang png ng trend (master_trend.png o trend_latest.png) ng machine. Walang file = "No Trend yet."</summary>
+    private static int TrendPng(IXLWorksheet ws, int row, string? path, DateTime? time, byte[]? png, Func<DateTime?, bool> inShift)
+    {
         if (png == null)
         {
-            ws.Cell(row, 1).Value = m.TrendLatestImage == null ? "No Trend yet." : "trend_latest.png cannot be loaded.";
+            ws.Cell(row, 1).Value = path == null ? "No Trend yet." : "The picture cannot be loaded: " + path;
             ws.Cell(row, 1).Style.Font.FontColor = Gray;
-            return row + 3;
+            return row + 2;
         }
-        if (m.TrendLatestTime != null)
+        if (time != null)
         {
-            ws.Cell(row, 1).Value = "Updated " + Time(m.TrendLatestTime) + (inShift(m.TrendLatestTime) ? "" : "   (none made in this shift yet)");
+            ws.Cell(row, 1).Value = "Updated " + Time(time) + (inShift(time) ? "" : "   (none made in this shift yet)");
             ws.Cell(row, 1).Style.Font.FontColor = Gray;
             row++;
         }
-        int tall = Picture(ws, png, row, 1, PicWidth);
-        return row + tall + 3;
+        return row + Picture(ws, png, row, 1, PicWidth) + 1;
     }
 
     private static int CorrelSection(IXLWorksheet ws, int row, string title, bool has, string record, List<MasterReadingRow> rows,
