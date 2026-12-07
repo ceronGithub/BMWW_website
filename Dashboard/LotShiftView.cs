@@ -44,7 +44,7 @@ public sealed class LotShiftView
         {
             FillOperators(g);
             host.Children.Add(BuildCard(g, shifts, groupsView, owner, onChanged));
-            if (ShiftDialogs.TryGetValue(g.Key, out var shiftWin)) shiftWin.Fill(BuildShiftDialogBody(g));
+            if (ShiftDialogs.TryGetValue(g.Key, out var shiftWin)) shiftWin.Fill(BuildShiftDialogBody(g, shifts, owner, onChanged));
             var sg = g;
             foreach (var grp in LotGroupsView.Build(sg.Rows, shifts))      // bukas na dialog ng group = bagong laman
                 groupsView.RefreshDialog(grp, owner, onChanged, gp => BuildGrid(sg, gp.Rows, true));
@@ -80,15 +80,41 @@ public sealed class LotShiftView
         head.Children.Add(toggle);
         head.Children.Add(title);
         head.Children.Add(summary);
-        var openShift = new Button { Content = "OPEN SHIFT TABLE", Style = (Style)Application.Current.FindResource("GhostButton"), Height = 26, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(14, 0, 0, 0), ToolTip = "Open the table of all rows of this shift (all wafers and machines) in a window" };
-        openShift.Click += (_, _) => ShowShiftDialog(g, owner);
+        var openShift = new Button { Content = "OPEN", MinWidth = 64, Style = (Style)Application.Current.FindResource("GhostButton"), Height = 26, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(14, 0, 0, 0), ToolTip = "Open this shift in a window: the limits (UCL / CL / LCL), chart and table of every wafer and machine" };
+        openShift.Click += (_, _) => ShowShiftDialog(g, shifts, owner, onChanged);
         head.Children.Add(openShift);
+
+        // RENAME at OPEN FILE LOCATION: katabi ng OPEN. Isang group = diretso; marami = lalabas ang listahan ng group ng shift
+        var tools = new StackPanel { Orientation = Orientation.Horizontal };
+        Button ToolBtn(string text, string tip, Action<LotGroupsView.Grp> act)
+        {
+            var b = new Button { Content = text, Style = (Style)Application.Current.FindResource("GhostButton"), Height = 26, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(8, 0, 0, 0), ToolTip = tip };
+            b.Click += (_, _) =>
+            {
+                if (groupList.Count == 0) return;
+                if (groupList.Count == 1) { act(groupList[0]); return; }
+                var menu = new ContextMenu { PlacementTarget = b, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+                foreach (var gp in groupList)
+                {
+                    var x = gp;
+                    var mi = new MenuItem { Header = $"{x.LotUnit} | {x.Machine} | {x.Date}" };
+                    mi.Click += (_, _) => act(x);
+                    menu.Items.Add(mi);
+                }
+                menu.IsOpen = true;
+            };
+            return b;
+        }
+        tools.Children.Add(ToolBtn("RENAME", "Rename the group of this shift", gp => groupsView.Rename(gp, owner, onChanged)));
+        tools.Children.Add(ToolBtn("OPEN FILE LOCATION", "Open the folder of the group's Excel file in File Explorer", gp => LotGroupsView.OpenGroupLocation(gp, owner)));
+        try { Slider_lapping.ButtonIcons.Apply(tools); } catch { /* icon lang; ligtas laktawan */ }
+        head.Children.Add(tools);
 
         var bodyHost = new Border();
         FrameworkElement? body = null;
         void Show()
         {
-            if (isOpen && body == null) body = BuildBody(g, groupList, groupsView, owner, onChanged);
+            if (isOpen && body == null) body = BuildBody(g, groupList, shifts, groupsView, owner, onChanged);
             bodyHost.Child = isOpen ? body : null;
             toggle.Content = isOpen ? "\u25BE" : "\u25B8";
         }
@@ -119,25 +145,25 @@ public sealed class LotShiftView
 
     private static readonly Dictionary<string, GroupDetailWindow> ShiftDialogs = new(StringComparer.OrdinalIgnoreCase);
 
-    private static FrameworkElement BuildShiftDialogBody(ShiftGrp g)
+    private static FrameworkElement BuildShiftDialogBody(ShiftGrp g, ShiftTimesJson shifts, Window owner, Action onChanged)
     {
         WaferLimitUi.MarkPerWafer(g.Rows);
         var body = new StackPanel();
-        var chart = WaferLimitUi.BuildChart(g.Rows, new WaferLimit());
-        if (chart != null)
+        // iisang OPEN: kada group (wafer + machine) ang limits (UCL / CL / LCL), chart at table
+        foreach (var grp in LotGroupsView.Build(g.Rows, shifts))
         {
             body.Children.Add(new TextBlock
             {
-                Text = "AVERAGE per rowbar (red = outside the limits of its wafer; set the limits in the group window)",
-                Foreground = (Brush)Application.Current.FindResource("MutedBrush"), Margin = new Thickness(2, 0, 0, 4),
+                Text = $"{grp.Shift} | {grp.LotUnit} | {grp.Machine} | {grp.Date}", FontWeight = FontWeights.SemiBold, FontSize = 14,
+                Margin = new Thickness(2, 14, 0, 6),
             });
-            body.Children.Add(chart);
+            var gp = grp;
+            body.Children.Add(LotGroupsView.BuildBody(gp, owner, onChanged, x => BuildGrid(g, x.Rows, true)));
         }
-        body.Children.Add(BuildGrid(g, g.Rows, false));
         return body;
     }
 
-    private static void ShowShiftDialog(ShiftGrp g, Window owner)
+    private static void ShowShiftDialog(ShiftGrp g, ShiftTimesJson shifts, Window owner, Action onChanged)
     {
         if (ShiftDialogs.TryGetValue(g.Key, out var open))
         {
@@ -147,8 +173,9 @@ public sealed class LotShiftView
         }
         var win = new GroupDetailWindow($"{g.Shift} | {g.Day}", owner);
         ShiftDialogs[g.Key] = win;
+        win.WindowState = WindowState.Maximized;          // full screen
         win.Closed += (_, _) => ShiftDialogs.Remove(g.Key);
-        win.Fill(BuildShiftDialogBody(g));
+        win.Fill(BuildShiftDialogBody(g, shifts, owner, onChanged));
         win.Show();
     }
 
@@ -225,7 +252,7 @@ public sealed class LotShiftView
     }
 
     /// <summary>S4-15: chart ng AVERAGE ng bawat rowbar ng shift (pula = labas sa limit ng wafer nito), at sa ilalim ang table.</summary>
-    private static FrameworkElement BuildBody(ShiftGrp g, List<LotGroupsView.Grp> groupList, LotGroupsView groupsView, Window owner, Action onChanged)
+    private static FrameworkElement BuildBody(ShiftGrp g, List<LotGroupsView.Grp> groupList, ShiftTimesJson shifts, LotGroupsView groupsView, Window owner, Action onChanged)
     {
         WaferLimitUi.MarkPerWafer(g.Rows);
         var body = new StackPanel();
@@ -241,7 +268,7 @@ public sealed class LotShiftView
         }
         // combined: isang table kada group (wafer + machine) ng shift na ito; ang limits, rename at open file location ay nasa group card
         foreach (var grp in groupList)
-            body.Children.Add(groupsView.CardFor(grp, owner, onChanged, gp => BuildGrid(g, gp.Rows, true)));
+            body.Children.Add(groupsView.CardFor(grp, owner, onChanged, gp => BuildGrid(g, gp.Rows, true), () => ShowShiftDialog(g, shifts, owner, onChanged)));
         return body;
     }
 

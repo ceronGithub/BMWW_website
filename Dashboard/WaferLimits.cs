@@ -171,7 +171,10 @@ public static class WaferLimitUi
 
     private static FrameworkElement DrawChart(List<LotRowVm> pts, WaferLimit limit, double W)
     {
-        const double H = 190, L = 62, R = 62, T = 14, B = 30;
+        const double H = 190, L = 62, T = 14, B = 30;
+        // R = lapad ng kanang margin: sumusunod sa pinakamahabang "UCL 9.6123" na label para hindi na putol ang UCL / CL / LCL
+        int longest = new[] { limit.Ucl, limit.Cl, limit.Lcl }.Where(v => v.HasValue).Select(v => ("UCL " + NumText(v)).Length).DefaultIfEmpty(0).Max();
+        double R = Math.Max(62, longest * 7.0 + 14);
         var values = pts.Select(p => p.AverageValue!.Value).ToList();
         var all = new List<double>(values);
         if (limit.Ucl.HasValue) all.Add(limit.Ucl.Value);

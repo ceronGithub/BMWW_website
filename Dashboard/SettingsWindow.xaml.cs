@@ -19,6 +19,7 @@ public partial class SettingsWindow : Window
     public SettingsWindow(DashSettings current)
     {
         InitializeComponent();
+        MaxHeight = SystemParameters.WorkArea.Height - 20;     // hindi lalampas sa screen; ang laman ay nag-i-scroll
         Loaded += (_, _) => { try { Slider_lapping.ButtonIcons.Apply(this); } catch { /* icon lang; ligtas laktawan */ } };   // S4-29
 
         ServerBox.Text = current.ServerPath;

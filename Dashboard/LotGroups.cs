@@ -157,9 +157,9 @@ public sealed class LotGroupsView
     }
 
     /// <summary>Group card na nasa loob ng shift card (combined Per shift + Groups). gridFactory = ang table ng group (kapareho ng Per shift: may BAR TYPE / TAG at AVERAGE).</summary>
-    public FrameworkElement CardFor(Grp g, Window owner, Action onChanged, Func<Grp, DataGrid> gridFactory)
+    public FrameworkElement CardFor(Grp g, Window owner, Action onChanged, Func<Grp, DataGrid> gridFactory, Action? openShift = null)
     {
-        var card = BuildCard(g, owner, onChanged, gridFactory);
+        var card = BuildCard(g, owner, onChanged, gridFactory, openShift);
         _cards[g.Key] = card;
         if (card is Border b)
         {
@@ -170,6 +170,17 @@ public sealed class LotGroupsView
             b.Margin = new Thickness(0, 4, 0, 6);
         }
         return card;
+    }
+
+    /// <summary>Palitan ang pangalan ng group (kapareho ng RENAME sa group card); tinatawag ng shift card.</summary>
+    public void Rename(Grp g, Window owner, Action onChanged)
+    {
+        ReadNames(g.SenderDir).TryGetValue(g.Key, out var display);
+        var dlg = new RenameWindow(display ?? "") { Owner = owner };
+        if (dlg.ShowDialog() != true) return;
+        var err = WriteName(g.SenderDir, g.Key, dlg.NewName);
+        if (err != null) MessageBox.Show(owner, "Could not save the name: " + err, "Rename group");
+        onChanged();
     }
 
     /// <summary>Iguhit ulit ang mga table ng group. all = lahat ng lot (para sa NEW), shown = naka-filter (ang ipinapakita).</summary>
@@ -202,7 +213,7 @@ public sealed class LotGroupsView
         if (key != null && _cards.TryGetValue(key, out var el)) el.BringIntoView();
     }
 
-    private FrameworkElement BuildCard(Grp g, Window owner, Action onChanged, Func<Grp, DataGrid>? gridFactory = null)
+    private FrameworkElement BuildCard(Grp g, Window owner, Action onChanged, Func<Grp, DataGrid>? gridFactory = null, Action? openShift = null)
     {
         var names = ReadNames(g.SenderDir);
         names.TryGetValue(g.Key, out var display);
@@ -236,12 +247,12 @@ public sealed class LotGroupsView
             if (err != null) MessageBox.Show(owner, "Could not save the name: " + err, "Rename group");
             onChanged();
         };
-        head.Children.Add(rename);
+        if (openShift == null) head.Children.Add(rename);
 
         // Open file location: ang folder ng Excel ng group ([Sender folder]\group_lot_monitoring\[key].xlsx); kapag may file, naka-select ito sa Explorer
         var open = new Button { Content = "OPEN FILE LOCATION", Style = (Style)Application.Current.FindResource("GhostButton"), Height = 26, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Open the folder of this group's Excel file in File Explorer" };
         open.Click += (_, _) => OpenGroupLocation(g, owner);
-        head.Children.Add(open);
+        if (openShift == null) head.Children.Add(open);
 
         // Collapsible: ang NEW at ONGOING na group lang ang bukas sa umpisa; ang pinili ng user ang nananatili. Ang table ay ginagawa lang kapag binuksan.
         int done = g.Rows.Count(r => r.Status == "DONE");
@@ -274,11 +285,16 @@ public sealed class LotGroupsView
         }
         if (gridFactory != null)
         {
+            // iisa na lang ang OPEN: sa shift card (OPEN) na ang limits (UCL / CL / LCL), chart at table ng lahat ng group; wala nang hiwalay na OPEN kada group
             isOpen = false;
-            toggle.Width = 64;
-            toggle.Content = "OPEN";
-            toggle.ToolTip = "Open the limits, chart and table of this group in a window";
-            toggle.Click += (_, _) => OpenDialog();
+            if (openShift != null) head.Children.Remove(toggle);
+            else
+            {
+                toggle.Width = 64;
+                toggle.Content = "OPEN";
+                toggle.ToolTip = "Open the limits, chart and table of this group in a window";
+                toggle.Click += (_, _) => OpenDialog();
+            }
         }
         else
         {
@@ -290,7 +306,7 @@ public sealed class LotGroupsView
         if (gridFactory != null)
         {
             title.Cursor = System.Windows.Input.Cursors.Hand;
-            title.MouseLeftButtonUp += (_, _) => OpenDialog();
+            title.MouseLeftButtonUp += (_, _) => { if (openShift != null) openShift(); else OpenDialog(); };
         }
 
         var box = new StackPanel { Margin = new Thickness(0, 0, 0, 14) };
@@ -303,7 +319,7 @@ public sealed class LotGroupsView
     }
 
     /// <summary>S4-15: limits ng wafer (UCL / CL / LCL), chart ng average ng bawat rowbar, at ang table. Ang limit ay galing sa wafer_limits.json ng machine.</summary>
-    private static FrameworkElement BuildBody(Grp g, Window owner, Action onChanged, Func<Grp, DataGrid>? gridFactory = null)
+    public static FrameworkElement BuildBody(Grp g, Window owner, Action onChanged, Func<Grp, DataGrid>? gridFactory = null)
     {
         bool known = g.LotUnit != "UNKNOWN";
         var limit = known ? WaferLimitStore.Read(g.SenderDir, g.LotUnit) : new WaferLimit();
@@ -366,7 +382,7 @@ public sealed class LotGroupsView
         return grid;
     }
 
-    private static void OpenGroupLocation(Grp g, Window owner)
+    public static void OpenGroupLocation(Grp g, Window owner)
     {
         try
         {
