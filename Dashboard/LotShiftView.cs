@@ -228,7 +228,7 @@ public sealed class LotShiftView
         FrameworkElement? body = null;
         void Show()
         {
-            if (isOpen && body == null) body = LotGroupsView.BuildBody(grp, owner, onChanged, x => BuildGrid(g, x.Rows, true));
+            if (isOpen && body == null) body = LotGroupsView.BuildBody(grp, owner, onChanged, x => BuildGrid(g, x.Rows, true), chartLeft: true);
             bodyHost.Child = isOpen ? body : null;
             toggle.Content = isOpen ? "\u25BE" : "\u25B8";
         }

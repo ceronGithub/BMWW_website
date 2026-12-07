@@ -367,7 +367,7 @@ public sealed class LotGroupsView
     }
 
     /// <summary>S4-15: limits ng wafer (UCL / CL / LCL), chart ng average ng bawat rowbar, at ang table. Ang limit ay galing sa wafer_limits.json ng machine.</summary>
-    public static FrameworkElement BuildBody(Grp g, Window owner, Action onChanged, Func<Grp, DataGrid>? gridFactory = null)
+    public static FrameworkElement BuildBody(Grp g, Window owner, Action onChanged, Func<Grp, DataGrid>? gridFactory = null, bool chartLeft = false)
     {
         bool known = g.LotUnit != "UNKNOWN";
         var limit = known ? WaferLimitStore.Read(g.SenderDir, g.LotUnit) : new WaferLimit();
@@ -376,8 +376,24 @@ public sealed class LotGroupsView
         var body = new StackPanel();
         if (known) body.Children.Add(WaferLimitUi.BuildBar(g.SenderDir, g.LotUnit, limit, owner, onChanged));
         var chart = WaferLimitUi.BuildChart(g.Rows, limit);
+        FrameworkElement table = gridFactory != null ? gridFactory(g) : BuildGrid(g);
+        if (chart != null && chartLeft)
+        {
+            // Layout #2: chart sa kaliwa, table sa kanan (may sariling horizontal scroll ang table)
+            var side = new Grid();
+            side.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 370, MaxWidth = 560 });
+            side.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.6, GridUnitType.Star), MinWidth = 0 });
+            chart.VerticalAlignment = VerticalAlignment.Top;
+            chart.Margin = new Thickness(2, 0, 10, 8);
+            table.VerticalAlignment = VerticalAlignment.Top;
+            Grid.SetColumn(table, 1);
+            side.Children.Add(chart);
+            side.Children.Add(table);
+            body.Children.Add(side);
+            return body;
+        }
         if (chart != null) body.Children.Add(chart);
-        body.Children.Add(gridFactory != null ? gridFactory(g) : BuildGrid(g));
+        body.Children.Add(table);
         return body;
     }
 
