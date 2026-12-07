@@ -14,6 +14,13 @@ namespace Slider_lapping;
 public static class EndorsementUpdater
 {
     private const int IntervalSeconds = 15;
+    private const int PendingIntervalSeconds = 5;       // habang naghihintay ng DashboardLeadSeconds: mas madalas ang tingin
+    /// <summary>
+    /// Ang Dashboard muna ang dapat ma-update bago ang Endorsement (Master / Calibration). Ang Dashboard ay nagbabasa sa lokal na kopya
+    /// (dashboard_server_reader, kada ~2 segundo) habang ang updater na ito ay direkta sa Server path, kaya dati nauuna ang Endorsement.
+    /// Kapag may nabago, maghihintay muna ng ganito karaming segundo bago i-save ang Endorsement.
+    /// </summary>
+    private const int DashboardLeadSeconds = 20;
     private const long MaxLogBytes = 512 * 1024;
 
     private static readonly string Dir = Path.Combine(
@@ -23,6 +30,7 @@ public static class EndorsementUpdater
 
     private static string _lastSig = "";
     private static string _lastKey = "";
+    private static DateTime? _changeSeenAt;             // kailan unang nakita ang pagbabago na hinihintay pa ang Dashboard
 
     public static void Start()
     {
@@ -36,7 +44,7 @@ public static class EndorsementUpdater
         {
             try { Tick(); }
             catch (Exception ex) { ErrorTrap.Log("Endorsement updater", ex); Log("Error: " + ex.Message); }
-            Thread.Sleep(TimeSpan.FromSeconds(IntervalSeconds));
+            Thread.Sleep(TimeSpan.FromSeconds(_changeSeenAt.HasValue ? PendingIntervalSeconds : IntervalSeconds));
         }
     }
 
@@ -52,7 +60,20 @@ public static class EndorsementUpdater
 
         var key = ShiftClock.KeyNow(s.Shifts);
         var sig = key + "\n" + Signature(s);
-        if (sig == _lastSig) return;
+        if (sig == _lastSig) { _changeSeenAt = null; return; }
+
+        // DASHBOARD MUNA: hintayin munang makita ng Dashboard ang pagbabago bago i-update ang Endorsement.
+        // Hindi nire-reset ng bagong pagbabago ang paghihintay (para hindi magutom ang Endorsement kapag tuloy-tuloy ang sulat sa server).
+        // Unang takbo (wala pang nai-save) = walang hintay.
+        if (_lastSig.Length > 0)
+        {
+            _changeSeenAt ??= DateTime.Now;
+            if ((DateTime.Now - _changeSeenAt.Value).TotalSeconds < DashboardLeadSeconds)
+            {
+                Log($"Change seen: waiting {DashboardLeadSeconds}s so the Dashboard updates first.", true);
+                return;
+            }
+        }
 
         var machines = EndorsementLoader.Load(s, out var reachable);
         if (!reachable) { Log("Waiting: the Server path cannot be reached. Will try again.", true); return; }
@@ -66,6 +87,7 @@ public static class EndorsementUpdater
 
         _lastKey = key;
         _lastSig = sig;
+        _changeSeenAt = null;
     }
 
     private static void Save(AppSettings s, string key, List<EndorsementMachine> machines,

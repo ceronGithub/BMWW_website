@@ -151,13 +151,17 @@ function Sync-Newest([string]$srcDir, [string]$dstDir) {
 
 function Sync-Sender([string]$sd, [string]$cd) {
     $n = 0
-    foreach ($rel in @('machine_status\machine_status.json', 'machine_status\ongoing.json', 'lot_tracking\lot_tracking.json',
-                       'lot_tracking\group_overrides.json', 'lot_tracking\row_edits.json', 'master_unit\master_unit.json', 'master_unit\master_unit_progress.json',
-                       'machine_status\cleanup_next.json')) {
+    # UNA ang status at ang Master / Calibration (para ang Dashboard ang unang makakita ng bagong Master / Calibration,
+    # bago ang Endorsement), saka ang lot tracking at trend.
+    foreach ($rel in @('machine_status\machine_status.json', 'machine_status\ongoing.json', 'master_unit\master_unit.json', 'master_unit\master_unit_progress.json')) {
         $n += Sync-File (Join-Path $sd $rel) (Join-Path $cd $rel)
     }
     $n += Sync-Newest (Join-Path $sd 'Correlation\Master')      (Join-Path $cd 'Correlation\Master')
     $n += Sync-Newest (Join-Path $sd 'Correlation\Calibration') (Join-Path $cd 'Correlation\Calibration')
+    foreach ($rel in @('lot_tracking\lot_tracking.json', 'lot_tracking\group_overrides.json', 'lot_tracking\row_edits.json',
+                       'machine_status\cleanup_next.json')) {
+        $n += Sync-File (Join-Path $sd $rel) (Join-Path $cd $rel)
+    }
     # trend and master trend: png, master_trend*.xlsx and trend_latest.xlsx (S4-11 native chart data) at the top of trend\, trend\trend and trend\master_trend
     foreach ($rel in @('trend', 'trend\trend', 'trend\master_trend')) {
         $n += Sync-Folder (Join-Path $sd $rel) (Join-Path $cd $rel) @('*.png', 'master_trend*.xlsx', 'trend_latest.xlsx') $null
