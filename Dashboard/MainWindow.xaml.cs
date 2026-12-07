@@ -475,8 +475,8 @@ public partial class MainWindow : Window
     {
         // S6-01: kasama ang machine na may bukas na Alarm window (kailangan ng user) kahit anong klase ng measurement
         var current = snap.Machines.Where(m => m.OngoingKind.Length > 0 || m.NeedsUser)
-            .Select(m => (Name: m.Name, Kind: m.OngoingKind.Length > 0 ? m.OngoingKind : "Measurement", Needs: m.NeedsUser, Window: m.NeedsUserWindow)).ToList();
-        var key = string.Join("|", current.Select(c => c.Name + ":" + c.Kind + (c.Needs ? "!" + c.Window : "")).OrderBy(x => x));
+            .Select(m => (Name: m.Name, Kind: m.OngoingKind.Length > 0 ? m.OngoingKind : "Measurement", Needs: m.NeedsUser, Window: m.NeedsUserWindow, Detail: m.MeasuringDetail)).ToList();
+        var key = string.Join("|", current.Select(c => c.Name + ":" + c.Kind + (c.Needs ? "!" + c.Window : "") + "#" + c.Detail).OrderBy(x => x));
         if (key == _ongoingKey) return;
         _ongoingKey = key;
 
@@ -537,7 +537,7 @@ public partial class MainWindow : Window
         card.Children.Add(new TextBlock { Text = "\u25CF  ONGOING MEASUREMENT", FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White });
         foreach (var c in current)
         {
-            card.Children.Add(new TextBlock { Text = c.Name + "  -  " + c.Kind, Foreground = Brushes.White, Margin = new Thickness(0, 4, 0, 0) });
+            card.Children.Add(new TextBlock { Text = c.Name + "  -  " + c.Kind + (c.Detail.Length > 0 ? "  -  " + c.Detail : ""), Foreground = Brushes.White, Margin = new Thickness(0, 4, 0, 0) });      // S6-08
             if (c.Needs)
                 card.Children.Add(new Border
                 {

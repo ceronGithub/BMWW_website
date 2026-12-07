@@ -203,6 +203,29 @@ internal static class XlStyle
         catch { return false; }
     }
 
+    /// <summary>
+    /// S6-12 (Endorsement Excel): center | fit to word | wrap kung merged, sa LAHAT ng cell. Ang mga cell na may sariling alignment
+    /// (Left / Right na itinakda ng code) ay hindi ginagalaw; ang mahabang text sa isang cell (hindi merged) ay hindi winarap para hindi tumaas ang row.
+    /// Tawagin BAGO ang Finish (na kumukwenta ng taas ng merged cell).
+    /// </summary>
+    public static void CenterAll(IXLWorksheet ws)
+    {
+        try
+        {
+            foreach (var cell in ws.CellsUsed())
+            {
+                var al = cell.Style.Alignment;
+                bool merged = cell.IsMerged();
+                // mahabang text sa isang (hindi merged) cell: iniiwan sa dating alignment, dahil ang naka-center na text na lumalampas ay naputol sa kaliwa
+                if (!merged && cell.DataType == XLDataType.Text && cell.GetString().Length > ws.Column(cell.Address.ColumnNumber).Width * 1.1) continue;
+                if (al.Horizontal == XLAlignmentHorizontalValues.General) al.Horizontal = XLAlignmentHorizontalValues.Center;
+                if (al.Vertical == XLAlignmentVerticalValues.Bottom) al.Vertical = XLAlignmentVerticalValues.Center;
+                if (merged) al.WrapText = true;              // merged: wrap text (ang taas ay kinukwenta ng FitMerged)
+            }
+        }
+        catch { /* pang-ayos lang ng itsura; huwag ipabagsak ang Excel */ }
+    }
+
     public static void FitMerged(IXLWorksheet ws)
     {
         foreach (var m in ws.MergedRanges.ToList())

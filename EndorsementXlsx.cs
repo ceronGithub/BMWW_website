@@ -167,7 +167,7 @@ public static class EndorsementXlsx
         if (allLots.Count == 0) summary.Column(2).Width = Math.Max(summary.Column(2).Width, 11);
         summary.Column(1).Width = Math.Max(summary.Column(1).Width, 28);
 
-        foreach (var w in wb.Worksheets) XlStyle.Finish(w);         // puting background at taas ng merged cell
+        foreach (var w in wb.Worksheets) { XlStyle.CenterAll(w); XlStyle.Finish(w); }      // S6-12: center / wrap sa lahat ng cell; Finish = puting background at taas ng merged cell
 
         using var ms = new MemoryStream();
         wb.SaveAs(ms);

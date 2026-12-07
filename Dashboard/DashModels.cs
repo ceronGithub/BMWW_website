@@ -116,6 +116,31 @@ public class DashMachine
     public bool NeedsUser => Ongoing is { UserInput: true } && (DateTime.Now - Ongoing.UpdatedAt).TotalSeconds < AlarmFreshSeconds;
     public string NeedsUserWindow => Ongoing?.AlarmWindow ?? "";
 
+    /// <summary>S6-08: kung ano ang minemeasure ngayon (barcode / wafer ng ONGOING lot, o master slider ng Master Unit); blangko kung hindi alam.</summary>
+    public string MeasuringDetail
+    {
+        get
+        {
+            try
+            {
+                var kind = OngoingKind;
+                if (kind == "Master Unit")
+                {
+                    var it = UnitProgress?.Items.Where(i => i.Ongoing && (DateTime.Now - i.Latest).TotalMinutes <= 30).OrderByDescending(i => i.Latest).FirstOrDefault();
+                    return it == null ? "" : $"Master unit {it.Barcode}  (run {Math.Min(UnitProgress!.Needed, it.Complete + 1)} of {UnitProgress.Needed})";
+                }
+                if (kind == "Lot" || kind == "Measurement")
+                {
+                    var r = Lots?.Rows.Where(x => string.Equals((x.Status ?? "").Trim(), "ONGOING", StringComparison.OrdinalIgnoreCase) && (DateTime.Now - (x.UpdatedAt ?? x.Start)).TotalMinutes <= 30)
+                        .OrderByDescending(x => x.Start).FirstOrDefault();
+                    if (r != null) return "Barcode " + r.Barcode + (string.IsNullOrWhiteSpace(r.Group) ? "" : "  |  Wafer " + r.Group);
+                }
+            }
+            catch { /* indication lang */ }
+            return "";
+        }
+    }
+
     /// <summary>S5: huling senyales ng data ng machine (status, lot, ongoing, Master / Calibration file). Null = wala pang data.</summary>
     public DateTime? LastDataAt
     {
