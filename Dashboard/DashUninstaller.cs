@@ -8,7 +8,10 @@ namespace Dashboard;
 
 /// <summary>
 /// S4-26 - TDK-TPC-DASHBOARD UNINSTALLER (kapareho ng Slider_lapping\Uninstaller.cs, pero para sa Dashboard).
-/// Ang Dashboard ay read-only sa Server path, kaya walang binubura doon. Ang binubura ay ang mga ginawa nito sa PC na ito:
+/// Ang Dashboard ay may isinusulat na maliliit na file sa Server path (edit ng user: row_edits.json, group_overrides.json, group_titles.json, names.json,
+/// wafer_limits.json at games_password.lock). Pag-aari ang mga iyon ng lahat ng PC / user at ng TDK-TPC ng machine, kaya HINDI binubura ng uninstaller.
+/// Ang mga Excel na na-export (EXPORT TO EXCEL) ay nasa lugar na pinili ng user, kaya hindi rin ginagalaw.
+/// Ang binubura ay ang mga ginawa nito sa PC na ito:
 ///   %AppData%\Dashboard  (dashboard_settings.json, dashboard.log, Reader, ServerReader, ServerCache)
 ///   Startup: "TDK-TPC Dashboard Reader.vbs" at "TDK-TPC Dashboard Server Reader.vbs"
 ///   Hinihinto: dashboard_reader at dashboard_server_reader (ang mga BAT)
@@ -172,7 +175,8 @@ public class DashUninstallWindow : Window
             TextWrapping = TextWrapping.Wrap,
             Text = "This deletes every file the Dashboard created on THIS PC (" + Environment.MachineName + "): its settings, log and the local copy of the " +
                    "server files, and it stops and removes the Dashboard BATs from Windows Startup. Deleting is permanent. " +
-                   "Nothing on the Server path is deleted (the Dashboard only reads it), and the TDK-TPC data is not touched.",
+                   "Nothing on the Server path is deleted: the edits you made in the Dashboard (Operator, Bar type, Tag, group names, wafer limits, Games password) " +
+                   "are shared with the other PCs and stay there. Excel files you exported are not touched, and the TDK-TPC data is not touched.",
         };
         Grid.SetRow(intro, 0);
         root.Children.Add(intro);
@@ -262,7 +266,8 @@ public class DashUninstallWindow : Window
         if (_plan.Items.Count == 0) sb.AppendLine("  (nothing found)");
         sb.AppendLine();
         sb.AppendLine("- The Dashboard BATs (dashboard_reader, dashboard_server_reader) are stopped and removed from Windows Startup.");
-        sb.AppendLine("- Not touched: the Server path, the Games password, the Data sources and the TDK-TPC data.");
+        sb.AppendLine("- Not touched: the Server path (including your Dashboard edits: row_edits, group names, wafer limits, group overrides), the Games password,");
+        sb.AppendLine("  the Excel files you exported, the Data sources and the TDK-TPC data.");
         _list.Text = sb.ToString();
         _confirmBox.IsEnabled = true;
         _confirmBox.Focus();

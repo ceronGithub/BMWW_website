@@ -171,6 +171,9 @@
             </Border>
             <TextBlock Text="Select one or more rows, then use the boxes below. You can also drag the selected rows onto a group."
                        Style="{StaticResource Caption}" Margin="4,8,0,0"/>
+            <!-- S5-03f: saan nagbabago ng measured rowbar -->
+            <TextBlock Style="{StaticResource Caption}" Margin="4,4,0,0" TextWrapping="Wrap"
+                       Text="To modify a measured rowbar, do it here (Selected rows below: Barcode, Tag, Operator, Bar type, Status, Remarks) or in the Dashboard under Lot tracking &gt; Per shift &amp; groups (Operator, Bar type, Tag). The Dashboard Rowbar table is read-only. The group Excel files in group_lot_monitoring are updated from these changes."/>
 
             <!-- Edit the selected rows -->
             <TextBlock Text="Selected rows" Style="{StaticResource SectionTitle}" Margin="0,22,0,10"/>

@@ -141,6 +141,7 @@ public sealed class LotGroupsView
             File.WriteAllText(tmp, JsonSerializer.Serialize(names, new JsonSerializerOptions { WriteIndented = true }), new System.Text.UTF8Encoding(false));
             File.Move(tmp, path, true);
             NameCache.Remove(path);
+            GroupExcelPatch.RenameAsync(senderDir, key, name);      // S5-03d: i-update agad ang NAME sa umiiral na group Excel
             return null;
         }
         catch (Exception ex) { DashLog.Error("Group names write", ex); return ex.Message; }
@@ -295,6 +296,11 @@ public sealed class LotGroupsView
         var open = new Button { Content = "OPEN FILE LOCATION", Style = (Style)Application.Current.FindResource("GhostButton"), Height = 26, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Open the folder of this group's Excel file in File Explorer" };
         open.Click += (_, _) => OpenGroupLocation(g, owner);
         if (openShift == null) head.Children.Add(open);
+
+        // S5-03e: EXPORT TO EXCEL (ang Dashboard ang gumagawa ng Excel mula sa laman ng screen; Save As)
+        var export = new Button { Content = "EXPORT TO EXCEL", Style = (Style)Application.Current.FindResource("GhostButton"), Height = 26, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Export this group (with previous data of the wafer) to an Excel file you choose" };
+        export.Click += (_, _) => GroupExcelExport.Export(g, owner);
+        if (openShift == null) head.Children.Add(export);
 
         // Collapsible: ang NEW at ONGOING na group lang ang bukas sa umpisa; ang pinili ng user ang nananatili. Ang table ay ginagawa lang kapag binuksan.
         int done = g.Rows.Count(r => r.Status == "DONE");

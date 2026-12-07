@@ -93,8 +93,38 @@ public partial class LotView : UserControl
                 await SaveAsync();
             }
             await RefreshAsync();
+            await SyncGroupExcelAsync();
         }
         catch (Exception ex) { ErrorTrap.Log("Lot tracking", ex); }
+    }
+
+    /// <summary>
+    /// S5-03c: group Excel (group_lot_monitoring) na hindi umuupdate pagkatapos mag-edit sa Dashboard (Per shift / group).
+    /// (1) RENAME sa Dashboard (names.json) ay walang binabago sa lot row, kaya hindi na-save ang Excel: ngayon binabantayan ang names.json.
+    /// (2) Kapag naka-lock ang Excel (nakabukas sa Excel), nabigo ang pagsulat at walang umuulit: ngayon inuulit hanggang maisulat.
+    /// </summary>
+    private async Task SyncGroupExcelAsync()
+    {
+        if (!_started) return;
+        var s = _settings;
+        bool renamed = await Task.Run(() => GroupLotMonitoringExport.NamesChanged(s));
+        if (!renamed && !GroupLotMonitoringExport.Pending) return;
+
+        await _saveGate.WaitAsync();
+        try
+        {
+            if (!ReferenceEquals(s, _settings)) return;
+            var rows = _state.Rows.ToList();
+            await Task.Run(() => GroupLotMonitoringExport.Save(s, rows));
+            // S5-03h: indication na na-update (o naghihintay) ang group Excel
+            var time = DateTime.Now.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture);
+            if (GroupLotMonitoringExport.Written.Length > 0)
+                SaveStatus.Text = $"{GroupLotMonitoringExport.WrittenText()} ({time})";
+            else if (GroupLotMonitoringExport.Pending)
+                SaveStatus.Text = $"A group Excel is open in Excel or not reachable ({time}). It will be updated automatically when it is closed.";
+        }
+        catch (Exception ex) { ErrorTrap.Log("Group Excel sync", ex); }
+        finally { _saveGate.Release(); }
     }
 
     // ---------- pagbabantay sa Data source 2 at 3 ----------
@@ -252,7 +282,7 @@ public partial class LotView : UserControl
 
             var time = DateTime.Now.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture);
             SaveStatus.Text = res.AllOk
-                ? $"Saved to Saving path and Server path at {time}."
+                ? $"Saved to Saving path and Server path at {time}. {GroupLotMonitoringExport.WrittenText()}".TrimEnd()
                 : $"Saved at {time}, but not everywhere: {res.Error}. It will be retried automatically.";
         }
         catch (Exception ex)

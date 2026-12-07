@@ -49,7 +49,7 @@
 
             <!-- S4-26 Uninstaller -->
             <TextBlock Text="TDK-TPC DASHBOARD UNINSTALLER" Style="{StaticResource SectionTitle}" Margin="0,20,0,4"/>
-            <TextBlock Text="Before you uninstall the Dashboard: deletes every file it created on this PC (settings, log, local copy of the server files), then stops and removes the Dashboard BATs from Windows Startup. You see the full list first and must type the PC name. Nothing on the Server path is deleted. Deleting is permanent."
+            <TextBlock Text="Before you uninstall the Dashboard: deletes every file it created on this PC (settings, log, local copy of the server files), then stops and removes the Dashboard BATs from Windows Startup. You see the full list first and must type the PC name. Nothing on the Server path is deleted (your Dashboard edits such as Tag, Operator, group names and wafer limits are shared with other PCs and stay there), and Excel files you exported are not touched. Deleting is permanent."
                        Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
             <Button Content="Uninstall Dashboard..." Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="0,10,0,0" Click="Uninstall_Click"/>
 

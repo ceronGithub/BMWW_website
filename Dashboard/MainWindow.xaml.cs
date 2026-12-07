@@ -46,6 +46,9 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _alerts = new AlertWatch(new AlertCenter(AlertsHost, this, _settings), _settings);
+        // S5-03h: abiso kapag na-update (o hindi ma-update) ang group Excel
+        GroupExcelPatch.Notice += (msg, level) => Dispatcher.BeginInvoke(new Action(() =>
+            Toast(msg, level == "ok" ? ToastKind.Ok : level == "bad" ? ToastKind.Bad : ToastKind.Warn)));
         GridWheel.Register();                       // wheel sa loob ng DataGrid: kapag dulo na ang grid, ang page ang gagalaw
         PreviewKeyDown += MainWindow_PreviewKeyDown;
 

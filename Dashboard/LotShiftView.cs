@@ -262,6 +262,7 @@ public sealed class LotShiftView
         }
         tools.Children.Add(ToolBtn("RENAME", "Rename the group of this shift", gp => groupsView.Rename(gp, owner, onChanged)));
         tools.Children.Add(ToolBtn("OPEN FILE LOCATION", "Open the folder of the group's Excel file in File Explorer", gp => LotGroupsView.OpenGroupLocation(gp, owner)));
+        tools.Children.Add(ToolBtn("EXPORT TO EXCEL", "Export the group (with previous data of the wafer) to an Excel file you choose", gp => GroupExcelExport.Export(gp, owner)));      // S5-03e
         try { Slider_lapping.ButtonIcons.Apply(tools); } catch { /* icon lang; ligtas laktawan */ }
         head.Children.Add(tools);
 
@@ -354,7 +355,7 @@ public sealed class LotShiftView
                 d.ShiftOperators[g.Key] = name;                                // para sa mga susunod na row ng shift na ito
                 foreach (var b in blanks) d.Row(b.Id).Operator = name;         // ilalapat ng TDK-TPC sa lot_tracking.json
             });
-            foreach (var b in blanks) { b.Operator = name; b.ShiftOps[g.Key] = name; }
+            foreach (var b in blanks) { b.Operator = name; b.ShiftOps[g.Key] = name; GroupExcelPatch.PatchRowAsync(b.SenderDir, b.Barcode, b.Start, name, null, null); }
             grid.Items.Refresh();
         }
         catch (Exception ex)
@@ -515,6 +516,7 @@ public sealed class LotShiftView
         {
             RowEditStore.Update(r.SenderDir, d => d.Row(r.Id).BarType = v);
             r.BarType = v;
+            GroupExcelPatch.PatchRowAsync(r.SenderDir, r.Barcode, r.Start, null, v, null);     // S5-03d
         }));
         Col("REMARKS", nameof(LotRowVm.Note), 160, fill: true);
         Col("STATUS", nameof(LotRowVm.StatusText), 170);
@@ -543,6 +545,7 @@ public sealed class LotShiftView
                 }
             }
             r.Tag = v;
+            GroupExcelPatch.PatchRowAsync(r.SenderDir, r.Barcode, r.Start, null, null, newTag);     // S5-03d
             r.TagVersion = version; r.TagInstance = RowEditStore.InstanceId; r.TagBy = RowEditStore.Who;
             AlertWatch.NoteMyTag(r, version, v);
             // ang kulay ng row (Incomplete = pula) ay inuulit pagkatapos ng pagpili

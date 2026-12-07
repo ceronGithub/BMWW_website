@@ -152,6 +152,46 @@ public static class GroupLotMonitoringExport
 
     private static readonly Dictionary<string, string> _cache = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// S5-03c: true kapag may group Excel na hindi naisulat (hal. nakabukas sa Excel kaya naka-lock). Susubukan ulit ng LotView sa bawat tick
+    /// hanggang maisulat; dati, walang nag-uulit hangga't walang bagong pagbabago sa lot, kaya hindi na umuupdate ang Excel.
+    /// </summary>
+    public static volatile bool Pending;
+
+    /// <summary>S5-03h: mga group Excel na naisulat sa huling Save (para sa indication sa Lot tracking). Palitan ng bago sa bawat Save.</summary>
+    public static volatile string[] Written = Array.Empty<string>();
+
+    /// <summary>Text para sa SaveStatus: "Group Excel updated: a.xlsx, b.xlsx (+n more)" o "" kung wala.</summary>
+    public static string WrittenText()
+    {
+        var w = Written;
+        if (w.Length == 0) return "";
+        return "Group Excel updated: " + (w.Length <= 2 ? string.Join(", ", w) : w[0] + ", " + w[1] + " (+" + (w.Length - 2) + " more)") + ".";
+    }
+
+    private static DateTime? _namesStamp;
+
+    /// <summary>
+    /// S5-03c: true kapag nagbago ang names.json (RENAME sa Dashboard) mula noong huling tingin. Ang RENAME ay hindi nagbabago ng lot row,
+    /// kaya dati hindi ito nagti-trigger ng pag-save ng Excel. Ang unang tingin ay nagtatala lang (false).
+    /// </summary>
+    public static bool NamesChanged(AppSettings s)
+    {
+        try
+        {
+            var dir = Mirror.ServerDir(s, Folder);
+            if (string.IsNullOrWhiteSpace(dir)) return false;
+            var path = Path.Combine(dir, NamesFile);
+            DateTime? stamp = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : null;
+            if (!_everSeen) { _everSeen = true; _namesStamp = stamp; return false; }
+            if (_namesStamp == stamp) return false;
+            _namesStamp = stamp;
+            return true;
+        }
+        catch { return false; }
+    }
+    private static bool _everSeen;
+
     private static string[] Values(LotRow r) => new[]
     {
         r.DateText, r.Wafer, r.BarcodeText, r.RowbarNo, r.Block, r.BarTypeText, r.StartText, r.EndText, r.MachineText, r.Operator, r.StatusText, r.TagText, r.Note ?? "",
@@ -195,6 +235,8 @@ public static class GroupLotMonitoringExport
     {
         try
         {
+            Pending = false;
+            var written = new List<string>();
             var groups = BuildGroups(s, rows);
             var dirs = new[] { Mirror.SavingDir(s, Folder), Mirror.ServerDir(s, Folder) };
             foreach (var g in groups)
@@ -215,13 +257,22 @@ public static class GroupLotMonitoringExport
                         File.WriteAllBytes(tmp, BuildXlsx(g, display));
                         File.Move(tmp, path, true);
                         lock (_cache) _cache[cacheKey] = sig;
+                        var fname = g.Key + ".xlsx";
+                        if (!written.Contains(fname)) written.Add(fname);
                     }
-                    catch (Exception ex) { ErrorTrap.Log("Group lot monitoring " + g.Key, ex); }   // naka-bukas sa Excel: susubukan ulit
+                    catch (Exception ex)
+                    {
+                        Pending = true;                                                              // naka-bukas sa Excel / hindi maabot ang server: uulitin ng LotView
+                        try { File.Delete(Path.Combine(dir, g.Key + ".xlsx.tmp")); } catch { /* ignore */ }
+                        ErrorTrap.Log("Group lot monitoring " + g.Key, ex);
+                    }
                 }
             }
+            Written = written.ToArray();
         }
-        catch (Exception ex) { ErrorTrap.Log("Group lot monitoring export", ex); }
+        catch (Exception ex) { Pending = true; ErrorTrap.Log("Group lot monitoring export", ex); }
     }
+    // (Written ay itinatakda sa dulo ng try sa Save)
 
     private static Dictionary<string, string> ReadNames(string? dir)
     {
