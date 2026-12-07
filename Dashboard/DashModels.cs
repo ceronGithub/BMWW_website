@@ -31,6 +31,7 @@ public class OngoingJson
     public DateTime UpdatedAt { get; set; }
     public bool UserInput { get; set; }              // ALARM: may window na naghihintay ng user input (Settings > Alarm ng TDK-TPC)
     public string AlarmWindow { get; set; } = "";
+    public bool Running { get; set; }               // S6-06: tumatakbo na ang machine (Stop button), bago pa isulat ang CSV
 }
 
 /// <summary>Isang row ng lot_tracking.json.</summary>
@@ -104,7 +105,9 @@ public class DashMachine
 
     /// <summary>Master / Calibration / Master Unit / Lot na kasalukuyang minemeasure; blangko kung wala o luma na ang heartbeat (TDK-TPC na-off).</summary>
     public string OngoingKind =>
-        Ongoing != null && Ongoing.Kind.Length > 0 && (DateTime.Now - Ongoing.UpdatedAt).TotalSeconds < 60 ? Ongoing.Kind : "";
+        Ongoing != null && (DateTime.Now - Ongoing.UpdatedAt).TotalSeconds < 60
+            ? (Ongoing.Kind.Length > 0 ? Ongoing.Kind : Ongoing.Running ? "Measurement" : "")      // S6-06: "Measurement" = tumatakbo na pero wala pang CSV (hindi pa alam kung Master / Calibration / Lot)
+            : "";
 
     /// <summary>ALARM: gaano katagal (segundo) pinaniniwalaan ang USER INPUT mula sa huling heartbeat ng TDK-TPC (nagsusulat kada 2 segundo).</summary>
     public const double AlarmFreshSeconds = 30;

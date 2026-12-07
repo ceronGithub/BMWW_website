@@ -17,6 +17,46 @@ public static class UserInputProbe
     [DllImport("user32.dll")] private static extern int GetWindowTextLength(IntPtr hWnd);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int max);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+    [DllImport("user32.dll")] private static extern bool EnumChildWindows(IntPtr hWnd, EnumProc cb, IntPtr lParam);
+    [DllImport("user32.dll")] private static extern bool IsWindowEnabled(IntPtr hWnd);
+
+    /// <summary>
+    /// S6-06: tumatakbo na ang machine (bago pa isulat ang CSV): sa window na "Production Mode" ang Stop button ay naka-enable
+    /// (ang Start ay naka-disable habang tumatakbo). Binabasa lang ang title / text ng mga control; wala itong pinipindot.
+    /// ASSUMPTION: ang text ng button ay "Stop"; kung iba sa machine, hindi ito mag-iindicate (walang epekto sa dating detection).
+    /// </summary>
+    public static bool IsMachineRunning()
+    {
+        uint self = (uint)Environment.ProcessId;
+        bool running = false;
+        EnumWindows((h, _) =>
+        {
+            try
+            {
+                if (!IsWindowVisible(h)) return true;
+                int len = GetWindowTextLength(h);
+                if (len <= 0) return true;
+                GetWindowThreadProcessId(h, out uint pid);
+                if (pid == self) return true;
+                var sb = new StringBuilder(len + 1);
+                GetWindowText(h, sb, sb.Capacity);
+                if (!sb.ToString().TrimStart().StartsWith("Production Mode", StringComparison.OrdinalIgnoreCase)) return true;
+                EnumChildWindows(h, (c, __) =>
+                {
+                    int l = GetWindowTextLength(c);
+                    if (l <= 0 || l > 16) return true;
+                    var t = new StringBuilder(l + 1);
+                    GetWindowText(c, t, t.Capacity);
+                    if (t.ToString().Trim().Equals("Stop", StringComparison.OrdinalIgnoreCase) && IsWindowEnabled(c)) { running = true; return false; }
+                    return true;
+                }, IntPtr.Zero);
+                if (running) return false;
+            }
+            catch { /* laktawan */ }
+            return true;
+        }, IntPtr.Zero);
+        return running;
+    }
 
     /// <summary>Hatiin ang tinype ng user: ; o bagong linya. Blangko = wala.</summary>
     public static List<string> Keywords(string? raw)

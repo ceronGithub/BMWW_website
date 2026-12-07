@@ -36,6 +36,7 @@ public sealed class MachineStatusDetector : IDisposable
     private Timer? _ongoingTimer;               // Sheet 3 (CT356, FD357): hiwalay na bantay sa ongoing, hindi naaantala ng mabigat na Evaluate
     private int _ongoingRunning;
     private string _alarm = "";                 // title ng window na naghihintay ng user input (blangko = wala)
+    private bool _machineRunning;               // S6-06: naka-enable ang Stop button ng Production Mode
     private const int OngoingIntervalMs = 2_000;
     private int _running;                       // 1 = may tumatakbong scan
     private volatile bool _force = true;        // unang scan, o nagbago ang settings
@@ -113,9 +114,16 @@ public sealed class MachineStatusDetector : IDisposable
             bool alarmChanged = !string.Equals(alarm, _alarm, StringComparison.Ordinal);
             _alarm = alarm;
 
-            if (ongoingChanged || alarmChanged || alarm.Length > 0 || kind != MeasureKind.None)         // heartbeat habang ongoing, para makita ng Dashboard
+            // S6-06: tumatakbo na ba ang machine (Stop button ng Production Mode)? Mas maaga ito kaysa sa unang sulat ng CSV.
+            bool running = false;
+            try { running = UserInputProbe.IsMachineRunning(); }
+            catch (Exception ex) { ErrorTrap.Log("Running probe", ex); }
+            bool runningChanged = running != _machineRunning;
+            _machineRunning = running;
+
+            if (ongoingChanged || alarmChanged || runningChanged || running || alarm.Length > 0 || kind != MeasureKind.None)         // heartbeat habang ongoing, para makita ng Dashboard
             {
-                try { OngoingStore.Save(s, kind, _ongoingSince, alarm); }
+                try { OngoingStore.Save(s, kind, _ongoingSince, alarm, running); }
                 catch (Exception ex) { ErrorTrap.Log("Ongoing file", ex); }
             }
             if (ongoingChanged) OngoingChanged?.Invoke(kind);

@@ -19,6 +19,8 @@ public class OngoingData
     public bool UserInput { get; set; }
     /// <summary>Title ng window na nakita (para sa tooltip / log); blangko kung wala.</summary>
     public string AlarmWindow { get; set; } = "";
+    /// <summary>S6-06: naka-enable ang Stop button ng Production Mode (tumatakbo na ang machine, kahit wala pang CSV).</summary>
+    public bool Running { get; set; }
 }
 
 public static class OngoingStore
@@ -35,7 +37,7 @@ public static class OngoingStore
         _ => "",
     };
 
-    public static void Save(AppSettings s, MeasureKind kind, DateTime since, string alarmWindow = "")
+    public static void Save(AppSettings s, MeasureKind kind, DateTime since, string alarmWindow = "", bool running = false)
     {
         var d = new OngoingData
         {
@@ -46,6 +48,7 @@ public static class OngoingStore
             UpdatedAt = DateTime.Now,
             UserInput = !string.IsNullOrEmpty(alarmWindow),
             AlarmWindow = alarmWindow ?? "",
+            Running = running,
         };
         Mirror.Write(s, MachineStatusStore.Folder, FileName, JsonSerializer.Serialize(d, Opt));
     }

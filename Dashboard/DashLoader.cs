@@ -63,7 +63,7 @@ public class DashLoader
             DashLog.Error("Load server", ex);
         }
 
-        snap.Signature = string.Join("\n", snap.Machines.Select(m => m.Signature + "|" + m.OngoingKind));     // nagbabago rin kapag nag-stale ang ongoing
+        snap.Signature = string.Join("\n", snap.Machines.Select(m => m.Signature + "|" + m.OngoingKind + (m.NeedsUser ? "|!" : "")));     // nagbabago rin kapag nag-stale ang ongoing
         return snap;
     }
 

@@ -572,6 +572,28 @@ public sealed class LotShiftView
         return null;
     }
 
+    /// <summary>S6-04: ALARM column (ayon sa Alarm ng Slider lapping > Settings): pula FOR CONTINUE = may window na naghihintay ng user; berde CONTINUE RUNNING; blangko kapag hindi ONGOING.</summary>
+    private static DataGridTemplateColumn AlarmColumn()
+    {
+        var text = new FrameworkElementFactory(typeof(TextBlock));
+        text.SetBinding(TextBlock.TextProperty, new Binding(nameof(LotRowVm.AlarmText)));
+        text.SetValue(TextBlock.ForegroundProperty, Brushes.White);
+        text.SetValue(TextBlock.FontWeightProperty, FontWeights.SemiBold);
+        text.SetValue(TextBlock.FontSizeProperty, 11.0);
+        var pill = new FrameworkElementFactory(typeof(Border));
+        pill.SetBinding(Border.BackgroundProperty, new Binding(nameof(LotRowVm.AlarmBrush)));
+        pill.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
+        pill.SetValue(Border.PaddingProperty, new Thickness(10, 2, 10, 2));
+        pill.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Left);
+        pill.AppendChild(text);
+        var hide = new DataTrigger { Binding = new Binding(nameof(LotRowVm.AlarmText)), Value = "" };
+        hide.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed, "pill"));
+        pill.Name = "pill";
+        var tpl = new DataTemplate { VisualTree = pill };
+        tpl.Triggers.Add(hide);
+        return new DataGridTemplateColumn { Header = "ALARM", MinWidth = 175, CanUserSort = false, Width = new DataGridLength(1, DataGridLengthUnitType.Auto), CellTemplate = tpl };
+    }
+
     /// <summary>groupMode = table ng isang group: wala ang DATE, MACHINE at WAFER (nasa header ng group). May AVERAGE ang dalawa (pula kapag labas sa limit ng wafer).</summary>
     private static DataGrid BuildGrid(ShiftGrp g, IEnumerable<LotRowVm> rows, bool groupMode, bool modify = false)
     {
@@ -643,6 +665,7 @@ public sealed class LotShiftView
             }, fill: true));
         else Col("REMARKS", nameof(LotRowVm.Note), 160, fill: true);
         Col("STATUS", nameof(LotRowVm.StatusText), 170);
+        grid.Columns.Add(AlarmColumn());          // S6-04: ALARM (FOR CONTINUE / CONTINUE RUNNING) kapareho ng Rowbar table
         var tagOptions = BaseTags.Concat(g.Rows.Select(r => r.Tag)).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         grid.Columns.Add(ComboColumn("TAG", 190, _ => tagOptions, r => r.Tag, (r, v) =>
         {

@@ -364,6 +364,7 @@ public partial class MainWindow : Window
             bool flipped = false;
             foreach (var l in _allLots) flipped |= l.RefreshUpdating();
             if (flipped) ApplyLotFilter();
+            HandleOngoing(snap);      // S6-01 / S6-02: ang NEEDS USER INTERACTION at DONE na banner ay nawawala / nagbabago kahit walang bagong file
             return;
         }
 
@@ -894,7 +895,7 @@ public partial class MainWindow : Window
         try
         {
             // huwag muling iguhit kung walang nagbago (mabigat kapag marami ang group)
-            var sig = string.Join("|", _shownLots.Select(r => r.Key + r.Status + r.StatusText + r.End + r.Tag + r.Note + r.Operator + r.RawBarcode + r.BarType))
+            var sig = string.Join("|", _shownLots.Select(r => r.Key + r.Status + r.StatusText + r.End + r.Tag + r.Note + r.Operator + r.RawBarcode + r.BarType + r.AlarmText))      // S6-04: kasama ang ALARM para gumalaw ang column
                     // AVERAGE: minsan nahuhuli itong isulat ng machine kaysa sa DONE; kung wala ito rito, hindi naiguguhit ulit ang average at chart.
                     // _allLots (hindi lang _shownLots) dahil ang PREVIOUS ng wafer ay puwedeng galing sa row na naka-filter.
                     + "#" + string.Join("|", _allLots.Select(r => r.Key + r.Average));
