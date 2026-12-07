@@ -135,7 +135,6 @@ public partial class MainWindow : Window
     {
         if (!ReferenceEquals(e.OriginalSource, MainTabs)) return;      // galing sa loob (tables), hindi sa tab
         if (MainTabs.SelectedItem is TabItem t && PageTitle != null) PageTitle.Text = (t.Header as string) ?? "";
-        DashTheme.ApplyLotTracking(MainTabs.SelectedIndex == 1);      // Lot tracking redesign color
     }
 
     private async void Refresh_Click(object sender, RoutedEventArgs e) => await RefreshAsync(true);

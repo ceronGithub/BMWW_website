@@ -20,6 +20,7 @@ public partial class App : Application
             DashLog.Error("Background task", args.Exception);
         };
         DashTheme.Apply();
+        DarkTitleBar.Register();     // madilim din ang title bar ng bawat window
         base.OnStartup(e);
     }
 }

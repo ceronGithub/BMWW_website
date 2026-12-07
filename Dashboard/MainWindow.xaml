@@ -61,7 +61,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="bd" Background="#16253B" CornerRadius="0,10,10,0" Padding="5,14" SnapsToDevicePixels="True">
+                        <Border x:Name="bd" Background="#16232F" CornerRadius="0,10,10,0" Padding="5,14" SnapsToDevicePixels="True">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -834,7 +834,7 @@
              Transform lang ang ina-animate (hindi lapad), kaya walang layout kada frame at smooth.
              Ang susunod na bookmark (QST, CLO1A, CYCLE, BSL) ay idadagdag dito, bawat isa may sariling view. -->
         <Grid x:Name="BookmarkRail" Grid.Column="0" Grid.ColumnSpan="2" HorizontalAlignment="Left" Panel.ZIndex="5">
-            <Border x:Name="RailPanelHost" Width="210" HorizontalAlignment="Left" Background="#0F1A2A" Padding="14,22" IsHitTestVisible="False">
+            <Border x:Name="RailPanelHost" Width="210" HorizontalAlignment="Left" Background="#080D12" Padding="14,22" IsHitTestVisible="False">
                 <Border.RenderTransform>
                     <TranslateTransform x:Name="RailPanelShift" X="-210"/>
                 </Border.RenderTransform>
@@ -859,7 +859,7 @@
                                             </StackPanel>
                                         </DockPanel>
             </Border>
-            <Border x:Name="QstPanelHost" Width="210" HorizontalAlignment="Left" Background="#0F1A2A" Padding="14,22" IsHitTestVisible="False">
+            <Border x:Name="QstPanelHost" Width="210" HorizontalAlignment="Left" Background="#080D12" Padding="14,22" IsHitTestVisible="False">
                 <Border.RenderTransform>
                     <TranslateTransform x:Name="QstPanelShift" X="-210"/>
                 </Border.RenderTransform>
@@ -870,7 +870,7 @@
                         </Border>
                         <TextBlock Text="QST" Foreground="White" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0"/>
                     </StackPanel>
-                    <TextBlock Text="Nothing here yet." Foreground="#8FA3BA" FontSize="12" TextWrapping="Wrap" Margin="8,0,0,0"/>
+                    <TextBlock Text="Nothing here yet." Foreground="#8CA0B2" FontSize="12" TextWrapping="Wrap" Margin="8,0,0,0"/>
                 </StackPanel>
             </Border>
             <!-- Mga bookmark tab (taas pababa): CYCLE, BSL, CLO1A, BMWW, QST. Ang tatlong una ay idinadagdag ng InitBookmarks (Bookmarks.cs). -->
