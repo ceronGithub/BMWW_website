@@ -118,9 +118,13 @@ public static class GroupExcelExport
         all.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
         all.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
 
+        // kulay ng header, text center + wrap, Dark 10 look (may merge), puting background (kapareho ng Slider_lapping)
+        XlStyle.GroupSheet(ws, top, Headers.Length, first + n - 1);
+
         ws.SheetView.FreezeRows(top);
         ws.Columns().AdjustToContents();
         foreach (var col in ws.ColumnsUsed()) if (col.Width > 40) col.Width = 40;
+        XlStyle.Finish(ws);
         using var ms = new MemoryStream();
         wb.SaveAs(ms);
         return ms.ToArray();

@@ -171,6 +171,12 @@ public static class GroupExcelPatch
             ws.Cell(6, 1).Value = "LAST UPDATED"; ws.Cell(6, 1).Style.Font.Bold = true;
             ws.Cell(6, 2).Value = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture);
 
+            // parehong itsura kapag ina-update (kasama ang mga file na ginawa bago ang bagong style): header may kulay, center + wrap, puting background
+            const int top = 8;
+            int cols = ws.Row(top).LastCellUsed()?.Address.ColumnNumber ?? 13;
+            XlStyle.GroupSheet(ws, top, cols, ws.LastRowUsed()?.RowNumber() ?? top);
+            XlStyle.Finish(ws);
+
             var tmp = path + ".dash.tmp";
             wb.SaveAs(tmp);
             File.Move(tmp, path, true);

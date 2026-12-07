@@ -516,12 +516,15 @@ public static class TrendExport
                     if (limit.Lcl.HasValue) ws.Cell(r, ColLimit(m, 2)).Value = limit.Lcl.Value;
                 }
             }
+            // header may kulay, text center + wrap, Table Style Dark 10 (walang merge dito kaya totoong Excel Table)
+            XlStyle.Table(ws, 1, points.Count + 1, 1, headers.Count, "TrendData");
             for (int c = 1; c <= headers.Count; c++)
             {
                 ws.Column(c).AdjustToContents(1, Math.Min(points.Count + 1, 200));
                 if (ws.Column(c).Width > 40) ws.Column(c).Width = 40;
             }
             ws.SheetView.FreezeRows(1);
+            XlStyle.Finish(ws);
 
             // ---- Info ----
             var info = wb.Worksheets.Add("Info");
@@ -535,6 +538,7 @@ public static class TrendExport
             row++;
             info.Cell(row, 1).Value = "Value"; info.Cell(row, 2).Value = "UCL"; info.Cell(row, 3).Value = "CL"; info.Cell(row, 4).Value = "LCL";
             info.Range(row, 1, row, 4).Style.Font.Bold = true;
+            int limitHead = row;
             row++;
             for (int m = 0; m < TrendMetrics.List.Count; m++)
             {
@@ -545,12 +549,15 @@ public static class TrendExport
                 if (l.Lcl.HasValue) info.Cell(row, 4).Value = l.Lcl.Value;
                 row++;
             }
+            XlStyle.Table(info, limitHead, row - 1, 1, 4, "TrendLimits");      // Table Style Dark 10 + header may kulay
             info.Columns().AdjustToContents();
+            XlStyle.Finish(info);
 
             // ---- Charts (lalagyan ng mga chart; idinadagdag sa ibaba) ----
             var cs = wb.Worksheets.Add(ChartSheet);
             cs.Cell(1, 1).Value = "Blue line = value.  Red dashed = UCL / LCL.  Green dashed = CL.  Red dot = out of limit.  Purple diamond = cantilever changed at this point.";
             cs.Cell(1, 1).Style.Font.Bold = true;
+            XlStyle.Finish(cs);
 
             wb.SaveAs(path);
         }

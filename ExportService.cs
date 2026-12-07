@@ -361,6 +361,8 @@ public static class ExportService
         private readonly IXLWorksheet _ws;
         private readonly List<int> _widths = new();
         private int _row = 1;
+        private int _headerRow, _headerCols, _lastDataRow;   // para sa table (Dark 10) ng pangunahing data
+        private bool _tableClosed;
 
         public Sheet(XLWorkbook workbook, string name)
         {
@@ -380,11 +382,16 @@ public static class ExportService
 
         public void Header(params object?[] cells) => WriteRow(cells, true);
 
-        public void Blank() => _row++;
+        public void Blank()
+        {
+            if (_headerRow > 0) _tableClosed = true;
+            _row++;
+        }
 
         /// <summary>Mahabang paalala sa isang cell (hindi isinasama sa lapad ng column).</summary>
         public void Note(string text)
         {
+            if (_headerRow > 0) _tableClosed = true;
             _ws.Cell(_row, 1).Value = text;
             _row++;
         }
@@ -408,8 +415,12 @@ public static class ExportService
         /// <summary>Itakda ang lapad ng mga column ayon sa laman.</summary>
         public void Finish()
         {
+            // header may kulay, text center + wrap, Table Style Dark 10 sa data (walang merge dito kaya totoong Excel Table)
+            if (_headerRow > 0) XlStyle.Table(_ws, _headerRow, _lastDataRow, 1, _headerCols, "Data");
+
             for (int i = 0; i < _widths.Count; i++)
                 _ws.Column(i + 1).Width = Math.Min(Math.Max(_widths[i] + 2, MinColumnWidth), MaxColumnWidth);
+            XlStyle.Finish(_ws);
         }
 
         private void WriteRow(object?[] cells, bool header)
@@ -422,10 +433,10 @@ public static class ExportService
             }
             if (header && cells.Length > 0)
             {
-                var range = _ws.Range(_row, 1, _row, cells.Length);
-                range.Style.Font.Bold = true;
-                range.Style.Fill.BackgroundColor = XLColor.FromHtml("#EEF2F5");
+                XlStyle.Header(_ws.Range(_row, 1, _row, cells.Length));
+                if (_headerRow == 0) { _headerRow = _row; _headerCols = cells.Length; _lastDataRow = _row; }
             }
+            else if (_headerRow > 0 && !_tableClosed) _lastDataRow = _row;
             _row++;
         }
 

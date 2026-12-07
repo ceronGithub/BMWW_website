@@ -145,6 +145,7 @@ public static class Uninstaller
         var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
         yield return Path.Combine(startup, "TDK-TPC Status Detector.vbs");
         yield return Path.Combine(startup, "TDK-TPC Endorsement Updater.vbs");
+        yield return Path.Combine(startup, "TDK-TPC Excel Restyle.vbs");
         yield return Path.Combine(startup, "Sender Sync.lnk");
         yield return Path.Combine(desktop, "Sender Sync.lnk");
         yield return Path.Combine(desktop, "TDK-TPC.lnk");

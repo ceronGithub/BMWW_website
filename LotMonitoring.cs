@@ -102,9 +102,13 @@ public static class LotMonitoringExport
         MergeRuns(ws, rows, 9, (a, b) => string.Equals(a.Barcode, b.Barcode, StringComparison.OrdinalIgnoreCase));
         MergeRuns(ws, rows, 10, (a, b) => string.Equals(a.Barcode, b.Barcode, StringComparison.OrdinalIgnoreCase) && a.Operator == b.Operator);
 
+        // text center + wrap, header may kulay, table Dark 10 (may merge = ginagaya ang Dark 10 look; bawal ang merge sa totoong table)
+        XlStyle.Table(ws, 1, rows.Count + 1, 1, Headers.Length, "LotMonitoring");
+
         ws.SheetView.FreezeRows(1);
         ws.Columns().AdjustToContents();
         foreach (var col in ws.ColumnsUsed()) if (col.Width > 40) col.Width = 40;
+        XlStyle.Finish(ws);
 
         using var ms = new MemoryStream();
         wb.SaveAs(ms);
@@ -359,9 +363,13 @@ public static class GroupLotMonitoringExport
         all.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
         all.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
 
+        // S5-05: kulay ng header, text center + wrap, Dark 10 look (may merge), puting background
+        XlStyle.GroupSheet(ws, top, Headers.Length, first + n - 1);
+
         ws.SheetView.FreezeRows(top);
         ws.Columns().AdjustToContents();
         foreach (var col in ws.ColumnsUsed()) if (col.Width > 40) col.Width = 40;
+        XlStyle.Finish(ws);
         using var ms = new MemoryStream();
         wb.SaveAs(ms);
         return ms.ToArray();

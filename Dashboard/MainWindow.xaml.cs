@@ -76,9 +76,28 @@ public partial class MainWindow : Window
             catch (Exception ex) { DashLog.Error("Button icons", ex); }
             _ready = true;
             UpdatePathText();
+            NotifyShortcut(afterSetup: false);        // naka-set na ang Server path: gawin ang shortcut sa Desktop (tahimik, minsan lang)
             await RefreshAsync(true);
             _timer.Start();
         };
+    }
+
+    // Dashboard shortcut sa Desktop.
+    // afterSetup = true: kakasave lang ng Settings -> laging may message (nagawa / existing na / hindi nagawa).
+    // afterSetup = false: pagbukas ng Dashboard -> tahimik, mag-message lang kapag bagong nagawa.
+    private void NotifyShortcut(bool afterSetup)
+    {
+        var r = DashShortcut.Ensure(_settings, afterSetup);
+        string? text = r.State switch
+        {
+            DashShortcutState.Created => "The TDK-TPC Dashboard shortcut was created on your Desktop.",
+            DashShortcutState.Updated => "The Dashboard shortcut on your Desktop already existed, so it was updated to point to this app.",
+            DashShortcutState.AlreadyExists when afterSetup => "The Dashboard shortcut already exists on your Desktop. Nothing was created.",
+            DashShortcutState.Failed when afterSetup => r.Message,
+            _ => null,
+        };
+        if (text == null) return;
+        Toast(text, r.State == DashShortcutState.Failed ? ToastKind.Bad : r.State == DashShortcutState.AlreadyExists ? ToastKind.Info : ToastKind.Ok);
     }
 
     /// <summary>Ipakita o itago ang Games button ayon sa Settings.</summary>
@@ -198,6 +217,7 @@ public partial class MainWindow : Window
         else Toast("Could not save the settings. See the log.", ToastKind.Bad);
 
         UpdatePathText();
+        NotifyShortcut(afterSetup: true);          // kakatapos lang mag-setup ng Server path -> shortcut sa Desktop
         await RefreshAsync(true);
     }
 

@@ -151,6 +151,9 @@ public static class EndorsementXlsx
             statusLastRow = sumRow - 1;
         }
 
+        // machine status table ng Summary: header may kulay, center + wrap, Dark 10 (blangko ang header ng bilog kaya Dark 10 look)
+        XlStyle.Table(summary, 4, sumRow - 1, 1, 7, "MachineStatus");
+
         // lapad ng column: sa table ng machine status at sa lot table lang (ang mahahabang tala at ang mga chart ay hindi nagpapalapad)
         for (int c = 1; c <= LotHeads.Length; c++)
         {
@@ -162,6 +165,8 @@ public static class EndorsementXlsx
         }
         if (allLots.Count == 0) summary.Column(2).Width = 6;
         summary.Column(1).Width = Math.Max(summary.Column(1).Width, 28);
+
+        foreach (var w in wb.Worksheets) XlStyle.Finish(w);         // puting background at taas ng merged cell
 
         using var ms = new MemoryStream();
         wb.SaveAs(ms);
@@ -371,6 +376,7 @@ public static class EndorsementXlsx
             ws.Cell(row, 5).Style.Font.Bold = true;
             row++;
         }
+        XlStyle.Table(ws, start, row - 1, 1, heads.Length, "Correl");        // Table Style Dark 10
         if (rows.Count == 0) { ws.Cell(row, 1).Value = "No readings could be read from the file."; ws.Cell(row, 1).Style.Font.FontColor = Gray; row++; }
         else row = Legend(ws, row);
 
@@ -631,6 +637,9 @@ public static class EndorsementXlsx
         all.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
         all.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
 
+        // DATE / WAFER / MACHINE / OPERATOR ay naka-merge kaya Dark 10 look (bawal ang merge sa totoong table); center + wrap
+        XlStyle.Table(ws, headerRow, last, 1, cols, "LotMeasurement");
+
         if (autoFit)
             for (int c = 1; c <= cols; c++)
             {
@@ -717,9 +726,7 @@ public static class EndorsementXlsx
 
     private static void Header(IXLRange rg)
     {
-        rg.Style.Font.Bold = true;
-        rg.Style.Fill.BackgroundColor = HeaderFill;
-        rg.Style.Border.BottomBorder = XLBorderStyleValues.Thin;
+        XlStyle.Header(rg);                         // iisang kulay ng header sa lahat ng Excel
     }
 
     private static XLColor ColorOf(string state) => state switch

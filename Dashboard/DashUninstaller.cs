@@ -61,6 +61,8 @@ public static class DashUninstaller
         var startup = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
         yield return System.IO.Path.Combine(startup, "TDK-TPC Dashboard Reader.vbs");
         yield return System.IO.Path.Combine(startup, "TDK-TPC Dashboard Server Reader.vbs");
+        yield return System.IO.Path.Combine(startup, "TDK-TPC Dashboard Excel Restyle.vbs");
+        yield return DashShortcut.DesktopLink;          // shortcut sa Desktop
     }
 
     private static long Len(string f) { try { return new FileInfo(f).Length; } catch { return 0; } }
