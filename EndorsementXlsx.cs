@@ -542,6 +542,24 @@ public static class EndorsementXlsx
         }
         if (row == start) { ws.Cell(row, 1).Value = "The summary could not be read from the file."; ws.Cell(row, 1).Style.Font.FontColor = Gray; row++; }
 
+        // DATA ng Repeatability: kada slider (Barcode, Master, huling record, Actual Avg, Avg Diff, Max Diff)
+        var (tableHeads, tableRows) = ReadRepeatTable(xlsx);
+        if (tableRows.Count > 0)
+        {
+            row++;
+            int tableStart = row;
+            for (int i = 0; i < tableHeads.Length; i++) ws.Cell(row, i + 1).Value = tableHeads[i];
+            Header(ws.Range(row, 1, row, tableHeads.Length));
+            row++;
+            foreach (var t in tableRows)
+            {
+                ws.Cell(row, 1).Value = t.Barcode;
+                for (int i = 0; i < t.Values.Length; i++) SetNum(ws.Cell(row, i + 2), t.Values[i]);
+                row++;
+            }
+            XlStyle.Table(ws, tableStart, row - 1, 1, tableHeads.Length, "Repeat");
+        }
+
         int picRows = 0;
         if (png != null) picRows = Picture(ws, png, start, 7, CorrelPicWidth);
         else { ws.Cell(start, 7).Value = "Chart not available."; ws.Cell(start, 7).Style.Font.FontColor = Gray; }
@@ -549,7 +567,7 @@ public static class EndorsementXlsx
     }
 
     /// <summary>Mga linya sa taas ng sheet na "Repeatability" (label sa column A, value sa B; hanggang sa unang blangkong row).</summary>
-    private static List<(string Label, string Value)> ReadRepeatLines(string path)
+    internal static List<(string Label, string Value)> ReadRepeatLines(string path)
     {
         var list = new List<(string, string)>();
         try
@@ -569,6 +587,60 @@ public static class EndorsementXlsx
         }
         catch (Exception ex) { ErrorTrap.Log("Endorsement xlsx read repeatability " + path, ex); list.Clear(); }
         return list;
+    }
+
+    public sealed record RepeatTableRow(string Barcode, double?[] Values);
+
+    /// <summary>
+    /// Table ng sheet na "Repeatability" (Barcode | Master | [record columns] | Actual Avg | Avg Diff | Max Diff).
+    /// Kinukuha ang Barcode, Master, ang HULING record column, at ang tatlong stats. Blangko kung iba ang anyo ng file.
+    /// </summary>
+    internal static (string[] Heads, List<RepeatTableRow> Rows) ReadRepeatTable(string path)
+    {
+        var rows = new List<RepeatTableRow>();
+        try
+        {
+            var ms = new MemoryStream();
+            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                fs.CopyTo(ms);
+            ms.Position = 0;
+            using var wb = new XLWorkbook(ms);
+            if (!wb.TryGetWorksheet("Repeatability", out var ws)) return (Array.Empty<string>(), rows);
+
+            int last = ws.LastRowUsed()?.RowNumber() ?? 0;
+            int header = 0;
+            for (int r = 1; r <= last; r++)
+                if (ws.Cell(r, 1).GetString().Trim() == "Barcode" && ws.Cell(r, 2).GetString().Trim() == "Master") { header = r; break; }
+            if (header == 0) return (Array.Empty<string>(), rows);
+
+            int lastCol = ws.Row(header).LastCellUsed()?.Address.ColumnNumber ?? 0;
+            if (lastCol < 5) return (Array.Empty<string>(), rows);
+            int actualCol = lastCol - 2, avgCol = lastCol - 1, maxCol = lastCol;     // Actual Avg, Avg Diff, Max Diff
+            int latestCol = actualCol - 1;                                            // huling record (kung may record column)
+            bool hasLatest = latestCol >= 3;
+
+            var heads = new List<string> { "Barcode", "Master" };
+            if (hasLatest) heads.Add(ws.Cell(header, latestCol).GetString().Trim());
+            heads.AddRange(new[] { "Actual Avg", "Avg Diff", "Max Diff" });
+
+            for (int r = header + 1; r <= last; r++)
+            {
+                var barcode = ws.Cell(r, 1).GetString().Trim();
+                if (barcode.Length == 0) break;
+                var vals = new List<double?> { Number(ws.Cell(r, 2)) };
+                if (hasLatest) vals.Add(Number(ws.Cell(r, latestCol)));
+                vals.Add(Number(ws.Cell(r, actualCol)));
+                vals.Add(Number(ws.Cell(r, avgCol)));
+                vals.Add(Number(ws.Cell(r, maxCol)));
+                rows.Add(new RepeatTableRow(barcode, vals.ToArray()));
+            }
+            return (heads.ToArray(), rows);
+        }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Endorsement xlsx read repeatability table " + path, ex);
+            return (Array.Empty<string>(), new List<RepeatTableRow>());
+        }
     }
 
     // ---------- LOT MONITORING table (S4-17) ----------

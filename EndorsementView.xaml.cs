@@ -167,6 +167,8 @@ public partial class EndorsementView : UserControl
             if (m.TrendImage != null) images[m.TrendImage] = ImageLoader.ReadBytes(m.TrendImage);
             if (m.TrendLatestImage != null) images[m.TrendLatestImage] = ImageLoader.ReadBytes(m.TrendLatestImage);
             foreach (var f in m.TrendMetricFiles.Concat(m.MasterTrendMetricFiles)) images[f.Path] = ImageLoader.ReadBytes(f.Path);
+            if (m.MasterRepeat?.Png != null) images[m.MasterRepeat.Png] = ImageLoader.ReadBytes(m.MasterRepeat.Png);
+            if (m.CalibrationRepeat?.Png != null) images[m.CalibrationRepeat.Png] = ImageLoader.ReadBytes(m.CalibrationRepeat.Png);
         }
         return images;
     }
@@ -417,6 +419,39 @@ public partial class EndorsementView : UserControl
         return list;
     }
 
+    /// <summary>Repeatability (Master o Calibration) ng machine: summary lines, table kada slider at chart. Walang file = No data.</summary>
+    private RepeatBlock BuildRepeat(string title, string kind, RepeatFileData? d, Dictionary<string, ImageSource?> images,
+        Dictionary<string, string> errors, Func<DateTime?, bool> inShift)
+    {
+        var b = new RepeatBlock { Title = title, NoDataText = $"No {kind} Repeatability yet." };
+        if (d == null) return b;
+
+        b.HasData = true;
+        b.Note = Path.GetFileName(d.File) + "   |   updated " + Time(d.Time) + (inShift(d.Time) ? "" : "   (none made in this shift yet)");
+        foreach (var (label, value) in d.Lines)
+        {
+            var brush = label.Equals("Status", StringComparison.OrdinalIgnoreCase) ? StatusWordBrush(value) : Res("InkBrush");
+            b.Lines.Add(new RepeatLine { Label = label, Value = value, Brush = brush });
+        }
+
+        bool hasLast = d.Heads.Length == 6;          // Barcode, Master, huling record, Actual Avg, Avg Diff, Max Diff
+        if (hasLast) b.LastHead = d.Heads[2];
+        foreach (var r in d.Rows)
+        {
+            var v = r.Values;
+            b.Rows.Add(hasLast
+                ? new RepeatRow { Barcode = r.Barcode, Master = Num(v[0]), Last = Num(v[1]), ActualAvg = Num(v[2]), AvgDiff = Num(v[3]), MaxDiff = Num(v[4]) }
+                : new RepeatRow { Barcode = r.Barcode, Master = Num(v[0]), ActualAvg = Num(v.ElementAtOrDefault(1)), AvgDiff = Num(v.ElementAtOrDefault(2)), MaxDiff = Num(v.ElementAtOrDefault(3)) });
+        }
+
+        if (d.Png != null && images.TryGetValue(d.Png, out var img))
+        {
+            b.Image = img;
+            if (img == null) b.ImageNote = $"The chart cannot be loaded ({Why(errors, d.Png)}).";
+        }
+        return b;
+    }
+
     /// <summary>Gawing mga item ng grid ang mga png ng parameter; kapag hindi ma-load ang isa, may note sa lugar niya.</summary>
     private static List<EndorsementMetricImage> MetricImages(List<TrendMetricFile> files, Dictionary<string, ImageSource?> images,
         Dictionary<string, string> errors)
@@ -552,7 +587,7 @@ public partial class EndorsementView : UserControl
                 .Select(g => $"{g.Key}: {g.Count()}"));
             var summary = $"ONGOING {card.LotOngoing}   |   DONE {card.LotDone}   |   WITHOUT BARCODE {card.LotUnknown}";
             card.LotSummary = card.HasLotTags ? summary + "   |   Tags - " + card.LotTags : summary;
-            const int maxLines = 10;
+            int maxLines = showActions ? int.MaxValue : 10;      // screen: lahat ng lot (may scroll); report: 10 lang para kasya sa pahina
             var ordered = lotRows.OrderByDescending(r => r.Status == LotConfig.Ongoing).ThenByDescending(r => r.Start).ToList();
             card.LotLines = ordered.Take(maxLines).Select(r => new LotLine
             {
@@ -565,6 +600,10 @@ public partial class EndorsementView : UserControl
             if (ordered.Count > maxLines) card.LotMore = $"+ {ordered.Count - maxLines} more lot(s). See the Lot Tracking tab for all of them.";
             card.LotUpdated = "Updated " + Time(m.Lots.UpdatedAt);
         }
+
+        // Master / Calibration Repeatability
+        card.MasterRep = BuildRepeat("MASTER REPEATABILITY", "Master", m.MasterRepeat, images, errors, InShift);
+        card.CalRep = BuildRepeat("CALIBRATION REPEATABILITY", "Calibration", m.CalibrationRepeat, images, errors, InShift);
 
         // KPI strip: Last Master, Last Calibration, Worst Slider, Lots Now
         var kMaster = new EndorsementKpi { Label = "LAST MASTER", Brush = Res("MutedBrush"), Sub = "No Master in this shift" };
