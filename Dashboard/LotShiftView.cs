@@ -298,8 +298,30 @@ public sealed class LotShiftView
         var tagOptions = BaseTags.Concat(g.Rows.Select(r => r.Tag)).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         grid.Columns.Add(ComboColumn("TAG", 190, _ => tagOptions, r => r.Tag, (r, v) =>
         {
-            RowEditStore.Update(r.SenderDir, d => d.Row(r.Id).Tag = v == "NO TAG" ? "" : v);
+            // S5 (multi-user): kung may ibang Dashboard na nagpalit ng TAG ng row na ito mula nang makita mo ito, magbabala bago mag-overwrite
+            var newTag = v == "NO TAG" ? "" : v;
+            var conflict = RowEditStore.SetTag(r.SenderDir, r.Id, newTag, r.TagVersion, false, out var version);
+            if (conflict != null)
+            {
+                var theirs = string.IsNullOrWhiteSpace(conflict.Theirs.Tag) ? "NO TAG" : conflict.Theirs.Tag;
+                var who = conflict.Theirs.By.Length > 0 ? conflict.Theirs.By : "Another Dashboard";
+                var ans = MessageBox.Show(Window.GetWindow(grid),
+                    "TAG CONFLICT\n\n" + who + " changed the TAG of " + (r.LotUnit.Length > 0 ? r.LotUnit : r.RawBarcode) + " (" + r.Machine + ") to \"" + theirs + "\" at " +
+                    conflict.Theirs.At.ToString("hh:mm:ss tt", System.Globalization.CultureInfo.InvariantCulture) + ".\n" +
+                    "You are setting it to \"" + v + "\" (you were looking at \"" + r.Tag + "\").\n\n" +
+                    "Yes = overwrite with your TAG\nNo = keep theirs",
+                    "TDK-TPC", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+                if (ans == MessageBoxResult.Yes) conflict = RowEditStore.SetTag(r.SenderDir, r.Id, newTag, r.TagVersion, true, out version);
+                else
+                {
+                    r.Tag = theirs; r.TagVersion = conflict.Theirs.Version; r.TagInstance = conflict.Theirs.Instance; r.TagBy = conflict.Theirs.By;
+                    grid.Dispatcher.BeginInvoke(new Action(() => grid.Items.Refresh()));
+                    return;
+                }
+            }
             r.Tag = v;
+            r.TagVersion = version; r.TagInstance = RowEditStore.InstanceId; r.TagBy = RowEditStore.Who;
+            AlertWatch.NoteMyTag(r, version, v);
             // ang kulay ng row (Incomplete = pula) ay inuulit pagkatapos ng pagpili
             grid.Dispatcher.BeginInvoke(new Action(() => grid.Items.Refresh()));
         }));
@@ -315,6 +337,8 @@ public sealed class LotShiftView
             if (e.Row.Item is not LotRowVm r) return;
             e.Row.Background = r.Status == "DONE" ? new SolidColorBrush(Color.FromArgb(0x26, 0x2E, 0x7D, 0x4F))
                              : r.Status == "ONGOING" ? new SolidColorBrush(Color.FromArgb(0x33, 0xC0, 0x39, 0x2B)) : e.Row.Background;
+            // S5: ONGOING na lampas sa karaniwang oras ng pagsukat = kahel na row, puting font
+            if (r.OverdueShown) { e.Row.Background = new SolidColorBrush(Color.FromRgb(0xE6, 0x7E, 0x22)); e.Row.Foreground = Brushes.White; e.Row.FontWeight = FontWeights.SemiBold; }
             // S4-13: Incomplete = pulang row, puting font
             if (r.Tag == "Incomplete") { e.Row.Background = new SolidColorBrush(Color.FromRgb(0xC0, 0x39, 0x2B)); e.Row.Foreground = Brushes.White; }
         };

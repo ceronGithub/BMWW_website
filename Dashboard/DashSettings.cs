@@ -18,6 +18,18 @@ public class DashSettings
     /// <summary>Layout ng dashboard: 0 = Classic (dati), 1 hanggang 5 = bagong layout. Nasa sidebar ang button na nagpapalit.</summary>
     public int Layout { get; set; } = 0;
 
+    /// <summary>S5: babala (banner) para sa out-of-limit, machine na tumigil / UNDER-MAINT, at TAG conflict.</summary>
+    public bool AlertsEnabled { get; set; } = true;
+
+    /// <summary>S5: tunog ng Windows kapag may bagong babala (kumikislap din ang taskbar kapag hindi aktibo ang window).</summary>
+    public bool AlertSound { get; set; } = true;
+
+    /// <summary>S5: ilang minutong walang bagong data bago ituring na tumigil ang machine.</summary>
+    public int StaleMinutes { get; set; } = 60;
+
+    /// <summary>S5: ang lot na ONGOING nang lampas sa (karaniwang oras ng machine x numerong ito) ay naka-highlight na OVER TIME.</summary>
+    public double OverdueFactor { get; set; } = 1.5;
+
     /// <summary>Ipakita ang Games button (Dama). Naka-on bilang default; puwedeng patayin sa Settings.</summary>
     public bool ShowGames { get; set; } = true;
 
@@ -58,6 +70,8 @@ public class DashSettings
         GamesPasswordSalt ??= "";
         GamesPasswordHash ??= "";
         if (Layout < 0 || Layout > 5) Layout = 0;
+        if (StaleMinutes < 5 || StaleMinutes > 1440) StaleMinutes = 60;
+        if (double.IsNaN(OverdueFactor) || OverdueFactor < 1.1 || OverdueFactor > 10) OverdueFactor = 1.5;
     }
 
     private static readonly string FilePath =

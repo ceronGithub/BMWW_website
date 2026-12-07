@@ -109,6 +109,18 @@ public class DashMachine
     /// <summary>ALARM: gaano katagal (segundo) pinaniniwalaan ang USER INPUT mula sa huling heartbeat ng TDK-TPC (nagsusulat kada 2 segundo).</summary>
     public const double AlarmFreshSeconds = 30;
 
+    /// <summary>S5: huling senyales ng data ng machine (status, lot, ongoing, Master / Calibration file). Null = wala pang data.</summary>
+    public DateTime? LastDataAt
+    {
+        get
+        {
+            var all = new List<DateTime?> { Status?.UpdatedAt, Lots?.UpdatedAt, Ongoing?.UpdatedAt, Master?.FileTime, Calibration?.FileTime };
+            if (Lots != null && Lots.Rows.Count > 0) all.Add(Lots.Rows.Max(x => x.End ?? x.Start));
+            var valid = all.Where(t => t.HasValue && t.Value.Year > 2000).Select(t => t!.Value).ToList();
+            return valid.Count == 0 ? null : valid.Max();
+        }
+    }
+
     public DashResult? Master { get; set; }
     public DashResult? Calibration { get; set; }
     public LotStateJson? Lots { get; set; }
@@ -342,6 +354,10 @@ public class LotRowVm
     public string StatusText { get; set; } = "";
     public Brush StatusBrush { get; set; } = Brushes.Gray;
     public string Tag { get; set; } = "";
+    // S5 (multi-user TAG): sino at kailan ang huling nagtakda ng TAG, at ilang beses na itong pinalitan
+    public int TagVersion { get; set; }
+    public string TagInstance { get; set; } = "";
+    public string TagBy { get; set; } = "";
     public string Group { get; set; } = "";
     public string Id { get; set; } = "";
     public string SenderDir { get; set; } = "";
@@ -349,6 +365,7 @@ public class LotRowVm
     public string Key => SenderDir + "|" + Id;
     public string Start { get; set; } = "";
     public string End { get; set; } = "";
+    public DateTime? EndTime { get; set; }               // S5: para sa karaniwang oras ng pagsukat (LotTiming)
     public string Average { get; set; } = "";
     public double? AverageValue { get; set; }            // S4-15: numerong average (para sa chart at limit)
     public bool AverageOut { get; set; }                  // S4-15: labas sa UCL / LCL ng wafer (pula sa table)
@@ -364,7 +381,12 @@ public class LotRowVm
 
     public bool Updating => Status == "ONGOING" && UpdatedAt.HasValue && (DateTime.Now - UpdatedAt.Value).TotalSeconds < UpdatingWindowSeconds;
 
-    public string StatusLabel() => Status == "ONGOING" ? (Updating ? "ONGOING \u00B7 UPDATING" : "ONGOING MEASURE") : Status;
+    // S5: lot na matagal nang ONGOING (lampas sa karaniwang oras ng machine x Factor; tingnan ang LotTiming)
+    public double TypicalMinutes { get; set; }           // 0 = hindi pa alam (kulang ang DONE na lot)
+    public bool OverdueShown { get; set; }
+    public bool Overdue => Status == "ONGOING" && TypicalMinutes > 0 && (DateTime.Now - StartTime).TotalMinutes > TypicalMinutes * LotTiming.Factor;
+
+    public string StatusLabel() => (Status == "ONGOING" ? (Updating ? "ONGOING \u00B7 UPDATING" : "ONGOING MEASURE") : Status) + (OverdueShown ? " \u00B7 OVER TIME" : "");
 
     /// <summary>Ayusin ang StatusText kung nagbago ang "updating". Ibabalik kung may nagbago.</summary>
     public bool RefreshUpdating()
@@ -377,6 +399,8 @@ public class LotRowVm
             StatusText = StatusLabel();
             flipped = true;
         }
+        bool overdue = Overdue;                          // S5: lumampas na sa karaniwang oras ng pagsukat
+        if (overdue != OverdueShown) { OverdueShown = overdue; StatusText = StatusLabel(); flipped = true; }
         bool alarm = AlarmOn;                            // nag-stale ang heartbeat (TDK-TPC na-off) = bumabalik sa CONTINUE
         if (alarm != AlarmShown) { AlarmShown = alarm; flipped = true; }
         return flipped;
@@ -446,6 +470,9 @@ public class LotRowVm
             StatusText = status == "ONGOING" ? "ONGOING MEASURE" : status,
             StatusBrush = Palette.ForStatus(status),
             Tag = edit?.Tag != null ? (edit.Tag.Length == 0 ? "NO TAG" : edit.Tag) : string.IsNullOrEmpty(r.Tag) ? "NO TAG" : r.Tag,
+            TagVersion = m.RowEdits.TagStamps.TryGetValue(r.Id ?? "", out var tagStamp) ? tagStamp.Version : 0,
+            TagInstance = tagStamp?.Instance ?? "",
+            TagBy = tagStamp?.By ?? "",
             Group = m.GroupOverrides.TryGetValue(r.Id ?? "", out var manualGroup) ? manualGroup : r.Group,
             GroupManual = m.GroupOverrides.ContainsKey(r.Id ?? ""),
             Id = r.Id ?? "",
@@ -456,6 +483,7 @@ public class LotRowVm
             AverageValue = r.Average,
             Note = r.Note,
             StartTime = r.Start,
+            EndTime = r.End,
             Date = r.Start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             LotUnit = unit.Success ? wafer + rowbar + block : "",
             Wafer = wafer,

@@ -202,6 +202,8 @@
             <Border x:Name="BannerHost" Grid.Row="0" Grid.RowSpan="3" Visibility="Collapsed" IsHitTestVisible="False"/>
             <!-- ONGOING MEASUREMENT: dialog na walang X, nasa ibabaw ng lahat; hindi nito hinaharang ang Dashboard -->
             <Border x:Name="OngoingHost" Grid.Row="0" Grid.RowSpan="5" Visibility="Collapsed" IsHitTestVisible="False" Panel.ZIndex="100" VerticalAlignment="Top" HorizontalAlignment="Center"/>
+            <!-- S5: mga babala (out-of-limit, machine tumigil / UNDER-MAINT, TAG conflict); kanang-itaas, may X; code: AlertCenter.cs -->
+            <Border x:Name="AlertsHost" Grid.Row="0" Grid.RowSpan="5" Visibility="Collapsed" Panel.ZIndex="101" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,70,24,0"/>
 
             <!-- Header -->
             <Border x:Name="HeaderBar" Grid.Row="0" Padding="28,22,28,0">
@@ -662,6 +664,12 @@
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Status}" Value="ONGOING">
                                                 <Setter Property="Background" Value="#33C0392B"/>
+                                            </DataTrigger>
+                                            <!-- S5: ONGOING na lampas sa karaniwang oras ng pagsukat ng machine = kahel -->
+                                            <DataTrigger Binding="{Binding OverdueShown}" Value="True">
+                                                <Setter Property="Background" Value="#E67E22"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding Tag}" Value="Incomplete">
                                                 <Setter Property="Background" Value="#C0392B"/>

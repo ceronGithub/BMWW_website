@@ -39,10 +39,12 @@ public partial class MainWindow : Window
     private readonly LotShiftView _shiftView = new();
     private ShiftTimesJson _shiftTimes = new();
     private string _groupsSig = "";
+    private AlertWatch _alerts = null!;                            // S5: babala (out-of-limit, machine tumigil, TAG conflict)
 
     public MainWindow()
     {
         InitializeComponent();
+        _alerts = new AlertWatch(new AlertCenter(AlertsHost, this, _settings), _settings);
         GridWheel.Register();                       // wheel sa loob ng DataGrid: kapag dulo na ang grid, ang page ang gagalaw
         PreviewKeyDown += MainWindow_PreviewKeyDown;
 
@@ -244,6 +246,7 @@ public partial class MainWindow : Window
             _shiftTimes = work.Shifts;
             ApplyReader(work.Reader, server);
             ApplyServer(work.Snap, server, manual, work.Reader);
+            _alerts.CheckMachines(work.Snap);             // S5: nakabase sa oras, kaya kada refresh kahit walang bagong file
             EndorsementHost.Update(work.Snap, work.Shifts, work.ShiftFound, server, manual);   // muling iginuguhit lang kapag may nabago o nagpalit ang shift
 
             if (manual)
@@ -531,7 +534,9 @@ public partial class MainWindow : Window
         }
         lots = lots.OrderByDescending(l => l.StartTime).ToList();
         LotRowVm.ApplyMeasNo(lots);
+        LotTiming.Apply(lots);                                        // S5: karaniwang oras ng pagsukat; OVER TIME kapag lumampas
         _allLots = lots;
+        _alerts.CheckLots(lots, snap.Reachable);                      // S5: bagong AVERAGE labas sa UCL / LCL; TAG na pinalitan ng iba
         _tagsSig = TagsPage.Render(TagsHost, _allLots, _tagsSig);      // S4-22: Tags page (nagre-render lang kapag may nagbago)
 
         // Trend tab: latest trend + master trend ng bawat machine (i-decode dito sa UI thread)

@@ -15,11 +15,29 @@ public class RowEdit
     public string? Tag { get; set; }
 }
 
+/// <summary>S5: sino ang huling nagtakda ng TAG ng row. Nananatili ito kahit nailapat na ng TDK-TPC ang edit (ang "rows" lang ang inaalis nito). Version = bilang ng pagbabago ng TAG ng row.</summary>
+public class TagStamp
+{
+    public string Tag { get; set; } = "";
+    public string By { get; set; } = "";
+    public string Instance { get; set; } = "";
+    public int Version { get; set; }
+    public DateTime At { get; set; }
+}
+
+/// <summary>S5: may ibang Dashboard na nagpalit ng TAG ng row mula nang makita mo ito.</summary>
+public sealed class TagConflict
+{
+    public TagStamp Theirs { get; init; } = new();
+}
+
 public class RowEditData
 {
     public Dictionary<string, RowEdit> Rows { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Operator ng shift ng isang machine ("[petsa]|[Shift]" -> pangalan). Isang beses lang hinihingi; iyon na ang operator ng shift na iyon.</summary>
     public Dictionary<string, string> ShiftOperators { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>S5: huling nagtakda ng TAG kada row (multi-user). Hindi ginagalaw ng TDK-TPC (ang "rows" lang ang inaalis nito).</summary>
+    public Dictionary<string, TagStamp> TagStamps { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public RowEdit Row(string id)
     {
@@ -49,6 +67,7 @@ public static class RowEditStore
             var data = JsonSerializer.Deserialize<RowEditData>(File.ReadAllText(path, Encoding.UTF8), Opt) ?? new RowEditData();
             data.Rows = new Dictionary<string, RowEdit>(data.Rows ?? new(), StringComparer.OrdinalIgnoreCase);
             data.ShiftOperators = new Dictionary<string, string>(data.ShiftOperators ?? new(), StringComparer.OrdinalIgnoreCase);
+            data.TagStamps = new Dictionary<string, TagStamp>(data.TagStamps ?? new(), StringComparer.OrdinalIgnoreCase);
             return data;
         }
         catch (Exception ex)
@@ -72,6 +91,60 @@ public static class RowEditStore
             if (Directory.Exists(Path.GetDirectoryName(cached))) WriteAtomic(cached, body);
         }
         catch (Exception ex) { DashLog.Error("Row edits cache", ex); }
+    }
+
+    // ---------- S5: multi-user TAG ----------
+
+    /// <summary>Natatanging id ng Dashboard na ito (bawat bukas na window); para malaman kung ibang Dashboard ang nagpalit ng TAG.</summary>
+    public static readonly string InstanceId = Guid.NewGuid().ToString("N");
+
+    /// <summary>Pangalang ipinapakita sa babala: user@PC.</summary>
+    public static string Who => Environment.UserName + "@" + Environment.MachineName;
+
+    private static bool SameTag(string? a, string? b) =>
+        string.Equals(string.IsNullOrWhiteSpace(a) ? "NO TAG" : a.Trim(), string.IsNullOrWhiteSpace(b) ? "NO TAG" : b.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Tulad ng Update, pero isinusulat lang kapag true ang ibinalik ng change (walang sinusulat kapag may conflict).</summary>
+    private static void UpdateIf(string senderDir, Func<RowEditData, bool> change)
+    {
+        var data = Read(senderDir);
+        if (!change(data)) return;
+        var body = JsonSerializer.Serialize(data, Opt);
+        WriteAtomic(PathOf(senderDir), body);
+        try
+        {
+            var cached = PathOf(ServerCache.SenderDirInCache(senderDir));
+            if (Directory.Exists(Path.GetDirectoryName(cached))) WriteAtomic(cached, body);
+        }
+        catch (Exception ex) { DashLog.Error("Row edits cache", ex); }
+    }
+
+    /// <summary>
+    /// Itakda ang TAG ng row ("" = alisin). Binabasa muna ang pinakabagong row_edits.json sa server: kung ibang Dashboard ang nagpalit ng TAG ng row na ito
+    /// mula nang mabasa mo ito (iba ang Version) at iba ang itatakda mo, ibabalik ang TagConflict at WALANG isusulat (maliban kung force = true).
+    /// expectedVersion = ang TagVersion ng row sa screen mo. version = bagong Version pagkatapos isulat.
+    /// </summary>
+    public static TagConflict? SetTag(string senderDir, string rowId, string newTag, int expectedVersion, bool force, out int version)
+    {
+        TagConflict? conflict = null;
+        int written = expectedVersion;
+        UpdateIf(senderDir, d =>
+        {
+            d.TagStamps.TryGetValue(rowId, out var stamp);
+            if (!force && stamp != null && stamp.Version != expectedVersion && stamp.Instance != InstanceId && !SameTag(stamp.Tag, newTag))
+            {
+                conflict = new TagConflict { Theirs = stamp };
+                return false;
+            }
+            d.Row(rowId).Tag = newTag;
+            written = (stamp?.Version ?? 0) + 1;
+            d.TagStamps[rowId] = new TagStamp { Tag = newTag, By = Who, Instance = InstanceId, Version = written, At = DateTime.Now };
+            // huwag lumaki nang walang hanggan: alisin ang stamp na mahigit 30 araw na
+            foreach (var old in d.TagStamps.Where(k => DateTime.Now - k.Value.At > TimeSpan.FromDays(30)).Select(k => k.Key).ToList()) d.TagStamps.Remove(old);
+            return true;
+        });
+        version = written;
+        return conflict;
     }
 
     private static void WriteAtomic(string path, string body)
