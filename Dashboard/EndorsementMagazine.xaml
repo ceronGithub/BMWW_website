@@ -129,6 +129,8 @@
                                 </ItemsControl>
                             </ScrollViewer>
                     </StackPanel>
+                    <ContentControl Content="{Binding TrendNative, Mode=OneWay}" HorizontalContentAlignment="Stretch" Margin="0,4,0,0"
+                                    Visibility="{Binding HasTrendNative, Converter={StaticResource B2V}}"/>
                     <!-- Walang png ng parameter pa: ang pinagsamang trend_latest.png -->
                     <StackPanel Visibility="{Binding ShowTrendLatestImage, Converter={StaticResource B2V}}">
                         <TextBlock Text="{Binding TrendLatestCaption}" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
@@ -193,6 +195,8 @@
                                 </ItemsControl>
                             </ScrollViewer>
                     </StackPanel>
+                    <ContentControl Content="{Binding MasterTrendNative, Mode=OneWay}" HorizontalContentAlignment="Stretch" Margin="0,4,0,0"
+                                    Visibility="{Binding HasMasterTrendNative, Converter={StaticResource B2V}}"/>
                     <!-- Walang png ng parameter pa: ang pinagsamang master_trend.png -->
                     <StackPanel Visibility="{Binding ShowMasterTrendImage, Converter={StaticResource B2V}}">
                         <TextBlock Text="{Binding TrendImageCaption}" Style="{StaticResource Caption}" Margin="0,10,0,6"/>

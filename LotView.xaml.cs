@@ -345,9 +345,15 @@ public partial class LotView : UserControl
 
         var source = (SourceFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "All";
         var status = (StatusFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "All";
+        var dFrom = LotStart.SelectedDate?.Date;
+        var dTo = LotEnd.SelectedDate?.Date;
+        if (dFrom.HasValue && dTo.HasValue && dFrom > dTo) (dFrom, dTo) = (dTo, dFrom);     // baligtad ang start/end: ayusin
+        bool InRange(LotRow r) => (!dFrom.HasValue || r.Start.Date >= dFrom.Value) && (!dTo.HasValue || r.Start.Date <= dTo.Value);
+
         var rows = _state.Rows
             .Where(r => source == "All" || r.Source == source)
             .Where(r => status == "All" || r.Status == status)
+            .Where(InRange)
             .OrderByDescending(r => r.Start).ThenBy(r => r.Id).ToList();
 
         LotFormat.ApplyMeasNo(_state.Rows);  // MEAS. NO.: kinukuwenta sa lahat ng rows, hindi sa naka-filter
@@ -355,6 +361,17 @@ public partial class LotView : UserControl
         LotGrid.ItemsSource = rows;
         foreach (var r in rows)
             if (selected.Contains(r.Id)) LotGrid.SelectedItems.Add(r);
+
+        // Previous measurements: DONE na lang (tapos na), sumusunod sa Source at date filter
+        var prev = _state.Rows
+            .Where(r => source == "All" || r.Source == source)
+            .Where(r => r.Status == LotConfig.Done)
+            .Where(InRange)
+            .OrderByDescending(r => r.End ?? r.Start).ThenBy(r => r.Id).ToList();
+        PrevGrid.ItemsSource = prev;
+        PrevInfo.Text = $"{prev.Count} finished measurement(s)" + (dFrom.HasValue || dTo.HasValue
+            ? $"  |  {(dFrom.HasValue ? dFrom.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "...")} to {(dTo.HasValue ? dTo.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "...")}"
+            : "");
 
         RenderGroups();
         RenderTags();
@@ -442,6 +459,19 @@ public partial class LotView : UserControl
     {
         if (!_started || e.OriginalSource != sender) return;
         Render();
+    }
+
+    private void Date_Changed(object? sender, SelectionChangedEventArgs e)
+    {
+        if (!_started) return;
+        Render();
+    }
+
+    private void ClearDates_Click(object sender, RoutedEventArgs e)
+    {
+        LotStart.SelectedDate = null;       // magti-trigger ng Render sa Date_Changed
+        LotEnd.SelectedDate = null;
+        if (_started) Render();
     }
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => _ = TickAsync();

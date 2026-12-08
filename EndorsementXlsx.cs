@@ -710,8 +710,9 @@ public static class EndorsementXlsx
         all.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
         all.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
 
-        // DATE / WAFER / MACHINE / OPERATOR ay naka-merge kaya Dark 10 look (bawal ang merge sa totoong table); center + wrap
-        XlStyle.Table(ws, headerRow, last, 1, cols, "LotMeasurement");
+        // Per-machine LOT MEASURED at COMBINE LOT MEASUREMENT: Table Style Dark 7, center, fit to word.
+        // May merged cell (DATE / WAFER / MACHINE / OPERATOR) kaya bawal ang totoong Excel Table: ginagaya ng TableDark7 ang itsura ng Dark 7.
+        XlStyle.TableDark7(ws, headerRow, last, 1, cols, "LotMeasurement");
 
         if (autoFit)
             for (int c = 1; c <= cols; c++)

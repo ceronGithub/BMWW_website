@@ -259,6 +259,26 @@ public static class DashEndorsement
             card.TrendFile = m.MasterTrendFile;
             card.TrendFileName = Path.GetFileName(m.MasterTrendFile) + "   (updated " + Time(File.GetLastWriteTime(m.MasterTrendFile)) + ")";
         }
+        // Actual chart (data points, zoom, UCL / LCL) galing sa trend_latest.xlsx at master_trend.xlsx ng machine na ito, hindi png.
+        // Kung wala pang xlsx (o walang point), ang png ang ipinapakita gaya ng dati.
+        try
+        {
+            var senderName = string.IsNullOrWhiteSpace(m.Sender) ? "" : m.Sender.Trim() + "  -  ";
+            if (m.LatestTrendSeries is { Points.Count: > 0 } latestSeries)
+            {
+                var cap = "One chart per parameter  -  latest run, updated " + Time(latestSeries.Updated) + (InShift(latestSeries.Updated) ? "" : NotThisShift);
+                card.TrendNativeFactory = () => DashTrendChart.BuildAll(latestSeries, cap, senderName);
+                card.TrendMetrics = new(); card.TrendLatestImage = null; card.TrendLatestNote = "";
+            }
+            if (m.MasterTrendSeries is { Points.Count: > 0 } masterSeries)
+            {
+                var shown = masterSeries.TotalPoints > masterSeries.Points.Count ? $"latest {masterSeries.Points.Count} of {masterSeries.TotalPoints} points, " : "";
+                var cap = "One chart per parameter  -  all Data source 1 (" + shown + "updated " + Time(masterSeries.Updated) + ")";
+                card.MasterTrendNativeFactory = () => DashTrendChart.BuildAll(masterSeries, cap, "Master trend  -  ");
+                card.MasterTrendMetrics = new(); card.TrendImage = null; card.MasterTrendNote = "";
+            }
+        }
+        catch (Exception ex) { DashLog.Error("Native endorsement trend " + m.Pc, ex); }
         card.TrendText = (mt == null && !latestIn && m.MasterTrendFile.Length == 0) ? "No data" : "";
         if (card.HasTrendMetrics || card.HasMasterTrendMetrics) card.TrendText = "";
 

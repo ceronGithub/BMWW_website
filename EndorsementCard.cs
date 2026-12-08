@@ -68,6 +68,13 @@ public class EndorsementCard
     public bool HasMasterChartNative => MasterChartNative != null;
     public bool ImageFallbackVisible => HasMasterImage && !HasMasterChartNative;
     public bool NoMasterImage => MasterImage == null && !HasMasterImageNote && !HasMasterChartNative;
+    /// <summary>Actual chart (may data points) ng Trend (latest run) at Master trend ng machine na ito; galing sa Dashboard (xlsx). Bagong element kada basa (hindi puwedeng may dalawang parent). Null = png ang fallback.</summary>
+    public Func<System.Windows.FrameworkElement?>? TrendNativeFactory { get; set; }
+    public Func<System.Windows.FrameworkElement?>? MasterTrendNativeFactory { get; set; }
+    public System.Windows.FrameworkElement? TrendNative { get { try { return TrendNativeFactory?.Invoke(); } catch { return null; } } }
+    public System.Windows.FrameworkElement? MasterTrendNative { get { try { return MasterTrendNativeFactory?.Invoke(); } catch { return null; } } }
+    public bool HasTrendNative => TrendNativeFactory != null;
+    public bool HasMasterTrendNative => MasterTrendNativeFactory != null;
     public string TrendText { get; set; } = "";
     public bool HasTrendText => TrendText.Length > 0;
     public ImageSource? TrendImage { get; set; }
@@ -108,7 +115,7 @@ public class EndorsementCard
     public bool HasTrendMetrics => TrendMetrics.Count > 0;
     public string TrendMetricsCaption { get; set; } = "";
     public bool ShowTrendLatestImage => !HasTrendMetrics && HasTrendLatestImage;
-    public bool NoTrendLatest => !HasTrendMetrics && TrendLatestImage == null && !HasTrendLatestNote;
+    public bool NoTrendLatest => !HasTrendMetrics && !HasTrendNative && TrendLatestImage == null && !HasTrendLatestNote;
     public string MasterTrendNote { get; set; } = "";
     public bool HasMasterTrendNote => MasterTrendNote.Length > 0;
     // Master trend: isang png kada parameter; kapag wala pa ang mga iyon, ang pinagsamang master_trend.png
@@ -116,7 +123,7 @@ public class EndorsementCard
     public bool HasMasterTrendMetrics => MasterTrendMetrics.Count > 0;
     public string MasterTrendMetricsCaption { get; set; } = "";
     public bool ShowMasterTrendImage => !HasMasterTrendMetrics && HasTrendImage;
-    public bool NoMasterTrend => !HasMasterTrendMetrics && TrendImage == null && !HasTrendFile && !HasMasterTrendNote;
+    public bool NoMasterTrend => !HasMasterTrendMetrics && !HasMasterTrendNative && TrendImage == null && !HasTrendFile && !HasMasterTrendNote;
     public string LotText { get; set; } = "";
     public bool HasLots { get; set; }
     public bool NoLots => !HasLots;

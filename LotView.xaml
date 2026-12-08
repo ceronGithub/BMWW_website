@@ -65,7 +65,7 @@
 
             <!-- Filter -->
             <Border Style="{StaticResource Card}" Padding="18,12">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <TextBlock Text="SOURCE" Style="{StaticResource FieldLabel}" Margin="0,0,10,0"/>
                     <ComboBox x:Name="SourceFilter" Style="{StaticResource ModernCombo}" Width="150" SelectedIndex="0" Margin="0,0,24,0" SelectionChanged="Filter_Changed">
                         <ComboBoxItem Content="All sources" Tag="All"/>
@@ -78,8 +78,13 @@
                         <ComboBoxItem Content="ONGOING" Tag="ONGOING"/>
                         <ComboBoxItem Content="DONE" Tag="DONE"/>
                     </ComboBox>
+                    <TextBlock Text="START DATE" Style="{StaticResource FieldLabel}" Margin="0,0,10,0"/>
+                    <DatePicker x:Name="LotStart" Width="140" VerticalAlignment="Center" Margin="0,0,18,0" SelectedDateChanged="Date_Changed"/>
+                    <TextBlock Text="END DATE" Style="{StaticResource FieldLabel}" Margin="0,0,10,0"/>
+                    <DatePicker x:Name="LotEnd" Width="140" VerticalAlignment="Center" Margin="0,0,18,0" SelectedDateChanged="Date_Changed"/>
+                    <Button Content="CLEAR DATES" Style="{StaticResource GhostButton}" MinWidth="110" Height="34" Padding="12,0" Margin="0,0,10,0" Click="ClearDates_Click"/>
                     <Button Content="REFRESH" Style="{StaticResource GhostButton}" MinWidth="110" Height="34" Padding="12,0" Click="Refresh_Click"/>
-                </StackPanel>
+                </WrapPanel>
             </Border>
 
             <!-- Rows -->
@@ -175,6 +180,29 @@
             <!-- S5-03f: saan nagbabago ng measured rowbar -->
             <TextBlock Style="{StaticResource Caption}" Margin="4,4,0,0" TextWrapping="Wrap"
                        Text="To modify a measured rowbar, do it here (Selected rows below: Barcode, Tag, Operator, Bar type, Status, Remarks) or in the Dashboard under Lot tracking &gt; Per shift &amp; groups (Operator, Bar type, Tag). The Dashboard Rowbar table is read-only. The group Excel files in group_lot_monitoring are updated from these changes."/>
+
+            <!-- Previous measurements: DONE lang (hindi kasama ang ONGOING); sumusunod sa Source at date filter -->
+            <TextBlock Text="Previous measurements" Style="{StaticResource SectionTitle}" Margin="0,22,0,4"/>
+            <TextBlock x:Name="PrevInfo" Style="{StaticResource Caption}" Margin="0,0,0,10"/>
+            <Border Style="{StaticResource Card}" Padding="0,0,0,6">
+                <DataGrid x:Name="PrevGrid" Style="{StaticResource LGrid}" RowStyle="{StaticResource LRow}"
+                          ColumnHeaderStyle="{StaticResource LHeader}" CellStyle="{StaticResource LCell}"
+                          Height="260" IsReadOnly="True" SelectionMode="Single">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="DATE" Binding="{Binding DateText}" Width="Auto" MinWidth="104" CanUserSort="False"/>
+                        <DataGridTextColumn Header="LOT UNIT" Binding="{Binding LotUnit}" Width="Auto" MinWidth="100" CanUserSort="False"/>
+                        <DataGridTextColumn Header="MEAS. NO." Binding="{Binding MeasNoText}" Width="Auto" MinWidth="90" CanUserSort="False"/>
+                        <DataGridTextColumn Header="MACHINE NAME" Binding="{Binding MachineText}" Width="Auto" MinWidth="140" CanUserSort="False"/>
+                        <DataGridTextColumn Header="RECEIVE TIME" Binding="{Binding StartText}" Width="Auto" MinWidth="190" CanUserSort="False"/>
+                        <DataGridTextColumn Header="END TIME" Binding="{Binding EndText}" Width="Auto" MinWidth="190" CanUserSort="False"/>
+                        <DataGridTextColumn Header="BARCODE" Binding="{Binding Barcode}" Width="1.3*" MinWidth="130" CanUserSort="False"/>
+                        <DataGridTextColumn Header="OPERATOR" Binding="{Binding Operator}" Width="*" MinWidth="100" CanUserSort="False"/>
+                        <DataGridTextColumn Header="BAR TYPE" Binding="{Binding BarTypeText}" Width="Auto" MinWidth="90" CanUserSort="False"/>
+                        <DataGridTextColumn Header="AVERAGE" Binding="{Binding AverageText}" Width="Auto" MinWidth="90" CanUserSort="False"/>
+                        <DataGridTextColumn Header="TAG" Binding="{Binding TagText}" Width="*" MinWidth="80" CanUserSort="False"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
 
             <!-- Edit the selected rows -->
             <TextBlock Text="Selected rows" Style="{StaticResource SectionTitle}" Margin="0,22,0,10"/>
