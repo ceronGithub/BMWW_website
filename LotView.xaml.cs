@@ -271,13 +271,13 @@ public partial class LotView : UserControl
 
     /// <summary>
     /// Alisin ang DONE na rows na mas luma sa retention (LotDays ng Cleanup settings), i-save sa Saving at Server, at i-log.
-    /// Sa UI thread ito tinatawag at hinihintay ang tumatakbong refresh, kaya hindi nagbabanggaan ang dalawa. Ibabalik ang bilang na inalis.
+    /// Sa UI thread ito tinatawag at hinihintay ang tumatakbong refresh, kaya hindi nagbabanggaan ang dalawa. Ibabalik ang bilang na inalis; -1 kung hindi natuloy.
     /// </summary>
     public async Task<int> PruneAsync(AppSettings s, DateTime now)
     {
         if (!_started) return 0;
         for (int i = 0; i < 30 && _busy == 1; i++) await Task.Delay(500);
-        if (Interlocked.Exchange(ref _busy, 1) == 1) return 0;          // abala pa: susunod na takbo
+        if (Interlocked.Exchange(ref _busy, 1) == 1) return -1;         // abala pa: susunod na takbo
         try
         {
             int days = Math.Max(CleanupSettings.MinDays, s.Cleanup?.LotDays ?? CleanupSettings.DefaultDays);
@@ -292,7 +292,7 @@ public partial class LotView : UserControl
         catch (Exception ex)
         {
             ErrorTrap.Log("Lot tracking cleanup", ex);
-            return 0;
+            return -1;
         }
         finally { Interlocked.Exchange(ref _busy, 0); }
     }

@@ -822,7 +822,7 @@ public static class LotTracker
     /// <summary>Isulat sa saving at server (golden rule). Tinatawag sa background thread.</summary>
     public static MirrorResult Save(AppSettings s, string json, string csv)
     {
-        var a = Mirror.Write(s, LotConfig.Folder, LotConfig.JsonFile, json);
+        var a = Mirror.WriteSafe(s, LotConfig.Folder, LotConfig.JsonFile, json);
         var b = Mirror.Write(s, LotConfig.Folder, LotConfig.CsvFile, csv);
         return new MirrorResult(a.SavingOk && b.SavingOk, a.ServerOk && b.ServerOk, a.Error ?? b.Error);
     }

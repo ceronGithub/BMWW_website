@@ -212,6 +212,7 @@ public class CleanupNextJson
     public DateTime? NextRun { get; set; }
     public int SavingDays { get; set; }
     public int ServerDays { get; set; }
+    public int LotDays { get; set; }
 }
 
 public class DashSnapshot

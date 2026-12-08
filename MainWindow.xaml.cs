@@ -133,7 +133,8 @@ public partial class MainWindow : Window
             if (Master.IsBusy || Calibration.IsBusy || Trend.IsBusy) return;       // subukan ulit mamaya
             var result = await Task.Run(() => CleanupService.Run(s, DateTime.Now));
             foreach (var err in result.Errors) ErrorTrap.Log("Cleanup", new Exception(err));
-            await Lot.PruneAsync(s, DateTime.Now);          // lot tracking: DONE rows na lampas sa retention
+            var pruned = await Lot.PruneAsync(s, DateTime.Now);          // lot tracking: DONE rows na lampas sa retention
+            if (!result.ServerSkipped && pruned >= 0) CleanupService.MarkRun(s, DateTime.Now);    // kung hindi, ulit pagkalipas ng 10 minuto
         }
         catch (Exception ex) { ErrorTrap.Log("Cleanup", ex); }
         finally { Interlocked.Exchange(ref _cleanupRunning, 0); RefreshCleanupBanner(); }

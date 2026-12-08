@@ -57,6 +57,20 @@ public static class Mirror
     public static MirrorResult Write(AppSettings s, string folder, string fileName, string text)
         => Apply(s, folder, fileName, p => File.WriteAllText(p, text, new UTF8Encoding(false)));
 
+    /// <summary>Gaya ng Write, pero sa .tmp muna isinusulat bago ipalit, para hindi masira ang file kapag naputol ang pagsulat.</summary>
+    public static MirrorResult WriteSafe(AppSettings s, string folder, string fileName, string text)
+        => Apply(s, folder, fileName, p =>
+        {
+            var temp = p + ".tmp";
+            var bytes = new UTF8Encoding(false).GetBytes(text);
+            using (var fs = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                fs.Write(bytes, 0, bytes.Length);
+                fs.Flush(true);
+            }
+            File.Move(temp, p, true);
+        });
+
     /// <summary>Ikopya ang isang file (hal. larawan) sa saving at server sa ilalim ng folder, sa ibinigay na pangalan.</summary>
     public static MirrorResult CopyFile(AppSettings s, string folder, string fileName, string sourcePath)
         => Apply(s, folder, fileName, p =>

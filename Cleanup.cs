@@ -10,6 +10,7 @@ public class CleanupResult
     public int ServerDeleted { get; set; }
     public long Bytes { get; set; }
     public List<string> Errors { get; } = new();
+    public bool ServerSkipped { get; set; }     // hindi naabot ang Server: huwag pang markahang tapos
     public int Total => SavingDeleted + ServerDeleted;
 }
 
@@ -95,7 +96,7 @@ public static class CleanupService
         var c = s.Cleanup;
         var next = NextRun(s);
         if (c == null || next == null || (c.AddInterval(now) - now).TotalDays <= CleanupBanner.WarnDays) return null;
-        return CleanupBanner.TextFor(next.Value, now, c.SavingDays, c.ServerDays, null);
+        return CleanupBanner.TextFor(next.Value, now, c.SavingDays, c.ServerDays, c.LotDays, null);
     }
 
     private class NextInfo
@@ -104,6 +105,7 @@ public static class CleanupService
         public DateTime? NextRun { get; set; }
         public int SavingDays { get; set; }
         public int ServerDays { get; set; }
+        public int LotDays { get; set; }
     }
 
     /// <summary>
@@ -122,7 +124,7 @@ public static class CleanupService
             var info = new NextInfo
             {
                 Enabled = next != null && (c.AddInterval(now) - now).TotalDays > CleanupBanner.WarnDays,
-                NextRun = next, SavingDays = c.SavingDays, ServerDays = c.ServerDays,
+                NextRun = next, SavingDays = c.SavingDays, ServerDays = c.ServerDays, LotDays = c.LotDays,
             };
             var body = JsonSerializer.Serialize(info);
             var dir = Path.Combine(sender, "machine_status");
@@ -140,7 +142,7 @@ public static class CleanupService
         catch (Exception ex) { ErrorTrap.Log("Cleanup next", ex); }
     }
 
-    private static void MarkRun(AppSettings s, DateTime now)
+    public static void MarkRun(AppSettings s, DateTime now)
     {
         try
         {
@@ -164,10 +166,17 @@ public static class CleanupService
 
         var sender = s.SenderFolder;
         if (!string.IsNullOrWhiteSpace(sender) && !string.Equals(saving, (s.ServerPath ?? "").Trim(), StringComparison.OrdinalIgnoreCase))
-            result.ServerDeleted = CleanRoot(sender, "Server", c.ServerDays, now, result);
+        {
+            if (Directory.Exists(sender))
+                result.ServerDeleted = CleanRoot(sender, "Server", c.ServerDays, now, result);
+            else
+            {
+                result.ServerSkipped = true;
+                result.Errors.Add("Server: not reachable, will try again");
+            }
+        }
 
-        MarkRun(s, now);
-        return result;
+        return result;      // ang tumatawag ang magma-MarkRun, pagkatapos ng lot rows
     }
 
     private static int CleanRoot(string root, string label, int days, DateTime now, CleanupResult result)

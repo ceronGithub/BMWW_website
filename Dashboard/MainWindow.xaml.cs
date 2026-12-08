@@ -345,7 +345,7 @@ public partial class MainWindow : Window
             {
                 var c = m.CleanupNext;
                 if (c == null || !c.Enabled || c.NextRun == null || c.NextRun.Value >= best) continue;
-                var t = Slider_lapping.CleanupBanner.TextFor(c.NextRun.Value, now, c.SavingDays, c.ServerDays, m.Pc + " / " + m.Sender);
+                var t = Slider_lapping.CleanupBanner.TextFor(c.NextRun.Value, now, c.SavingDays, c.ServerDays, c.LotDays, m.Pc + " / " + m.Sender);
                 if (t == null) continue;
                 best = c.NextRun.Value;
                 text = t;
