@@ -56,7 +56,18 @@ public class EndorsementCard
     public bool HasMasterImageNote => MasterImageNote.Length > 0;
     public ImageSource? MasterImage { get; set; }
     public bool HasMasterImage => MasterImage != null;
-    public bool NoMasterImage => MasterImage == null && !HasMasterImageNote;
+    /// <summary>BK585: actual chart (may data points) mula sa MasterLines; bagong element kada basa (hindi puwedeng may dalawang parent). Null kung kulang ang data; larawan ang fallback.</summary>
+    public System.Windows.FrameworkElement? MasterChartNative
+    {
+        get
+        {
+            try { return CorrelChart.Build("Master Correl", MasterLines.Select(l => (l.Barcode, l.ActualText, l.MasterText, l.Level)), "", "", ""); }
+            catch { return null; }
+        }
+    }
+    public bool HasMasterChartNative => MasterChartNative != null;
+    public bool ImageFallbackVisible => HasMasterImage && !HasMasterChartNative;
+    public bool NoMasterImage => MasterImage == null && !HasMasterImageNote && !HasMasterChartNative;
     public string TrendText { get; set; } = "";
     public bool HasTrendText => TrendText.Length > 0;
     public ImageSource? TrendImage { get; set; }

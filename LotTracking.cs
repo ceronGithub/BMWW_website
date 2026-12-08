@@ -405,6 +405,9 @@ public static class LotScanner
 
 public static class LotTracker
 {
+    /// <summary>Alarm fix: true habang tumatakbo ang machine (Stop enabled) o may bukas na alarm window (naghihintay ng user). Hindi ito minamarkahang DONE ng Method B / C.</summary>
+    public static volatile bool MachineBusy;
+
     private static readonly JsonSerializerOptions Opt = new() { WriteIndented = true };
 
     /// <summary>
@@ -641,6 +644,7 @@ public static class LotTracker
                 row.End = end ?? rows[i + 1].Start;
                 changed = true;
             }
+            else if (MachineBusy) { /* may user interaction o tumatakbo pa ang machine: hindi pa tapos */ }
             else if (end.HasValue)                                 // Method B: may END TIME na ang pinakahuli
             {
                 row.Status = LotConfig.Done;

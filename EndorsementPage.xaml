@@ -246,8 +246,10 @@
                         <TextBlock Text="MASTER CHART" Style="{StaticResource CardLabel}"/>
                         <TextBlock Text="{Binding MasterImageNote}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
                                    Visibility="{Binding HasMasterImageNote, Converter={StaticResource B2V}}"/>
+                        <ContentControl Content="{Binding MasterChartNative, Mode=OneWay}" MaxHeight="{Binding MasterChartMaxHeight}" HorizontalAlignment="Center"
+                                        Visibility="{Binding HasMasterChartNative, Converter={StaticResource B2V}}"/>
                         <Image Source="{Binding MasterImage}" Tag="Master chart" Cursor="Hand" ToolTip="Click to enlarge" MouseLeftButtonUp="Chart_Click" MaxHeight="{Binding MasterChartMaxHeight}" Stretch="Uniform" HorizontalAlignment="Center"
-                               Visibility="{Binding HasMasterImage, Converter={StaticResource B2V}}"/>
+                               Visibility="{Binding ImageFallbackVisible, Converter={StaticResource B2V}}"/>
                         <TextBlock Text="No data" Foreground="{StaticResource MutedBrush}"
                                    Visibility="{Binding NoMasterImage, Converter={StaticResource B2V}}"/>
                     </StackPanel>

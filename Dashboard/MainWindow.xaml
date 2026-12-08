@@ -505,6 +505,7 @@
                                 <Grid>
                                     <Image x:Name="ChartImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
                                            Cursor="Hand" ToolTip="Click to enlarge" MouseLeftButtonUp="Chart_Click"/>
+                                    <ContentControl x:Name="CorrelHost" Visibility="Collapsed"/>
                                     <TextBlock x:Name="ChartNoteText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
                                                HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"/>
                                 </Grid>

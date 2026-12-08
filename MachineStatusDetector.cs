@@ -37,7 +37,7 @@ public sealed class MachineStatusDetector : IDisposable
     private int _ongoingRunning;
     private string _alarm = "";                 // title ng window na naghihintay ng user input (blangko = wala)
     private bool _machineRunning;               // S6-06: naka-enable ang Stop button ng Production Mode
-    private const int OngoingIntervalMs = 2_000;
+    private const int OngoingIntervalMs = 1_000;     // BG541: mas mabilis (dati 2 segundo)
     private int _running;                       // 1 = may tumatakbong scan
     private volatile bool _force = true;        // unang scan, o nagbago ang settings
     private string _fp1 = "", _fp4 = "";
@@ -120,6 +120,7 @@ public sealed class MachineStatusDetector : IDisposable
             catch (Exception ex) { ErrorTrap.Log("Running probe", ex); }
             bool runningChanged = running != _machineRunning;
             _machineRunning = running;
+            LotTracker.MachineBusy = running || alarm.Length > 0;
 
             if (ongoingChanged || alarmChanged || runningChanged || running || alarm.Length > 0 || kind != MeasureKind.None)         // heartbeat habang ongoing, para makita ng Dashboard
             {

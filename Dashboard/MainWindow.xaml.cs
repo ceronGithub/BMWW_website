@@ -238,6 +238,18 @@ public partial class MainWindow : Window
         ChartImage.Source = row?.Chart;
         ChartImage.Tag = row == null ? "Chart" : $"{row.Machine} - {row.Kind}";
         ChartNoteText.Text = row == null ? "" : row.Chart != null ? "" : (row.ChartNote.Length > 0 ? row.ChartNote : $"No {row.Kind} image from this machine yet.");
+        // BK585 / AA436: actual chart (may data points) mula sa readings; ang larawan ay fallback lang kapag kulang ang data
+        FrameworkElement? correl = null;
+        try
+        {
+            if (row != null)
+                correl = Slider_lapping.CorrelChart.Build($"{row.Machine}  -  {row.Kind} Correl", row.Readings.Select(x => (x.Barcode, x.Actual, x.Master, x.Level)), row.RSquare, row.Slope, row.Intercept);
+        }
+        catch (Exception ex) { DashLog.Error("Correl chart", ex); }
+        CorrelHost.Content = correl;
+        CorrelHost.Visibility = correl != null ? Visibility.Visible : Visibility.Collapsed;
+        ChartImage.Visibility = correl != null ? Visibility.Collapsed : Visibility.Visible;
+        if (correl != null) ChartNoteText.Text = "";
     }
 
     private void LotFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -570,7 +582,7 @@ public partial class MainWindow : Window
     {
         if (kind == "Lot") { MainTabs.SelectedIndex = 1; SyncNav("1"); return; }
         MainTabs.SelectedIndex = 0; SyncNav("0");
-        DashboardTabs.SelectedIndex = kind == "Master" || kind == "Calibration" ? 1 : 0;      // Master Unit = Machines
+        DashboardTabs.SelectedIndex = kind == "Master" || kind == "Calibration" || kind == "Master or Calibration" ? 1 : 0;      // Master Unit = Machines
     }
 
     /// <summary>I-check ang sidebar item na tugma sa tab (para sumunod ang highlight).</summary>

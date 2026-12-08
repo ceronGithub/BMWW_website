@@ -31,6 +31,7 @@
     <!-- S4-24: credits strip (code lang; naka-link, hindi kinopya) -->
     <Compile Include="..\CreditsBar.cs" Link="CreditsBar.cs" />
     <Compile Include="..\ButtonIcons.cs" Link="ButtonIcons.cs" />
+    <Compile Include="..\CorrelChart.cs" Link="CorrelChart.cs" />
     <Compile Include="..\PageDepth.cs" Link="PageDepth.cs" />
     <!-- S5-05: pare-parehong style ng lahat ng Excel (naka-link, hindi kinopya) -->
     <Compile Include="..\ExcelStyle.cs" Link="ExcelStyle.cs" />

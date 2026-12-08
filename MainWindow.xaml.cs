@@ -185,7 +185,7 @@ public partial class MainWindow : Window
 
     private Grid? HostFor(MeasureKind k) => k switch
     {
-        MeasureKind.Master => MasterHost,
+        MeasureKind.Master or MeasureKind.MasterOrCalibration => MasterHost,
         MeasureKind.Calibration => CalibrationHost,
         MeasureKind.MasterUnit => MasterUnitHost,
         MeasureKind.Lot => LotHost,
@@ -195,6 +195,7 @@ public partial class MainWindow : Window
     private static string KindName(MeasureKind k) => k switch
     {
         MeasureKind.Master => "Master",
+        MeasureKind.MasterOrCalibration => "Master or Calibration",
         MeasureKind.Calibration => "Calibration",
         MeasureKind.MasterUnit => "Master Unit",
         MeasureKind.Lot => "Lot",
@@ -203,7 +204,7 @@ public partial class MainWindow : Window
 
     private Button? NavFor(MeasureKind k) => k switch
     {
-        MeasureKind.Master => NavMaster,
+        MeasureKind.Master or MeasureKind.MasterOrCalibration => NavMaster,
         MeasureKind.Calibration => NavCalibration,
         MeasureKind.MasterUnit => NavMasterUnit,
         MeasureKind.Lot => NavLot,
@@ -212,7 +213,7 @@ public partial class MainWindow : Window
 
     private static int PageFor(MeasureKind k) => k switch
     {
-        MeasureKind.Master => 1,
+        MeasureKind.Master or MeasureKind.MasterOrCalibration => 1,
         MeasureKind.Calibration => 2,
         MeasureKind.MasterUnit => 7,
         MeasureKind.Lot => 4,

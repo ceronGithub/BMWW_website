@@ -164,6 +164,15 @@ public class MachineRow
     public string LastCalibration { get; set; } = "";
     public string Updated { get; set; } = "";
 
+    /// <summary>BH7: "ONGOING MASTER" / "ONGOING CALIBRATION" / "ONGOING CALIB OR MASTER" (iba: "ONGOING - Lot", "ONGOING - Master Unit").</summary>
+    public static string OngoingLabel(string kind) => kind switch
+    {
+        "Master" => "ONGOING MASTER",
+        "Calibration" => "ONGOING CALIBRATION",
+        "Master or Calibration" => "ONGOING CALIB OR MASTER",
+        _ => "ONGOING - " + kind,
+    };
+
     public static MachineRow From(DashMachine m)
     {
         var s = m.Status;
@@ -173,7 +182,7 @@ public class MachineRow
             Name = m.Name,
             State = state,
             StateBrush = Palette.ForStatus(state),
-            Measuring = m.OngoingKind.Length > 0 ? "ONGOING - " + m.OngoingKind : "IDLE",
+            Measuring = m.OngoingKind.Length > 0 ? OngoingLabel(m.OngoingKind) : "IDLE",
             MeasuringBrush = m.OngoingKind.Length > 0 ? Palette.Get("BadBrush") : Palette.Get("BarMutedBrush"),
             Reason = s == null ? "" : s.Reason + (s.Manual ? " (manual)" : ""),
             FailCount = s == null ? "" : s.FailCount.ToString(),

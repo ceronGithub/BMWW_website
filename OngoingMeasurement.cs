@@ -34,6 +34,7 @@ public static class OngoingStore
         MeasureKind.Calibration => "Calibration",
         MeasureKind.MasterUnit => "Master Unit",
         MeasureKind.Lot => "Lot",
+        MeasureKind.MasterOrCalibration => "Master or Calibration",
         _ => "",
     };
 
@@ -55,7 +56,7 @@ public static class OngoingStore
 }
 
 /// <summary>Anong klase ng measurement ang kasalukuyang tumatakbo (ayon sa Data sources).</summary>
-public enum MeasureKind { None, Master, Calibration, MasterUnit, Lot }
+public enum MeasureKind { None, Master, Calibration, MasterUnit, Lot, MasterOrCalibration }
 
 /// <summary>
 /// ONGOING MEASUREMENT: may CSV (o folder ng lot) na kasusulat pa lang ng machine, ibig sabihin tumatakbo pa ang measurement.
@@ -81,7 +82,7 @@ public static class OngoingProbe
 
     /// <summary>Master / Calibration / Master Unit / Lot ay nagla-lock ng tab at ng X button.</summary>
     public static bool Locks(MeasureKind k) =>
-        k == MeasureKind.Master || k == MeasureKind.Calibration || k == MeasureKind.MasterUnit || k == MeasureKind.Lot;
+        k == MeasureKind.Master || k == MeasureKind.Calibration || k == MeasureKind.MasterUnit || k == MeasureKind.Lot || k == MeasureKind.MasterOrCalibration;
 
     public static MeasureKind Detect(AppSettings s)
     {
@@ -102,6 +103,14 @@ public static class OngoingProbe
             }
         }
 
+        else
+        {
+            // BH7: may bagong folder sa Data source 1 = ongoing na (Master o Calibration pa lang ang hindi alam);
+            // kapag may 2nd CSV na sa loob, binubuksan ang unang CSV na may _TIME at binibilang ang slider (15 = Master, 27 pataas = Calibration)
+            var folderKind = FolderKind((s.DataSource1 ?? "").Trim(), MeasureHoldSeconds, out var folderStamp);
+            if (folderKind != null) { best = folderKind.Value; bestTime = folderStamp; }
+        }
+
         var f4 = NewestActiveCsv((s.DataSource4 ?? "").Trim(), MeasureHoldSeconds);
         if (f4 != null && f4.LastWriteTimeUtc > bestTime)
         {
@@ -114,6 +123,28 @@ public static class OngoingProbe
             best = MeasureKind.Lot;
 
         return best;
+    }
+
+    /// <summary>BH7: pinakabagong folder (isang level) sa loob ng Data source na may sulat sa loob ng <paramref name="seconds"/>; null kung wala.</summary>
+    private static MeasureKind? FolderKind(string folder, int seconds, out DateTime stampUtc)
+    {
+        stampUtc = DateTime.MinValue;
+        try
+        {
+            if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder)) return null;
+            var limit = DateTime.UtcNow.AddSeconds(-seconds);
+            DirectoryInfo? best = null;
+            foreach (var d in new DirectoryInfo(folder).EnumerateDirectories())
+                if (d.LastWriteTimeUtc >= limit && (best == null || d.LastWriteTimeUtc > best.LastWriteTimeUtc)) best = d;
+            if (best == null) return null;
+            var csvs = best.EnumerateFiles("*.csv").OrderBy(f => f.CreationTimeUtc).ToList();
+            stampUtc = best.LastWriteTimeUtc;
+            foreach (var f in csvs) if (f.LastWriteTimeUtc > stampUtc) stampUtc = f.LastWriteTimeUtc;
+            if (csvs.Count < 2) return MeasureKind.MasterOrCalibration;
+            var first = csvs.FirstOrDefault(f => f.Name.Contains("_time", StringComparison.OrdinalIgnoreCase)) ?? csvs[0];
+            return LooksLikeCalibration(first.FullName) ? MeasureKind.Calibration : MeasureKind.Master;
+        }
+        catch { return null; }
     }
 
     private static FileInfo? NewestActiveCsv(string folder, int seconds = ActiveSeconds)
