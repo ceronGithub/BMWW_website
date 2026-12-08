@@ -1,54 +1,127 @@
-<Window x:Class="Slider_lapping.MainWindow"
+<Window x:Class="Dashboard.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="clr-namespace:Slider_lapping"
-        Title="TDK-TPC" Icon="TDK-TPC.ico" Width="1200" Height="680" MinWidth="1200" MinHeight="560"
-        WindowState="Maximized" WindowStartupLocation="CenterScreen" Style="{StaticResource AppWindow}"
-        Loaded="Window_Loaded">
+        xmlns:local="clr-namespace:Dashboard"
+        xmlns:sl="clr-namespace:Slider_lapping"
+        Title="TDK-TPC Dashboard" Width="1280" Height="780" MinWidth="980" MinHeight="600"
+        WindowState="Maximized"
+        WindowStartupLocation="CenterScreen"
+        Style="{StaticResource AppWindow}">
 
     <Window.Resources>
-        <!-- Sidebar nav item: icon glyph (galing sa Tag) + label. Ang Content (text) ay ginagalawan pa rin ng code (ongoing indicator). -->
-        <Style x:Key="SideNavItem" TargetType="Button">
-            <Setter Property="Foreground" Value="White"/>
+        <BooleanToVisibilityConverter x:Key="B2V"/>
+
+        <!-- Clean Console: nasa kaliwang sidebar ang mga tab, kaya walang tab strip ang MainTabs -->
+        <Style x:Key="HiddenTabs" TargetType="TabControl">
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Height" Value="44"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="HorizontalContentAlignment" Value="Left"/>
-            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Padding" Value="0"/>
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="9" Margin="8,0,8,0">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
-                                <TextBlock x:Name="ic" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="Segoe UI Symbol" FontSize="16"
-                                           Width="26" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
-                                    <TextBlock.RenderTransform><ScaleTransform x:Name="icsc" ScaleX="1" ScaleY="1"/></TextBlock.RenderTransform>
-                                </TextBlock>
-                                <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True"/>
-                            </StackPanel>
+                    <ControlTemplate TargetType="TabControl">
+                        <ContentPresenter ContentSource="SelectedContent"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="NavItem" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="#C9D3E0"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="bd" CornerRadius="8" Padding="14,10" Background="Transparent">
+                            <ContentPresenter/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Background" Value="{StaticResource NavOverlayBrush}"/>
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="icsc" Storyboard.TargetProperty="ScaleX" To="1.22" Duration="0:0:0.18"/>
-                                            <DoubleAnimation Storyboard.TargetName="icsc" Storyboard.TargetProperty="ScaleY" To="1.22" Duration="0:0:0.18"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="icsc" Storyboard.TargetProperty="ScaleX" To="1" Duration="0:0:0.2"/>
-                                            <DoubleAnimation Storyboard.TargetName="icsc" Storyboard.TargetProperty="ScaleY" To="1" Duration="0:0:0.2"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
+                                <Setter TargetName="bd" Property="Background" Value="#16243A"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#1E2D45"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Bookmark: tab sa gilid na lumalabas kapag dinaanan o pinindot -->
+        <Style x:Key="BookmarkTab" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="#C9D4E3"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="bd" Background="#16232F" CornerRadius="0,10,10,0" Padding="5,14" SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#1F3452"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource AccentBrush}"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SideButton" TargetType="Button">
+            <Setter Property="Foreground" Value="#C9D3E0"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Margin" Value="0,2,0,0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" CornerRadius="8" Padding="14,10" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Left"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#16243A"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Tab Strip layout: pill tabs sa taas (naka-sync sa sidebar) -->
+        <Style x:Key="PillTab" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,0,4,0"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="bd" Background="Transparent" CornerRadius="8" Padding="14,7">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource AccentSoftBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource AccentBrush}"/>
+                                <Setter Property="Foreground" Value="White"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -57,153 +130,778 @@
         </Style>
     </Window.Resources>
 
+    <Window.Triggers>
+        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+            <BeginStoryboard>
+                <Storyboard>
+                        <DoubleAnimation Storyboard.TargetName="Kpi1" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.42" BeginTime="0:0:0.00">
+                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                        </DoubleAnimation>
+                        <DoubleAnimation Storyboard.TargetName="Kpi1" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" To="0" Duration="0:0:0.46" BeginTime="0:0:0.00">
+                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                        </DoubleAnimation>
+                        <DoubleAnimation Storyboard.TargetName="Kpi2" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.42" BeginTime="0:0:0.06">
+                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                        </DoubleAnimation>
+                        <DoubleAnimation Storyboard.TargetName="Kpi2" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" To="0" Duration="0:0:0.46" BeginTime="0:0:0.06">
+                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                        </DoubleAnimation>
+                        <DoubleAnimation Storyboard.TargetName="Kpi3" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.42" BeginTime="0:0:0.12">
+                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                        </DoubleAnimation>
+                        <DoubleAnimation Storyboard.TargetName="Kpi3" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" To="0" Duration="0:0:0.46" BeginTime="0:0:0.12">
+                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                        </DoubleAnimation>
+                        <DoubleAnimation Storyboard.TargetName="Kpi4" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.42" BeginTime="0:0:0.18">
+                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                        </DoubleAnimation>
+                        <DoubleAnimation Storyboard.TargetName="Kpi4" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" To="0" Duration="0:0:0.46" BeginTime="0:0:0.18">
+                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                        </DoubleAnimation>
+                        <DoubleAnimation Storyboard.TargetName="Kpi5" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.42" BeginTime="0:0:0.24">
+                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                        </DoubleAnimation>
+                        <DoubleAnimation Storyboard.TargetName="Kpi5" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" To="0" Duration="0:0:0.46" BeginTime="0:0:0.24">
+                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                        </DoubleAnimation>
+                    <DoubleAnimation Storyboard.TargetName="MainTabs" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.46" BeginTime="0:0:0.34">
+                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                    <DoubleAnimation Storyboard.TargetName="MainTabs" Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" To="0" Duration="0:0:0.5" BeginTime="0:0:0.34">
+                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                    </DoubleAnimation>
+                </Storyboard>
+            </BeginStoryboard>
+        </EventTrigger>
+    </Window.Triggers>
+
+    <!-- Dashboard: read-only. Lahat ng data ay galing sa Server path (machine status, Master / Calibration, lot tracking). -->
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="212"/>
+            <ColumnDefinition Width="0"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
+        <Grid Grid.Column="1" Background="{StaticResource CanvasBrush}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="0"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
 
-        <!-- Sidebar: brand sa taas, tabs sa ilalim, may sliding highlight -->
-        <Border Background="{StaticResource BarBrush}">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                </Grid.RowDefinitions>
-
-                <StackPanel Margin="24,26,16,22">
-                    <TextBlock Text="TDK-TPC" FontSize="22" FontWeight="SemiBold" Foreground="White"/>
-                    <TextBlock Text="Slider lapping" FontSize="11" Foreground="{StaticResource BarMutedBrush}" Margin="0,2,0,0"/>
-                </StackPanel>
-
-                <Border Grid.Row="1" Height="1" Background="#2E3944" Margin="16,0,16,12"/>
-
-                <Grid Grid.Row="2" VerticalAlignment="Top" Height="352">
-                    <!-- sliding highlight (index * 44) -->
-                    <Grid Height="44" VerticalAlignment="Top" IsHitTestVisible="False">
-                        <Grid.RenderTransform>
-                            <TranslateTransform x:Name="IndicatorShift"/>
-                        </Grid.RenderTransform>
-                        <Border Background="#2B3947" CornerRadius="6" Margin="8,0,8,0"/>
-                        <Border Width="3" HorizontalAlignment="Left" Margin="0,9,0,9" CornerRadius="0,2,2,0"
-                                Background="{StaticResource AccentBrush}"/>
-                    </Grid>
-
-                    <StackPanel>
-                        <Button x:Name="NavHome" Content="Search Files" Tag="&#x2315;" Style="{StaticResource SideNavItem}"
-                                Opacity="1" Click="NavHome_Click"/>
-                        <Button x:Name="NavMaster" Content="Master" Tag="&#x25C9;" Style="{StaticResource SideNavItem}"
-                                Opacity="0.6" Click="NavMaster_Click"/>
-                        <Button x:Name="NavCalibration" Content="Calibration" Tag="&#x2696;" Style="{StaticResource SideNavItem}"
-                                Opacity="0.6" Click="NavCalibration_Click"/>
-                        <Button x:Name="NavTrend" Content="Trend" Tag="&#x2197;" Style="{StaticResource SideNavItem}"
-                                Opacity="0.6" Click="NavTrend_Click"/>
-                        <Button x:Name="NavLot" Content="Lot Tracking" Tag="&#x25A4;" Style="{StaticResource SideNavItem}"
-                                Opacity="0.6" Click="NavLot_Click"/>
-                        <Button x:Name="NavSettings" Content="Settings" Tag="&#x2699;" Style="{StaticResource SideNavItem}"
-                                Opacity="0.6" Click="NavSettings_Click"/>
-                        <Button x:Name="NavEndorsement" Content="Endorsement" Tag="&#x2714;" Style="{StaticResource SideNavItem}"
-                                Opacity="0.6" Click="NavEndorsement_Click"/>
-                        <Button x:Name="NavMasterUnit" Content="Master Unit" Tag="&#x25A3;" Style="{StaticResource SideNavItem}"
-                                Opacity="0.6" Click="NavMasterUnit_Click"/>
-                    </StackPanel>
-                </Grid>
-            </Grid>
-        </Border>
-
-        <!-- Content column: views + footer -->
-        <Grid Grid.Column="1">
+            <!-- Ang sidebar ay nasa bookmark rail na (tingnan ang BookmarkRail sa baba) -->
+            <Grid x:Name="ContentGrid" Grid.Column="1">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- S4-06a: progress bar ng auto Master / Calibration Repeatability (Lunes); pula kapag FAIL / may error -->
-            <StackPanel Grid.Row="0">
-                <!-- S4-10: babala 2 araw bago ang cleanup (marquee), lahat ng page -->
-                <local:CleanupBanner x:Name="CleanupBannerView"/>
-            <Border x:Name="RepeatBar" Visibility="Collapsed" Background="#EEF2F5" Padding="28,8,16,8">
+            <!-- Likod ng header / toolbar / KPI para sa Hero Banner at Dark Console (nakatago sa Classic) -->
+            <Border x:Name="BannerHost" Grid.Row="0" Grid.RowSpan="3" Visibility="Collapsed" IsHitTestVisible="False"/>
+            <!-- ONGOING MEASUREMENT: dialog na walang X, nasa ibabaw ng lahat; hindi nito hinaharang ang Dashboard -->
+            <Border x:Name="OngoingHost" Grid.Row="0" Grid.RowSpan="5" Visibility="Collapsed" IsHitTestVisible="False" Panel.ZIndex="100" VerticalAlignment="Top" HorizontalAlignment="Center"/>
+            <!-- S5: mga babala (out-of-limit, machine tumigil / UNDER-MAINT, TAG conflict); kanang-itaas, may X; code: AlertCenter.cs -->
+            <Border x:Name="AlertsHost" Grid.Row="0" Grid.RowSpan="5" Visibility="Collapsed" Panel.ZIndex="101" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,70,24,0"/>
+
+            <!-- Header -->
+            <Border x:Name="HeaderBar" Grid.Row="0" Padding="28,22,28,0">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <StackPanel>
-                        <TextBlock x:Name="RepeatText" FontWeight="SemiBold" FontSize="12" TextWrapping="Wrap"/>
-                        <ProgressBar x:Name="RepeatProgress" Height="6" Minimum="0" Maximum="100" Margin="0,5,0,0"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="PageTitle" Text="Machines" FontSize="22" FontWeight="Bold"/>
+                        <Border Background="{StaticResource SubtleBrush}" BorderBrush="{StaticResource CardEdgeBrush}" BorderThickness="1"
+                                CornerRadius="8" Padding="10,5" Margin="0,6,0,0" HorizontalAlignment="Left">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE8B7;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"
+                                           Foreground="{StaticResource AccentBrush}" Margin="0,0,8,0"/>
+                                <TextBlock Text="SERVER PATH" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                <TextBlock x:Name="ServerPathText" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"
+                                           FontFamily="Consolas" FontSize="12" TextTrimming="CharacterEllipsis" MaxWidth="620"/>
+                            </StackPanel>
+                        </Border>
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <Button x:Name="RefreshBtn" Style="{StaticResource RefreshButton}" Click="Refresh_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="RefreshIcon" Text="&#x27F3;" FontSize="16" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                    <TextBlock.RenderTransform>
+                                        <RotateTransform x:Name="RefreshSpin" Angle="0"/>
+                                    </TextBlock.RenderTransform>
+                                </TextBlock>
+                                <TextBlock Text="Refresh" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <CheckBox x:Name="AutoRefreshBox" Content="Auto-refresh (2 s)" VerticalAlignment="Center" Margin="16,0,0,0"
+                                  Style="{StaticResource SwitchCheck}" Click="AutoRefresh_Click"/>
+                        </StackPanel>
                     </StackPanel>
-                    <Button x:Name="RepeatClose" Grid.Column="1" Content="&#x2715;" Style="{StaticResource GhostButton}"
-                            Padding="10,4" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" Click="RepeatClose_Click"/>
+                    <!-- Layout 7: Status card sa kanan (Connection / Reader / Last refresh); Refresh + Auto-refresh nasa ilalim ng path sa kaliwa -->
+                    <Border x:Name="StatusCard" Grid.Column="1" Background="{StaticResource SubtleBrush}" BorderBrush="{StaticResource CardEdgeBrush}" BorderThickness="1"
+                            CornerRadius="12" Padding="16,12" MinWidth="250" Margin="24,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right">
+                        <StackPanel>
+                            <Border x:Name="UpdatedBadge" Visibility="Collapsed" CornerRadius="13" Padding="10,4" Margin="0,0,0,8" HorizontalAlignment="Right">
+                                <TextBlock x:Name="UpdatedBadgeText" Foreground="White" FontWeight="SemiBold" FontSize="12"/>
+                            </Border>
+                            <Grid Margin="0,0,0,8">
+                                <TextBlock Text="Connection" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                                <Border x:Name="ConnPill" Background="{StaticResource BarMutedBrush}" CornerRadius="13" Padding="12,5" HorizontalAlignment="Right">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="8" Height="8" Fill="White" Opacity="0.9" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBlock x:Name="ConnText" Text="No server path" Foreground="White" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <!-- dashboard_server_reader.bat: berde = tumatakbo (lokal na kopya ang binabasa); pula = hindi tumatakbo (direkta sa server, puwedeng mag-lag). Pindot = buksan ang BAT -->
+                            <Grid Margin="0,0,0,8">
+                                <TextBlock Text="Reader" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
+                                <Border x:Name="ReaderPill" Background="{StaticResource BarMutedBrush}" CornerRadius="13" Padding="12,5" HorizontalAlignment="Right"
+                                        Cursor="Hand" MouseLeftButtonUp="ReaderPill_Click">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse Width="8" Height="8" Fill="White" Opacity="0.9" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <TextBlock x:Name="ReaderText" Text="Reader: checking" Foreground="White" FontWeight="SemiBold" FontSize="12"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <TextBlock x:Name="LastRefreshText" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Right"/>
+                        </StackPanel>
+                    </Border>
                 </Grid>
             </Border>
-            </StackPanel>
 
-            <!-- Views slide in and out of this area -->
-            <Grid Grid.Row="1" ClipToBounds="True">
-                <Grid x:Name="HomeView">
-                    <Grid.RenderTransform>
-                        <TranslateTransform x:Name="HomeShift"/>
-                    </Grid.RenderTransform>
-                    <local:SearchFilesView x:Name="Search"/>
-                </Grid>
+            <!-- Toolbar -->
+            <StackPanel x:Name="ToolbarBar" Grid.Row="1" Orientation="Horizontal" Margin="28,0,28,0" Visibility="Collapsed"/>
 
-                <Grid x:Name="MasterHost" Visibility="Collapsed">
-                    <Grid.RenderTransform>
-                        <TranslateTransform x:Name="MasterShift"/>
-                    </Grid.RenderTransform>
-                    <local:MasterView x:Name="Master"/>
-                </Grid>
+            <!-- KPI cards -->
+            <Grid x:Name="KpiGrid" Grid.Row="2" Margin="28,16,28,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border x:Name="Kpi1" Visibility="Collapsed" Grid.Column="0" Style="{StaticResource Card}" Padding="18,14" Margin="0,0,12,0" Opacity="0">
+                    <Border.RenderTransform><TranslateTransform Y="14"/></Border.RenderTransform>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8" Height="8" Fill="{StaticResource InkBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="MACHINES" Style="{StaticResource FieldLabel}" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <TextBlock x:Name="KpiMachines" Text="0" FontSize="30" FontWeight="SemiBold" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="Kpi2" Visibility="Collapsed" Grid.Column="1" Style="{StaticResource Card}" Padding="18,14" Margin="0,0,12,0" Opacity="0">
+                    <Border.RenderTransform><TranslateTransform Y="14"/></Border.RenderTransform>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8" Height="8" Fill="{StaticResource OkBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="OPERATIONAL" Style="{StaticResource FieldLabel}" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <TextBlock x:Name="KpiOperational" Text="0" FontSize="30" FontWeight="SemiBold" Margin="0,6,0,0" Foreground="{StaticResource OkBrush}"/>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="Kpi3" Visibility="Collapsed" Grid.Column="2" Style="{StaticResource Card}" Padding="18,14" Margin="0,0,12,0" Opacity="0">
+                    <Border.RenderTransform><TranslateTransform Y="14"/></Border.RenderTransform>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8" Height="8" Fill="{StaticResource BadBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="UNDER-MAINT" Style="{StaticResource FieldLabel}" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <TextBlock x:Name="KpiUnderMaint" Text="0" FontSize="30" FontWeight="SemiBold" Margin="0,6,0,0" Foreground="{StaticResource BadBrush}"/>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="Kpi4" Visibility="Collapsed" Grid.Column="3" Style="{StaticResource Card}" Padding="18,14" Margin="0,0,12,0" Opacity="0" ToolTip="Master / Calibration FAIL or WARNING">
+                    <Border.RenderTransform><TranslateTransform Y="14"/></Border.RenderTransform>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8" Height="8" Fill="{StaticResource WarnBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="MASTER / CALIB ISSUES" Style="{StaticResource FieldLabel}" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <TextBlock x:Name="KpiIssues" Text="0" FontSize="30" FontWeight="SemiBold" Margin="0,6,0,0" Foreground="{StaticResource WarnBrush}"/>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="Kpi5" Visibility="Collapsed" Grid.Column="4" Style="{StaticResource Card}" Padding="18,14" Margin="0,0,0,0" Opacity="0">
+                    <Border.RenderTransform><TranslateTransform Y="14"/></Border.RenderTransform>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8" Height="8" Fill="{StaticResource AccentBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="LOTS ONGOING" Style="{StaticResource FieldLabel}" Margin="8,0,0,0" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <TextBlock x:Name="KpiLots" Text="0" FontSize="30" FontWeight="SemiBold" Margin="0,6,0,0" Foreground="{StaticResource AccentBrush}"/>
+                    </StackPanel>
+                </Border>
 
-                <Grid x:Name="CalibrationHost" Visibility="Collapsed">
-                    <Grid.RenderTransform>
-                        <TranslateTransform x:Name="CalibrationShift"/>
-                    </Grid.RenderTransform>
-                    <local:CalibrationView x:Name="Calibration"/>
-                </Grid>
-
-                <Grid x:Name="TrendHost" Visibility="Collapsed">
-                    <Grid.RenderTransform>
-                        <TranslateTransform x:Name="TrendShift"/>
-                    </Grid.RenderTransform>
-                    <local:TrendView x:Name="Trend"/>
-                </Grid>
-
-                <Grid x:Name="LotHost" Visibility="Collapsed">
-                    <Grid.RenderTransform>
-                        <TranslateTransform x:Name="LotShift"/>
-                    </Grid.RenderTransform>
-                    <local:LotView x:Name="Lot"/>
-                </Grid>
-
-                <Grid x:Name="SettingsHost" Visibility="Collapsed">
-                    <Grid.RenderTransform>
-                        <TranslateTransform x:Name="SettingsShift"/>
-                    </Grid.RenderTransform>
-                    <local:SettingsInfoView x:Name="SettingsInfo"/>
-                </Grid>
-
-                <Grid x:Name="EndorsementHost" Visibility="Collapsed">
-                    <Grid.RenderTransform>
-                        <TranslateTransform x:Name="EndorsementShift"/>
-                    </Grid.RenderTransform>
-                    <local:EndorsementView x:Name="Endorsement"/>
-                </Grid>
-
-                <Grid x:Name="MasterUnitHost" Visibility="Collapsed">
-                    <Grid.RenderTransform>
-                        <TranslateTransform x:Name="MasterUnitShift"/>
-                    </Grid.RenderTransform>
-                    <local:MasterUnitView x:Name="MasterUnit"/>
-                </Grid>
+                <!-- Machine cards: isang card kada machine (pangalan, status, lot na minemeasure, progress). May scroll kapag marami. -->
+                <ScrollViewer x:Name="MachineCardsScroll" Grid.Column="0" Grid.ColumnSpan="5" Grid.Row="0" Grid.RowSpan="5"
+                              VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="230">
+                    <ItemsControl x:Name="MachineCards">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Card}" Width="320" Margin="0,0,12,12" Padding="0">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="5"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0" Background="{Binding StatusBrush}" CornerRadius="6,0,0,6"/>
+                                        <StackPanel Grid.Column="1" Margin="14,12,14,12">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                                    <Ellipse Width="10" Height="10" Fill="{Binding StatusBrush}" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" Margin="8,0,0,0"
+                                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                                <Border Grid.Column="1" Background="{Binding StatusBrush}" CornerRadius="10" Padding="10,2" Margin="8,0,0,0">
+                                                    <TextBlock Text="{Binding StatusText}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
+                                                </Border>
+                                            </Grid>
+                                            <TextBlock Text="{Binding State}" Style="{StaticResource FieldLabel}" Margin="18,2,0,0"/>
+                                            <TextBlock Text="{Binding LotText}" Margin="0,8,0,0" TextWrapping="Wrap" FontSize="12"
+                                                       Foreground="{StaticResource MutedBrush}"/>
+                                            <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress, Mode=OneWay}" Height="8" Margin="0,10,0,0"
+                                                         Foreground="{Binding StatusBrush}" Background="{StaticResource RuleBrush}" BorderThickness="0"
+                                                         Visibility="{Binding HasProgress, Converter={StaticResource B2V}}"/>
+                                            <TextBlock Text="{Binding ProgressText}" Margin="0,4,0,0" FontSize="11" Foreground="{StaticResource MutedBrush}"
+                                                       Visibility="{Binding HasProgress, Converter={StaticResource B2V}}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
             </Grid>
 
-            <TextBlock x:Name="FooterText" Grid.Row="2" Margin="28,8,28,14" FontSize="11"
-                       Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
-            <!-- S4-24: credits sa ilalim ng lahat ng page (hindi tinatakpan ang status bar ng settings file sa itaas nito) -->
-            <local:CreditsBar Grid.Row="3"/>
+            <!-- Tab Strip layout: pill tabs (nakatago sa ibang layout) -->
+            <Border x:Name="TopTabsHost" Grid.Row="3" Style="{StaticResource Card}" Padding="6" Margin="28,14,28,0"
+                    HorizontalAlignment="Left" Visibility="Collapsed">
+                <StackPanel x:Name="TopTabsPanel" Orientation="Horizontal"/>
+            </Border>
+
+            <!-- Tabs -->
+            <Grid x:Name="TabsHost" Grid.Row="4" Margin="28,18,28,24">
+                <TabControl x:Name="MainTabs" Style="{StaticResource HiddenTabs}" Opacity="0" SelectionChanged="MainTabs_SelectionChanged">
+                    <TabControl.RenderTransform><TranslateTransform Y="18"/></TabControl.RenderTransform>
+                    <!-- Machine status -->
+                    <!-- Dashboard: Machines, Master &amp; Calibration at Trend ay nasa isang tab (sub-tabs) -->
+                    <TabItem Header="Dashboard">
+                        <TabControl x:Name="DashboardTabs" Style="{StaticResource PillTabs}">
+                        <TabItem Header="Machines">
+                        <Border Style="{StaticResource Card}" Padding="0,0,0,6" Margin="0,8,0,0">
+<DataGrid x:Name="MachinesGrid">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Machine" Binding="{Binding Name}" Width="1.4*" MinWidth="190"/>
+                                <DataGridTemplateColumn Header="State" Width="140">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{Binding StateBrush}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left">
+                                                <TextBlock Text="{Binding State}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Header="Measurement" Width="170">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{Binding MeasuringBrush}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left">
+                                                <TextBlock Text="{Binding Measuring}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Reason" Binding="{Binding Reason}" Width="1.2*" MinWidth="160"/>
+                                <DataGridTextColumn Header="Fails" Binding="{Binding FailCount}" Width="60"/>
+                                <DataGridTextColumn Header="Last Master" Binding="{Binding LastMaster}" Width="1.5*" MinWidth="170"/>
+                                <DataGridTextColumn Header="Last Calibration" Binding="{Binding LastCalibration}" Width="1.5*" MinWidth="170"/>
+                                <DataGridTextColumn Header="Updated" Binding="{Binding Updated}" Width="1.3*" MinWidth="150"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+</Border>
+                    </TabItem>
+
+                    <!-- Master & Calibration -->
+                    <TabItem Header="Master &amp; Calibration">
+                        <!-- BA271: scroll pataas / pababa para makita ang buong chart kapag maikli ang window -->
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <Grid Margin="0,8,0,8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <Border Style="{StaticResource Card}" Padding="0,0,0,6" Grid.Row="0">
+<!-- Lahat ng column ay Auto + MinWidth (walang star): kapag sobra ang lapad, lalabas ang pahalang na scroll sa halip na magsiksikan at maputol ang text -->
+<DataGrid x:Name="ResultsGrid" MaxHeight="260" SelectionChanged="ResultsGrid_SelectionChanged">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="MACHINE" Binding="{Binding Machine}" Width="Auto" MinWidth="230" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="TYPE" Binding="{Binding Kind}" Width="Auto" MinWidth="110" CanUserSort="False"/>
+                                    <DataGridTemplateColumn Header="STATUS" Width="Auto" MinWidth="130" CanUserSort="False">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{Binding StatusBrush}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left">
+                                                    <TextBlock Text="{Binding Status}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="RECORD" Binding="{Binding Record}" Width="Auto" MinWidth="200" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="SHIFT" Binding="{Binding Shift}" Width="Auto" MinWidth="100" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="R SQUARE" Binding="{Binding RSquare}" Width="Auto" MinWidth="110" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="SLOPE" Binding="{Binding Slope}" Width="Auto" MinWidth="100" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="INTERCEPT" Binding="{Binding Intercept}" Width="Auto" MinWidth="120" CanUserSort="False"/>
+                                    <!-- 6 na value ng Trend (Master file); "-" kung wala (hal. Calibration) -->
+                                    <DataGridTextColumn Header="MEAN OFFSET" Binding="{Binding MeanOffset}" Width="Auto" MinWidth="130" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="STDEV" Binding="{Binding Stdev}" Width="Auto" MinWidth="100" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="CV" Binding="{Binding Cv}" Width="Auto" MinWidth="90" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="ACTUAL AVG" Binding="{Binding ActualAvg}" Width="Auto" MinWidth="120" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="MASTER AVG" Binding="{Binding MasterAvg}" Width="Auto" MinWidth="120" CanUserSort="False"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+</Border>
+
+                            <TextBlock x:Name="ReadingsTitle" Grid.Row="1" Style="{StaticResource SectionTitle}" Margin="0,14,0,6"
+                                       Text="Readings"/>
+
+                            <!-- 1 row, 2 columns: readings (kaliwa) | Master / Calibration png (kanan) -->
+                            <Grid Grid.Row="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.15*"/>
+                                <ColumnDefinition Width="12"/>
+                                <ColumnDefinition Width="1.55*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource Card}" Padding="0,0,0,6" Grid.Column="0">
+<DataGrid x:Name="ReadingsGrid">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Barcode" Binding="{Binding Barcode}" Width="1.6*" MinWidth="140"/>
+                                    <DataGridTextColumn Header="Actual" Binding="{Binding Actual}" Width="*" MinWidth="80"/>
+                                    <DataGridTextColumn Header="Master" Binding="{Binding Master}" Width="*" MinWidth="80"/>
+                                    <DataGridTextColumn Header="Diff" Binding="{Binding Diff}" Width="*" MinWidth="80"/>
+                                    <!-- Level: hugis + kulay + salita (hindi kulay lang): Green = bilog, Yellow = tatsulok, Red = parisukat -->
+                                    <DataGridTemplateColumn Header="Level" Width="*" MinWidth="110">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding LevelShape}" Foreground="{Binding LevelBrush}" FontSize="15" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="{Binding Level}" Foreground="{Binding LevelBrush}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+</Border>
+                            <Border Style="{StaticResource Card}" Padding="12" Grid.Column="2" MinHeight="420">
+                                <Grid>
+                                    <Image x:Name="ChartImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                                           Cursor="Hand" ToolTip="Click to enlarge" MouseLeftButtonUp="Chart_Click"/>
+                                    <ContentControl x:Name="CorrelHost" Visibility="Collapsed"/>
+                                    <TextBlock x:Name="ChartNoteText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"/>
+                                </Grid>
+                            </Border>
+                            </Grid>
+                        </Grid>
+                        </ScrollViewer>
+                    </TabItem>
+
+                    <!-- Trend: latest trend (kaliwa) at master trend (kanan) ng bawat machine -->
+                    <TabItem Header="Trend">
+                        <Border Style="{StaticResource Card}" Margin="0,8,0,0">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <ItemsControl x:Name="ImagesList" Margin="22,18,22,6">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="0,0,0,22">
+                                                <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                                                <Grid>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto"/>
+                                                        <RowDefinition Height="Auto"/>
+                                                    </Grid.RowDefinitions>
+                                                    <Border Grid.Row="0" Style="{StaticResource SubPanel}" Padding="14,12">
+                                                        <StackPanel>
+                                                            <DockPanel>
+                                                                <Button DockPanel.Dock="Right" Content="Open folder" Style="{StaticResource GhostButton}" Padding="12,4"
+                                                                        Tag="{Binding TrendFolder}" Click="OpenTrendFolder_Click" ToolTip="Open the folder of these charts in File Explorer"/>
+                                                                <TextBlock Text="{Binding LatestTrend.Caption}" Style="{StaticResource CardLabel}" VerticalAlignment="Center"/>
+                                                            </DockPanel>
+                                                            <!-- S4-11: native chart (isang card kada parameter); ang png sa ibaba ay fallback lang kapag wala pang xlsx -->
+                                                            <ContentControl Content="{Binding TrendNative}" HorizontalContentAlignment="Stretch" Margin="0,4,0,0"/>
+                                                            <!-- Isang png kada parameter (kapareho ng Endorsement) -->
+                                                            <StackPanel Visibility="{Binding HasTrendMetrics, Converter={StaticResource B2V}}">
+                                                                <TextBlock Text="{Binding TrendMetricsCaption}" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
+                                                                <ScrollViewer MaxHeight="680" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                                                              PreviewMouseWheel="Scroll_PreviewMouseWheel">
+                                                                    <ItemsControl ItemsSource="{Binding TrendMetrics}" Margin="0,0,8,0">
+                                                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                                        <ItemsControl.ItemTemplate>
+                                                                            <DataTemplate>
+                                                                                <StackPanel Margin="0,0,0,12">
+                                                                                    <TextBlock Text="{Binding Label}" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
+                                                                                    <Image Source="{Binding Source}" Tag="{Binding Label}" Cursor="Hand" ToolTip="Click to enlarge"
+                                                                                           MouseLeftButtonUp="Chart_Click" MaxHeight="520" Stretch="Uniform" HorizontalAlignment="Stretch"
+                                                                                           RenderOptions.BitmapScalingMode="HighQuality"
+                                                                                           Visibility="{Binding HasSource, Converter={StaticResource B2V}}"/>
+                                                                                    <TextBlock Text="{Binding Note}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
+                                                                                               Visibility="{Binding HasNote, Converter={StaticResource B2V}}"/>
+                                                                                </StackPanel>
+                                                                            </DataTemplate>
+                                                                        </ItemsControl.ItemTemplate>
+                                                                    </ItemsControl>
+                                                                </ScrollViewer>
+                                                            </StackPanel>
+                                                            <!-- Wala pang png ng parameter: ang pinagsamang png (dating itsura) -->
+                                                            <StackPanel Visibility="{Binding NoTrendMetrics, Converter={StaticResource B2V}}">
+                                                                <Image Source="{Binding LatestTrend.Source}" MaxHeight="520" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                                                                       Visibility="{Binding LatestTrend.HasSource, Converter={StaticResource B2V}}"/>
+                                                                <TextBlock Text="{Binding LatestTrend.Note}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                                                           Visibility="{Binding LatestTrend.HasNote, Converter={StaticResource B2V}}"/>
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <Border Grid.Row="1" Style="{StaticResource SubPanel}" Padding="14,12" Margin="0,14,0,0">
+                                                        <StackPanel>
+                                                            <DockPanel>
+                                                                <Button DockPanel.Dock="Right" Content="Open folder" Style="{StaticResource GhostButton}" Padding="12,4"
+                                                                        Tag="{Binding MasterTrendFolder}" Click="OpenTrendFolder_Click" ToolTip="Open the folder of these charts in File Explorer"/>
+                                                                <TextBlock Text="{Binding MasterTrend.Caption}" Style="{StaticResource CardLabel}" VerticalAlignment="Center"/>
+                                                            </DockPanel>
+                                                            <!-- S4-11: native chart (isang card kada parameter); ang png sa ibaba ay fallback lang kapag wala pang xlsx -->
+                                                            <ContentControl Content="{Binding MasterTrendNative}" HorizontalContentAlignment="Stretch" Margin="0,4,0,0"/>
+                                                            <!-- Isang png kada parameter (kapareho ng Endorsement) -->
+                                                            <StackPanel Visibility="{Binding HasMasterTrendMetrics, Converter={StaticResource B2V}}">
+                                                                <TextBlock Text="{Binding MasterTrendMetricsCaption}" Style="{StaticResource Caption}" Margin="0,0,0,6"/>
+                                                                <ScrollViewer MaxHeight="680" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                                                              PreviewMouseWheel="Scroll_PreviewMouseWheel">
+                                                                    <ItemsControl ItemsSource="{Binding MasterTrendMetrics}" Margin="0,0,8,0">
+                                                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                                        <ItemsControl.ItemTemplate>
+                                                                            <DataTemplate>
+                                                                                <StackPanel Margin="0,0,0,12">
+                                                                                    <TextBlock Text="{Binding Label}" Style="{StaticResource FieldLabel}" Margin="0,0,0,3"/>
+                                                                                    <Image Source="{Binding Source}" Tag="{Binding Label}" Cursor="Hand" ToolTip="Click to enlarge"
+                                                                                           MouseLeftButtonUp="Chart_Click" MaxHeight="520" Stretch="Uniform" HorizontalAlignment="Stretch"
+                                                                                           RenderOptions.BitmapScalingMode="HighQuality"
+                                                                                           Visibility="{Binding HasSource, Converter={StaticResource B2V}}"/>
+                                                                                    <TextBlock Text="{Binding Note}" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"
+                                                                                               Visibility="{Binding HasNote, Converter={StaticResource B2V}}"/>
+                                                                                </StackPanel>
+                                                                            </DataTemplate>
+                                                                        </ItemsControl.ItemTemplate>
+                                                                    </ItemsControl>
+                                                                </ScrollViewer>
+                                                            </StackPanel>
+                                                            <!-- Wala pang png ng parameter: ang pinagsamang png (dating itsura) -->
+                                                            <StackPanel Visibility="{Binding NoMasterTrendMetrics, Converter={StaticResource B2V}}">
+                                                                <Image Source="{Binding MasterTrend.Source}" MaxHeight="520" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                                                                       Visibility="{Binding MasterTrend.HasSource, Converter={StaticResource B2V}}"/>
+                                                                <TextBlock Text="{Binding MasterTrend.Note}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                                                           Visibility="{Binding MasterTrend.HasNote, Converter={StaticResource B2V}}"/>
+                                                            </StackPanel>
+                                                        </StackPanel>
+                                                    </Border>
+                                                </Grid>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Border>
+                    </TabItem>
+                        </TabControl>
+                    </TabItem>
+
+                    <!-- Lot tracking -->
+                    <TabItem Header="Lot tracking">
+                        <Grid Margin="0,8,0,0" TextElement.Foreground="{StaticResource InkBrush}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <WrapPanel Grid.Row="0" Margin="0,0,0,8">
+                                <TextBlock Text="Machine" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ComboBox x:Name="LotMachineFilter" Style="{StaticResource ModernCombo}" MinWidth="170" SelectionChanged="LotFilter_SelectionChanged"/>
+                                <TextBlock Text="Status" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="14,0,8,0"/>
+                                <ComboBox x:Name="LotFilter" Style="{StaticResource ModernCombo}" Width="140" SelectionChanged="LotFilter_SelectionChanged"/>
+                                <TextBlock Text="Tag" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="14,0,8,0"/>
+                                <ComboBox x:Name="LotTagFilter" Style="{StaticResource ModernCombo}" MinWidth="200" SelectionChanged="LotFilter_SelectionChanged"/>
+                                <TextBlock Text="Search wafer" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="14,0,8,0"/>
+                                <TextBox x:Name="LotSearchBox" Width="160" VerticalContentAlignment="Center" TextChanged="LotSearch_TextChanged"/>
+                                <TextBlock x:Name="LotCountText" VerticalAlignment="Center" Margin="14,0,0,0"
+                                           Foreground="{StaticResource MutedBrush}"/>
+                                <!-- Actions: Create group / Add selected lots to a group / Remove from group (piliin ang isa o maraming row) -->
+                                <Button Content="Create group" Style="{StaticResource GhostButton}" Margin="22,0,0,0" Click="LotCreateGroup_Click" Visibility="Collapsed"/>
+                                <TextBlock Text="Add selected to" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="14,0,8,0" Visibility="Collapsed"/>
+                                <ComboBox x:Name="LotGroupPick" Style="{StaticResource ModernCombo}" MinWidth="170" DropDownOpened="LotGroupPick_DropDownOpened" Visibility="Collapsed"/>
+                                <Button Content="ADD" Style="{StaticResource GreenButton}" Margin="8,0,0,0" Click="LotAddToGroup_Click" Visibility="Collapsed"/>
+                                <Button Content="REMOVE FROM GROUP" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="LotRemoveFromGroup_Click" Visibility="Collapsed"/>
+                                <TextBlock x:Name="LotActionText" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{StaticResource MutedBrush}"/>
+                                <!-- Sheet 3: may bagong group sa baba (lokal lang sa Dashboard) -->
+                                <Button x:Name="NewGroupChip" Style="{StaticResource GhostButton}" Margin="14,0,0,0" Visibility="Collapsed" Click="NewGroupChip_Click"/>
+                            </WrapPanel>
+                            <!-- S4-12 (AB621): ALL MEASURE ROWBAR sa taas; sa ilalim ang PER SHIFT at GROUPS na pinagsama (isang shift card, nasa loob ang group tables) -->
+                            <!-- Lot tracking layout fix (2026-12-06): isang page scroll lang; ang table ay may sapat na taas (440), ang combined ay lumalaki ayon sa laman -->
+                            <ScrollViewer x:Name="LotPageScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="0,0,10,0">
+                            <!-- Layout 7: sub-tabs sa loob ng Lot tracking (isang section lang ang bukas): Rowbar | Per shift & groups | Needs attention -->
+                            <TabControl x:Name="LotSubTabs" Style="{StaticResource PillTabs}" Margin="0,4,0,0">
+                            <TabItem Header="Lot tracking (table)">
+                            <StackPanel Margin="0,10,0,0">
+                            <!-- Lot tracking overview: buod (LOTS / ONGOING / DONE / OUT OF LIMIT / NEEDS ATTENTION) at listahan ng NEEDS ATTENTION -->
+                            <StackPanel x:Name="LotOverviewHost" Margin="0,0,0,4"/>
+                            <Grid Height="440" TextElement.Foreground="{DynamicResource InkBrush}">
+                            <Grid Margin="0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <StackPanel Grid.Row="0" Margin="2,0,0,8">
+                                <TextBlock Text="ALL MEASURE ROWBAR" Style="{StaticResource SectionTitle}" Margin="0,0,0,2"/>
+                                <!-- S5-03f: saan nagbabago ng measured rowbar -->
+                                <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                           Text="This table is read-only. To modify a measured rowbar (Operator, Bar type, Remarks, Tag), go to Lot tracking &gt; Per shift &amp; groups &gt; MODIFY in this Dashboard, or to Lot tracking in Slider_lapping on the machine PC (select the row, then SET OPERATOR / SET BAR TYPE / SET TAG; Barcode and Status are set only in Slider_lapping)."/>
+                            </StackPanel>
+                            <Border Style="{StaticResource Card}" Padding="0,0,0,6" Grid.Row="1">
+<DataGrid x:Name="LotsGrid" IsReadOnly="True" SelectionMode="Extended" HorizontalScrollBarVisibility="Auto">
+                                <!-- Sheet 3 (AB673): DONE = green highlight, ONGOING = red highlight -->
+                                <DataGrid.RowStyle>
+                                    <Style TargetType="DataGridRow" BasedOn="{StaticResource ModernRow}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Status}" Value="DONE">
+                                                <Setter Property="Background" Value="#262E7D4F"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Status}" Value="ONGOING">
+                                                <Setter Property="Background" Value="#33C0392B"/>
+                                            </DataTrigger>
+                                            <!-- S5: ONGOING na lampas sa karaniwang oras ng pagsukat ng machine = kahel -->
+                                            <DataTrigger Binding="{Binding OverdueShown}" Value="True">
+                                                <Setter Property="Background" Value="#E67E22"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Tag}" Value="Incomplete">
+                                                <Setter Property="Background" Value="#C0392B"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                            </DataTrigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource HoverRowBrush}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource SelectRowBrush}"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DataGrid.RowStyle>
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="DATE" Binding="{Binding DateShow}" Width="Auto" MinWidth="110" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="LOT UNIT" Binding="{Binding LotUnit}" Width="Auto" MinWidth="110" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="WAFER" Binding="{Binding WaferShow}" Width="Auto" MinWidth="90" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="ROWBAR NO." Binding="{Binding RowbarNo}" Width="Auto" MinWidth="115" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="BLOCK" Binding="{Binding Block}" Width="Auto" MinWidth="80" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="MEAS. NO." Binding="{Binding MeasNoText}" Width="Auto" MinWidth="105" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="MACHINE NAME" Binding="{Binding Machine}" Width="Auto" MinWidth="150" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="START MEASURING TIME" Binding="{Binding Start}" Width="Auto" MinWidth="205" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="END MEASURING TIME" Binding="{Binding End}" Width="Auto" MinWidth="205" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="BARCODE" Binding="{Binding BarcodeShow}" Width="Auto" MinWidth="140" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="OPERATOR" Binding="{Binding OperatorShow}" Width="Auto" MinWidth="120" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="BAR TYPE" Binding="{Binding BarType}" Width="Auto" MinWidth="100" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="REMARKS" Binding="{Binding Note}" Width="*" MinWidth="160" CanUserSort="False"/>
+                                    <DataGridTemplateColumn Header="IMAGE" Width="Auto" MinWidth="96" CanUserSort="False">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Content="VIEW" Style="{StaticResource GhostButton}" Height="26" Padding="10,0" HorizontalAlignment="Left"
+                                                        Tag="{Binding ImagePath}" ToolTip="Open the image attached to this lot"
+                                                        Visibility="{Binding HasImage, Converter={StaticResource B2V}}" Click="LotImage_Click"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="STATUS" Width="Auto" MinWidth="180" CanUserSort="False">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{Binding StatusBrush}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left">
+                                                    <TextBlock Text="{Binding StatusText}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="ALARM" Width="Auto" MinWidth="175" CanUserSort="False">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{Binding AlarmBrush}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding AlarmText}" Value="">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock Text="{Binding AlarmText}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="TAG" Binding="{Binding Tag}" Width="Auto" MinWidth="130" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="GROUP" Binding="{Binding Group}" Width="Auto" MinWidth="120" CanUserSort="False"/>
+                                    <DataGridTemplateColumn Header="ACTIONS" Width="100" CanUserSort="False" Visibility="Collapsed">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Content="REMOVE" Style="{StaticResource GhostButton}" Height="26" Padding="10,0" HorizontalAlignment="Left"
+                                                        ToolTip="Remove this lot from its group (back to the automatic group)"
+                                                        Visibility="{Binding GroupManual, Converter={StaticResource B2V}}" Click="LotRowRemove_Click"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+</Border>
+                            </Grid>
+                            </Grid>
+                            </StackPanel>
+                            </TabItem>
+                            <TabItem Header="Per shift &amp; groups">
+                            <!-- Sheet 3 (BA682) + PER SHIFT, pinagsama: bawat shift card ay may isang table kada group (SHIFT | LOT UNIT | MACHINE | DATE) sa loob -->
+                            <StackPanel x:Name="LotShiftPanel" Margin="0,10,0,0" TextElement.Foreground="{DynamicResource InkBrush}">
+                                <TextBlock Text="PER SHIFT &amp; GROUPS (all machines, per wafer, per machine)" Style="{StaticResource SectionTitle}" Margin="2,10,0,8"/>
+                                <StackPanel x:Name="LotShiftHost"/>
+                            </StackPanel>
+                            </TabItem>
+                            <TabItem Header="Needs attention">
+                                <StackPanel x:Name="LotAttentionHost" Margin="0,10,0,0" TextElement.Foreground="{DynamicResource InkBrush}"/>
+                            </TabItem>
+                            </TabControl>
+                            </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                    </TabItem>
+
+                    <!-- Endorsement (A-lite): kapareho ng TDK-TPC, read-only; PRINT / EMAIL = pinakabagong PDF sa Server path -->
+                    <TabItem Header="Endorsement">
+                        <local:EndorsementTab x:Name="EndorsementHost" Margin="0,8,0,0"/>
+                    </TabItem>
+
+                    <!-- S4-22: TAGS (read-only): pill badge na may kulay at bilang ng lot kada tag -->
+                    <TabItem Header="Tags">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,8,0,0">
+                            <StackPanel Margin="0,0,10,0">
+                                <TextBlock Text="Tags are set in Lot tracking (Per shift &gt; TAG) or in Slider_lapping. This page counts the lots of every machine." Foreground="{StaticResource MutedBrush}" Margin="2,0,0,14" TextWrapping="Wrap"/>
+                                <WrapPanel x:Name="TagsHost"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+
+                    <!-- S4-28: TARGETING (2026-12-07: may laman na; TargetingPage.cs ang gumagawa ng laman, galing sa Excel / PPT ng dHDC targeting) -->
+                    <TabItem Header="Targeting">
+                        <StackPanel x:Name="TargetingHost" TextElement.Foreground="{DynamicResource InkBrush}"/>
+                    </TabItem>
+
+                </TabControl>
+
+                <!-- Walang data / hindi maabot ang server -->
+                <TextBlock x:Name="EmptyText" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Foreground="{StaticResource MutedBrush}" FontSize="14" TextAlignment="Center"
+                           IsHitTestVisible="False" Visibility="Collapsed"/>
+            </Grid>
+
+            <!-- S4-24: credits sa ilalim ng lahat ng page -->
+            <sl:CreditsBar Grid.Row="5"/>
+            </Grid>
+
+            <!-- QST view: sariling view ng QST bookmark (nakatago habang BMWW ang bookmark) -->
+            <Grid x:Name="QstView" Grid.Column="1" Background="{StaticResource CanvasBrush}" Visibility="Collapsed">
+                <StackPanel Margin="40,22,28,0" VerticalAlignment="Top">
+                    <TextBlock Text="QST" FontSize="22" FontWeight="Bold"/>
+                    <TextBlock Text="QST view" Foreground="{StaticResource MutedBrush}" Margin="0,3,0,0"/>
+                </StackPanel>
+                <TextBlock Text="Nothing here yet." Foreground="{StaticResource MutedBrush}" FontSize="14"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Grid>
         </Grid>
+
+        <!-- Bookmark: ang tab na BMWW lang ang nakalabas sa kaliwang gilid (walang background strip).
+             Pindot = dumudulas palabas ang sidebar at nagre-refresh pagkatapos ng slide; pindot ulit sa BMWW = sara.
+             Transform lang ang ina-animate (hindi lapad), kaya walang layout kada frame at smooth.
+             Ang susunod na bookmark (QST, CLO1A, CYCLE, BSL) ay idadagdag dito, bawat isa may sariling view. -->
+        <Grid x:Name="BookmarkRail" Grid.Column="0" Grid.ColumnSpan="2" HorizontalAlignment="Left" Panel.ZIndex="5">
+            <Border x:Name="RailPanelHost" Width="210" HorizontalAlignment="Left" Background="#080D12" Padding="14,22" IsHitTestVisible="False">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="RailPanelShift" X="-210"/>
+                </Border.RenderTransform>
+        <DockPanel LastChildFill="True">
+                                            <StackPanel DockPanel.Dock="Bottom">
+                                                <Button x:Name="LayoutBtn" Content="Layout: Classic" ToolTip="Change the dashboard layout" Style="{StaticResource SideButton}" Click="Layout_Click"/>
+                                                <Button x:Name="GamesBtn" Content="Games" Style="{StaticResource SideButton}" Click="Games_Click"/>
+                                                <Button x:Name="SettingsBtn" Content="Settings..." Style="{StaticResource SideButton}" Click="Settings_Click"/>
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <StackPanel Orientation="Horizontal" Margin="8,0,0,22">
+                                                    <Border Width="34" Height="34" CornerRadius="9" Background="{StaticResource AccentBrush}" VerticalAlignment="Center">
+                                                        <TextBlock Text="TPC" Foreground="White" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <TextBlock Text="TDK-TPC" Foreground="White" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                                </StackPanel>
+                                                <RadioButton GroupName="Nav" Content="Dashboard" Tag="0" IsChecked="True" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                                                <RadioButton GroupName="Nav" Content="Lot tracking" Tag="1" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                                                <RadioButton GroupName="Nav" Content="Endorsement" Tag="2" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                                                <RadioButton GroupName="Nav" Content="Tags" Tag="3" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                                                <RadioButton GroupName="Nav" Content="Targeting" Tag="4" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                                            </StackPanel>
+                                        </DockPanel>
+            </Border>
+            <Border x:Name="QstPanelHost" Width="210" HorizontalAlignment="Left" Background="#080D12" Padding="14,22" IsHitTestVisible="False">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="QstPanelShift" X="-210"/>
+                </Border.RenderTransform>
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="8,0,0,22">
+                        <Border Width="34" Height="34" CornerRadius="9" Background="{StaticResource AccentBrush}" VerticalAlignment="Center">
+                            <TextBlock Text="QST" Foreground="White" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <TextBlock Text="QST" Foreground="White" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock Text="Nothing here yet." Foreground="#8CA0B2" FontSize="12" TextWrapping="Wrap" Margin="8,0,0,0"/>
+                </StackPanel>
+            </Border>
+            <!-- Mga bookmark tab (taas pababa): CYCLE, BSL, CLO1A, BMWW, QST. Ang tatlong una ay idinadagdag ng InitBookmarks (Bookmarks.cs). -->
+            <StackPanel x:Name="BookmarkTabs" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,22,0,0">
+            <RadioButton x:Name="BookmarkBmww" GroupName="Bookmark" IsChecked="True" Style="{StaticResource BookmarkTab}"
+                         HorizontalAlignment="Left" Margin="0,0,0,8" ToolTip="BMWW (click to open / close)" Click="Bookmark_Click">
+                <RadioButton.RenderTransform>
+                    <TranslateTransform x:Name="BookmarkShift" X="0"/>
+                </RadioButton.RenderTransform>
+                <TextBlock Text="BMWW" HorizontalAlignment="Center">
+                    <TextBlock.LayoutTransform><RotateTransform Angle="270"/></TextBlock.LayoutTransform>
+                </TextBlock>
+            </RadioButton>
+            <RadioButton x:Name="BookmarkQst" GroupName="Bookmark" Style="{StaticResource BookmarkTab}"
+                         HorizontalAlignment="Left" ToolTip="QST (click to open / close)" Click="Bm_Click">
+                <RadioButton.RenderTransform>
+                    <TranslateTransform x:Name="QstTabShift" X="0"/>
+                </RadioButton.RenderTransform>
+                <TextBlock Text="QST" HorizontalAlignment="Center">
+                    <TextBlock.LayoutTransform><RotateTransform Angle="270"/></TextBlock.LayoutTransform>
+                </TextBlock>
+            </RadioButton>
+            </StackPanel>
+        </Grid>
+
+        <!-- Toast -->
+        <Border x:Name="ToastHost" Grid.ColumnSpan="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,24"
+                Padding="18,11" CornerRadius="10" Opacity="0" IsHitTestVisible="False"
+                Background="{StaticResource InkBrush}">
+            <TextBlock x:Name="ToastText" Foreground="White" FontWeight="SemiBold"/>
+        </Border>
     </Grid>
 </Window>
