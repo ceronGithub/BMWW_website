@@ -21,10 +21,26 @@ public partial class EndorsementTab : UserControl
     private bool _noteLoading;
     private DateTime _noteReadAt = DateTime.MinValue;
 
+    private static bool _magazine = true;         // Magazine ang default; natatandaan habang bukas ang Dashboard
+
     public EndorsementTab()
     {
         InitializeComponent();
+        ApplyLayout();
         UpdateButtons();
+    }
+
+    private void Layout_Click(object sender, RoutedEventArgs e)
+    {
+        _magazine = !_magazine;
+        ApplyLayout();
+    }
+
+    /// <summary>Magazine (EndorsementMagazine.xaml) o Classic (EndorsementPage, ang dati). Ang pagpapalit ng template ay gagawa ulit ng pahina ng napiling machine.</summary>
+    private void ApplyLayout()
+    {
+        MachineTabs.ContentTemplate = (DataTemplate)Resources[_magazine ? "MagazineTpl" : "ClassicTpl"];
+        LayoutButton.Content = _magazine ? "LAYOUT: MAGAZINE" : "LAYOUT: CLASSIC";
     }
 
     /// <summary>Tinatawag sa UI thread. snap at shifts ay nabasa na sa background.</summary>
