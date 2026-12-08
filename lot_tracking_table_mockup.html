@@ -1,0 +1,58 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Dashboard > Lot tracking: Table mockup</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:dark;--plate:#0B0F14;--panel:#131A22;--ink:#fff;--mut:#D5DCE6;--rule:#243040;--acc:#3B82F6;--ok:#2EA043;--warn:#E67E22;--bad:#C0392B;--sub:#101720;--hov:#182230;--line:#1B2531}
+*{box-sizing:border-box}body{margin:0;background:var(--plate);color:var(--ink);font:13px/1.4 "Segoe UI",system-ui,sans-serif;padding:14px}
+h1{font-size:18px;margin:0 0 4px}.sub{color:var(--mut);margin:0 0 12px}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs span{padding:3px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--rule);color:var(--mut)}.tabs .a{background:var(--acc);color:#fff;border-color:var(--acc)}
+.kpi{display:grid;grid-template-columns:repeat(5,minmax(110px,1fr));gap:8px;margin-bottom:10px}
+.k{background:var(--panel);border:1px solid #1F2A37;border-radius:6px;padding:8px 10px}.k b{display:block;font-size:22px}.k small{color:var(--mut);font-size:10px;font-weight:600}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.bar label{color:var(--mut)}select,input{background:var(--sub);color:#fff;border:1px solid var(--rule);border-radius:4px;padding:4px 8px;font:inherit}
+.cnt{color:var(--mut)}
+.wrap{border:1px solid var(--rule);border-radius:8px;background:var(--panel);overflow:auto;max-height:520px}
+table{border-collapse:collapse;width:100%;min-width:1500px}
+th{position:sticky;top:0;background:#0F151D;text-align:left;font-size:10px;color:var(--mut);padding:6px 8px;border-bottom:1px solid var(--rule);cursor:pointer;white-space:nowrap}
+td{padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+tr.DONE{background:#12301E55}tr.ONGOING{background:#C0392B33}tr.OVERDUE{background:var(--warn);font-weight:600}tr.INC{background:var(--bad)}
+tr:hover td{background:var(--hov)}
+.p{display:inline-block;border-radius:10px;padding:1px 9px;font-size:10.5px;font-weight:600;color:#fff}.on{background:var(--acc)}.dn{background:var(--ok)}.ov{background:var(--warn)}.al{background:var(--bad)}.tg{background:#334155}
+.btn{background:transparent;border:1px solid var(--rule);color:#fff;border-radius:4px;padding:1px 9px;font-size:11px}
+.foot{display:flex;justify-content:space-between;color:var(--mut);margin-top:8px}
+</style></head><body>
+<h1>Dashboard &gt; Lot tracking: Table</h1>
+<p class="sub">Mock-up lang (sample data). Walang binago sa code ng repo. Lahat ng fields ng LotsGrid ay nasa isang table; filters: Machine / Status / Tag / Search wafer.</p>
+<div class="tabs"><span class="a">Lot tracking (table)</span><span>Per shift &amp; groups</span><span>Needs attention</span></div>
+<div class="kpi" id="kpi"></div>
+<div class="bar">
+<label>Machine</label><select id="fm"></select>
+<label>Status</label><select id="fs"><option>All</option><option>ONGOING</option><option>DONE</option></select>
+<label>Tag</label><select id="ft"></select>
+<label>Search wafer</label><input id="q" placeholder="W07" size="10">
+<span class="cnt" id="cnt"></span>
+</div>
+<div class="wrap"><table><thead><tr id="hd"></tr></thead><tbody id="tb"></tbody></table></div>
+<div class="foot"><span>Read-only. Click a header to sort.</span><span id="pg"></span></div>
+<script>
+const H=["DATE","LOT UNIT","WAFER","ROWBAR NO.","BLOCK","MEAS. NO.","MACHINE NAME","START MEASURING TIME","END MEASURING TIME","BARCODE","OPERATOR","BAR TYPE","REMARKS","IMAGE","STATUS","ALARM","TAG","GROUP"];
+const M=["BA682","AB621","AB673","BA313"],OP=["Reyes","Cruz","Santos","Dela Rosa"],TG=["","Re-measure","On hold","Incomplete","Rework"];
+const R=[];let s=7;const rnd=()=>(s=(s*9301+49297)%233280)/233280;
+for(let i=0;i<60;i++){const m=M[i%4],lot="LU"+(2481-Math.floor(i/3)),w="W"+String(1+Math.floor(rnd()*12)).padStart(2,"0"),d=i<24?"12-07":i<44?"12-06":"12-05";
+const st=i<4?"ONGOING":"DONE",hh=String(6+Math.floor(rnd()*15)).padStart(2,"0"),mm=String(Math.floor(rnd()*60)).padStart(2,"0");
+const tg=rnd()<.25?TG[1+Math.floor(rnd()*4)]:"",al=st=="ONGOING"&&i==1?"OVERDUE +12 min":rnd()<.12?"OUT OF LIMIT":"";
+R.push({DATE:d,"LOT UNIT":lot,WAFER:w,"ROWBAR NO.":"RB"+String(40-i).padStart(3,"0"),BLOCK:"B"+(1+i%4),"MEAS. NO.":1+i%3,"MACHINE NAME":m,"START MEASURING TIME":`${d} ${hh}:${mm}`,"END MEASURING TIME":st=="DONE"?`${d} ${hh}:${String((+mm+9)%60).padStart(2,"0")}`:"-",BARCODE:"BC"+(900100+i*7),OPERATOR:OP[i%4],"BAR TYPE":i%2?"Type A":"Type B",REMARKS:tg=="Re-measure"?"Check slope":"",IMAGE:i%5==0,STATUS:st,ALARM:al,TAG:tg,GROUP:"G"+(1+Math.floor(i/6)%5)})}
+const f=(id)=>document.getElementById(id);let sortK=null,asc=true,page=0;const PS=20;
+f("fm").innerHTML=["All",...M].map(x=>`<option>${x}</option>`).join("");f("ft").innerHTML=["All","(none)",...TG.slice(1)].map(x=>`<option>${x}</option>`).join("");
+f("hd").innerHTML=H.map(h=>`<th data-k="${h}">${h}</th>`).join("");
+document.querySelectorAll("th").forEach(t=>t.onclick=()=>{sortK==t.dataset.k?asc=!asc:(sortK=t.dataset.k,asc=true);r()});
+["fm","fs","ft","q"].forEach(i=>f(i).oninput=()=>{page=0;r()});
+function r(){let d=R.filter(x=>(f("fm").value=="All"||x["MACHINE NAME"]==f("fm").value)&&(f("fs").value=="All"||x.STATUS==f("fs").value)&&(f("ft").value=="All"||(f("ft").value=="(none)"?!x.TAG:x.TAG==f("ft").value))&&x.WAFER.toLowerCase().includes(f("q").value.toLowerCase()));
+if(sortK)d.sort((a,b)=>(a[sortK]>b[sortK]?1:-1)*(asc?1:-1));
+const on=R.filter(x=>x.STATUS=="ONGOING").length,ol=R.filter(x=>x.ALARM=="OUT OF LIMIT").length,na=R.filter(x=>x.ALARM||x.TAG).length;
+f("kpi").innerHTML=[["LOTS",new Set(R.map(x=>x["LOT UNIT"])).size],["ONGOING",on],["DONE",R.length-on],["OUT OF LIMIT",ol],["NEEDS ATTENTION",na]].map(([k,v])=>`<div class="k"><small>${k}</small><b>${v}</b></div>`).join("");
+const pages=Math.max(1,Math.ceil(d.length/PS));page=Math.min(page,pages-1);f("cnt").textContent=`${d.length} rows`;
+f("pg").innerHTML=`<button class="btn" onclick="page=Math.max(0,page-1);r()">Prev</button> Page ${page+1}/${pages} <button class="btn" onclick="page=Math.min(${pages-1},page+1);r()">Next</button>`;
+f("tb").innerHTML=d.slice(page*PS,page*PS+PS).map(x=>{const cls=x.TAG=="Incomplete"?"INC":x.ALARM.startsWith("OVERDUE")?"OVERDUE":x.STATUS;
+return `<tr class="${cls}">`+H.map(h=>{let v=x[h];if(h=="STATUS")v=`<span class="p ${v=="DONE"?"dn":"on"}">${v}</span>`;else if(h=="ALARM")v=v?`<span class="p ${v.startsWith("OVER")?"ov":"al"}">${v}</span>`:"";else if(h=="IMAGE")v=v?'<button class="btn">VIEW</button>':"";else if(h=="TAG")v=v?`<span class="p tg">${v}</span>`:"";return `<td>${v}</td>`}).join("")+"</tr>"}).join("")}
+r();
+</script></body></html>
