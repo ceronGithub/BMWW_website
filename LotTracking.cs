@@ -534,6 +534,7 @@ public static class LotTracker
         public string? BarType { get; set; }
         public string? Tag { get; set; }        // null = walang pagbabago; "" = alisin ang tag
         public string? Remarks { get; set; }    // null = walang pagbabago; "" = blangko ang Remarks
+        public string? Status { get; set; }     // ONGOING / DONE (galing sa manual na edit sa Excel / CSV; hindi galing sa row_edits.json ng Dashboard)
     }
 
     /// <summary>null = hindi maabot ang server / hindi mabasa (walang babaguhin); walang file = walang laman.</summary>
@@ -627,6 +628,12 @@ public static class LotTracker
             if (e.Operator != null && !string.Equals(r.Operator, e.Operator, StringComparison.Ordinal)) { r.Operator = e.Operator; changed = true; }
             if (e.BarType != null && !string.Equals(r.BarType, e.BarType, StringComparison.Ordinal)) { r.BarType = e.BarType; changed = true; }
             if (e.Remarks != null && !string.Equals(r.Note, e.Remarks, StringComparison.Ordinal)) { r.Note = e.Remarks; changed = true; }
+            if (e.Status != null)
+            {
+                var v = e.Status.Trim().ToUpperInvariant();
+                if (v == LotConfig.Ongoing && r.Status != LotConfig.Ongoing) { r.Status = LotConfig.Ongoing; r.End = null; r.StatusManual = true; changed = true; AutoTag(r); }
+                else if (v == LotConfig.Done && r.Status != LotConfig.Done) { r.Status = LotConfig.Done; r.End ??= DateTime.Now; r.StatusManual = true; changed = true; AutoTag(r); }
+            }
             if (e.Tag != null)
             {
                 if (e.Tag.Length == 0)
@@ -860,6 +867,8 @@ public static class LotTracker
             }
             var res = Mirror.Write(s, Path.Combine(GroupsFolder, name), name + ".csv", csv);
             var resX = Mirror.WriteBytes(s, Path.Combine(GroupsFolder, name), name + ".xlsx", LotGroupsExcel.Build(g, operatorOf));
+            LotFileSync.WroteMirror(s, Path.Combine(GroupsFolder, name), name + ".csv", g, res);
+            LotFileSync.WroteMirror(s, Path.Combine(GroupsFolder, name), name + ".xlsx", g, resX, operatorOf);
             if (res.AllOk && resX.AllOk) lock (_groupCsvCache) _groupCsvCache[name] = sig;
             savingOk &= res.SavingOk && resX.SavingOk; serverOk &= res.ServerOk && resX.ServerOk; error ??= res.Error ?? resX.Error;
         }

@@ -205,7 +205,8 @@ public partial class LotView : UserControl
                 var groupOver = LotTracker.ReadGroupOverrides(s);          // manual na group galing sa Dashboard (null = hindi maabot)
                 var rowEdits = LotTracker.ReadRowEdits(s);                 // S4-16: Operator / Bar type / Tag galing sa Dashboard (null = hindi maabot)
                 var shiftOps = LotTracker.ReadShiftOperators(s);
-                return (list, ok2, ok3, ends, liveInfo, groupOver, rowEdits, shiftOps);
+                var fileEdits = LotFileSync.ReadChanges();                  // manual na edit sa Excel / CSV (Operator, Bar type, Remarks, Tag, Status)
+                return (list, ok2, ok3, ends, liveInfo, groupOver, rowEdits, shiftOps, fileEdits);
             });
 
             if (!ReferenceEquals(s, _settings)) return;         // nagbago ang settings habang nagbabasa
@@ -214,6 +215,7 @@ public partial class LotView : UserControl
             changed |= LotTracker.ApplyGroupOverrides(_state, scan.groupOver);
             var appliedEdits = new List<string>();
             changed |= LotTracker.ApplyRowEdits(_state, scan.rowEdits, appliedEdits);
+            changed |= LotFileSync.Apply(_state, scan.fileEdits);           // manual na edit sa Excel / CSV = update sa app at Dashboard
             changed |= LotTracker.ApplyShiftOperators(_state, scan.shiftOps, s.Shifts);   // default Operator = shift operator
 
             if (scan.liveInfo.Count > 0)
@@ -310,6 +312,7 @@ public partial class LotView : UserControl
             var json = LotTracker.ToJson(_state);
             var csv = LotTracker.ToCsv(_state);
             var res = await Task.Run(() => LotTracker.Save(s, json, csv));
+            LotFileSync.WroteMirror(s, LotConfig.Folder, LotConfig.CsvFile, _state.Rows.ToList(), res);
             var monitorRows = _state.Rows.ToList();                 // T14: Lot Monitoring sa sariling subfolder (lot_monitoring)
             await Task.Run(() => LotMonitoringExport.Save(s, monitorRows));
             await Task.Run(() => LotTracker.SaveGroups(s, monitorRows));        // CSV kada wafer (group), sariling subfolder

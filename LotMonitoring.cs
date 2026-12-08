@@ -47,7 +47,9 @@ public static class LotMonitoringExport
                 {
                     Directory.CreateDirectory(dir);
                     WriteFile(Path.Combine(dir, XlsxFile), xlsx);
+                    LotFileSync.Wrote(Path.Combine(dir, XlsxFile), ordered);        // para makita kung manu-manong binago ng user
                     WriteFile(Path.Combine(dir, CsvFile), csv);
+                    LotFileSync.Wrote(Path.Combine(dir, CsvFile), ordered);
                 }
                 catch (Exception ex) { ErrorTrap.Log("Lot monitoring save " + dir, ex); }     // hal. nakabukas ang file sa Excel: susubukan ulit sa susunod na save
             }
