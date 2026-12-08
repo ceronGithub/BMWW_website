@@ -57,7 +57,10 @@ public partial class LotView : UserControl
         _settings = s;
         _state = LotTracker.Load(s);
         _started = true;
+        RefreshTagBox();
+        var tagsChanged = ApplyTagClear();
         Render();
+        if (tagsChanged) _ = SaveAsync();
 
         _timer?.Stop();
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
@@ -72,8 +75,38 @@ public partial class LotView : UserControl
         if (!_started) { Start(s); return; }
         _settings = s;
         _state = LotTracker.Load(s);
+        RefreshTagBox();
+        var tagsChanged = ApplyTagClear();
         Render();
+        if (tagsChanged) _ = SaveAsync();
         _ = TickAsync();
+    }
+
+    /// <summary>T15: ang dropdown ng tag ay sumusunod sa Settings > Lot tags.</summary>
+    private void RefreshTagBox()
+    {
+        TagBox.ItemsSource = LotConfig.Tags.Select(t => t.Length == 0 ? "(no tag / automatic)" : t).ToList();
+        TagBox.SelectedIndex = 0;
+    }
+
+    /// <summary>T15 mode ALL: alisin sa mga lot ng PC na ito ang mga tag na tinanggal sa Settings (balik sa automatic). Isang beses lang; binubura ang listahan pagkatapos.</summary>
+    private bool ApplyTagClear()
+    {
+        var list = (_settings.TagsToClear ?? "").Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (list.Length == 0) return false;
+        var n = 0;
+        foreach (var r in _state.Rows)
+        {
+            if (r.Tag.Length == 0 || !list.Contains(r.Tag, StringComparer.OrdinalIgnoreCase)) continue;
+            r.Tag = "";
+            r.TagManual = false;
+            r.TagAuto = false;
+            LotTracker.AutoTag(r);
+            n++;
+        }
+        _settings.TagsToClear = "";
+        try { SettingsService.Save(_settings); } catch { /* hindi hadlang; uulitin sa susunod na bukas */ }
+        return n > 0;
     }
 
     /// <summary>Pagbukas ng tab.</summary>

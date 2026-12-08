@@ -44,6 +44,19 @@ public class AppSettings
     /// </summary>
     public bool AlarmDefaultsApplied { get; set; }
 
+    /// <summary>
+    /// T15 Lot tagging: ang listahan ng tag sa dropdown ng Lot tracking (isa kada linya; bukod sa blangko at Incomplete na laging nandoon).
+    /// TagListApplied = false: default (Re-measure, Rework, On hold, Passed with remark). Pagkatapos ng unang Save ng user, ang TagList na ang masusunod (puwedeng blangko).
+    /// </summary>
+    public string TagList { get; set; } = "";
+    public bool TagListApplied { get; set; }
+
+    /// <summary>T15: ALL = kapag may tinanggal na tag, aalisin din ito sa lahat ng lot na meron nito; NEW = ang lot na meron na nito ay ayos lang, hindi na lang ito mapipili sa mga bago.</summary>
+    public string TagMode { get; set; } = "NEW";
+
+    /// <summary>T15: mga tag (isa kada linya) na aalisin ng Lot tracking sa mga lot, mode ALL. Binubura ito pagkatapos mailapat.</summary>
+    public string TagsToClear { get; set; } = "";
+
     /// <summary>Folder ng sender sa Server path (null kung kulang ang Server path o Sender name).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string? SenderFolder => SettingsRules.BuildSenderFolder(ServerPath, SenderName);
@@ -88,6 +101,10 @@ public class AppSettings
                 AlarmWindows = AlarmWindows.TrimEnd() + "\n" + ErrorAlarmWindow;
             ErrorAlarmApplied = true;
         }
+        TagList ??= "";
+        TagsToClear ??= "";
+        TagMode = string.Equals(TagMode, "ALL", StringComparison.OrdinalIgnoreCase) ? "ALL" : "NEW";
+        LotConfig.ApplyTags(this);              // T15
         Shifts ??= new ShiftTimes();
         Cleanup ??= new CleanupSettings();
         Cleanup.Normalize();

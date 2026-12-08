@@ -245,6 +245,22 @@
                     </Border>
                 </Border>
 
+                <!-- Lot tags (T15) -->
+                <TextBlock Text="Lot tags" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
+                <TextBlock Text="The tags you can pick in Lot tracking (SET TAG). One per line, or separate with a semicolon. Add a tag by typing it; remove a tag by deleting its line. &quot;Incomplete&quot; is automatic and is always there. Removing a tag: NEW lots only = lots that already have it keep it, but it can no longer be picked; ALL lots = it is also taken off every lot of this PC that has it (they go back to automatic)."
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <Border Style="{StaticResource Sheet}">
+                    <StackPanel Margin="16,12">
+                        <TextBox x:Name="TagListBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="140"
+                                 VerticalScrollBarVisibility="Auto" MaxLength="1000"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <TextBlock Text="When a tag is removed" Width="170" VerticalAlignment="Center"/>
+                            <RadioButton x:Name="TagModeNewBox" GroupName="TagMode" Content="NEW lots only" Margin="0,0,18,0" VerticalAlignment="Center"/>
+                            <RadioButton x:Name="TagModeAllBox" GroupName="TagMode" Content="ALL lots" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
                 <!-- Cleanup -->
                 <TextBlock Text="Cleanup" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
                 <TextBlock Text="Deletes old export files (Correlation, Repeatability and dated Trend exports) older than the days below. It never touches the Data sources, the settings, machine status, master unit, master_trend or trend_latest. Lot tracking only loses its DONE rows older than the days below (ongoing rows are never removed). Off until you turn it on. The Saving path and the Server path are cleaned separately and every deleted file is logged in the cleanup folder."

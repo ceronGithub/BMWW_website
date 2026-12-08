@@ -36,11 +36,37 @@ public static class LotConfig
     public static readonly int[] FullBars = { LbSliders, MbSliders };   // kumpletong bar (para sa BAR TYPE / progress; hindi na pang-Incomplete)
     public const int IncompleteBelow = 30;    // S4-13 (AB623): slider count na mas kaunti rito = Incomplete (hiwalay sa BAR TYPE na 90 / 70)
 
-    /// <summary>Mga tag sa dropdown. Blangko = walang tag.</summary>
-    public static readonly string[] Tags =
+    /// <summary>Mga default na tag (bukod sa blangko at Incomplete). T15: puwedeng palitan ng user sa Settings > Lot tags.</summary>
+    public static readonly string[] DefaultExtraTags = { "Re-measure", "Rework", "On hold", "Passed with remark" };
+    public const int MaxTags = 20;
+    public const int MaxTagLength = 30;
+
+    private static string[] _tags = BuildTags(DefaultExtraTags);
+
+    /// <summary>Mga tag sa dropdown. Blangko = walang tag; ang Incomplete ay laging nandito (awtomatiko ito).</summary>
+    public static string[] Tags => _tags;
+
+    private static string[] BuildTags(IEnumerable<string> extra) => new[] { "", Incomplete }.Concat(extra).ToArray();
+
+    /// <summary>T15: ang tags na tinype ng user (isa kada linya o paghiwalayin ng ;). Inaalis ang blangko, doble at ang Incomplete.</summary>
+    public static List<string> ParseTags(string? text)
     {
-        "", Incomplete, "Re-measure", "Rework", "On hold", "Passed with remark",
-    };
+        var list = new List<string>();
+        foreach (var raw in (text ?? "").Split(new[] { '\n', '\r', ';' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var t = raw.Trim();
+            if (t.Length > MaxTagLength) t = t[..MaxTagLength].Trim();
+            if (t.Length == 0 || t.Equals(Incomplete, StringComparison.OrdinalIgnoreCase)) continue;
+            if (list.Any(x => x.Equals(t, StringComparison.OrdinalIgnoreCase))) continue;
+            list.Add(t);
+            if (list.Count >= MaxTags) break;
+        }
+        return list;
+    }
+
+    /// <summary>T15: gamitin ang tag list ng Settings (hindi pa na-set = default).</summary>
+    public static void ApplyTags(AppSettings s) =>
+        _tags = BuildTags(s.TagListApplied ? ParseTags(s.TagList) : DefaultExtraTags);
 }
 
 public class LotRow

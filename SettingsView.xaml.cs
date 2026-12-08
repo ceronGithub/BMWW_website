@@ -57,6 +57,8 @@ public partial class SettingsView : UserControl
         Loaded += (_, _) => { ButtonIcons.Apply(this); PageDepth.Apply(this); };       // S4-09 / S4-29: icon, smooth hover, lalim, fade-in
     }
 
+    private string _tagsToClear = "";       // T15: nakabinbin pa mula sa dating Save
+
     /// <summary>Ilagay ang kasalukuyang settings sa form (tinatawag tuwing bubuksan ang Settings page).</summary>
     public void Load(AppSettings s, double baseDelayMs = 0, string? highlightLabel = null)
     {
@@ -134,6 +136,10 @@ public partial class SettingsView : UserControl
 
         ManualMaintBox.IsChecked = s.ManualUnderMaint;
         AlarmWindowsBox.Text = s.AlarmWindows ?? "";
+        TagListBox.Text = s.TagListApplied ? (s.TagList ?? "") : string.Join("\n", LotConfig.DefaultExtraTags);       // T15
+        TagModeAllBox.IsChecked = string.Equals(s.TagMode, "ALL", StringComparison.OrdinalIgnoreCase);
+        TagModeNewBox.IsChecked = TagModeAllBox.IsChecked != true;
+        _tagsToClear = s.TagsToClear ?? "";
 
         var cl = s.Cleanup ?? new CleanupSettings();
         CleanupOnBox.IsChecked = cl.Enabled;
@@ -592,6 +598,15 @@ public partial class SettingsView : UserControl
             return;
         }
 
+        // T15: ang mga tag na tinanggal ng user; sa mode ALL, aalisin din ang mga ito sa mga lot (LotView.ApplyTagClear)
+        var newTags = LotConfig.ParseTags(TagListBox.Text);
+        var removedTags = LotConfig.Tags.Where(t => t.Length > 0 && !t.Equals(LotConfig.Incomplete, StringComparison.OrdinalIgnoreCase)
+                                                    && !newTags.Contains(t, StringComparer.OrdinalIgnoreCase)).ToList();
+        bool tagAll = TagModeAllBox.IsChecked == true;
+        var toClear = _tagsToClear.Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries).ToList();     // hindi pa nailalapat mula sa dating Save
+        if (tagAll) toClear.AddRange(removedTags);
+        toClear = toClear.Where(t => !newTags.Contains(t, StringComparer.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
         var s = new AppSettings
         {
             ServerPath  = _items[0].Value,
@@ -607,6 +622,10 @@ public partial class SettingsView : UserControl
             ManualUnderMaint = ManualMaintBox.IsChecked == true,
             AlarmWindows = AlarmWindowsBox.Text.Trim(),
             AlarmDefaultsApplied = true,                    // blangko pagkatapos ng Save = sinadyang walang bantay
+            TagList = string.Join("\n", newTags),            // T15
+            TagListApplied = true,
+            TagMode = tagAll ? "ALL" : "NEW",
+            TagsToClear = string.Join("\n", toClear),
             Cleanup     = cleanup,
         };
         SettingsService.Save(s);
