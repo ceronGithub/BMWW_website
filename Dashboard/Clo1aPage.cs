@@ -43,6 +43,8 @@ public static class Clo1aPage
         public bool Configured;
         public bool Reachable;
         public bool HasRoot;
+        public string Root = "";        // folder na binasa (lokal na kopya o <Server>\CLO1A); para sa MASTER correlation
+        public string Server = "";
         public List<Row> Rows = new();
         public List<SenderInfo> Senders = new();
     }
@@ -89,6 +91,9 @@ public static class Clo1aPage
 
         _grid = BuildGrid();
         host.Children.Add(_grid);
+
+        // MASTER correlation (Clo1aMaster.cs): nasa ilalim ng listahan ng mga naipasang file
+        Clo1aMaster.Init(host);
 
         // kapag binuksan ang tab, mag-refresh agad (hindi na hihintayin ang susunod na refresh ng Dashboard)
         host.IsVisibleChanged += (_, e) => { if (e.NewValue is true) _ = UpdateAsync(); };
@@ -181,6 +186,8 @@ public static class Clo1aPage
             }
             if (!Directory.Exists(root)) return s;
             s.HasRoot = true;
+            s.Root = root;
+            s.Server = server;
 
             var logDir = Path.Combine(root, "_log");
             if (Directory.Exists(logDir))
@@ -309,6 +316,7 @@ public static class Clo1aPage
 
         var all = s.Rows.OrderByDescending(r => r.Time, StringComparer.Ordinal).ToList();
         _grid.ItemsSource = all.Take(MaxRowsShown).ToList();
+        Clo1aMaster.Update(s.Root, s.Server, all);
 
         if (all.Count == 0)
         {

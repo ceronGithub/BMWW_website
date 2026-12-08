@@ -4,6 +4,7 @@
 # The Dashboard CLO1A tab reads that local copy, so a slow or broken network cannot make the Dashboard lag.
 # The Server path is asked by clo1a_reader.bat and saved in   %APPDATA%\Dashboard\CLO1AReader\server_path.txt
 # (if that file is missing, the Server path of the Dashboard Settings is used). It is read again on every round.
+# It also copies the MASTER files (newest 3 date folders per machine) for the CLO1A tab > MASTER correlation.
 # It only READS the server; it never writes, moves or deletes anything there. Only the local cache is written.
 # Local files:  %APPDATA%\Dashboard\CLO1AReader\heartbeat.txt, status.json, reader.log
 param([int]$Interval = 2)
@@ -109,6 +110,29 @@ function Sync-Folder([string]$srcDir, [string]$dstDir, [string]$filter) {
     return $n
 }
 
+# MASTER files (small, e.g. 12061AP07M1.DAT): <root>\<Machine>\MASTER\<yyyy-MM-dd>\* of the newest 3 date folders of each machine -> same layout in the cache.
+# The Dashboard CLO1A tab > MASTER correlation reads them. Cached date folders that are older (or gone from the server) are removed.
+function Sync-Masters([string]$root, [string]$cache, [int]$keepDays = 3) {
+    $n = 0
+    foreach ($m in @(Get-ChildItem -LiteralPath $root -Directory | Where-Object { $_.Name -notlike '_*' })) {
+        $srcMaster = Join-Path $m.FullName 'MASTER'
+        $dstMaster = Join-Path (Join-Path $cache $m.Name) 'MASTER'
+        $keep = @{}
+        if (Test-Path -LiteralPath $srcMaster) {
+            foreach ($d in @(Get-ChildItem -LiteralPath $srcMaster -Directory | Sort-Object Name -Descending | Select-Object -First $keepDays)) {
+                $keep[$d.Name.ToLowerInvariant()] = $true
+                $n += Sync-Folder $d.FullName (Join-Path $dstMaster $d.Name) '*'
+            }
+        }
+        if (Test-Path -LiteralPath $dstMaster) {
+            foreach ($c in @(Get-ChildItem -LiteralPath $dstMaster -Directory)) {
+                if (-not $keep.ContainsKey($c.Name.ToLowerInvariant())) { Remove-Item -LiteralPath $c.FullName -Recurse -Force }
+            }
+        }
+    }
+    return $n
+}
+
 Write-Log "Started. Scanning the Server path every $Interval seconds."
 $warned = ''
 while ($true) {
@@ -134,6 +158,7 @@ while ($true) {
             $warned = ''
             $copied += Sync-Folder (Join-Path $root '_log')    (Join-Path $cacheDir '_log')    '*.csv'
             $copied += Sync-Folder (Join-Path $root '_status') (Join-Path $cacheDir '_status') '*.txt'
+            $copied += Sync-Masters $root $cacheDir
             $script:lastOk = Get-Date
             Save-Status $server $true $true '' $copied
             if ($copied -gt 0) { Write-Log ("Copied {0} file(s) from {1}" -f $copied, $root) }

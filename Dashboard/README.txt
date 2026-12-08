@@ -12,6 +12,9 @@ Ipinapakita:
                            PRINT / EMAIL / Reports folder: pinakabagong Endorsement_*.pdf sa [Server path]\endorsement\ (gawa ng TDK-TPC sa palitan ng shift o Create Report).
                            Walang Save PDF dito, at hindi na kailangang bukas ang Dashboard sa palitan ng shift.
   - Lot tracking         : rows ng lot_tracking\lot_tracking.json ng lahat ng machine (filter: All / ONGOING / DONE)
+  - CLO1A                : mga file na ipinasa ng clo1a_sync (MACHINE, SENT BY). Sa ibaba: MASTER correlation - ang MASTER file (hal. 12061AP07M1, RES values) ay iniuugnay sa CLO1A Master preparation (DELTA_H, bawat position);
+                           X = Master, Y = Actual, R2 / Slope / Intercept, kulay Green / Yellow / Red kada point, PASS / WARNING / FAIL ayon sa R2 (0.99 / 0.97, kapareho ng slider lapping). Saturated (Max / Min ng header) at spike ay Red at hindi kasama sa regression.
+                           OPEN FILE / OPEN FOLDER = buksan ang MASTER file. Binabasa ng clo1a_reader.bat ang MASTER ng huling 3 petsa kada machine papunta sa lokal na kopya.
 
 Bookmark : taas pababa: CYCLE, BSL, CLO1A, BMWW, QST. Bawat isa ay may sariling panel at view. Ang BMWW ang dashboard; ang iba ay placeholder pa ("Nothing here yet.").
            Pindot sa bookmark = lilipat sa view niya at lalabas ang panel; pindot ulit = bukas / sara ang panel; pindot sa BMWW = balik sa dashboard.

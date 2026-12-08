@@ -42,5 +42,6 @@ DASHBOARD: CLO1A READER (BAT)
   [7] Change Server path.   [2] Uninstall.   [3] Start / [4] Stop (session lang).   [5] Status.   [6] Watch live.
   Kada 2 segundo ini-scan ang <Server>\CLO1A at kinokopya ang _log at _status sa %APPDATA%\Dashboard\CLO1AReader\Cache.
   Ang CLO1A tab ang lokal na kopya ang binabasa (walang lag). Kung hindi tumatakbo ang BAT, direkta pa ring binabasa ang server.
+  Kasama rin sa kopya ang MASTER files (huling 3 date folder kada machine) para sa CLO1A tab > MASTER correlation.
   Read-only sa server. Ang status (berde / amber / pula) ay nasa Dashboard Settings at nagre-refresh kada 2 segundo.
 
