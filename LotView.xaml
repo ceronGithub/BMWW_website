@@ -187,7 +187,7 @@
             <Border Style="{StaticResource Card}" Padding="0,0,0,6">
                 <DataGrid x:Name="PrevGrid" Style="{StaticResource LGrid}" RowStyle="{StaticResource LRow}"
                           ColumnHeaderStyle="{StaticResource LHeader}" CellStyle="{StaticResource LCell}"
-                          Height="260" IsReadOnly="True" SelectionMode="Single">
+                          Height="260" IsReadOnly="True" SelectionMode="Single" MouseDoubleClick="Grid_MouseDoubleClick">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="DATE" Binding="{Binding DateText}" Width="Auto" MinWidth="104" CanUserSort="False"/>
                         <DataGridTextColumn Header="LOT UNIT" Binding="{Binding LotUnit}" Width="Auto" MinWidth="100" CanUserSort="False"/>

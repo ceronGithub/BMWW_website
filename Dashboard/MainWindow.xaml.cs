@@ -49,7 +49,6 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         TargetingPage.Init(TargetingHost, _settings);                  // S4-28: Targeting tab (records, CLO1A ELG_R, KPIV/KPOV, slides)
-        Clo1aPage.Init(Clo1aHost, _settings);                          // CLO1A tab: mga file na ipinasa ng clo1a_sync (Machine at Sent by)
         _alerts = new AlertWatch(new AlertCenter(AlertsHost, this, _settings), _settings);
         // S5-03h: abiso kapag na-update (o hindi ma-update) ang group Excel
         GroupExcelPatch.Notice += (msg, level) => Dispatcher.BeginInvoke(new Action(() =>
@@ -587,7 +586,20 @@ public partial class MainWindow : Window
 
     private void FocusTabFor(string kind)
     {
-        if (kind == "Lot") { MainTabs.SelectedIndex = 1; SyncNav("1"); return; }
+        if (kind == "Lot")
+        {
+            // may ongoing lot measurement: Lot tracking > Rowbar (board: ang ongoing ay nasa ONGOING column)
+            MainTabs.SelectedIndex = 1; SyncNav("1");
+            try
+            {
+                LotSubTabs.SelectedIndex = 0;
+                if (RowbarBoardScroll.Visibility != Visibility.Visible) RowbarViewToggle_Click(this, new RoutedEventArgs());
+                if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+                Activate();
+            }
+            catch (Exception ex) { DashLog.Error("Focus Lot tracking", ex); }
+            return;
+        }
         MainTabs.SelectedIndex = 0; SyncNav("0");
         DashboardTabs.SelectedIndex = kind == "Master" || kind == "Calibration" || kind == "Master or Calibration" ? 1 : 0;      // Master Unit = Machines
     }
@@ -641,7 +653,6 @@ public partial class MainWindow : Window
         _alerts.CheckLots(lots, snap.Reachable);                      // S5: bagong AVERAGE labas sa UCL / LCL; TAG na pinalitan ng iba
         _tagsSig = TagsPage.Render(TagsHost, _allLots, _tagsSig);      // S4-22: Tags page (nagre-render lang kapag may nagbago)
         TargetingPage.Update(_allLots);                               // S4-28: Targeting: LOTS column / lot ng wafer (konektado sa Lot tracking)
-        _ = Clo1aPage.UpdateAsync();                                  // CLO1A tab: babasahin ang <Server>\CLO1A\_log (may guard; hindi hinaharang ang refresh)
 
         // Trend tab: latest trend + master trend ng bawat machine (i-decode dito sa UI thread)
         // S4-11: ang native chart ay binubuo lang kapag nagbago ang mga file ng trend (hindi nare-reset ang scroll / zoom / animation kada refresh)
@@ -900,7 +911,7 @@ public partial class MainWindow : Window
         _shownLots = shown;
         try { _rowbarBoard.Render(RowbarBoardHost, shown, ShowRowbarDetail); }
         catch (Exception ex) { DashLog.Error("Rowbar board", ex); }        // hindi dapat masira ang Lot tracking dahil dito
-        try { _overview.Render(LotOverviewHost, shown, PickLot, LotAttentionHost); }
+        try { _overview.Render(LotOverviewHost, shown, PickLot); }
         catch (Exception ex) { DashLog.Error("Lot overview", ex); }       // hindi dapat masira ang Lot tracking dahil dito
         RenderGroups(false);
     }

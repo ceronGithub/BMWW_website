@@ -21,7 +21,7 @@ public sealed class LotOverviewView
 
     private sealed record Item(LotRowVm Row, List<string> Why);
 
-    public void Render(StackPanel host, IReadOnlyList<LotRowVm> shown, Action<LotRowVm> onPick, StackPanel? attentionHost = null)
+    public void Render(StackPanel host, IReadOnlyList<LotRowVm> shown, Action<LotRowVm> onPick)
     {
         WaferLimitUi.MarkPerWafer(shown);                 // AverageOut ayon sa limit ng sariling wafer ng row
         int ongoing = shown.Count(r => r.Status == "ONGOING");
@@ -35,7 +35,7 @@ public sealed class LotOverviewView
             if (r.OverdueShown) why.Add("OVER TIME");
             if (r.AverageOut) why.Add("OUT OF LIMIT");
             if (AttentionTags.Contains(r.Tag, StringComparer.OrdinalIgnoreCase)) why.Add(r.Tag.ToUpperInvariant());
-            if (why.Count > 0) items.Add(new Item(r, why));
+            if (why.Count > 0 && r.Status != "ONGOING") items.Add(new Item(r, why));      // kapareho ng board: ang ongoing ay hindi bilang NEEDS ATTENTION
         }
 
         var sig = $"{shown.Count}|{ongoing}|{done}|{outLimit}|" + string.Join(";", items.Select(i => i.Row.Key + ":" + string.Join(",", i.Why)));
@@ -51,16 +51,6 @@ public sealed class LotOverviewView
         kpis.Children.Add(Kpi("NEEDS ATTENTION", items.Count, items.Count > 0 ? "BadBrush" : null));
         host.Children.Add(kpis);
 
-        var box = new StackPanel();
-        box.Children.Add(new TextBlock { Text = "NEEDS ATTENTION", Style = (Style)Application.Current.FindResource("SectionTitle"), Margin = new Thickness(2, 0, 0, 6) });
-        if (items.Count == 0)
-            box.Children.Add(new TextBlock { Text = "Nothing needs attention.", Foreground = Res("MutedBrush"), Margin = new Thickness(2, 0, 0, 2) });
-        foreach (var it in items.Take(MaxItems)) box.Children.Add(BuildItem(it, onPick));
-        if (items.Count > MaxItems)
-            box.Children.Add(new TextBlock { Text = $"+ {items.Count - MaxItems} more. Use the filters to narrow the list.", Foreground = Res("MutedBrush"), Margin = new Thickness(6, 4, 0, 0) });
-        var card = new Border { Style = (Style)Application.Current.FindResource("Card"), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 0, 0, 12), Child = box };
-        if (attentionHost != null) { attentionHost.Children.Clear(); attentionHost.Children.Add(card); }   // Layout 7: nasa sariling sub-tab
-        else host.Children.Add(card);
     }
 
     private static FrameworkElement Kpi(string label, int value, string? brushKey)

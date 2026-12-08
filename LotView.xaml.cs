@@ -674,21 +674,37 @@ public partial class LotView : UserControl
     /// <summary>Double click sa row: buksan ang folder (naka-highlight ang file) at ang file mismo.</summary>
     private void Grid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
-        // row lang; hindi header o scrollbar
-        if (e.ChangedButton != MouseButton.Left || e.OriginalSource is not DependencyObject src
-            || ItemsControl.ContainerFromElement(LotGrid, src) is not DataGridRow { Item: LotRow row }) return;
+        // row lang; hindi header o scrollbar. Ang sender ay ang LotGrid o ang PrevGrid (Previous measurements).
+        if (sender is not DataGrid grid || e.ChangedButton != MouseButton.Left || e.OriginalSource is not DependencyObject src
+            || ItemsControl.ContainerFromElement(grid, src) is not DataGridRow { Item: LotRow row }) return;
         e.Handled = true;
+        OpenRowbarFile(row);
+    }
+
+    /// <summary>Double-click sa rowbar: buksan ang data file nito at ang location (Explorer, naka-select ang file). Kung folder ang path, buksan ang folder.</summary>
+    private void OpenRowbarFile(LotRow row)
+    {
         try
         {
-            var path = row.DataPath;
-            if (File.Exists(path))
+            var path = (row.DataPath ?? "").Trim();
+            if (path.Length > 0 && File.Exists(path))
             {
-                System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\"");
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });   // location
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });                                    // file
             }
-            else if (Directory.Exists(path))
+            else if (path.Length > 0 && Directory.Exists(path))
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
-            else ShowEdit($"File not found: {path}", false);
+            else
+            {
+                // wala na ang file: buksan man lang ang folder nito kung nandoon pa
+                var dir = path.Length > 0 ? Path.GetDirectoryName(path) : null;
+                if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dir) { UseShellExecute = true });
+                    ShowEdit($"The file was not found, so its folder was opened instead: {path}", false);
+                }
+                else ShowEdit($"File not found: {(path.Length == 0 ? "(no path)" : path)}", false);
+            }
         }
         catch (Exception ex)
         {

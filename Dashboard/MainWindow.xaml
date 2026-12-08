@@ -662,7 +662,7 @@
                             <StackPanel Margin="0,0,10,0">
                             <!-- Lot tracking overview: buod (LOTS / ONGOING / DONE / OUT OF LIMIT / NEEDS ATTENTION) at listahan ng NEEDS ATTENTION -->
                             <StackPanel x:Name="LotOverviewHost" Margin="0,0,0,4"/>
-                            <!-- Layout 7: sub-tabs sa loob ng Lot tracking (isang section lang ang bukas): Rowbar | Per shift & groups | Needs attention -->
+                            <!-- Layout 7: sub-tabs sa loob ng Lot tracking (isang section lang ang bukas): Rowbar | Per shift & groups -->
                             <TabControl x:Name="LotSubTabs" Style="{StaticResource SideTabs}" Margin="0,4,0,0">
                             <TabItem Header="Rowbar">
                             <Grid Height="440" TextElement.Foreground="{DynamicResource InkBrush}">
@@ -789,9 +789,6 @@
                                 <StackPanel x:Name="LotShiftHost"/>
                             </StackPanel>
                             </TabItem>
-                            <TabItem Header="Needs attention">
-                                <StackPanel x:Name="LotAttentionHost" Margin="0,10,0,0" TextElement.Foreground="{DynamicResource InkBrush}"/>
-                            </TabItem>
                             </TabControl>
                             </StackPanel>
                             </ScrollViewer>
@@ -816,13 +813,6 @@
                     <!-- S4-28: TARGETING (2026-12-07: may laman na; TargetingPage.cs ang gumagawa ng laman, galing sa Excel / PPT ng dHDC targeting) -->
                     <TabItem Header="Targeting">
                         <StackPanel x:Name="TargetingHost" TextElement.Foreground="{DynamicResource InkBrush}"/>
-                    </TabItem>
-
-                    <!-- CLO1A (read-only): mga file na ipinasa ng clo1a_sync papunta sa <Server path>\CLO1A; may MACHINE at SENT BY (Clo1aPage.cs ang gumagawa ng laman) -->
-                    <TabItem Header="CLO1A">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,8,0,0">
-                            <StackPanel x:Name="Clo1aHost" Margin="0,0,10,0" TextElement.Foreground="{DynamicResource InkBrush}"/>
-                        </ScrollViewer>
                     </TabItem>
 
                 </TabControl>
@@ -875,7 +865,6 @@
                                                 <RadioButton GroupName="Nav" Content="Endorsement" Tag="2" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
                                                 <RadioButton GroupName="Nav" Content="Tags" Tag="3" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
                                                 <RadioButton GroupName="Nav" Content="Targeting" Tag="4" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
-                                                <RadioButton GroupName="Nav" Content="CLO1A" Tag="5" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
                                             </StackPanel>
                                         </DockPanel>
             </Border>

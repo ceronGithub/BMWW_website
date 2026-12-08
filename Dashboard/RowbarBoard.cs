@@ -7,7 +7,7 @@ namespace Dashboard;
 
 /// <summary>
 /// Lot tracking > Rowbar: board na 3 column (ONGOING | DONE | NEEDS ATTENTION). View lang; walang sinusulat sa server.
-/// Isang column lang ang bawat rowbar: NEEDS ATTENTION muna (OVER TIME, OUT OF LIMIT, TAG na Incomplete / Re-measure / Rework / On hold,
+/// Isang column lang ang bawat rowbar: ONGOING muna (kahit may babala, badge lang); sa hindi ongoing, NEEDS ATTENTION (OUT OF LIMIT, OUT OF LIMIT, TAG na Incomplete / Re-measure / Rework / On hold,
 /// o FOR CONTINUE na alarm), kung wala, ayon sa Status. Ang pag-click ng card ay nagbubukas ng RowbarDetailWindow (lahat ng detalye).
 /// Ang dating table (LotsGrid) ay nandoon pa rin; may toggle sa Rowbar tab.
 /// </summary>
@@ -34,8 +34,8 @@ public sealed class RowbarBoardView
         var ongoing = new List<LotRowVm>(); var done = new List<LotRowVm>(); var attn = new List<LotRowVm>();
         foreach (var r in ordered)
         {
-            if (Why(r).Count > 0) attn.Add(r);
-            else if (r.Status == "ONGOING") ongoing.Add(r);
+            if (r.Status == "ONGOING") ongoing.Add(r);          // may ongoing = laging nasa ONGOING column (ang babala ay badge sa card)
+            else if (Why(r).Count > 0) attn.Add(r);
             else done.Add(r);
         }
 
