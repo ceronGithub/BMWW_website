@@ -165,9 +165,20 @@ public static class Clo1aPage
         s.Configured = true;
         try
         {
-            if (!Directory.Exists(server)) return s;
-            s.Reachable = true;
-            var root = Path.Combine(server, "CLO1A");
+            // tumatakbo ang clo1a_reader.bat (kada 2 segundo): lokal na kopya ang binabasa (walang network sa window); kung hindi, direkta sa server
+            var reader = Clo1aReader.Check();
+            string root;
+            if (reader.UseCache)
+            {
+                s.Reachable = true;
+                root = Clo1aReader.CacheDir;
+            }
+            else
+            {
+                if (!Directory.Exists(server)) return s;
+                s.Reachable = true;
+                root = Path.Combine(server, "CLO1A");
+            }
             if (!Directory.Exists(root)) return s;
             s.HasRoot = true;
 

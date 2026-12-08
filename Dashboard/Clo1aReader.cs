@@ -1,0 +1,80 @@
+using System.IO;
+using System.Text.Json;
+
+namespace Dashboard;
+
+/// <summary>Laman ng CLO1AReader\status.json (isinusulat ng clo1a_reader.ps1 kada ikot, kada 2 segundo).</summary>
+public class Clo1aReaderStatusJson
+{
+    public DateTime? UpdatedAt { get; set; }
+    public string ServerPath { get; set; } = "";
+    public bool Reachable { get; set; }          // nakita ng reader ang Server path
+    public bool HasRoot { get; set; }            // may CLO1A folder sa Server path
+    public DateTime? LastOkAt { get; set; }
+    public int Copied { get; set; }
+    public string Error { get; set; } = "";
+}
+
+public enum Clo1aReaderState { Running, NotRunning, NotInstalled }
+
+public class Clo1aReaderInfo
+{
+    public Clo1aReaderState State { get; set; } = Clo1aReaderState.NotInstalled;
+    public Clo1aReaderStatusJson? Status { get; set; }
+
+    /// <summary>True = babasahin ng CLO1A tab ang lokal na kopya (Cache) sa halip na ang server.</summary>
+    public bool UseCache { get; set; }
+}
+
+/// <summary>
+/// clo1a_reader.bat (background): kada 2 segundo ini-scan ang [Server]\CLO1A at kinokopya ang _log at _status sa
+/// %APPDATA%\Dashboard\CLO1AReader\Cache (kapareho ng folder sa server). Ang CLO1A tab ang lokal na kopya na lang ang binabasa.
+/// Kapag hindi tumatakbo ang BAT, direkta pa ring binabasa ang server (tulad ng dati). Read-only ang BAT sa server.
+/// </summary>
+public static class Clo1aReader
+{
+    public const int HeartbeatSeconds = 30;      // mas luma rito ang heartbeat = hindi tumatakbo
+
+    private static readonly string AppData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+    public static readonly string ReaderDir = Path.Combine(AppData, "Dashboard", "CLO1AReader");
+    public static readonly string CacheDir = Path.Combine(ReaderDir, "Cache");
+    private static readonly string BeatFile = Path.Combine(ReaderDir, "heartbeat.txt");
+    private static readonly string StatusFile = Path.Combine(ReaderDir, "status.json");
+    private static readonly string StartupVbs =
+        Path.Combine(AppData, "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "TDK-TPC Dashboard CLO1A Reader.vbs");
+    private static readonly JsonSerializerOptions Opt = new() { PropertyNameCaseInsensitive = true };
+
+    /// <summary>Ang clo1a_reader.bat katabi ng exe (kasama sa build at publish).</summary>
+    public static string ReaderBat => Path.Combine(AppContext.BaseDirectory, "clo1a_reader.bat");
+
+    /// <summary>Tinitingnan kung tumatakbo ang reader (heartbeat). Magaan: lokal na file lang.</summary>
+    public static Clo1aReaderInfo Check()
+    {
+        var info = new Clo1aReaderInfo();
+        try
+        {
+            info.Status = ReadStatus();
+            var beat = new FileInfo(BeatFile);
+            bool fresh = beat.Exists && (DateTime.Now - beat.LastWriteTime).TotalSeconds < HeartbeatSeconds;
+            if (fresh) info.State = Clo1aReaderState.Running;
+            else if (beat.Exists || File.Exists(StartupVbs)) info.State = Clo1aReaderState.NotRunning;
+            else info.State = Clo1aReaderState.NotInstalled;
+
+            info.UseCache = info.State == Clo1aReaderState.Running && info.Status is { Reachable: true, HasRoot: true, LastOkAt: not null }
+                            && Directory.Exists(CacheDir);
+        }
+        catch (Exception ex)
+        {
+            DashLog.Error("CLO1A reader check", ex);
+        }
+        return info;
+    }
+
+    private static Clo1aReaderStatusJson? ReadStatus()
+    {
+        var f = new FileInfo(StatusFile);
+        if (!f.Exists) return null;
+        using var fs = new FileStream(f.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        return JsonSerializer.Deserialize<Clo1aReaderStatusJson>(fs, Opt);
+    }
+}

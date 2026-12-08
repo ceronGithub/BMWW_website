@@ -35,3 +35,12 @@ ASSUMPTIONS (puwedeng baguhin)
   - Hindi kailanman nagbubura o nagbabago ng source. Ang kopya ay may pansamantalang pangalan muna (.clo1a_tmp) bago i-rename.
   - Ang file na kasisulat pa lang (wala pang 5 segundo) ay hihintayin sa susunod na cycle.
   - Ang name matcher ng PROFILE vs CLO1A (H3ABCBE_33 vs H3ABCBE_3) ay wala pa dito: ipinapasa muna ang lahat ng madetect.
+
+DASHBOARD: CLO1A READER (BAT)
+  Dashboard\clo1a_reader.bat (+ clo1a_reader.ps1), katabi ng TDK-TPC-Dashboard.exe. Dashboard > Settings > CLO1A reader (BAT) > Open BAT.
+  [1] Install  Hinihingi ang Server path (ang folder na may CLO1A folder). Magsisimula agad (hidden) at sa bawat Windows login.
+  [7] Change Server path.   [2] Uninstall.   [3] Start / [4] Stop (session lang).   [5] Status.   [6] Watch live.
+  Kada 2 segundo ini-scan ang <Server>\CLO1A at kinokopya ang _log at _status sa %APPDATA%\Dashboard\CLO1AReader\Cache.
+  Ang CLO1A tab ang lokal na kopya ang binabasa (walang lag). Kung hindi tumatakbo ang BAT, direkta pa ring binabasa ang server.
+  Read-only sa server. Ang status (berde / amber / pula) ay nasa Dashboard Settings at nagre-refresh kada 2 segundo.
+

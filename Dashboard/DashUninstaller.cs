@@ -12,8 +12,8 @@ namespace Dashboard;
 /// wafer_limits.json at games_password.lock). Pag-aari ang mga iyon ng lahat ng PC / user at ng TDK-TPC ng machine, kaya HINDI binubura ng uninstaller.
 /// Ang mga Excel na na-export (EXPORT TO EXCEL) ay nasa lugar na pinili ng user, kaya hindi rin ginagalaw.
 /// Ang binubura ay ang mga ginawa nito sa PC na ito:
-///   %AppData%\Dashboard  (dashboard_settings.json, dashboard.log, Reader, ServerReader, ServerCache)
-///   Startup: "TDK-TPC Dashboard Reader.vbs" at "TDK-TPC Dashboard Server Reader.vbs"
+///   %AppData%\Dashboard  (dashboard_settings.json, dashboard.log, Reader, ServerReader, ServerCache, CLO1AReader)
+///   Startup: "TDK-TPC Dashboard Reader.vbs", "TDK-TPC Dashboard Server Reader.vbs" at "TDK-TPC Dashboard CLO1A Reader.vbs"
 ///   Hinihinto: dashboard_reader at dashboard_server_reader (ang mga BAT)
 /// HINDI ginagalaw: ang Server path (kasama ang shared na settings at Games password), ang Data sources, at ang data ng TDK-TPC
 /// (%AppData%\Slider_lapping; iyon ay ang uninstaller ng TDK-TPC). DELIKADO: permanent; may listahan muna at kailangang i-type ang pangalan ng PC.
@@ -61,6 +61,7 @@ public static class DashUninstaller
         var startup = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
         yield return System.IO.Path.Combine(startup, "TDK-TPC Dashboard Reader.vbs");
         yield return System.IO.Path.Combine(startup, "TDK-TPC Dashboard Server Reader.vbs");
+        yield return System.IO.Path.Combine(startup, "TDK-TPC Dashboard CLO1A Reader.vbs");
         yield return System.IO.Path.Combine(startup, "TDK-TPC Dashboard Excel Restyle.vbs");
         yield return DashShortcut.DesktopLink;          // shortcut sa Desktop
     }
@@ -130,7 +131,7 @@ public static class DashUninstaller
             var script = "Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne " + Environment.ProcessId +
                          " -and $_.ProcessId -ne $PID -and ($_.CommandLine -like '*dashboard_reader.ps1*' -or " +
                          "$_.CommandLine -like '*dashboard_server_reader.ps1*' -or $_.CommandLine -like '*dashboard_reader.bat*' -or " +
-                         "$_.CommandLine -like '*dashboard_server_reader.bat*') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }";
+                         "$_.CommandLine -like '*dashboard_server_reader.bat*' -or $_.CommandLine -like '*clo1a_reader.ps1*' -or $_.CommandLine -like '*clo1a_reader.bat*') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }";
             var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -Command \"" + script + "\"")
             {
                 CreateNoWindow = true,
@@ -267,7 +268,7 @@ public class DashUninstallWindow : Window
             sb.AppendLine($"  {(i.IsDirectory ? "folder" : "file  ")}  {i.Path}   ({i.Files:N0} files, {Size(i.Bytes)})");
         if (_plan.Items.Count == 0) sb.AppendLine("  (nothing found)");
         sb.AppendLine();
-        sb.AppendLine("- The Dashboard BATs (dashboard_reader, dashboard_server_reader) are stopped and removed from Windows Startup.");
+        sb.AppendLine("- The Dashboard BATs (dashboard_reader, dashboard_server_reader, clo1a_reader) are stopped and removed from Windows Startup.");
         sb.AppendLine("- Not touched: the Server path (including your Dashboard edits: row_edits, group names, wafer limits, group overrides), the Games password,");
         sb.AppendLine("  the Excel files you exported, the Data sources and the TDK-TPC data.");
         _list.Text = sb.ToString();
