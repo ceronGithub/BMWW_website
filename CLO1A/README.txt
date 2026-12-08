@@ -12,6 +12,7 @@ SETUP (kada PC na magpapasa)
   3. Uninstall: ang parehong menu > [2].
 
 MGA PATH
+  Puwedeng folder o isang file ang bawat path. Kada 2 segundo ini-scan ang lahat ng path na may laman.
   PTR, FS    Folder na naglalaman ng year folders. Kusang kinukuha ang pinakabagong Year\Month folder (ayon sa date modified).
   PROFILE    Folder mismo lang (walang subfolder).
   MASTER     C:\CLO1A2\dat  (folder mismo lang)
@@ -19,7 +20,9 @@ MGA PATH
   SERVER     Dito pupunta ang lahat.
 
 SERVER LAYOUT
-  <Server>\CLO1A\PTR | FS | PROFILE | MASTER | CLO1A \ ...     ang mga file (subfolder kada kind)
+  <Server>\CLO1A\PTR | FS | PROFILE | MASTER | CLO1A \ <yyyy-MM-dd> \ ...   ang mga file: subfolder kada kind, tapos date folder (petsa ng file, date modified)
+    Hal.  <Server>\CLO1A\MASTER\2026-12-08\12061AP07M1.DAT
+          (sa CLO1A path, nananatili ang mga subfolder sa loob ng date folder)
   <Server>\CLO1A\_log\<PC>.csv                                 ano ang naipasa, kailan, MACHINE, at SENT BY (binabasa ng Dashboard)
   <Server>\CLO1A\_status\<PC>.txt                              heartbeat ng sender (para makita kung tumatakbo pa)
 

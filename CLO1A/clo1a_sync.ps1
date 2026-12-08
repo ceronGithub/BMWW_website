@@ -6,11 +6,13 @@
 #   MASTER    : that folder only (no subfolders).
 #   CLO1A     : that folder and all its subfolders (the subfolders are kept on the server).
 #   A blank path is skipped. Sources are only read: this script never changes or deletes them.
-# Sent files go to   <Server>\CLO1A\<KIND>\...
+# A path can be a folder (all its files) or a single file.
+# Scan: every 2 seconds (fixed).
+# Sent files go to   <Server>\CLO1A\<KIND>\<yyyy-MM-dd>\...   (date = the file's date modified; subfolders of the CLO1A path are kept under the date)
 # What was sent (with Machine and Sender PC) is logged in   <Server>\CLO1A\_log\<PC>.csv   (the Dashboard CLO1A tab reads it).
 # Each cycle also writes   <Server>\CLO1A\_status\<PC>.txt   so the Dashboard can show the sender is alive.
 # First run for a path: files already there are remembered (not sent); only the newest file is sent.
-param([int]$DefaultInterval = 30)
+param([int]$DefaultInterval = 2)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $appData      = Join-Path $env:APPDATA 'CLO1A'
@@ -109,6 +111,7 @@ function Get-Machine([System.IO.FileInfo]$f) {
     return ''
 }
 
+# $rel passed in is already <yyyy-MM-dd>\<name or subfolder\name>
 # copy to a temporary name first, then rename, so the server never shows a half-copied file
 function Send-One([string]$kind, [System.IO.FileInfo]$f, [string]$rel, [string]$serverRoot) {
     $dest = Join-Path (Join-Path $serverRoot $kind) $rel
@@ -151,14 +154,13 @@ function Add-Manifest([string]$kind, [string]$machine, [System.IO.FileInfo]$f, [
     }
 }
 
-Write-Log "Started. Checking every $DefaultInterval seconds (CLO1A_settings.json can change this)."
+Write-Log "Started. Checking every $DefaultInterval seconds."
 while ($true) {
     $cfg = $null
     if (Test-Path -LiteralPath $settingsFile) {
         try { $cfg = Get-Content -LiteralPath $settingsFile -Raw -Encoding UTF8 | ConvertFrom-Json } catch { $cfg = $null }
     }
     $interval = $DefaultInterval
-    if ($cfg -and $cfg.IntervalSeconds) { $interval = [math]::Min(600, [math]::Max(10, [int]$cfg.IntervalSeconds)) }
     Set-Content -LiteralPath $beatFile -Value (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
 
     $server = ''
@@ -183,9 +185,15 @@ while ($true) {
             if (-not (Test-Path -LiteralPath $base)) { Warn-Once $k.Name ($k.Name + ' path not found: ' + $base); continue }
             $active += $k.Name
 
-            $folder = Resolve-Folder $base ([bool]$k.YearMonth)
-            $files = @(Get-ChildItem -LiteralPath $folder -File -Recurse:([bool]$k.Recurse) |
-                Where-Object { $_.Name -notlike '~$*' -and $_.Extension -ine '.tmp' -and $_.Extension -ine '.clo1a_tmp' -and $_.Length -gt 0 })
+            if (Test-Path -LiteralPath $base -PathType Leaf) {
+                # the path is one file
+                $folder = Split-Path -Parent $base
+                $files = @(Get-Item -LiteralPath $base | Where-Object { $_.Length -gt 0 })
+            } else {
+                $folder = Resolve-Folder $base ([bool]$k.YearMonth)
+                $files = @(Get-ChildItem -LiteralPath $folder -File -Recurse:([bool]$k.Recurse) |
+                    Where-Object { $_.Name -notlike '~$*' -and $_.Extension -ine '.tmp' -and $_.Extension -ine '.clo1a_tmp' -and $_.Length -gt 0 })
+            }
             $sorted = @($files | Sort-Object LastWriteTime -Descending)
 
             # first time for this path: remember what is already there, send only the newest file
@@ -203,7 +211,8 @@ while ($true) {
                 if ($state.ContainsKey($key) -and $state[$key] -eq $sig) { continue }
                 if (((Get-Date) - $f.LastWriteTime).TotalSeconds -lt 5) { continue }          # still being written: next cycle
                 $rel = $f.Name
-                if ($k.Recurse) { $rel = $f.FullName.Substring($folder.TrimEnd('\').Length).TrimStart('\') }
+                if ($k.Recurse -and -not (Test-Path -LiteralPath $base -PathType Leaf)) { $rel = $f.FullName.Substring($folder.TrimEnd('\').Length).TrimStart('\') }
+                $rel = $f.LastWriteTime.ToString('yyyy-MM-dd') + '\' + $rel        # <Server>\CLO1A\<KIND>\<date>\...
                 if (Send-One $k.Name $f $rel $serverRoot) {
                     $machine = Get-Machine $f
                     $state[$key] = $sig

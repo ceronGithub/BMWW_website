@@ -19,8 +19,8 @@ public sealed class Clo1aSettings
     public string Clo1aPath { get; set; } = "";
     public string ServerPath { get; set; } = "";
 
-    /// <summary>Gaano kadalas (segundo) babasahin ng clo1a_sync ang mga path. 10 hanggang 600.</summary>
-    public int IntervalSeconds { get; set; } = 30;
+    /// <summary>Gaano kadalas (segundo) babasahin ng clo1a_sync ang mga path. Fixed na 2 segundo.</summary>
+    public int IntervalSeconds { get; set; } = 2;
 
     public static readonly PathField[] Fields =
     {
@@ -65,7 +65,11 @@ public sealed class Clo1aSettings
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<Clo1aSettings>(File.ReadAllText(FilePath)) ?? new Clo1aSettings();
+            {
+                var s = JsonSerializer.Deserialize<Clo1aSettings>(File.ReadAllText(FilePath)) ?? new Clo1aSettings();
+                s.IntervalSeconds = 2;       // fixed: kada 2 segundo ang scan (kahit 30 ang nasa lumang settings file)
+                return s;
+            }
         }
         catch { /* sira ang file: magsimula ulit sa blangko */ }
         return new Clo1aSettings();

@@ -6,7 +6,8 @@ rem ============================================================
 rem  clo1a_sync.bat
 rem  Keeps reading the paths set in CLO1A.exe (CLO1A_settings.json): PTR, FS, PROFILE, MASTER, CLO1A.
 rem  A blank path is skipped. Every new or changed file is sent to
-rem      [Server path]\CLO1A\[PTR|FS|PROFILE|MASTER|CLO1A]\
+rem      [Server path]\CLO1A\[PTR|FS|PROFILE|MASTER|CLO1A]\[yyyy-MM-dd]\
+rem  Scans every 2 seconds. A path can be a folder or a single file.
 rem  and written in [Server path]\CLO1A\_log\[PC name].csv (Machine + Sender PC) for the Dashboard CLO1A tab.
 rem  It only reads the sources; it never changes or deletes them.
 rem  Install adds it to the Windows Startup folder: it starts at login, hidden in the background.
@@ -124,7 +125,10 @@ echo     Choose [2]. It stops the sync and removes it from Startup.
 echo     Your settings and files are not touched.
 echo.
 echo   WHERE FILES GO
-echo     [Server]\CLO1A\[PTR or FS or PROFILE or MASTER or CLO1A]\
+echo     [Server]\CLO1A\[PTR or FS or PROFILE or MASTER or CLO1A]\[date]\
+echo     The date folder is yyyy-MM-dd of the file.
+echo     A path can be a folder or a single file.
+echo     The paths are scanned every 2 seconds.
 echo     [Server]\CLO1A\_log\[PC name].csv   (read by Dashboard CLO1A tab)
 echo.
 echo   OTHER OPTIONS
