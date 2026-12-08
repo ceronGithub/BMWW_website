@@ -57,6 +57,10 @@ public static class Mirror
     public static MirrorResult Write(AppSettings s, string folder, string fileName, string text)
         => Apply(s, folder, fileName, p => File.WriteAllText(p, text, new UTF8Encoding(false)));
 
+    /// <summary>Isulat ang binary (hal. .xlsx) sa saving at server; sa .tmp muna bago ipalit.</summary>
+    public static MirrorResult WriteBytes(AppSettings s, string folder, string fileName, byte[] bytes)
+        => Apply(s, folder, fileName, p => { var tmp = p + ".tmp"; File.WriteAllBytes(tmp, bytes); File.Move(tmp, p, true); });
+
     /// <summary>Gaya ng Write, pero sa .tmp muna isinusulat bago ipalit, para hindi masira ang file kapag naputol ang pagsulat.</summary>
     public static MirrorResult WriteSafe(AppSettings s, string folder, string fileName, string text)
         => Apply(s, folder, fileName, p =>

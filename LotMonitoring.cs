@@ -97,13 +97,9 @@ public static class LotMonitoringExport
         }
 
         // Merge (kapareho ng LotFormat.ApplyMerge): DATE, WAFER, BARCODE, OPERATOR; magkakasunod na pareho lang
-        MergeRuns(ws, rows, 1, (a, b) => a.DateText == b.DateText);
-        MergeRuns(ws, rows, 3, (a, b) => a.DateText == b.DateText && a.Wafer.Length > 0 && a.Wafer == b.Wafer);
-        MergeRuns(ws, rows, 9, (a, b) => string.Equals(a.Barcode, b.Barcode, StringComparison.OrdinalIgnoreCase));
-        MergeRuns(ws, rows, 10, (a, b) => string.Equals(a.Barcode, b.Barcode, StringComparison.OrdinalIgnoreCase) && a.Operator == b.Operator);
-
-        // text center + wrap, header may kulay, table Dark 10 (may merge = ginagaya ang Dark 10 look; bawal ang merge sa totoong table)
-        XlStyle.Table(ws, 1, rows.Count + 1, 1, Headers.Length, "LotMonitoring");
+        // Walang merge na (DATE / WAFER / BARCODE / OPERATOR): bawal ang merged cell sa totoong Excel Table, at Table Style Dark 7 ang hinihingi.
+        // Table Style Dark 7, center, fit to word, font black
+        XlStyle.TableDark7(ws, 1, rows.Count + 1, 1, Headers.Length, "LotMonitoring");
 
         ws.SheetView.FreezeRows(1);
         ws.Columns().AdjustToContents();
@@ -253,13 +249,15 @@ public static class GroupLotMonitoringExport
                     if (string.IsNullOrWhiteSpace(dir)) continue;
                     var cacheKey = dir + "|" + g.Key;
                     lock (_cache) { if (_cache.TryGetValue(cacheKey, out var old) && old == sig) continue; }
+                    var sub = Path.Combine(dir, ShiftFolder.Rel(g.Date, g.Shift));          // [date]\[DS|NS]
                     try
                     {
-                        Directory.CreateDirectory(dir);
-                        var path = Path.Combine(dir, g.Key + ".xlsx");
+                        Directory.CreateDirectory(sub);
+                        var path = Path.Combine(sub, g.Key + ".xlsx");
                         var tmp = path + ".tmp";
                         File.WriteAllBytes(tmp, BuildXlsx(g, display));
                         File.Move(tmp, path, true);
+                        try { var flat = Path.Combine(dir, g.Key + ".xlsx"); if (File.Exists(flat)) File.Delete(flat); } catch { /* dating flat na kopya: iiwan kung naka-lock */ }
                         lock (_cache) _cache[cacheKey] = sig;
                         var fname = g.Key + ".xlsx";
                         if (!written.Contains(fname)) written.Add(fname);
@@ -267,7 +265,7 @@ public static class GroupLotMonitoringExport
                     catch (Exception ex)
                     {
                         Pending = true;                                                              // naka-bukas sa Excel / hindi maabot ang server: uulitin ng LotView
-                        try { File.Delete(Path.Combine(dir, g.Key + ".xlsx.tmp")); } catch { /* ignore */ }
+                        try { File.Delete(Path.Combine(sub, g.Key + ".xlsx.tmp")); } catch { /* ignore */ }
                         ErrorTrap.Log("Group lot monitoring " + g.Key, ex);
                     }
                 }

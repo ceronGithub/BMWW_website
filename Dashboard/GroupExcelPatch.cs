@@ -107,7 +107,7 @@ public static class GroupExcelPatch
     /// <summary>true = tapos na (naisulat, o walang gagawin); false = subukan ulit (naka-lock / hindi maabot).</summary>
     private static bool RunRename(RenameJob j)
     {
-        var path = Path.Combine(j.SenderDir, Folder, j.Key + ".xlsx");
+        var path = ShiftFolder.Locate(Path.Combine(j.SenderDir, Folder), j.Key);
         if (!File.Exists(path)) return true;           // wala pang Excel: ang Slider_lapping ang gagawa (kasama na ang bagong pangalan)
         bool ok = Mutate(path, ws =>
         {
@@ -125,7 +125,7 @@ public static class GroupExcelPatch
         if (!Directory.Exists(dir)) return true;
         bool allOk = true;
         var updated = new List<string>();
-        foreach (var file in Directory.GetFiles(dir, "*.xlsx"))
+        foreach (var file in Directory.GetFiles(dir, "*.xlsx", SearchOption.AllDirectories))
         {
             if (Path.GetFileName(file).StartsWith("~$", StringComparison.Ordinal)) continue;
             allOk &= Mutate(file, ws =>

@@ -88,6 +88,48 @@ internal static class XlStyle
         }
     }
 
+    /// <summary>
+    /// Table Style Dark 7 (totoong Excel Table): center, fit to word (auto fit ang lapad, hindi wrap), font BLACK sa data. Walang sariling kulay
+    /// ng header, ang Dark 7 ang bahala. Kapag may merged cell / walang data row, hindi puwede ang totoong table: ginagaya ang itsura (Emulate)
+    /// pero center, fit to word at black pa rin ang data. Para lang sa lot_groups, lot_monitoring at trend; ang iba ay Dark 10 pa rin.
+    /// </summary>
+    public static IXLTable? TableDark7(IXLWorksheet ws, int headerRow, int lastRow, int firstCol, int lastCol, string name)
+    {
+        if (lastCol < firstCol) return null;
+        if (lastRow < headerRow) lastRow = headerRow;
+
+        IXLTable? table = null;
+        if (CanBeRealTable(ws, headerRow, lastRow, firstCol, lastCol))
+        {
+            try
+            {
+                var range = ws.Range(headerRow, firstCol, lastRow, lastCol);
+                range.Style.Fill.PatternType = XLFillPatternValues.None;      // alisin ang sariling kulay para ang Dark 7 ang lumabas
+                table = range.CreateTable(UniqueTableName(ws.Workbook, name));
+                table.Theme = XLTableTheme.TableStyleDark7;
+                table.ShowAutoFilter = false;
+                table.ShowRowStripes = true;
+            }
+            catch { table = null; }
+        }
+        if (table == null) Emulate(ws, headerRow, lastRow, firstCol, lastCol);
+
+        var all = ws.Range(headerRow, firstCol, lastRow, lastCol);
+        all.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+        all.Style.Alignment.Vertical = XLAlignmentVerticalValues.Center;
+        all.Style.Alignment.WrapText = false;
+        ws.Range(headerRow, firstCol, headerRow, lastCol).Style.Font.Bold = true;
+        if (lastRow > headerRow) ws.Range(headerRow + 1, firstCol, lastRow, lastCol).Style.Font.FontColor = XLColor.Black;
+
+        for (int c = firstCol; c <= lastCol; c++)                                // fit to word
+        {
+            var col = ws.Column(c);
+            col.AdjustToContents(headerRow, Math.Min(lastRow, headerRow + 500));
+            col.Width = Math.Min(MaxColWidth, col.Width + 2);
+        }
+        return table;
+    }
+
     private static bool CanBeRealTable(IXLWorksheet ws, int headerRow, int lastRow, int c1, int c2)
     {
         if (lastRow <= headerRow) return false;                       // kailangan ng kahit isang data row

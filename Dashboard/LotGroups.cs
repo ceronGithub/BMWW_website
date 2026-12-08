@@ -88,7 +88,7 @@ public sealed class LotGroupsView
     }
 
     /// <summary>S5-03b: path ng Excel ng group ([Sender folder]\\group_lot_monitoring\\[key].xlsx).</summary>
-    public static string ExcelPath(Grp g) => string.IsNullOrWhiteSpace(g.SenderDir) ? "" : Path.Combine(g.SenderDir, Folder, g.Key + ".xlsx");
+    public static string ExcelPath(Grp g) => string.IsNullOrWhiteSpace(g.SenderDir) ? "" : ShiftFolder.Locate(Path.Combine(g.SenderDir, Folder), g.Key);
 
     /// <summary>S5-03b: indication kung kailan huling na-update ng TDK-TPC ang Excel ng group (oras ng file sa server). Hindi nagta-throw.</summary>
     public static string ExcelStamp(Grp g)
@@ -456,7 +456,7 @@ public sealed class LotGroupsView
                 MessageBox.Show(owner, "The group folder was not found on the server yet:\n" + dir, "Open file location", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
-            var file = Path.Combine(dir, g.Key + ".xlsx");
+            var file = ShiftFolder.Locate(dir, g.Key);
             var args = File.Exists(file) ? $"/select,\"{file}\"" : $"\"{dir}\"";
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", args) { UseShellExecute = true });
         }

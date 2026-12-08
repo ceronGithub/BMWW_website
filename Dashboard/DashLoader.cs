@@ -175,7 +175,7 @@ public class DashLoader
     private static FileInfo? NewestPng(string dir)
     {
         if (!Directory.Exists(dir)) return null;
-        return new DirectoryInfo(dir).EnumerateFiles("*.png")
+        return new DirectoryInfo(dir).EnumerateFiles("*.png", SearchOption.AllDirectories)
             .Where(f => !f.Name.EndsWith("-compare.png", StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(f => f.LastWriteTimeUtc)
             .FirstOrDefault();
@@ -184,7 +184,7 @@ public class DashLoader
     private static FileInfo? Newest(string dir)
     {
         if (!Directory.Exists(dir)) return null;
-        return new DirectoryInfo(dir).EnumerateFiles("*.xlsx")
+        return new DirectoryInfo(dir).EnumerateFiles("*.xlsx", SearchOption.AllDirectories)
             .Where(f => !f.Name.StartsWith("~$", StringComparison.Ordinal))      // ~$ = temp file ng Excel
             .OrderByDescending(f => f.LastWriteTimeUtc)
             .FirstOrDefault();

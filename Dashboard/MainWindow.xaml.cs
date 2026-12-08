@@ -710,6 +710,8 @@ public partial class MainWindow : Window
         }
 
         ApplyLotFilter();
+        try { _machineStrip.Render(MachineRowbarHost, _allLots, _shiftTimes, ShowRowbarDetail); }
+        catch (Exception ex) { DashLog.Error("Machine rowbar strip", ex); }       // hindi dapat masira ang Machines dahil dito
 
         EmptyText.Text = emptyMessage;
         EmptyText.Visibility = machines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -911,6 +913,7 @@ public partial class MainWindow : Window
     }
 
     private readonly RowbarBoardView _rowbarBoard = new();
+    private readonly MachineRowbarStripView _machineStrip = new();
     private RowbarDetailWindow? _rowbarDetail;
 
     /// <summary>Rowbar board: buksan ang dialog na may lahat ng detalye ng napiling rowbar (isang dialog lang ang bukas).</summary>

@@ -398,6 +398,9 @@
                     <TabItem Header="Dashboard">
                         <TabControl x:Name="DashboardTabs" Style="{StaticResource PillTabs}">
                         <TabItem Header="Machines">
+                        <!-- Machines: MachinesGrid (dati) + sa ilalim, strip ng lahat ng sinukat na rowbar kada shift (MachineRowbarStrip.cs) -->
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
                         <Border Style="{StaticResource Card}" Padding="0,0,0,6" Margin="0,8,0,0">
 <DataGrid x:Name="MachinesGrid">
                             <DataGrid.Columns>
@@ -428,6 +431,9 @@
                             </DataGrid.Columns>
                         </DataGrid>
 </Border>
+                        <StackPanel x:Name="MachineRowbarHost" Margin="0,0,0,8"/>
+                        </StackPanel>
+                        </ScrollViewer>
                     </TabItem>
 
                     <!-- Master & Calibration -->

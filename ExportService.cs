@@ -201,6 +201,7 @@ public static class ExportService
             try
             {
                 var dir = KindFolder(target, topFolder, kind);
+                if (topFolder == CorrelFolder) dir = Path.Combine(dir, ShiftFolder.Rel(date.ToString("yyyy-MM-dd"), shiftName));   // Correlation\[Master|Calibration]\[date]\[DS|NS]
                 Directory.CreateDirectory(dir);
 
                 var path = Path.Combine(dir, baseName + FileExtension);

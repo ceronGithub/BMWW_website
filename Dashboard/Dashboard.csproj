@@ -35,6 +35,7 @@
     <Compile Include="..\PageDepth.cs" Link="PageDepth.cs" />
     <!-- S5-05: pare-parehong style ng lahat ng Excel (naka-link, hindi kinopya) -->
     <Compile Include="..\ExcelStyle.cs" Link="ExcelStyle.cs" />
+    <Compile Include="..\ShiftFolder.cs" Link="ShiftFolder.cs" />
     <Compile Include="..\ExcelRestyler.cs" Link="ExcelRestyler.cs" />
   </ItemGroup>
 

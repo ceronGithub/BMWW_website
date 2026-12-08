@@ -843,6 +843,9 @@ public static class LotTracker
     {
         bool savingOk = true, serverOk = true; string? error = null;
         var invalid = Path.GetInvalidFileNameChars();
+        var allRows = rows as IReadOnlyList<LotRow> ?? rows.ToList();
+        var operatorOf = LotGroupsExcel.OperatorOf(s, allRows);       // blangkong Operator = operator ng shift (sa Excel ng group)
+        rows = allRows;
         // group = Wafer (awtomatiko); kapag inilagay ng user sa Dashboard sa ibang group, ang pangalan ng group na iyon (sariling subfolder at CSV)
         foreach (var g in rows.Select(r => (Row: r, Key: r.GroupManual && r.Group.Length > 0 ? r.Group : r.Wafer))
                               .Where(x => x.Key.Length > 0)
@@ -850,13 +853,15 @@ public static class LotTracker
         {
             var name = new string(g.Key.Select(c => invalid.Contains(c) ? '_' : c).ToArray());
             var csv = ToCsv(g);
+            var sig = csv + "\u0001" + string.Join("|", g.Select(operatorOf));     // kasama ang napunang operator ng shift
             lock (_groupCsvCache)
             {
-                if (_groupCsvCache.TryGetValue(name, out var old) && old == csv) continue;
+                if (_groupCsvCache.TryGetValue(name, out var old) && old == sig) continue;
             }
             var res = Mirror.Write(s, Path.Combine(GroupsFolder, name), name + ".csv", csv);
-            if (res.AllOk) lock (_groupCsvCache) _groupCsvCache[name] = csv;
-            savingOk &= res.SavingOk; serverOk &= res.ServerOk; error ??= res.Error;
+            var resX = Mirror.WriteBytes(s, Path.Combine(GroupsFolder, name), name + ".xlsx", LotGroupsExcel.Build(g, operatorOf));
+            if (res.AllOk && resX.AllOk) lock (_groupCsvCache) _groupCsvCache[name] = sig;
+            savingOk &= res.SavingOk && resX.SavingOk; serverOk &= res.ServerOk && resX.ServerOk; error ??= res.Error ?? resX.Error;
         }
         return new MirrorResult(savingOk, serverOk, error);
     }

@@ -517,7 +517,7 @@ public static class TrendExport
                 }
             }
             // header may kulay, text center + wrap, Table Style Dark 10 (walang merge dito kaya totoong Excel Table)
-            XlStyle.Table(ws, 1, points.Count + 1, 1, headers.Count, "TrendData");
+            XlStyle.TableDark7(ws, 1, points.Count + 1, 1, headers.Count, "TrendData");      // Table Style Dark 7, center, fit to word, font black
             for (int c = 1; c <= headers.Count; c++)
             {
                 ws.Column(c).AdjustToContents(1, Math.Min(points.Count + 1, 200));
@@ -549,7 +549,7 @@ public static class TrendExport
                 if (l.Lcl.HasValue) info.Cell(row, 4).Value = l.Lcl.Value;
                 row++;
             }
-            XlStyle.Table(info, limitHead, row - 1, 1, 4, "TrendLimits");      // Table Style Dark 10 + header may kulay
+            XlStyle.TableDark7(info, limitHead, row - 1, 1, 4, "TrendLimits");      // Table Style Dark 10 + header may kulay
             info.Columns().AdjustToContents();
             XlStyle.Finish(info);
 

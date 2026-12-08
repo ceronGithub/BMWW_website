@@ -123,7 +123,7 @@ public static class EndorsementLoader
         var masterDir = Path.Combine(senderDir, ExportService.CorrelFolder, "Master");
         if (Directory.Exists(masterDir))
         {
-            var newest = new DirectoryInfo(masterDir).EnumerateFiles("*.png")
+            var newest = new DirectoryInfo(masterDir).EnumerateFiles("*.png", SearchOption.AllDirectories)
                 .Where(f => !f.Name.EndsWith("-compare.png", StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
             if (newest != null)

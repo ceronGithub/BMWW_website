@@ -134,7 +134,7 @@ internal static class XlRestyle
 
                 case Kind.Lot:
                     if (!ws.Cell(1, 1).GetString().Trim().Equals("DATE", StringComparison.OrdinalIgnoreCase)) break;
-                    XlStyle.Table(ws, 1, ws.LastRowUsed()?.RowNumber() ?? 1, 1, ColsOf(ws, 1, 13), "LotMonitoring");
+                    XlStyle.TableDark7(ws, 1, ws.LastRowUsed()?.RowNumber() ?? 1, 1, ColsOf(ws, 1, 13), "LotMonitoring");
                     any = true;
                     break;
 
