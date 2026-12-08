@@ -112,7 +112,7 @@ internal static class XlStyle
             }
             catch { table = null; }
         }
-        if (table == null) Emulate(ws, headerRow, lastRow, firstCol, lastCol);
+        if (table == null) EmulateDark7(ws, headerRow, lastRow, firstCol, lastCol);
 
         var all = ws.Range(headerRow, firstCol, lastRow, lastCol);
         all.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
@@ -128,6 +128,37 @@ internal static class XlStyle
             col.Width = Math.Min(MaxColWidth, col.Width + 2);
         }
         return table;
+    }
+
+    private static readonly XLColor D7Header = XLColor.Black;
+    private static readonly XLColor D7Band1 = XLColor.FromHtml("#70AD47");
+    private static readonly XLColor D7Band2 = XLColor.FromHtml("#8CC168");
+    private static readonly XLColor D7Line = XLColor.FromHtml("#375623");
+
+    /// <summary>
+    /// Gaya ng Table Style Dark 7 (berde) para sa range na may merged cell, kung saan bawal ang totoong Excel Table:
+    /// itim na header na puti ang text, guhit-guhit na berdeng row, border. Ang cell na may sariling kulay na ay hindi pinapalitan.
+    /// </summary>
+    public static void EmulateDark7(IXLWorksheet ws, int headerRow, int lastRow, int c1, int c2)
+    {
+        var h = ws.Range(headerRow, c1, headerRow, c2);
+        h.Style.Fill.BackgroundColor = D7Header;
+        h.Style.Font.FontColor = XLColor.White;
+        h.Style.Font.Bold = true;
+        for (int r = headerRow + 1; r <= lastRow; r++)
+        {
+            var fill = (r - headerRow) % 2 == 1 ? D7Band1 : D7Band2;
+            for (int c = c1; c <= c2; c++)
+            {
+                var cell = ws.Cell(r, c);
+                if (cell.Style.Fill.PatternType == XLFillPatternValues.None) cell.Style.Fill.BackgroundColor = fill;
+            }
+        }
+        var all = ws.Range(headerRow, c1, Math.Max(headerRow, lastRow), c2);
+        all.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        all.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+        all.Style.Border.OutsideBorderColor = D7Line;
+        all.Style.Border.InsideBorderColor = D7Line;
     }
 
     private static bool CanBeRealTable(IXLWorksheet ws, int headerRow, int lastRow, int c1, int c2)

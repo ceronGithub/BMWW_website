@@ -97,8 +97,13 @@ public static class LotMonitoringExport
         }
 
         // Merge (kapareho ng LotFormat.ApplyMerge): DATE, WAFER, BARCODE, OPERATOR; magkakasunod na pareho lang
-        // Walang merge na (DATE / WAFER / BARCODE / OPERATOR): bawal ang merged cell sa totoong Excel Table, at Table Style Dark 7 ang hinihingi.
-        // Table Style Dark 7, center, fit to word, font black
+        // Merge (kapareho ng LotFormat.ApplyMerge): DATE, WAFER, BARCODE, OPERATOR; magkakasunod na pareho lang
+        MergeRuns(ws, rows, 1, (a, b) => a.DateText == b.DateText);
+        MergeRuns(ws, rows, 3, (a, b) => a.DateText == b.DateText && a.Wafer.Length > 0 && a.Wafer == b.Wafer);
+        MergeRuns(ws, rows, 9, (a, b) => string.Equals(a.Barcode, b.Barcode, StringComparison.OrdinalIgnoreCase));
+        MergeRuns(ws, rows, 10, (a, b) => string.Equals(a.Barcode, b.Barcode, StringComparison.OrdinalIgnoreCase) && a.Operator == b.Operator);
+
+        // Table Style Dark 7, center, fit to word, font black. May merge = bawal ang totoong Excel Table, kaya ginagaya ang Dark 7 look (EmulateDark7)
         XlStyle.TableDark7(ws, 1, rows.Count + 1, 1, Headers.Length, "LotMonitoring");
 
         ws.SheetView.FreezeRows(1);
