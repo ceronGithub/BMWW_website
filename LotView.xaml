@@ -88,7 +88,8 @@
                           ColumnHeaderStyle="{StaticResource LHeader}" CellStyle="{StaticResource LCell}"
                           Height="340"
                           PreviewMouseLeftButtonDown="Grid_MouseDown" PreviewMouseMove="Grid_MouseMove"
-                          SelectionChanged="Grid_SelectionChanged">
+                          SelectionChanged="Grid_SelectionChanged"
+                          MouseDoubleClick="Grid_MouseDoubleClick">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="DATE" Binding="{Binding DateShow}" Width="Auto" MinWidth="112" CanUserSort="False">
                             <DataGridTextColumn.ElementStyle>

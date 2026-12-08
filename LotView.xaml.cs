@@ -204,7 +204,8 @@ public partial class LotView : UserControl
                 var liveInfo = live.Select(l => (l.Id, Time: LotScanner.FileTime(l.DataPath), Sl: LotScanner.ReadSliderCount(l.DataPath))).ToList();
                 var groupOver = LotTracker.ReadGroupOverrides(s);          // manual na group galing sa Dashboard (null = hindi maabot)
                 var rowEdits = LotTracker.ReadRowEdits(s);                 // S4-16: Operator / Bar type / Tag galing sa Dashboard (null = hindi maabot)
-                return (list, ok2, ok3, ends, liveInfo, groupOver, rowEdits);
+                var shiftOps = LotTracker.ReadShiftOperators(s);
+                return (list, ok2, ok3, ends, liveInfo, groupOver, rowEdits, shiftOps);
             });
 
             if (!ReferenceEquals(s, _settings)) return;         // nagbago ang settings habang nagbabasa
@@ -213,6 +214,7 @@ public partial class LotView : UserControl
             changed |= LotTracker.ApplyGroupOverrides(_state, scan.groupOver);
             var appliedEdits = new List<string>();
             changed |= LotTracker.ApplyRowEdits(_state, scan.rowEdits, appliedEdits);
+            changed |= LotTracker.ApplyShiftOperators(_state, scan.shiftOps, s.Shifts);   // default Operator = shift operator
 
             if (scan.liveInfo.Count > 0)
             {
@@ -635,6 +637,32 @@ public partial class LotView : UserControl
     }
 
     private void Grid_MouseDown(object sender, MouseButtonEventArgs e) => _dragStart = e.GetPosition(null);
+
+    /// <summary>Double click sa row: buksan ang folder (naka-highlight ang file) at ang file mismo.</summary>
+    private void Grid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        // row lang; hindi header o scrollbar
+        if (e.ChangedButton != MouseButton.Left || e.OriginalSource is not DependencyObject src
+            || ItemsControl.ContainerFromElement(LotGrid, src) is not DataGridRow { Item: LotRow row }) return;
+        e.Handled = true;
+        try
+        {
+            var path = row.DataPath;
+            if (File.Exists(path))
+            {
+                System.Diagnostics.Process.Start("explorer.exe", $"/select,\"{path}\"");
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+            }
+            else if (Directory.Exists(path))
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true });
+            else ShowEdit($"File not found: {path}", false);
+        }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Lot open file", ex);
+            ShowEdit("Could not open the file: " + ex.Message, false);
+        }
+    }
 
     private void Grid_MouseMove(object sender, MouseEventArgs e)
     {

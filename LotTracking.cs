@@ -571,6 +571,48 @@ public static class LotTracker
         catch (Exception ex) { ErrorTrap.Log("Lot row edits", ex); return null; }
     }
 
+    /// <summary>"shiftOperators" ng row_edits.json ("yyyy-MM-dd|Morning" -> pangalan). Walang file / hindi mabasa = walang laman.</summary>
+    public static Dictionary<string, string> ReadShiftOperators(AppSettings s)
+    {
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var sender = s.SenderFolder;
+            if (string.IsNullOrWhiteSpace(sender)) return map;
+            var path = Path.Combine(sender, LotConfig.Folder, RowEditsFile);
+            if (!File.Exists(path)) return map;
+            using var doc = JsonDocument.Parse(File.ReadAllText(path, Encoding.UTF8));
+            foreach (var top in doc.RootElement.EnumerateObject())
+            {
+                if (!top.Name.Equals("shiftOperators", StringComparison.OrdinalIgnoreCase) || top.Value.ValueKind != JsonValueKind.Object) continue;
+                foreach (var p in top.Value.EnumerateObject())
+                    if (p.Value.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(p.Value.GetString()))
+                        map[p.Name] = p.Value.GetString()!.Trim();
+            }
+        }
+        catch (Exception ex) { ErrorTrap.Log("Lot shift operators", ex); }
+        return map;
+    }
+
+    /// <summary>
+    /// Default ng blangkong Operator = operator ng shift: galing sa shiftOperators; kung wala, ang operator na nailagay na sa
+    /// ibang row ng parehong shift (pinakabago). Hindi pinapalitan ang may laman na.
+    /// </summary>
+    public static bool ApplyShiftOperators(LotState st, IReadOnlyDictionary<string, string> shiftOps, ShiftTimes? shifts)
+    {
+        bool changed = false;
+        foreach (var g in st.Rows.GroupBy(r => r.MachineText + "\n" + ShiftAssigner.Assign(r.Start, shifts).Key).ToList())
+        {
+            if (g.All(r => r.Operator.Length > 0)) continue;
+            var key = g.Key[(g.Key.IndexOf('\n') + 1)..];
+            var name = shiftOps.TryGetValue(key, out var o) ? o
+                     : g.Where(r => r.Operator.Length > 0).OrderByDescending(r => r.Start).Select(r => r.Operator).FirstOrDefault() ?? "";
+            if (name.Length == 0) continue;
+            foreach (var r in g.Where(r => r.Operator.Length == 0)) { r.Operator = name; changed = true; }
+        }
+        return changed;
+    }
+
     /// <summary>
     /// Ilapat ang mga pagbabago ng Dashboard. Operator at Bar type: itinatakda. Tag: ang pinili ng user ay TagManual (hindi na ginagalaw ng automatic Tag);
     /// "" = alisin ang tag at balik sa automatic. Ang mga nailapat na Id ay nasa applied (aalisin sa file pagkatapos mai-save ang lot_tracking.json).
