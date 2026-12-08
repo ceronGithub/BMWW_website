@@ -174,7 +174,7 @@ public sealed class LotShiftView
     }
 
     /// <summary>Accordion ng isang group (wafer + machine): header na may UCL / CL / LCL at bilang ng OUT; sa loob ang limits editor, chart at table na may VS LIMITS gauge.</summary>
-    private FrameworkElement BuildGroupAccordion(ShiftGrp g, LotGroupsView.Grp grp, ShiftTimesJson shifts, LotGroupsView groupsView, Window owner, Action onChanged)
+    private FrameworkElement BuildGroupAccordion(ShiftGrp g, LotGroupsView.Grp grp, ShiftTimesJson shifts, LotGroupsView groupsView, Window owner, Action onChanged, bool modifyPanel = false)
     {
         Brush R(string k) => (Brush)Application.Current.FindResource(k);
         string Num(double? v) => v.HasValue ? v.Value.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) : "-";
@@ -229,7 +229,23 @@ public sealed class LotShiftView
         FrameworkElement? body = null;
         void Show()
         {
-            if (isOpen && body == null) body = LotGroupsView.BuildBody(grp, owner, onChanged, x => BuildGrid(g, x.Rows, true), chartLeft: true);
+            if (isOpen && body == null)
+            {
+                if (!modifyPanel) body = LotGroupsView.BuildBody(grp, owner, onChanged, x => BuildGrid(g, x.Rows, true), chartLeft: true);
+                else
+                {
+                    // layout 25: table sa kaliwa, MODIFY panel sa kanan ng BAWAT group (laging kasama ng table kahit mag-scroll)
+                    var (pnl, pick) = BuildModifyPanel(g);
+                    var inner = LotGroupsView.BuildBody(grp, owner, onChanged, x => BuildGrid(g, x.Rows, true, false, pick), chartLeft: true);
+                    var wrap = new Grid();
+                    wrap.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+                    wrap.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(240) });
+                    wrap.Children.Add(inner);
+                    Grid.SetColumn(pnl, 1);
+                    wrap.Children.Add(pnl);
+                    body = wrap;
+                }
+            }
             bodyHost.Child = isOpen ? body : null;
             toggle.Content = isOpen ? "\u25BE" : "\u25B8";
         }
@@ -415,6 +431,8 @@ public sealed class LotShiftView
     }
 
     private static readonly string[] BarTypes = { "LB", "MB" };
+    private static LotRowVm? _picked;           // layout 25: ang row na minomodify sa MODIFY panel (naka-highlight sa table)
+    private static DataGrid? _pickedGrid;
     private static readonly string[] BaseTags = { "NO TAG", "Incomplete", "Re-measure", "Rework", "On hold", "Passed with remark" };
 
     /// <summary>Column na dropdown (BAR TYPE, TAG). Ang pinili ay isinusulat sa row_edits.json ng machine (read-only ang iba pang column).</summary>
@@ -502,21 +520,22 @@ public sealed class LotShiftView
     private FrameworkElement BuildBody(ShiftGrp g, List<LotGroupsView.Grp> groupList, ShiftTimesJson shifts, LotGroupsView groupsView, Window owner, Action onChanged)
     {
         WaferLimitUi.MarkPerWafer(g.Rows);
-        var body = new StackPanel();
+        // layout 25: sa taas ang mga table (kaliwa) at MODIFY panel (kanan); ang chart ng buong shift ay nasa ilalim
+        var chartBlock = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
         if (LaneChart)
         {
-            // layout 7: overview (normalized) sa taas, at isang lane kada group (wafer + machine) na may sariling limits; kasama ang previous / latest
+            // layout 7: overview (normalized) at isang lane kada group (wafer + machine) na may sariling limits; kasama ang previous / latest
             var lanes = groupList.Select(grp => new ShiftLaneChart.Lane(grp.LotUnit, grp.Machine,
                 grp.LotUnit == "UNKNOWN" ? new WaferLimit() : WaferLimitStore.Read(grp.SenderDir, grp.LotUnit), grp.Rows)).ToList();
             var laneChart = ShiftLaneChart.Build(lanes);
             if (laneChart != null)
             {
-                body.Children.Add(new TextBlock
+                chartBlock.Children.Add(new TextBlock
                 {
                     Text = "AVERAGE per rowbar of the whole shift (red = outside the limits of its wafer; hollow = previous, filled = latest)",
                     Foreground = (Brush)Application.Current.FindResource("MutedBrush"), Margin = new Thickness(2, 0, 0, 4), TextWrapping = TextWrapping.Wrap,
                 });
-                body.Children.Add(laneChart);
+                chartBlock.Children.Add(laneChart);
             }
         }
         else
@@ -524,18 +543,145 @@ public sealed class LotShiftView
             var chart = WaferLimitUi.BuildChart(g.Rows, new WaferLimit());
             if (chart != null)
             {
-                body.Children.Add(new TextBlock
+                chartBlock.Children.Add(new TextBlock
                 {
                     Text = "AVERAGE per rowbar (red = outside the limits of its wafer; set the limits in the wafer group tables below)",
                     Foreground = (Brush)Application.Current.FindResource("MutedBrush"), Margin = new Thickness(2, 0, 0, 4),
                 });
-                body.Children.Add(chart);
+                chartBlock.Children.Add(chart);
             }
         }
-        // combined: isang table kada group (wafer + machine) ng shift na ito; ang limits, rename at open file location ay nasa group card
+        // combined: isang table kada group (wafer + machine) ng shift na ito; ang limits, rename at open file location ay nasa group card.
+        // Layout 25: bawat group ay may sariling MODIFY panel sa kanan ng table; ang chart ng buong shift ay nasa ilalim.
+        var body = new StackPanel();
         foreach (var grp in groupList)
-            body.Children.Add(BuildGroupAccordion(g, grp, shifts, groupsView, owner, onChanged));
+            body.Children.Add(BuildGroupAccordion(g, grp, shifts, groupsView, owner, onChanged, true));
+        body.Children.Add(chartBlock);
         return body;
+    }
+
+    /// <summary>Layout 25: MODIFY panel sa kanan ng mga table. Piliin ang row sa table: BAR TYPE at TAG ay nase-save agad sa pagpili; OPERATOR at REMARKS ay sa SAVE (o Enter / click away). Naka-lock ang PREVIOUS rows.</summary>
+    private static (FrameworkElement Panel, Action<LotRowVm, DataGrid> OnPick) BuildModifyPanel(ShiftGrp g)
+    {
+        Brush R(string k) => (Brush)Application.Current.FindResource(k);
+        LotRowVm? cur = null;
+        DataGrid? curGrid = null;
+        bool loading = false;
+        var hint = new TextBlock { Foreground = R("MutedBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 8), Text = "Click a row in a table to change its Operator, Bar type, Remarks and Tag." };
+        var rowName = new TextBlock { FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) };
+        TextBlock Label(string t) => new TextBlock { Text = t, Foreground = R("MutedBrush"), FontSize = 11 };
+        var op = new TextBox { Margin = new Thickness(0, 2, 0, 8), Padding = new Thickness(4, 3, 4, 3) };
+        var rem = new TextBox { Margin = new Thickness(0, 2, 0, 8), Padding = new Thickness(4, 3, 4, 3) };
+        var barBox = new ComboBox { Style = (Style)Application.Current.FindResource("ModernCombo"), Margin = new Thickness(0, 2, 0, 8) };
+        var tagBox = new ComboBox { Style = (Style)Application.Current.FindResource("ModernCombo"), Margin = new Thickness(0, 2, 0, 8) };
+        var tagOptions = BaseTags.Concat(g.Rows.Select(r => r.Tag)).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var save = new Button { Content = "SAVE", Style = (Style)Application.Current.FindResource("GreenButton"), HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 76, Margin = new Thickness(0, 2, 0, 0) };
+        var status = new TextBlock { Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap, FontSize = 11 };
+        var fields = new StackPanel { IsEnabled = false };
+        fields.Children.Add(rowName);
+        fields.Children.Add(Label("OPERATOR")); fields.Children.Add(op);
+        fields.Children.Add(Label("BAR TYPE")); fields.Children.Add(barBox);
+        fields.Children.Add(Label("REMARKS")); fields.Children.Add(rem);
+        fields.Children.Add(Label("TAG")); fields.Children.Add(tagBox);
+        fields.Children.Add(save);
+        fields.Children.Add(status);
+
+        void Say(string text, bool bad = false) { status.Text = text; status.Foreground = R(bad ? "BadBrush" : "OkBrush"); }
+        void Redraw() { var gr = curGrid; gr?.Dispatcher.BeginInvoke(new Action(() => gr.Items.Refresh())); }
+        bool Guard(string what, Action act)
+        {
+            try { act(); return true; }
+            catch (Exception ex)
+            {
+                DashLog.Error("MODIFY panel " + what, ex);
+                Say("Could not save: " + ex.Message, true);
+                MessageBox.Show(Window.GetWindow(fields), "Could not save the change to the server:\n" + ex.Message, "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
+        }
+        void CommitText()
+        {
+            var r = cur; if (r == null || loading || r.IsPrevious) return;
+            bool changed = false;
+            var vo = op.Text.Trim();
+            if (vo != r.Operator && Guard("operator", () =>
+            {
+                RowEditStore.Update(r.SenderDir, d => d.Row(r.Id).Operator = vo);
+                r.Operator = vo;
+                GroupExcelPatch.PatchRowAsync(r.SenderDir, r.Barcode, r.Start, vo, null, null);
+            })) changed = true;
+            var vr = rem.Text;
+            if (vr != r.Note && Guard("remarks", () =>
+            {
+                RowEditStore.Update(r.SenderDir, d => d.Row(r.Id).Remarks = vr);
+                r.Note = vr;
+            })) changed = true;
+            if (changed) { Say("Saved"); Redraw(); }
+        }
+        save.Click += (_, _) => CommitText();
+        op.LostFocus += (_, _) => CommitText();
+        rem.LostFocus += (_, _) => CommitText();
+        op.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) CommitText(); };
+        rem.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) CommitText(); };
+        barBox.SelectionChanged += (_, _) =>
+        {
+            var r = cur; if (r == null || loading || r.IsPrevious || barBox.SelectedItem is not string v || v == r.BarType) return;
+            if (Guard("bar type", () =>
+            {
+                RowEditStore.Update(r.SenderDir, d => d.Row(r.Id).BarType = v);
+                r.BarType = v;
+                GroupExcelPatch.PatchRowAsync(r.SenderDir, r.Barcode, r.Start, null, v, null);
+            })) { Say("Saved"); Redraw(); }
+        };
+        tagBox.SelectionChanged += (_, _) =>
+        {
+            var r = cur; var gr = curGrid;
+            if (r == null || gr == null || loading || r.IsPrevious || tagBox.SelectedItem is not string v) return;
+            if (v == (r.Tag.Length == 0 ? "NO TAG" : r.Tag)) return;
+            if (Guard("tag", () => SetTagWithConflict(gr, r, v))) Say("Saved");
+            loading = true; tagBox.SelectedItem = r.Tag.Length == 0 ? "NO TAG" : r.Tag; loading = false;     // ipakita ang tunay na tag (kung ibang user ang nanalo)
+        };
+
+        void Pick(LotRowVm r, DataGrid grid)
+        {
+            if (ReferenceEquals(cur, r) && fields.IsKeyboardFocusWithin) return;          // huwag burahin ang tina-type
+            if (!ReferenceEquals(cur, r)) CommitText();                                   // i-save muna ang tina-type sa naunang row
+            cur = r; curGrid = grid;
+            if (!ReferenceEquals(_picked, r))
+            {
+                var oldGrid = _pickedGrid; _picked = r; _pickedGrid = grid;
+                grid.Dispatcher.BeginInvoke(new Action(() =>          // ulitin ang kulay ng mga row: tanggalin ang highlight sa luma, ilagay sa bago
+                {
+                    if (oldGrid != null && !ReferenceEquals(oldGrid, grid)) oldGrid.Items.Refresh();
+                    grid.Items.Refresh();
+                }), System.Windows.Threading.DispatcherPriority.Background);
+            }
+            loading = true;
+            try
+            {
+            rowName.Text = $"{(r.LotUnit.Length > 0 ? r.LotUnit : "UNKNOWN")} | {r.Machine} | rowbar {r.RowbarNo} | {r.Start}";
+            op.Text = r.Operator; rem.Text = r.Note;
+            var bars = BarTypes.ToList(); if (r.BarType.Length > 0 && !bars.Contains(r.BarType)) bars.Insert(0, r.BarType);      // kapareho ng BAR TYPE column
+            barBox.ItemsSource = bars; barBox.SelectedItem = r.BarType.Length > 0 ? r.BarType : null;
+            var tags = tagOptions.ToList(); if (r.Tag.Length > 0 && !tags.Contains(r.Tag)) tags.Add(r.Tag);
+            tagBox.ItemsSource = tags; tagBox.SelectedItem = r.Tag.Length == 0 ? "NO TAG" : r.Tag;
+            }
+            finally { loading = false; }
+            fields.IsEnabled = !r.IsPrevious;
+            status.Text = "";
+            hint.Text = r.IsPrevious ? "This is a PREVIOUS row (earlier shift or machine): locked. Click a latest row to modify it." : "Bar type and Tag save when you pick; Operator and Remarks save with SAVE (or Enter / click away).";
+        }
+
+        var box = new StackPanel();
+        box.Children.Add(new TextBlock { Text = "MODIFY", FontWeight = FontWeights.SemiBold, FontSize = 13 });
+        box.Children.Add(hint);
+        box.Children.Add(fields);
+        var panel = new Border
+        {
+            Child = box, Padding = new Thickness(10, 8, 10, 10), CornerRadius = new CornerRadius(8), Margin = new Thickness(10, 4, 0, 6), VerticalAlignment = VerticalAlignment.Top,
+            Background = Application.Current.TryFindResource("SubtleBrush") as Brush, BorderBrush = Application.Current.TryFindResource("CardEdgeBrush") as Brush, BorderThickness = new Thickness(1),
+        };
+        return (panel, Pick);
     }
 
     /// <summary>
@@ -594,8 +740,40 @@ public sealed class LotShiftView
         return new DataGridTemplateColumn { Header = "ALARM", MinWidth = 175, CanUserSort = false, Width = new DataGridLength(1, DataGridLengthUnitType.Auto), CellTemplate = tpl };
     }
 
+    /// <summary>TAG ng isang row (may babala kapag ibang Dashboard ang nagpalit). Ginagamit ng TAG column at ng MODIFY panel.</summary>
+    private static void SetTagWithConflict(DataGrid grid, LotRowVm r, string v)
+    {
+        // S5 (multi-user): kung may ibang Dashboard na nagpalit ng TAG ng row na ito mula nang makita mo ito, magbabala bago mag-overwrite
+        var newTag = v == "NO TAG" ? "" : v;
+        var conflict = RowEditStore.SetTag(r.SenderDir, r.Id, newTag, r.TagVersion, false, out var version);
+        if (conflict != null)
+        {
+            var theirs = string.IsNullOrWhiteSpace(conflict.Theirs.Tag) ? "NO TAG" : conflict.Theirs.Tag;
+            var who = conflict.Theirs.By.Length > 0 ? conflict.Theirs.By : "Another Dashboard";
+            var ans = MessageBox.Show(Window.GetWindow(grid),
+                "TAG CONFLICT\n\n" + who + " changed the TAG of " + (r.LotUnit.Length > 0 ? r.LotUnit : r.RawBarcode) + " (" + r.Machine + ") to \"" + theirs + "\" at " +
+                conflict.Theirs.At.ToString("hh:mm:ss tt", System.Globalization.CultureInfo.InvariantCulture) + ".\n" +
+                "You are setting it to \"" + v + "\" (you were looking at \"" + r.Tag + "\").\n\n" +
+                "Yes = overwrite with your TAG\nNo = keep theirs",
+                "TDK-TPC", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            if (ans == MessageBoxResult.Yes) conflict = RowEditStore.SetTag(r.SenderDir, r.Id, newTag, r.TagVersion, true, out version);
+            else
+            {
+                r.Tag = theirs; r.TagVersion = conflict.Theirs.Version; r.TagInstance = conflict.Theirs.Instance; r.TagBy = conflict.Theirs.By;
+                grid.Dispatcher.BeginInvoke(new Action(() => grid.Items.Refresh()));
+                return;
+            }
+        }
+        r.Tag = v;
+        GroupExcelPatch.PatchRowAsync(r.SenderDir, r.Barcode, r.Start, null, null, newTag);     // S5-03d
+        r.TagVersion = version; r.TagInstance = RowEditStore.InstanceId; r.TagBy = RowEditStore.Who;
+        AlertWatch.NoteMyTag(r, version, v);
+        // ang kulay ng row (Incomplete = pula) ay inuulit pagkatapos ng pagpili
+        grid.Dispatcher.BeginInvoke(new Action(() => grid.Items.Refresh()));
+    }
+
     /// <summary>groupMode = table ng isang group: wala ang DATE, MACHINE at WAFER (nasa header ng group). May AVERAGE ang dalawa (pula kapag labas sa limit ng wafer).</summary>
-    private static DataGrid BuildGrid(ShiftGrp g, IEnumerable<LotRowVm> rows, bool groupMode, bool modify = false)
+    private static DataGrid BuildGrid(ShiftGrp g, IEnumerable<LotRowVm> rows, bool groupMode, bool modify = false, Action<LotRowVm, DataGrid>? onPick = null)
     {
         var grid = new DataGrid
         {
@@ -651,12 +829,13 @@ public sealed class LotShiftView
                 GroupExcelPatch.PatchRowAsync(r.SenderDir, r.Barcode, r.Start, v, null, null);
             }));
         else Col("OPERATOR", nameof(LotRowVm.Operator), 120);
-        grid.Columns.Add(ComboColumn("BAR TYPE", 110, _ => BarTypes, r => r.BarType, (r, v) =>
+        if (onPick == null) grid.Columns.Add(ComboColumn("BAR TYPE", 110, _ => BarTypes, r => r.BarType, (r, v) =>
         {
             RowEditStore.Update(r.SenderDir, d => d.Row(r.Id).BarType = v);
             r.BarType = v;
             GroupExcelPatch.PatchRowAsync(r.SenderDir, r.Barcode, r.Start, null, v, null);     // S5-03d
         }, modify));
+        else Col("BAR TYPE", nameof(LotRowVm.BarType), 110);          // layout 25: sa shift card, MODIFY panel lang ang nag-eedit
         if (modify)
             grid.Columns.Add(TextColumn("REMARKS", 160, r => r.Note, (r, v) =>
             {
@@ -667,43 +846,27 @@ public sealed class LotShiftView
         Col("STATUS", nameof(LotRowVm.StatusText), 170);
         grid.Columns.Add(AlarmColumn());          // S6-04: ALARM (FOR CONTINUE / CONTINUE RUNNING) kapareho ng Rowbar table
         var tagOptions = BaseTags.Concat(g.Rows.Select(r => r.Tag)).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        grid.Columns.Add(ComboColumn("TAG", 190, _ => tagOptions, r => r.Tag, (r, v) =>
-        {
-            // S5 (multi-user): kung may ibang Dashboard na nagpalit ng TAG ng row na ito mula nang makita mo ito, magbabala bago mag-overwrite
-            var newTag = v == "NO TAG" ? "" : v;
-            var conflict = RowEditStore.SetTag(r.SenderDir, r.Id, newTag, r.TagVersion, false, out var version);
-            if (conflict != null)
-            {
-                var theirs = string.IsNullOrWhiteSpace(conflict.Theirs.Tag) ? "NO TAG" : conflict.Theirs.Tag;
-                var who = conflict.Theirs.By.Length > 0 ? conflict.Theirs.By : "Another Dashboard";
-                var ans = MessageBox.Show(Window.GetWindow(grid),
-                    "TAG CONFLICT\n\n" + who + " changed the TAG of " + (r.LotUnit.Length > 0 ? r.LotUnit : r.RawBarcode) + " (" + r.Machine + ") to \"" + theirs + "\" at " +
-                    conflict.Theirs.At.ToString("hh:mm:ss tt", System.Globalization.CultureInfo.InvariantCulture) + ".\n" +
-                    "You are setting it to \"" + v + "\" (you were looking at \"" + r.Tag + "\").\n\n" +
-                    "Yes = overwrite with your TAG\nNo = keep theirs",
-                    "TDK-TPC", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-                if (ans == MessageBoxResult.Yes) conflict = RowEditStore.SetTag(r.SenderDir, r.Id, newTag, r.TagVersion, true, out version);
-                else
-                {
-                    r.Tag = theirs; r.TagVersion = conflict.Theirs.Version; r.TagInstance = conflict.Theirs.Instance; r.TagBy = conflict.Theirs.By;
-                    grid.Dispatcher.BeginInvoke(new Action(() => grid.Items.Refresh()));
-                    return;
-                }
-            }
-            r.Tag = v;
-            GroupExcelPatch.PatchRowAsync(r.SenderDir, r.Barcode, r.Start, null, null, newTag);     // S5-03d
-            r.TagVersion = version; r.TagInstance = RowEditStore.InstanceId; r.TagBy = RowEditStore.Who;
-            AlertWatch.NoteMyTag(r, version, v);
-            // ang kulay ng row (Incomplete = pula) ay inuulit pagkatapos ng pagpili
-            grid.Dispatcher.BeginInvoke(new Action(() => grid.Items.Refresh()));
-        }, modify));
+        if (onPick == null) grid.Columns.Add(ComboColumn("TAG", 190, _ => tagOptions, r => r.Tag, (r, v) => SetTagWithConflict(grid, r, v), modify));
+        else Col("TAG", nameof(LotRowVm.Tag), 190);                   // layout 25: read-only sa table; MODIFY panel lang ang nag-eedit
         // S4-16: pagpili ng row = hihingin ang operator ng shift (isang beses lang)
         grid.SelectionChanged += (_, _) =>
         {
             if (grid.SelectedItem is not LotRowVm picked) return;
+            onPick?.Invoke(picked, grid);          // layout 25: MODIFY panel sa kanan sinusundan ang napiling row
             if (modify || picked.IsPrevious) return;        // MODIFY: operator ay mae-edit sa bawat row; S5-03: previous = ibang shift o machine; hindi hihingan ng operator dito
             grid.Dispatcher.BeginInvoke(new Action(() => PromptOperator(grid, g, picked)));
         };
+        if (onPick != null)
+        {
+            // layout 25: sinusundan ng MODIFY panel ang row na pinindot (pati ang combo cell ng BAR TYPE / TAG), hindi lang ang selection
+            void PickFrom(object? src)
+            {
+                for (var d = src as DependencyObject; d != null; d = (d is Visual || d is System.Windows.Media.Media3D.Visual3D) ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+                    if (d is DataGridRow row) { if (row.Item is LotRowVm rv) onPick(rv, grid); return; }
+            }
+            grid.PreviewMouseLeftButtonDown += (_, e) => PickFrom(e.OriginalSource);
+            grid.GotKeyboardFocus += (_, e) => PickFrom(e.OriginalSource);
+        }
         // green = DONE, red = ONGOING (kapareho ng main table)
         grid.LoadingRow += (_, e) =>
         {
@@ -720,6 +883,8 @@ public sealed class LotShiftView
             if (r.OverdueShown) { e.Row.Background = new SolidColorBrush(Color.FromRgb(0xE6, 0x7E, 0x22)); e.Row.Foreground = Brushes.White; e.Row.FontWeight = FontWeights.SemiBold; }
             // S4-13: Incomplete = pulang row, puting font
             if (r.Tag == "Incomplete") { e.Row.Background = new SolidColorBrush(Color.FromRgb(0xC0, 0x39, 0x2B)); e.Row.Foreground = Brushes.White; }
+            // layout 25: ang minomodify na row = asul na highlight, puting bold na font (para alam ng operator kung alin ang binabago)
+            if (ReferenceEquals(r, _picked)) { e.Row.Background = (Brush)Application.Current.FindResource("AccentBrush"); e.Row.Foreground = Brushes.White; e.Row.FontWeight = FontWeights.Bold; }
         };
         return grid;
     }
