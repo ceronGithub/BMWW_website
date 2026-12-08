@@ -2,7 +2,7 @@ CLO1A  (project: CLO1A\CLO1A.csproj, nasa Slider_lapping.sln)
 =====================================================================
 ANO ITO
   CLO1A.exe        6 paths lang ang laman: PTR, FS, PROFILE, MASTER, CLO1A, SERVER. Blangko ang source = hindi babasahin.
-  clo1a_sync.bat   Install / Uninstall / Start / Stop / Status (kapareho ng machine_status_detector.bat). Nakalagay katabi ng CLO1A.exe.
+  clo1a_sync.bat   Install / Uninstall / Start / Stop / Status / Help (kapareho ng machine_status_detector.bat). Nakalagay katabi ng CLO1A.exe.
   clo1a_sync.ps1   Ang tuloy-tuloy na bumabasa ng mga path na may laman at nagpapasa ng bawat bago o nabagong file sa SERVER.
   Dashboard        Bagong tab na CLO1A (Dashboard\Clo1aPage.cs): MACHINE at SENT BY (PC) ng bawat naipasang file.
 

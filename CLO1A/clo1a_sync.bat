@@ -32,10 +32,12 @@ echo   [3] Start     (hidden, this session only)
 echo   [4] Stop
 echo   [5] Status
 echo   [6] Watch live (run in this window)
-echo   [7] Exit
+echo   [7] Help      (full instructions)
+echo   [8] Exit
 echo.
-choice /c 1234567 /n /m "Choose 1-7: "
-if errorlevel 7 exit /b 0
+choice /c 12345678 /n /m "Choose 1-8: "
+if errorlevel 8 exit /b 0
+if errorlevel 7 goto help
 if errorlevel 6 goto watch
 if errorlevel 5 goto status
 if errorlevel 4 goto stop
@@ -99,6 +101,41 @@ exit /b 0
 :kill
 powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*clo1a_sync.ps1*' -and $_.ProcessId -ne $PID } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"
 exit /b 0
+
+:help
+cls
+echo ==================================================
+echo   CLO1A - Sync - Help
+echo ==================================================
+echo   WHAT IT DOES
+echo     Keeps reading the paths set in CLO1A.exe and sends every
+echo     new or changed file to the SERVER path. Sources are only
+echo     read: nothing is changed or deleted.
+echo.
+echo   SETUP (each PC that sends)
+echo     1. Open CLO1A.exe, enter the paths, click Save.
+echo        PTR, FS, PROFILE, MASTER, CLO1A can be blank (skipped).
+echo        SERVER is required.
+echo     2. Run this file and choose [1] Install.
+echo        It starts now and at every Windows login, hidden.
+echo.
+echo   UNINSTALL
+echo     Choose [2]. It stops the sync and removes it from Startup.
+echo     Your settings and files are not touched.
+echo.
+echo   WHERE FILES GO
+echo     [Server]\CLO1A\[PTR or FS or PROFILE or MASTER or CLO1A]\
+echo     [Server]\CLO1A\_log\[PC name].csv   (read by Dashboard CLO1A tab)
+echo.
+echo   OTHER OPTIONS
+echo     [3] Start and [4] Stop affect this session only.
+echo     [5] Status shows Running or not, and the last log lines.
+echo     [6] Watch live runs the sync in this window.
+echo.
+echo   NOTE  clo1a_sync.ps1 must be in the same folder as this file.
+echo ==================================================
+pause
+goto menu
 
 :missing
 echo clo1a_sync.ps1 was not found next to this file.
