@@ -6,7 +6,8 @@ rem ============================================================
 rem  clo1a_sync.bat
 rem  Keeps reading the paths set in CLO1A.exe (CLO1A_settings.json): PTR, FS, PROFILE, MASTER, CLO1A.
 rem  A blank path is skipped. Every new or changed file is sent to
-rem      [Server path]\CLO1A\[PTR|FS|PROFILE|MASTER|CLO1A]\[yyyy-MM-dd]\
+rem      [Server path]\CLO1A\[Machine name]\[PTR|FS|PROFILE|MASTER|CLO1A]\[yyyy-MM-dd]\
+rem  The Machine name (required) is asked in CLO1A.exe: all sent files are inside that subfolder.
 rem  Scans every 2 seconds. A path can be a folder or a single file.
 rem  and written in [Server path]\CLO1A\_log\[PC name].csv (Machine + Sender PC) for the Dashboard CLO1A tab.
 rem  It only reads the sources; it never changes or deletes them.
@@ -114,7 +115,7 @@ echo     new or changed file to the SERVER path. Sources are only
 echo     read: nothing is changed or deleted.
 echo.
 echo   SETUP (each PC that sends)
-echo     1. Open CLO1A.exe, enter the paths, click Save.
+echo     1. Open CLO1A.exe, enter the Machine name and the paths, Save.
 echo        PTR, FS, PROFILE, MASTER, CLO1A can be blank (skipped).
 echo        SERVER is required.
 echo     2. Run this file and choose [1] Install.
@@ -125,7 +126,9 @@ echo     Choose [2]. It stops the sync and removes it from Startup.
 echo     Your settings and files are not touched.
 echo.
 echo   WHERE FILES GO
-echo     [Server]\CLO1A\[PTR or FS or PROFILE or MASTER or CLO1A]\[date]\
+echo     [Server]\CLO1A\[Machine name]\[PTR or FS or PROFILE
+echo       or MASTER or CLO1A]\[date]\
+echo     The Machine name is set in CLO1A.exe (required).
 echo     The date folder is yyyy-MM-dd of the file.
 echo     A path can be a folder or a single file.
 echo     The paths are scanned every 2 seconds.

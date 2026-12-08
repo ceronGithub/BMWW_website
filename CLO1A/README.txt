@@ -1,7 +1,7 @@
 CLO1A  (project: CLO1A\CLO1A.csproj, nasa Slider_lapping.sln)
 =====================================================================
 ANO ITO
-  CLO1A.exe        6 paths lang ang laman: PTR, FS, PROFILE, MASTER, CLO1A, SERVER. Blangko ang source = hindi babasahin.
+  CLO1A.exe        Machine name + 6 paths: PTR, FS, PROFILE, MASTER, CLO1A, SERVER. Blangko ang source = hindi babasahin.
   clo1a_sync.bat   Install / Uninstall / Start / Stop / Status / Help (kapareho ng machine_status_detector.bat). Nakalagay katabi ng CLO1A.exe.
   clo1a_sync.ps1   Ang tuloy-tuloy na bumabasa ng mga path na may laman at nagpapasa ng bawat bago o nabagong file sa SERVER.
   Dashboard        Bagong tab na CLO1A (Dashboard\Clo1aPage.cs): MACHINE at SENT BY (PC) ng bawat naipasang file.
@@ -20,15 +20,15 @@ MGA PATH
   SERVER     Dito pupunta ang lahat.
 
 SERVER LAYOUT
-  <Server>\CLO1A\PTR | FS | PROFILE | MASTER | CLO1A \ <yyyy-MM-dd> \ ...   ang mga file: subfolder kada kind, tapos date folder (petsa ng file, date modified)
-    Hal.  <Server>\CLO1A\MASTER\2026-12-08\12061AP07M1.DAT
+  <Server>\CLO1A\<Machine name>\PTR | FS | PROFILE | MASTER | CLO1A \ <yyyy-MM-dd> \ ...   ang mga file: lahat nasa loob ng folder ng machine, tapos kind, tapos date folder (petsa ng file, date modified)
+    Hal.  <Server>\CLO1A\AP07\MASTER\2026-12-08\12061AP07M1.DAT
           (sa CLO1A path, nananatili ang mga subfolder sa loob ng date folder)
   <Server>\CLO1A\_log\<PC>.csv                                 ano ang naipasa, kailan, MACHINE, at SENT BY (binabasa ng Dashboard)
   <Server>\CLO1A\_status\<PC>.txt                              heartbeat ng sender (para makita kung tumatakbo pa)
 
-MACHINE
-  Kinukuha ang AP07-style code sa pangalan ng file (hal. 12061AP07M1), at sa .DAT ay pati sa header (Machine#:CLO1AP07).
-  Kung wala (hal. PTR, FS, PROFILE), blangko ang MACHINE pero nakikita pa rin ang SENT BY (PC).
+MACHINE NAME
+  Hinihingi sa CLO1A.exe (required, hal. AP07; hindi puwede ang \ / : * ? " < > |). Ito ang subfolder ng lahat ng ipapasa ng PC na ito,
+  at ito rin ang MACHINE sa Dashboard CLO1A tab. Kapag blangko, walang ipapasa. Kapag pinalitan, ang bagong pangalan ang gagamiting folder.
 
 ASSUMPTIONS (puwedeng baguhin)
   - Unang takbo ng bawat path: ang mga file na nandoon na ay "natatandaan" lang (hindi ipapasa); ang pinakabagong file lang ang ipapasa.

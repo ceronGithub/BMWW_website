@@ -72,7 +72,7 @@ public static class Clo1aPage
 
         host.Children.Add(new TextBlock
         {
-            Text = "Files sent by clo1a_sync (CLO1A.exe paths) to <Server path>\\CLO1A\\<kind>.  MACHINE = machine code found in the file (e.g. AP07);  SENT BY = the PC that sent it.",
+            Text = "Files sent by clo1a_sync (CLO1A.exe paths) to <Server path>\\CLO1A\\<machine>\\<kind>\\<date>.  MACHINE = the machine name set in CLO1A.exe (e.g. AP07);  SENT BY = the PC that sent it.",
             Foreground = Res("MutedBrush", Brushes.Gray),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(2, 0, 0, 12)

@@ -7,11 +7,13 @@ namespace CLO1A;
 public sealed record PathField(string Key, string Label, string Hint);
 
 /// <summary>
-/// Settings ng CLO1A: 6 paths lang (5 source + Server). %APPDATA%\CLO1A\CLO1A_settings.json
+/// Settings ng CLO1A: Machine name + 6 paths (5 source + Server). %APPDATA%\CLO1A\CLO1A_settings.json
 /// Blangko ang isang source = hindi babasahin ng clo1a_sync. Ang pangalan ng property ay kapareho ng key na binabasa ng clo1a_sync.ps1.
 /// </summary>
 public sealed class Clo1aSettings
 {
+    /// <summary>Pangalan ng machine ng PC na ito (hal. AP07). Required: lahat ng ipapasa ay nasa loob ng <Server>\CLO1A\<MachineName>\.</summary>
+    public string MachineName { get; set; } = "";
     public string PtrPath { get; set; } = "";
     public string FsPath { get; set; } = "";
     public string ProfilePath { get; set; } = "";

@@ -8,7 +8,7 @@ using System.Windows.Threading;
 namespace CLO1A;
 
 /// <summary>
-/// CLO1A window: 6 path field lang (PTR, FS, PROFILE, MASTER, CLO1A, SERVER). Walang ibang ginagawa dito:
+/// CLO1A window: Machine name + 6 path field (PTR, FS, PROFILE, MASTER, CLO1A, SERVER). Walang ibang ginagawa dito:
 /// ang pagbasa at pagpasa ng files ay gawa ng clo1a_sync.bat (katabi ng exe), na binabasa ang mga path na ito.
 /// </summary>
 public partial class MainWindow : Window
@@ -22,6 +22,8 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, TextBlock> _marks = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(5) };
     private bool _checking;
+    private TextBox _machineBox = null!;
+    private TextBlock _machineMark = null!;
 
     public MainWindow()
     {
@@ -35,6 +37,23 @@ public partial class MainWindow : Window
 
     private void BuildRows()
     {
+        // Machine name: hinihingi muna; lahat ng ipapasa ay nasa loob ng <Server>\CLO1A\<Machine name>\
+        PathsHost.Children.Add(new TextBlock { Text = "MACHINE NAME", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 0) });
+        PathsHost.Children.Add(new TextBlock
+        {
+            Text = "Pangalan ng machine ng PC na ito (hal. AP07). Lahat ng file na ipapasa ay mapupunta sa loob ng folder na ito sa SERVER: <Server>\\CLO1A\\<Machine name>\\<PTR|FS|PROFILE|MASTER|CLO1A>\\<date>.",
+            Foreground = MutedBrush, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 4)
+        });
+        _machineBox = new TextBox { Text = _settings.MachineName, Padding = new Thickness(6, 5, 6, 5), MaxLength = 40 };
+        _machineMark = new TextBlock { Width = 130, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), FontSize = 11.5 };
+        var machineRow = new DockPanel();
+        DockPanel.SetDock(_machineMark, Dock.Right);
+        machineRow.Children.Add(_machineMark);
+        machineRow.Children.Add(_machineBox);
+        _machineBox.TextChanged += (_, _) => CheckMachine();
+        PathsHost.Children.Add(machineRow);
+        CheckMachine();
+
         foreach (var f in Clo1aSettings.Fields)
         {
             var label = new TextBlock { Text = f.Label, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 0) };
@@ -70,8 +89,35 @@ public partial class MainWindow : Window
 
     private string ValueOf(string key) => _boxes[key].Text.Trim().Trim('"');
 
+    private static readonly char[] BadNameChars = "\\/:*?\"<>|".ToCharArray();
+
+    /// <summary>Machine name: required; hindi puwede ang \ / : * ? " < > | (folder name ito sa server).</summary>
+    private string? MachineProblem()
+    {
+        var m = _machineBox.Text.Trim();
+        if (m.Length == 0) return "required";
+        if (m.IndexOfAny(BadNameChars) >= 0 || m.EndsWith('.')) return "invalid name";
+        return null;
+    }
+
+    private void CheckMachine()
+    {
+        var p = MachineProblem();
+        Mark(_machineMark, p ?? "ok", p == null ? OkBrush : BadBrush);
+    }
+
     private async void Save_Click(object sender, RoutedEventArgs e)
     {
+        var problem = MachineProblem();
+        if (problem != null)
+        {
+            MessageBox.Show(this, problem == "required"
+                ? "Enter the machine name first (for example AP07)."
+                : "The machine name cannot contain \\ / : * ? \" < > | (it is a folder name on the server).", "CLO1A", MessageBoxButton.OK, MessageBoxImage.Warning);
+            _machineBox.Focus();
+            return;
+        }
+        _settings.MachineName = _machineBox.Text.Trim();
         foreach (var f in Clo1aSettings.Fields) _settings.Set(f.Key, ValueOf(f.Key));
         try
         {

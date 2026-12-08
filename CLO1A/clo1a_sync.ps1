@@ -8,7 +8,8 @@
 #   A blank path is skipped. Sources are only read: this script never changes or deletes them.
 # A path can be a folder (all its files) or a single file.
 # Scan: every 2 seconds (fixed).
-# Sent files go to   <Server>\CLO1A\<KIND>\<yyyy-MM-dd>\...   (date = the file's date modified; subfolders of the CLO1A path are kept under the date)
+# Machine name (asked in CLO1A.exe, required): all sent files are inside that subfolder.
+# Sent files go to   <Server>\CLO1A\<MachineName>\<KIND>\<yyyy-MM-dd>\...   (date = the file's date modified; subfolders of the CLO1A path are kept under the date)
 # What was sent (with Machine and Sender PC) is logged in   <Server>\CLO1A\_log\<PC>.csv   (the Dashboard CLO1A tab reads it).
 # Each cycle also writes   <Server>\CLO1A\_status\<PC>.txt   so the Dashboard can show the sender is alive.
 # First run for a path: files already there are remembered (not sent); only the newest file is sent.
@@ -113,8 +114,8 @@ function Get-Machine([System.IO.FileInfo]$f) {
 
 # $rel passed in is already <yyyy-MM-dd>\<name or subfolder\name>
 # copy to a temporary name first, then rename, so the server never shows a half-copied file
-function Send-One([string]$kind, [System.IO.FileInfo]$f, [string]$rel, [string]$serverRoot) {
-    $dest = Join-Path (Join-Path $serverRoot $kind) $rel
+function Send-One([string]$machine, [string]$kind, [System.IO.FileInfo]$f, [string]$rel, [string]$serverRoot) {
+    $dest = Join-Path (Join-Path (Join-Path $serverRoot $machine) $kind) $rel
     $tmp  = $dest + '.clo1a_tmp'
     try {
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) -ErrorAction Stop | Out-Null
@@ -165,9 +166,15 @@ while ($true) {
 
     $server = ''
     if ($cfg -and $cfg.ServerPath) { $server = ([string]$cfg.ServerPath).Trim() }
+    $machineName = ''
+    if ($cfg -and $cfg.MachineName) { $machineName = ([string]$cfg.MachineName).Trim() }
+    $machineBad = ($machineName -eq '') -or ($machineName.IndexOfAny([System.IO.Path]::GetInvalidFileNameChars()) -ge 0)
 
     if ($server -eq '') {
         Warn-Once 'server' 'Server path is blank: nothing is sent. Set it in CLO1A.exe.'
+    }
+    elseif ($machineBad) {
+        Warn-Once 'machine' 'Machine name is blank or not valid: nothing is sent. Set it in CLO1A.exe.'
     }
     elseif (-not (Test-Path -LiteralPath $server)) {
         Warn-Once 'server' ('Server path is not reachable: ' + $server)
@@ -197,24 +204,25 @@ while ($true) {
             $sorted = @($files | Sort-Object LastWriteTime -Descending)
 
             # first time for this path: remember what is already there, send only the newest file
-            $marker = '#' + $k.Name + '|' + $base
+            $sk = $machineName + ':' + $k.Name                                # state is per machine name and kind
+            $marker = '#' + $sk + '|' + $base
             if (-not $state.ContainsKey($marker)) {
                 $state[$marker] = '1'
-                foreach ($f in $sorted) { $state[$k.Name + '|' + $f.FullName] = [string]$f.Length + '|' + [string]$f.LastWriteTimeUtc.Ticks }
-                if ($sorted.Count -gt 0) { $state.Remove($k.Name + '|' + $sorted[0].FullName) }
+                foreach ($f in $sorted) { $state[$sk + '|' + $f.FullName] = [string]$f.Length + '|' + [string]$f.LastWriteTimeUtc.Ticks }
+                if ($sorted.Count -gt 0) { $state.Remove($sk + '|' + $sorted[0].FullName) }
                 $changed = $true
             }
 
             foreach ($f in $sorted) {
-                $key = $k.Name + '|' + $f.FullName
+                $key = $sk + '|' + $f.FullName
                 $sig = [string]$f.Length + '|' + [string]$f.LastWriteTimeUtc.Ticks
                 if ($state.ContainsKey($key) -and $state[$key] -eq $sig) { continue }
                 if (((Get-Date) - $f.LastWriteTime).TotalSeconds -lt 5) { continue }          # still being written: next cycle
                 $rel = $f.Name
                 if ($k.Recurse -and -not (Test-Path -LiteralPath $base -PathType Leaf)) { $rel = $f.FullName.Substring($folder.TrimEnd('\').Length).TrimStart('\') }
                 $rel = $f.LastWriteTime.ToString('yyyy-MM-dd') + '\' + $rel        # <Server>\CLO1A\<KIND>\<date>\...
-                if (Send-One $k.Name $f $rel $serverRoot) {
-                    $machine = Get-Machine $f
+                if (Send-One $machineName $k.Name $f $rel $serverRoot) {
+                    $machine = $machineName                                          # MACHINE column = the machine name set in CLO1A.exe
                     $state[$key] = $sig
                     $changed = $true
                     Add-Manifest $k.Name $machine $f $rel $serverRoot
@@ -228,7 +236,7 @@ while ($true) {
         try {
             $sd = Join-Path $serverRoot '_status'
             New-Item -ItemType Directory -Force -Path $sd | Out-Null
-            Set-Content -LiteralPath (Join-Path $sd ($pc + '.txt')) -Value @(('Interval=' + $interval), ('Kinds=' + ($active -join ','))) -Encoding UTF8
+            Set-Content -LiteralPath (Join-Path $sd ($pc + '.txt')) -Value @(('Interval=' + $interval), ('Kinds=' + ($active -join ',')), ('Machine=' + $machineName)) -Encoding UTF8
         } catch { }
     }
 
