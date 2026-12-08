@@ -385,7 +385,7 @@ public class ResultRow
 
 public class LotRowVm
 {
-    private static readonly Regex UnitName = new(@"^(?<w>[A-Za-z0-9]{5})(?<r>\d{2})(?<b>[A-Za-z])$", RegexOptions.Compiled);
+    private static readonly Regex UnitName = new(@"^(?<w>[A-Za-z0-9]{5})(?<r>[A-Za-z0-9]{2})(?<b>[A-Za-z0-9])$", RegexOptions.Compiled);
 
     public string Machine { get; set; } = "";
     public Dictionary<string, string> ShiftOps { get; set; } = new();     // S4-16: operator ng shift ng machine na ito ("[petsa]|[Shift]" -> pangalan)

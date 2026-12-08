@@ -186,7 +186,7 @@ public static class LotFormat
     }
 
     private static readonly Regex UnitName = new(
-        @"^(?<w>[A-Za-z0-9]{5})(?<r>\d{2})(?<b>[A-Za-z])$", RegexOptions.Compiled);
+        @"^(?<w>[A-Za-z0-9]{5})(?<r>[A-Za-z0-9]{2})(?<b>[A-Za-z0-9])$", RegexOptions.Compiled);
 
     /// <summary>Hatiin ang lot unit: w = Wafer, r = Rowbar No., b = Block. Blangko kung hindi tugma ang barcode (hal. UNKNOWN-1).</summary>
     public static string Part(string barcode, string group)

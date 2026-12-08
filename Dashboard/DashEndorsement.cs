@@ -101,7 +101,7 @@ public static class DashShift
 public static class DashEndorsement
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
-    private static readonly Regex UnitName = new(@"^(?<w>[A-Za-z0-9]{5})(?<r>\d{2})(?<b>[A-Za-z])$", RegexOptions.Compiled);
+    private static readonly Regex UnitName = new(@"^(?<w>[A-Za-z0-9]{5})(?<r>[A-Za-z0-9]{2})(?<b>[A-Za-z0-9])$", RegexOptions.Compiled);
 
     private static Brush Res(string key) => Palette.Get(key);
     private static string Time(DateTime? t) => t.HasValue && t.Value.Year > 1 ? t.Value.ToString("yyyy-MM-dd hh:mm:ss tt", Inv) : "-";
