@@ -16,6 +16,10 @@ public partial class EndorsementTab : UserControl
     private string _server = "";
     private string _signature = "\u0001";
     private int _count;
+    private string _noteKey = "";                 // shift kung saan huling na-load ang note box
+    private bool _noteDirty;                      // may tinype ang user na hindi pa na-save: huwag palitan ang laman
+    private bool _noteLoading;
+    private DateTime _noteReadAt = DateTime.MinValue;
 
     public EndorsementTab()
     {
@@ -41,6 +45,7 @@ public partial class EndorsementTab : UserControl
         }
 
         var key = DashShift.KeyNow(shifts);
+        RefreshNotes(key, force);
         var sig = key + "|" + shifts.DayStart + shifts.DayEnd + shifts.NightStart + shifts.NightEnd + "\n" + snap.Signature;
         var time = DateTime.Now.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture);
         InfoText.Text = $"{DashShift.Label(key)}   |   {snap.Machines.Count} machine(s)   |   checked {time}   |   refreshes by itself when the server changes." +
@@ -63,6 +68,49 @@ public partial class EndorsementTab : UserControl
         MachineTabs.ItemsSource = cards;
         var idx = keep == null ? 0 : cards.FindIndex(c => c.Key == keep);
         MachineTabs.SelectedIndex = idx < 0 ? 0 : idx;
+    }
+
+    // ---------- BH9: note para sa susunod na shift ----------
+
+    private void RefreshNotes(string key, bool force)
+    {
+        // basahin ang server kada 20 segundo lang (o kapag nagpalit ng shift / force)
+        if (!force && key == _noteKey && (DateTime.Now - _noteReadAt).TotalSeconds < 20) return;
+        _noteReadAt = DateTime.Now;
+        var all = ShiftNoteStore.Load(_server);
+        var prev = ShiftNoteStore.FromPrevious(all, key);
+        PrevNoteBox.Visibility = prev == null ? Visibility.Collapsed : Visibility.Visible;
+        if (prev != null)
+        {
+            PrevNoteHead.Text = $"From {DashShift.Label(prev.Key)}  -  {prev.By}, {prev.At.ToString("yyyy-MM-dd hh:mm tt", CultureInfo.InvariantCulture)}";
+            PrevNoteText.Text = prev.Text;
+        }
+        OwnNoteHead.Text = "Your note (" + DashShift.Label(key) + ") for the shift after this one:";
+        if (key != _noteKey) _noteDirty = false;
+        if (!_noteDirty)                           // hindi binubura ang tine-type ng user habang nag-a-auto refresh
+        {
+            _noteLoading = true;
+            try { OwnNoteBox.Text = ShiftNoteStore.Own(all, key)?.Text ?? ""; }
+            finally { _noteLoading = false; }
+        }
+        _noteKey = key;
+        NoteSaveButton.IsEnabled = _server.Length > 0;
+    }
+
+    private void OwnNote_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_noteLoading) return;
+        _noteDirty = true;
+        NoteStatus.Text = "Not saved yet.";
+    }
+
+    private void NoteSave_Click(object sender, RoutedEventArgs e)
+    {
+        if (_noteKey.Length == 0) { NoteStatus.Text = "Wait for the shift to load."; return; }
+        var error = ShiftNoteStore.Save(_server, _noteKey, OwnNoteBox.Text);
+        if (error.Length > 0) { NoteStatus.Text = error; return; }
+        _noteDirty = false;
+        NoteStatus.Text = "Saved " + DateTime.Now.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture) + ".";
     }
 
     private void Empty(string text)

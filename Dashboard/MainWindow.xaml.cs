@@ -38,6 +38,8 @@ public partial class MainWindow : Window
     private List<LotRowVm> _shownLots = new();                     // naka-filter (para sa mga table ng group)
     private readonly LotGroupsView _groupsView = new();
     private readonly LotShiftView _shiftView = new();
+    private DateTime _lastShiftInput = DateTime.MinValue;     // huling kilos ng user sa Per shift (mouse click, key, gulong): hindi muna magre-render habang nag-e-edit
+    private const double ShiftIdleSeconds = 6;
     private ShiftTimesJson _shiftTimes = new();
     private string _groupsSig = "";
     private AlertWatch _alerts = null!;                            // S5: babala (out-of-limit, machine tumigil, TAG conflict)
@@ -77,6 +79,9 @@ public partial class MainWindow : Window
             try { Slider_lapping.ButtonIcons.Apply(this); Slider_lapping.PageDepth.Apply(this); }   // S4-29: icon, lalim, fade-in
             catch (Exception ex) { DashLog.Error("Button icons", ex); }
             _ready = true;
+            // Per shift: itala ang huling kilos ng user para hindi mabura ang ine-edit kapag nag-auto refresh
+            foreach (var ev in new[] { UIElement.PreviewMouseDownEvent, UIElement.PreviewKeyDownEvent, UIElement.PreviewTextInputEvent, UIElement.PreviewMouseWheelEvent })
+                LotShiftHost.AddHandler(ev, new RoutedEventHandler((_, _) => _lastShiftInput = DateTime.UtcNow), true);
             UpdatePathText();
             NotifyShortcut(afterSetup: false);        // naka-set na ang Server path: gawin ang shortcut sa Desktop (tahimik, minsan lang)
             await RefreshAsync(true);
@@ -912,6 +917,9 @@ public partial class MainWindow : Window
                     // _allLots (hindi lang _shownLots) dahil ang PREVIOUS ng wafer ay puwedeng galing sa row na naka-filter.
                     + "#" + string.Join("|", _allLots.Select(r => r.Key + r.Average));
             if (!force && sig == _groupsSig) { UpdateGroupChip(); return; }
+            // Hindi muna ire-render habang may ine-edit ang user sa Per shift (TextBox / dropdown na bukas / kamakailang kilos);
+            // hindi inaayos ang _groupsSig kaya ire-render ito sa susunod na refresh na tapos na ang user.
+            if (!force && UserBusyInShift()) return;
             _groupsSig = sig;
             // combined: ang mga group table ay nasa loob na ng bawat shift card (Per shift + Groups)
             try { _shiftView.Render(LotShiftHost, _allLots, _shownLots, _shiftTimes, _groupsView, this, () => RenderGroups(true)); }
@@ -919,6 +927,28 @@ public partial class MainWindow : Window
             UpdateGroupChip();
         }
         catch (Exception ex) { DashLog.Error("Group tables", ex); }       // hindi dapat masira ang Lot tracking dahil dito
+    }
+
+    private bool UserBusyInShift()
+    {
+        try
+        {
+            if (!LotShiftHost.IsVisible) return false;
+            if ((DateTime.UtcNow - _lastShiftInput).TotalSeconds < ShiftIdleSeconds) return true;
+            if (Keyboard.FocusedElement is DependencyObject f && IsInside(f, LotShiftHost)
+                && (f is System.Windows.Controls.Primitives.TextBoxBase || f is ComboBox || f is ComboBoxItem)) return true;
+            foreach (var cb in FindVisual<ComboBox>(LotShiftHost))
+                if (cb.IsDropDownOpen) return true;
+        }
+        catch { /* kapag nagkaproblema sa pag-check, mag-render na lang */ }
+        return false;
+    }
+
+    private static bool IsInside(DependencyObject d, DependencyObject root)
+    {
+        for (var cur = d; cur != null; cur = (cur is Visual or System.Windows.Media.Media3D.Visual3D) ? VisualTreeHelper.GetParent(cur) : LogicalTreeHelper.GetParent(cur))
+            if (ReferenceEquals(cur, root)) return true;
+        return false;
     }
 
     private void UpdateGroupChip()
