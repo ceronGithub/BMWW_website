@@ -1,0 +1,227 @@
+# clo1a_sync.ps1  (launched by clo1a_sync.bat)
+# Purpose: keep reading the paths set in CLO1A.exe (CLO1A_settings.json) and send every new or changed file to the Server path.
+#   PTR, FS   : the path is the folder that holds the year folders. The newest Year\Month folder is picked
+#               automatically (by date modified, so typos in the folder names do not matter).
+#   PROFILE   : that folder only (no subfolders).
+#   MASTER    : that folder only (no subfolders).
+#   CLO1A     : that folder and all its subfolders (the subfolders are kept on the server).
+#   A blank path is skipped. Sources are only read: this script never changes or deletes them.
+# Sent files go to   <Server>\CLO1A\<KIND>\...
+# What was sent (with Machine and Sender PC) is logged in   <Server>\CLO1A\_log\<PC>.csv   (the Dashboard CLO1A tab reads it).
+# Each cycle also writes   <Server>\CLO1A\_status\<PC>.txt   so the Dashboard can show the sender is alive.
+# First run for a path: files already there are remembered (not sent); only the newest file is sent.
+param([int]$DefaultInterval = 30)
+
+$ErrorActionPreference = 'SilentlyContinue'
+$appData      = Join-Path $env:APPDATA 'CLO1A'
+New-Item -ItemType Directory -Force -Path $appData | Out-Null
+$settingsFile = Join-Path $appData 'CLO1A_settings.json'
+$stateFile    = Join-Path $appData 'sent_state.txt'
+$logFile      = Join-Path $appData 'sync.log'
+$beatFile     = Join-Path $appData 'heartbeat.txt'
+$pc           = $env:COMPUTERNAME
+
+# only one sync at a time
+$mutex = New-Object System.Threading.Mutex($false, 'Local\CLO1A.Sync')
+if (-not $mutex.WaitOne(0)) { exit 0 }
+
+function Write-Log([string]$text) {
+    Add-Content -LiteralPath $logFile -Value ("{0}  {1}" -f (Get-Date -Format 'yyyy-MM-dd hh:mm:ss tt'), $text)
+    if ((Get-Item -LiteralPath $logFile).Length -gt 500KB) { Set-Content -LiteralPath $logFile -Value '' }
+}
+
+$lastWarn = @{}
+function Warn-Once([string]$key, [string]$text) {
+    $now = Get-Date
+    if (-not $lastWarn.ContainsKey($key) -or ($now - $lastWarn[$key]).TotalMinutes -gt 10) {
+        $lastWarn[$key] = $now
+        Write-Log $text
+    }
+}
+
+# Key = key in CLO1A_settings.json. YearMonth = go down into the newest Year\Month folder. Recurse = include subfolders.
+$Kinds = @(
+    @{ Name = 'PTR';     Key = 'PtrPath';     YearMonth = $true;  Recurse = $false },
+    @{ Name = 'FS';      Key = 'FsPath';      YearMonth = $true;  Recurse = $false },
+    @{ Name = 'PROFILE'; Key = 'ProfilePath'; YearMonth = $false; Recurse = $false },
+    @{ Name = 'MASTER';  Key = 'MasterPath';  YearMonth = $false; Recurse = $false },
+    @{ Name = 'CLO1A';   Key = 'Clo1aPath';   YearMonth = $false; Recurse = $true  }
+)
+
+# ---------- what was already sent (kind|full path -> size|ticks), and "first run done" markers (#kind|path) ----------
+$state = @{}
+if (Test-Path -LiteralPath $stateFile) {
+    foreach ($line in (Get-Content -LiteralPath $stateFile -Encoding UTF8)) {
+        if ([string]::IsNullOrEmpty($line)) { continue }
+        if ($line.StartsWith('#')) { $state[$line] = '1'; continue }
+        $p = $line -split "`t"
+        if ($p.Count -ge 3) { $state[$p[0]] = $p[1] + '|' + $p[2] }
+    }
+}
+
+function Save-State {
+    $out = New-Object System.Collections.Generic.List[string]
+    foreach ($k in $state.Keys) {
+        if ($k.StartsWith('#')) { $out.Add($k) }
+        else {
+            $v = $state[$k].Split('|')
+            $out.Add($k + "`t" + $v[0] + "`t" + $v[1])
+        }
+    }
+    Set-Content -LiteralPath $stateFile -Value $out -Encoding UTF8
+}
+
+function Csv([string]$s) { return '"' + ($s -replace '"', '""') + '"' }
+
+# PTR / FS: go down into the newest subfolder (year), then the newest again (month). No subfolder = stay.
+function Resolve-Folder([string]$base, [bool]$yearMonth) {
+    if (-not $yearMonth) { return $base }
+    $cur = $base
+    for ($i = 0; $i -lt 2; $i++) {
+        $sub = @(Get-ChildItem -LiteralPath $cur -Directory | Sort-Object LastWriteTime -Descending)
+        if ($sub.Count -eq 0) { break }
+        $cur = $sub[0].FullName
+    }
+    return $cur
+}
+
+# Machine: AP07 style code from the file name (e.g. 12061AP07M1); for .DAT files also from the header (Machine#:CLO1AP07).
+function Get-Machine([System.IO.FileInfo]$f) {
+    $rx = '(?i)(?<![A-Z])AP\d{2}(?!\d)'
+    $m = [regex]::Match($f.Name, $rx)
+    if ($m.Success) { return $m.Value.ToUpper() }
+    if ($f.Extension -ieq '.dat') {
+        try {
+            $fs = New-Object System.IO.FileStream($f.FullName, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+            try {
+                $buf = New-Object byte[] 400
+                $n = $fs.Read($buf, 0, 400)
+                $head = [System.Text.Encoding]::ASCII.GetString($buf, 0, $n)
+            } finally { $fs.Close() }
+            $h = [regex]::Match($head, 'Machine#:([A-Za-z0-9_\-]+)')
+            if ($h.Success) {
+                $a = [regex]::Match($h.Groups[1].Value, $rx)
+                if ($a.Success) { return $a.Value.ToUpper() }
+                return $h.Groups[1].Value
+            }
+        } catch { }
+    }
+    return ''
+}
+
+# copy to a temporary name first, then rename, so the server never shows a half-copied file
+function Send-One([string]$kind, [System.IO.FileInfo]$f, [string]$rel, [string]$serverRoot) {
+    $dest = Join-Path (Join-Path $serverRoot $kind) $rel
+    $tmp  = $dest + '.clo1a_tmp'
+    try {
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) -ErrorAction Stop | Out-Null
+        $in = New-Object System.IO.FileStream($f.FullName, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+        try {
+            $out = New-Object System.IO.FileStream($tmp, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+            try { $in.CopyTo($out) } finally { $out.Close() }
+        } finally { $in.Close() }
+        if ([System.IO.File]::Exists($dest)) { [System.IO.File]::Delete($dest) }
+        [System.IO.File]::Move($tmp, $dest)
+        return $true
+    } catch {
+        Write-Log ("Send failed ({0}): {1}" -f $f.FullName, $_.Exception.Message)
+        try { if ([System.IO.File]::Exists($tmp)) { [System.IO.File]::Delete($tmp) } } catch { }
+        return $false
+    }
+}
+
+$header = 'SentTime,SenderPC,Machine,Kind,FileName,RelativePath,SizeKB,SourcePath'
+function Add-Manifest([string]$kind, [string]$machine, [System.IO.FileInfo]$f, [string]$rel, [string]$serverRoot) {
+    try {
+        $dir = Join-Path $serverRoot '_log'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        $file = Join-Path $dir ($pc + '.csv')
+        if (Test-Path -LiteralPath $file) {
+            if ((Get-Item -LiteralPath $file).Length -gt 5MB) {
+                Move-Item -LiteralPath $file -Destination ($file + '.old' + (Get-Date -Format 'yyyyMMddHHmmss')) -Force
+                Set-Content -LiteralPath $file -Value $header -Encoding UTF8
+            }
+        } else {
+            Set-Content -LiteralPath $file -Value $header -Encoding UTF8
+        }
+        $cols = @((Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $pc, $machine, $kind, $f.Name, $rel, [string][math]::Ceiling($f.Length / 1KB), $f.FullName)
+        Add-Content -LiteralPath $file -Value (($cols | ForEach-Object { Csv ([string]$_) }) -join ',') -Encoding UTF8
+    } catch {
+        Write-Log ("Could not write the send log: " + $_.Exception.Message)
+    }
+}
+
+Write-Log "Started. Checking every $DefaultInterval seconds (CLO1A_settings.json can change this)."
+while ($true) {
+    $cfg = $null
+    if (Test-Path -LiteralPath $settingsFile) {
+        try { $cfg = Get-Content -LiteralPath $settingsFile -Raw -Encoding UTF8 | ConvertFrom-Json } catch { $cfg = $null }
+    }
+    $interval = $DefaultInterval
+    if ($cfg -and $cfg.IntervalSeconds) { $interval = [math]::Min(600, [math]::Max(10, [int]$cfg.IntervalSeconds)) }
+    Set-Content -LiteralPath $beatFile -Value (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
+
+    $server = ''
+    if ($cfg -and $cfg.ServerPath) { $server = ([string]$cfg.ServerPath).Trim() }
+
+    if ($server -eq '') {
+        Warn-Once 'server' 'Server path is blank: nothing is sent. Set it in CLO1A.exe.'
+    }
+    elseif (-not (Test-Path -LiteralPath $server)) {
+        Warn-Once 'server' ('Server path is not reachable: ' + $server)
+    }
+    else {
+        $serverRoot = Join-Path $server 'CLO1A'
+        $active  = @()
+        $changed = $false
+
+        foreach ($k in $Kinds) {
+            $base = ''
+            $val = $cfg.($k.Key)
+            if ($val) { $base = ([string]$val).Trim() }
+            if ($base -eq '') { continue }                                   # blank = skipped
+            if (-not (Test-Path -LiteralPath $base)) { Warn-Once $k.Name ($k.Name + ' path not found: ' + $base); continue }
+            $active += $k.Name
+
+            $folder = Resolve-Folder $base ([bool]$k.YearMonth)
+            $files = @(Get-ChildItem -LiteralPath $folder -File -Recurse:([bool]$k.Recurse) |
+                Where-Object { $_.Name -notlike '~$*' -and $_.Extension -ine '.tmp' -and $_.Extension -ine '.clo1a_tmp' -and $_.Length -gt 0 })
+            $sorted = @($files | Sort-Object LastWriteTime -Descending)
+
+            # first time for this path: remember what is already there, send only the newest file
+            $marker = '#' + $k.Name + '|' + $base
+            if (-not $state.ContainsKey($marker)) {
+                $state[$marker] = '1'
+                foreach ($f in $sorted) { $state[$k.Name + '|' + $f.FullName] = [string]$f.Length + '|' + [string]$f.LastWriteTimeUtc.Ticks }
+                if ($sorted.Count -gt 0) { $state.Remove($k.Name + '|' + $sorted[0].FullName) }
+                $changed = $true
+            }
+
+            foreach ($f in $sorted) {
+                $key = $k.Name + '|' + $f.FullName
+                $sig = [string]$f.Length + '|' + [string]$f.LastWriteTimeUtc.Ticks
+                if ($state.ContainsKey($key) -and $state[$key] -eq $sig) { continue }
+                if (((Get-Date) - $f.LastWriteTime).TotalSeconds -lt 5) { continue }          # still being written: next cycle
+                $rel = $f.Name
+                if ($k.Recurse) { $rel = $f.FullName.Substring($folder.TrimEnd('\').Length).TrimStart('\') }
+                if (Send-One $k.Name $f $rel $serverRoot) {
+                    $machine = Get-Machine $f
+                    $state[$key] = $sig
+                    $changed = $true
+                    Add-Manifest $k.Name $machine $f $rel $serverRoot
+                    Write-Log ("Sent {0}\{1} (machine: {2})" -f $k.Name, $rel, $(if ($machine) { $machine } else { '-' }))
+                }
+            }
+        }
+
+        if ($changed) { Save-State }
+
+        try {
+            $sd = Join-Path $serverRoot '_status'
+            New-Item -ItemType Directory -Force -Path $sd | Out-Null
+            Set-Content -LiteralPath (Join-Path $sd ($pc + '.txt')) -Value @(('Interval=' + $interval), ('Kinds=' + ($active -join ','))) -Encoding UTF8
+        } catch { }
+    }
+
+    Start-Sleep -Seconds $interval
+}

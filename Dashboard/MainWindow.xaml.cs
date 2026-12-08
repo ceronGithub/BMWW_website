@@ -49,6 +49,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         TargetingPage.Init(TargetingHost, _settings);                  // S4-28: Targeting tab (records, CLO1A ELG_R, KPIV/KPOV, slides)
+        Clo1aPage.Init(Clo1aHost, _settings);                          // CLO1A tab: mga file na ipinasa ng clo1a_sync (Machine at Sent by)
         _alerts = new AlertWatch(new AlertCenter(AlertsHost, this, _settings), _settings);
         // S5-03h: abiso kapag na-update (o hindi ma-update) ang group Excel
         GroupExcelPatch.Notice += (msg, level) => Dispatcher.BeginInvoke(new Action(() =>
@@ -640,6 +641,7 @@ public partial class MainWindow : Window
         _alerts.CheckLots(lots, snap.Reachable);                      // S5: bagong AVERAGE labas sa UCL / LCL; TAG na pinalitan ng iba
         _tagsSig = TagsPage.Render(TagsHost, _allLots, _tagsSig);      // S4-22: Tags page (nagre-render lang kapag may nagbago)
         TargetingPage.Update(_allLots);                               // S4-28: Targeting: LOTS column / lot ng wafer (konektado sa Lot tracking)
+        _ = Clo1aPage.UpdateAsync();                                  // CLO1A tab: babasahin ang <Server>\CLO1A\_log (may guard; hindi hinaharang ang refresh)
 
         // Trend tab: latest trend + master trend ng bawat machine (i-decode dito sa UI thread)
         // S4-11: ang native chart ay binubuo lang kapag nagbago ang mga file ng trend (hindi nare-reset ang scroll / zoom / animation kada refresh)

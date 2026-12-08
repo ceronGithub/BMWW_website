@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>CLO1A</RootNamespace>
+    <!-- hiwalay na project: huwag isama ang Dashboard at ang root files ng TDK-TPC -->
+    <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
+    <AssemblyName>CLO1A</AssemblyName>
+    <Product>CLO1A</Product>
+    <ApplicationIcon>..\TDK-TPC.ico</ApplicationIcon>
+    <!-- self-contained, kapareho ng TDK-TPC at Dashboard: hindi na kailangan mag-install ng .NET sa PC -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- clo1a_sync: nakalagay katabi ng CLO1A.exe; tuloy-tuloy na binabasa ang mga path (CLO1A_settings.json) at ipinapasa sa Server path -->
+    <None Include="clo1a_sync.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="clo1a_sync.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,353 @@
+using System.Globalization;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace Dashboard;
+
+/// <summary>
+/// CLO1A tab (read-only): ang mga file na ipinasa ng clo1a_sync (CLO1A.exe) papunta sa &lt;Server path&gt;\CLO1A\&lt;kind&gt;.
+/// Binabasa lang ang &lt;Server&gt;\CLO1A\_log\*.csv (isang file kada sender PC) at &lt;Server&gt;\CLO1A\_status\*.txt (heartbeat ng sender).
+/// Bawat file na naipasa ay may MACHINE (hal. AP07, galing sa pangalan ng file o sa header ng .DAT) at SENT BY (ang PC na nagpasa).
+/// Walang sinusulat dito. Nagre-refresh kasabay ng Dashboard at kapag binuksan ang tab.
+/// </summary>
+public static class Clo1aPage
+{
+    /// <summary>Isang naipasang file (isang linya ng _log\PC.csv).</summary>
+    public sealed class Row
+    {
+        public string Time { get; set; } = "";
+        public string SenderPc { get; set; } = "";
+        public string Machine { get; set; } = "";
+        public string Kind { get; set; } = "";
+        public string FileName { get; set; } = "";
+        public string RelPath { get; set; } = "";
+        public string SizeKb { get; set; } = "";
+        public string Source { get; set; } = "";
+
+        public string MachineShow => string.IsNullOrWhiteSpace(Machine) ? "-" : Machine;
+        public string SizeShow => SizeKb.Length == 0 ? "" : SizeKb + " KB";
+    }
+
+    private sealed class SenderInfo
+    {
+        public string Pc = "";
+        public DateTime Beat;
+        public int Interval = 30;
+        public string Kinds = "";
+    }
+
+    private sealed class Snapshot
+    {
+        public bool Configured;
+        public bool Reachable;
+        public bool HasRoot;
+        public List<Row> Rows = new();
+        public List<SenderInfo> Senders = new();
+    }
+
+    private const string NoMachine = "(no machine in name)";
+    private const int MaxRowsPerPc = 400;
+    private const int MaxRowsShown = 300;
+
+    private static readonly Dictionary<string, (string Sig, List<Row> Rows)> Cache = new();
+
+    private static DashSettings? _settings;
+    private static Panel? _host;
+    private static TextBlock _status = null!;
+    private static WrapPanel _chips = null!;
+    private static StackPanel _senders = null!;
+    private static DataGrid _grid = null!;
+    private static bool _busy;
+
+    private static Brush Res(string key, Brush fallback) => Application.Current.TryFindResource(key) as Brush ?? fallback;
+
+    /// <summary>Buuin ang laman ng tab (isang beses). Tinatawag sa constructor ng MainWindow.</summary>
+    public static void Init(Panel host, DashSettings settings)
+    {
+        _settings = settings;
+        _host = host;
+        host.Children.Clear();
+
+        host.Children.Add(new TextBlock
+        {
+            Text = "Files sent by clo1a_sync (CLO1A.exe paths) to <Server path>\\CLO1A\\<kind>.  MACHINE = machine code found in the file (e.g. AP07);  SENT BY = the PC that sent it.",
+            Foreground = Res("MutedBrush", Brushes.Gray),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(2, 0, 0, 12)
+        });
+
+        _status = new TextBlock { Margin = new Thickness(2, 0, 0, 10), TextWrapping = TextWrapping.Wrap };
+        host.Children.Add(_status);
+
+        _chips = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+        host.Children.Add(_chips);
+
+        _senders = new StackPanel { Margin = new Thickness(2, 0, 0, 12) };
+        host.Children.Add(_senders);
+
+        _grid = BuildGrid();
+        host.Children.Add(_grid);
+
+        // kapag binuksan ang tab, mag-refresh agad (hindi na hihintayin ang susunod na refresh ng Dashboard)
+        host.IsVisibleChanged += (_, e) => { if (e.NewValue is true) _ = UpdateAsync(); };
+    }
+
+    private static DataGrid BuildGrid()
+    {
+        var g = new DataGrid
+        {
+            AutoGenerateColumns = false,
+            IsReadOnly = true,
+            CanUserAddRows = false,
+            HeadersVisibility = DataGridHeadersVisibility.Column,
+            MaxHeight = 560,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto
+        };
+
+        void Col(string header, string path, double minWidth, bool bold)
+        {
+            var c = new DataGridTextColumn
+            {
+                Header = header,
+                Binding = new System.Windows.Data.Binding(path),
+                MinWidth = minWidth,
+                Width = DataGridLength.Auto
+            };
+            if (bold)
+            {
+                var st = new Style(typeof(TextBlock));
+                st.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.Bold));
+                c.ElementStyle = st;
+            }
+            g.Columns.Add(c);
+        }
+
+        Col("SENT TIME", nameof(Row.Time), 150, false);
+        Col("MACHINE", nameof(Row.MachineShow), 100, true);
+        Col("SENT BY (PC)", nameof(Row.SenderPc), 130, false);
+        Col("KIND", nameof(Row.Kind), 90, false);
+        Col("FILE", nameof(Row.RelPath), 260, false);
+        Col("SIZE", nameof(Row.SizeShow), 80, false);
+        Col("SOURCE", nameof(Row.Source), 300, false);
+        return g;
+    }
+
+    /// <summary>Basahin ang server (sa background) at i-update ang tab. Ligtas tawagin kada refresh: may guard kapag may tumatakbo pa.</summary>
+    public static async Task UpdateAsync()
+    {
+        if (_settings == null || _host == null || _busy) return;
+        _busy = true;
+        try
+        {
+            var server = (_settings.ServerPath ?? "").Trim();
+            var snap = await Task.Run(() => ReadAll(server));
+            Apply(snap);
+        }
+        catch (Exception ex)
+        {
+            if (_status != null) _status.Text = "CLO1A: " + ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    // ---------- read (background thread) ----------
+
+    private static Snapshot ReadAll(string server)
+    {
+        var s = new Snapshot();
+        if (server.Length == 0) return s;
+        s.Configured = true;
+        try
+        {
+            if (!Directory.Exists(server)) return s;
+            s.Reachable = true;
+            var root = Path.Combine(server, "CLO1A");
+            if (!Directory.Exists(root)) return s;
+            s.HasRoot = true;
+
+            var logDir = Path.Combine(root, "_log");
+            if (Directory.Exists(logDir))
+            {
+                foreach (var f in new DirectoryInfo(logDir).GetFiles("*.csv"))
+                {
+                    try
+                    {
+                        // hindi na binabasa ulit ang file kapag walang nagbago (laki at oras)
+                        var sig = f.Length + "|" + f.LastWriteTimeUtc.Ticks;
+                        if (!Cache.TryGetValue(f.FullName, out var cached) || cached.Sig != sig)
+                        {
+                            cached = (sig, ReadTail(f.FullName, MaxRowsPerPc));
+                            Cache[f.FullName] = cached;
+                        }
+                        s.Rows.AddRange(cached.Rows);
+                    }
+                    catch { /* file na sinusulatan pa: sa susunod na refresh */ }
+                }
+            }
+
+            var statusDir = Path.Combine(root, "_status");
+            if (Directory.Exists(statusDir))
+            {
+                foreach (var f in new DirectoryInfo(statusDir).GetFiles("*.txt"))
+                {
+                    try
+                    {
+                        var info = new SenderInfo { Pc = Path.GetFileNameWithoutExtension(f.Name), Beat = f.LastWriteTime };
+                        foreach (var line in File.ReadAllLines(f.FullName))
+                        {
+                            if (line.StartsWith("Interval=", StringComparison.Ordinal) && int.TryParse(line.Substring(9), out var iv)) info.Interval = iv;
+                            else if (line.StartsWith("Kinds=", StringComparison.Ordinal)) info.Kinds = line.Substring(6);
+                        }
+                        s.Senders.Add(info);
+                    }
+                    catch { /* ignore */ }
+                }
+            }
+        }
+        catch
+        {
+            // hindi maabot ang server sa gitna ng pagbasa: ipakita ang nakuha na
+        }
+        return s;
+    }
+
+    /// <summary>Huling max na linya ng _log\PC.csv. Unang linya = header. Puwedeng sinusulatan pa ng sender kaya FileShare.ReadWrite.</summary>
+    private static List<Row> ReadTail(string path, int max)
+    {
+        var lines = new List<string>();
+        using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+        using (var sr = new StreamReader(fs))
+        {
+            string? l;
+            while ((l = sr.ReadLine()) != null) lines.Add(l);
+        }
+
+        var rows = new List<Row>();
+        for (int i = Math.Max(1, lines.Count - max); i < lines.Count; i++)
+        {
+            var c = SplitCsv(lines[i]);
+            if (c.Count < 8) continue;
+            rows.Add(new Row
+            {
+                Time = c[0],
+                SenderPc = c[1],
+                Machine = c[2],
+                Kind = c[3],
+                FileName = c[4],
+                RelPath = c[5],
+                SizeKb = c[6],
+                Source = c[7]
+            });
+        }
+        return rows;
+    }
+
+    private static List<string> SplitCsv(string line)
+    {
+        var result = new List<string>();
+        var sb = new System.Text.StringBuilder();
+        bool quoted = false;
+        for (int i = 0; i < line.Length; i++)
+        {
+            var ch = line[i];
+            if (quoted)
+            {
+                if (ch == '"')
+                {
+                    if (i + 1 < line.Length && line[i + 1] == '"') { sb.Append('"'); i++; }
+                    else quoted = false;
+                }
+                else sb.Append(ch);
+            }
+            else if (ch == '"') quoted = true;
+            else if (ch == ',') { result.Add(sb.ToString()); sb.Clear(); }
+            else sb.Append(ch);
+        }
+        result.Add(sb.ToString());
+        return result;
+    }
+
+    // ---------- show (UI thread) ----------
+
+    private static void SetStatus(string text, Brush brush)
+    {
+        _status.Text = text;
+        _status.Foreground = brush;
+    }
+
+    private static void Apply(Snapshot s)
+    {
+        var ok = Res("OkBrush", Brushes.SeaGreen);
+        var bad = Res("BadBrush", Brushes.Firebrick);
+        var warn = Res("WarnBrush", Brushes.DarkOrange);
+        var muted = Res("MutedBrush", Brushes.Gray);
+        var ink = Res("InkBrush", Brushes.Black);
+
+        _chips.Children.Clear();
+        _senders.Children.Clear();
+
+        if (!s.Configured) { _grid.ItemsSource = null; SetStatus("Set the Server path in Settings first.", warn); return; }
+        if (!s.Reachable) { _grid.ItemsSource = null; SetStatus("Server path is not reachable.", bad); return; }
+        if (!s.HasRoot) { _grid.ItemsSource = null; SetStatus("No CLO1A data yet. Start clo1a_sync on a sender PC (CLO1A.exe > Open sync menu).", muted); return; }
+
+        var all = s.Rows.OrderByDescending(r => r.Time, StringComparer.Ordinal).ToList();
+        _grid.ItemsSource = all.Take(MaxRowsShown).ToList();
+
+        if (all.Count == 0)
+        {
+            SetStatus("Sender is set up, but no file has been sent yet.", muted);
+        }
+        else
+        {
+            var last = all[0];
+            SetStatus("Last file: " + last.RelPath + "  -  machine " + last.MachineShow + "  -  sent by " + last.SenderPc + "  -  " + last.Time
+                      + "     (" + all.Count + " files in the log)", ink);
+        }
+
+        // isang chip kada machine: ilang file at kailan ang huli
+        foreach (var grp in all.GroupBy(r => string.IsNullOrWhiteSpace(r.Machine) ? NoMachine : r.Machine)
+                               .OrderBy(g => g.Key == NoMachine ? 1 : 0)
+                               .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            var lastTime = grp.Select(r => r.Time).OrderByDescending(t => t, StringComparer.Ordinal).First();
+            var when = lastTime.Length >= 16 ? lastTime.Substring(5, 11) : lastTime;       // MM-dd HH:mm
+            var panel = new StackPanel { Orientation = Orientation.Horizontal };
+            panel.Children.Add(new TextBlock { Text = grp.Key, FontWeight = FontWeights.Bold, Foreground = ink, VerticalAlignment = VerticalAlignment.Center });
+            panel.Children.Add(new TextBlock
+            {
+                Text = "   " + grp.Count().ToString(CultureInfo.InvariantCulture) + " files  -  last " + when,
+                Foreground = muted,
+                VerticalAlignment = VerticalAlignment.Center
+            });
+            _chips.Children.Add(new Border
+            {
+                Child = panel,
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(12, 5, 12, 5),
+                Margin = new Thickness(0, 0, 8, 8),
+                Background = Res("AccentSoftBrush", Brushes.LightGray)
+            });
+        }
+
+        // mga sender PC: tumatakbo pa ba ang clo1a_sync
+        foreach (var sd in s.Senders.OrderBy(x => x.Pc, StringComparer.OrdinalIgnoreCase))
+        {
+            bool alive = (DateTime.Now - sd.Beat).TotalSeconds < Math.Max(90, sd.Interval * 3);
+            var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 0) };
+            line.Children.Add(new TextBlock { Text = "\u25CF ", Foreground = alive ? ok : bad });
+            line.Children.Add(new TextBlock
+            {
+                Text = sd.Pc + "  -  " + (alive ? "running" : "offline") + "  -  last seen " + sd.Beat.ToString("MM-dd HH:mm:ss", CultureInfo.InvariantCulture)
+                       + (sd.Kinds.Length > 0 ? "  -  reading: " + sd.Kinds : "  -  no source path set"),
+                Foreground = muted
+            });
+            _senders.Children.Add(line);
+        }
+    }
+}

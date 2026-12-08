@@ -59,4 +59,13 @@
     <PackageReference Include="ClosedXML" Version="0.104.2" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- CLO1A ay hiwalay na project (CLO1A\CLO1A.csproj): huwag isama ang mga file nito sa TDK-TPC -->
+    <Compile Remove="CLO1A\**" />
+    <Page Remove="CLO1A\**" />
+    <ApplicationDefinition Remove="CLO1A\**" />
+    <EmbeddedResource Remove="CLO1A\**" />
+    <None Remove="CLO1A\**" />
+  </ItemGroup>
+
 </Project>

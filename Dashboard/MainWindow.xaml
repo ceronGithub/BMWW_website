@@ -812,6 +812,13 @@
                         <StackPanel x:Name="TargetingHost" TextElement.Foreground="{DynamicResource InkBrush}"/>
                     </TabItem>
 
+                    <!-- CLO1A (read-only): mga file na ipinasa ng clo1a_sync papunta sa <Server path>\CLO1A; may MACHINE at SENT BY (Clo1aPage.cs ang gumagawa ng laman) -->
+                    <TabItem Header="CLO1A">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,8,0,0">
+                            <StackPanel x:Name="Clo1aHost" Margin="0,0,10,0" TextElement.Foreground="{DynamicResource InkBrush}"/>
+                        </ScrollViewer>
+                    </TabItem>
+
                 </TabControl>
 
                 <!-- Walang data / hindi maabot ang server -->
@@ -862,6 +869,7 @@
                                                 <RadioButton GroupName="Nav" Content="Endorsement" Tag="2" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
                                                 <RadioButton GroupName="Nav" Content="Tags" Tag="3" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
                                                 <RadioButton GroupName="Nav" Content="Targeting" Tag="4" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                                                <RadioButton GroupName="Nav" Content="CLO1A" Tag="5" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
                                             </StackPanel>
                                         </DockPanel>
             </Border>

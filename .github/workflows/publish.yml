@@ -26,6 +26,10 @@ jobs:
       - name: Publish Dashboard
         run: dotnet publish Dashboard/Dashboard.csproj -c Release -o publish
 
+      # CLO1A: CLO1A.exe + clo1a_sync.bat / clo1a_sync.ps1 (walang kaparehong pangalan ng file sa iba)
+      - name: Publish CLO1A
+        run: dotnet publish CLO1A/CLO1A.csproj -c Release -o publish
+
       - name: Zip
         shell: pwsh
         run: Compress-Archive -Path publish\* -DestinationPath TDK-TPC-win-x64.zip -Force

@@ -1,0 +1,39 @@
+<Window x:Class="CLO1A.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="CLO1A - Paths" Width="900" Height="640" MinWidth="740" MinHeight="540"
+        WindowStartupLocation="CenterScreen" Background="#F4F6F8" FontFamily="Segoe UI" FontSize="13">
+    <Grid Margin="22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock Text="CLO1A" FontSize="22" FontWeight="Bold"/>
+            <TextBlock TextWrapping="Wrap" Foreground="#5B6F86" Margin="0,4,0,0"
+                       Text="Paths lang ang laman nito. Blangko = hindi babasahin. Ang mga may laman lang ang tuloy-tuloy na babasahin ng clo1a_sync.bat, at ang lahat ng madetect ay awtomatikong ipapasa sa SERVER (may subfolder ayon sa kind)."/>
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="PathsHost" Margin="0,0,8,0"/>
+        </ScrollViewer>
+
+        <Grid Grid.Row="2" Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                <TextBlock x:Name="SyncStatus"/>
+                <TextBlock x:Name="SavedText" Foreground="#168F86" Margin="0,2,0,0"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button Content="Open sync menu (Install / Uninstall)" Padding="16,7" Margin="0,0,10,0" Click="OpenSync_Click"/>
+                <Button Content="Check paths" Padding="16,7" Margin="0,0,10,0" Click="Check_Click"/>
+                <Button Content="Save" Padding="26,7" FontWeight="SemiBold" Click="Save_Click"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>
