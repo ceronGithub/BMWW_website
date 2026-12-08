@@ -1,0 +1,43 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Per shift > MODIFY: 6 designs</title>
+<meta name="claude:search" content="Mock-up of 6 designs for the Dashboard Lot tracking Per shift MODIFY window: group sidebar, rowbar table, limits and chart, and an edit panel for operator, bar type, remarks and tag. Sample data, dark console style.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--plate:#0B0F14;--panel:#131A22;--ink:#fff;--mut:#D5DCE6;--rule:#243040;--acc:#3B82F6;--ok:#2EA043;--warn:#E67E22;--bad:#C0392B;--sub:#101720;--line:#1B2531;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--plate);color:var(--ink);font:12.5px/1.4 "Segoe UI",system-ui,sans-serif;padding:14px}
+h1{font-size:18px;margin:0 0 4px}.sub{color:var(--mut);margin:0 0 12px}
+nav{display:flex;gap:6px;margin-bottom:16px}nav a{color:var(--mut);background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:2px 10px;text-decoration:none}
+section{margin:0 0 26px}h2{font-size:14px;margin:0 0 2px}.why{color:var(--mut);margin:0 0 6px}.rec{background:var(--ok);color:#fff;border-radius:10px;padding:0 8px;font-size:11px;margin-left:6px}
+.f{background:var(--plate);border:1px solid var(--rule);border-radius:8px;padding:10px;overflow-x:auto}
+.c{background:var(--panel);border:1px solid #1F2A37;border-radius:6px;padding:8px 10px}
+.g{display:grid;gap:8px}.fl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.col{display:flex;flex-direction:column;gap:8px}
+.p{display:inline-block;border-radius:10px;padding:0 8px;font-size:10.5px;font-weight:600;color:#fff}.dn{background:var(--ok)}.on{background:var(--acc)}.ou{background:var(--bad)}
+.mut{color:var(--mut)}.k{font-size:10px;color:var(--mut);font-weight:600}.chip{background:var(--sub);border:1px solid var(--rule);border-radius:5px;padding:3px 9px;color:var(--mut)}
+.btn{background:var(--ok);border-radius:5px;padding:4px 14px;font-weight:600}
+table{border-collapse:collapse;width:100%}th{text-align:left;font-size:10px;color:var(--mut);padding:3px 6px;border-bottom:1px solid var(--rule)}td{padding:3px 6px;border-bottom:1px solid var(--line);white-space:nowrap}tr.sel td{background:#14284A}
+.bars{display:flex;align-items:flex-end;gap:4px;height:54px;border-top:1px dashed var(--bad);border-bottom:1px dashed var(--bad)}.bars i{flex:1;background:var(--acc);border-radius:2px 2px 0 0}.bars i.o{background:var(--bad)}
+.side div{padding:6px 10px;border-radius:5px;color:var(--mut)}.side .a{background:var(--acc);color:#fff}
+.in{background:var(--sub);border:1px solid var(--rule);border-radius:4px;padding:4px 8px;color:var(--mut)}
+</style></head><body>
+<h1>Dashboard &gt; Lot tracking &gt; Per shift &gt; MODIFY: 6 designs</h1>
+<p class="sub">Mock-up lang (sample data). Wala nang RENAME button sa lahat. Parehong laman: groups (LOT UNIT | MACHINE | DATE), limits (UCL / CL / LCL), chart, table ng rowbar, at pag-edit ng Operator, Bar type, Remarks, Tag.</p>
+<nav id="nav"></nav><div id="out"></div>
+<script>
+const HD=`<div class="fl" style="justify-content:space-between;margin-bottom:8px"><b style="font-size:14px">MODIFY | Morning | 12-07</b><span class="mut">8 lots · 2 machines · 5 DONE</span><span class="chip">✕ Close</span></div>`;
+const GS=["LU2481 | MC-A","LU2479 | MC-B","LU2477 | MC-A","LU2470 | MC-C"];
+const SB=(a)=>`<div class="c side" style="width:170px;flex:none"><div class="k" style="padding:0 10px">GROUPS</div>${GS.map((x,i)=>`<div class="${i==a?"a":""}">${x}</div>`).join("")}</div>`;
+const LIM=`<div class="fl"><span class="chip">UCL 0.30</span><span class="chip">CL 0.25</span><span class="chip">LCL 0.20</span></div>`;
+const CH=`<div class="bars">${[40,55,48,70,52,90,45,60].map((v,i)=>`<i class="${i==5?"o":""}" style="height:${v}%"></i>`).join("")}</div>`;
+const TB=(e)=>`<table><tr><th>ROWBAR</th><th>START</th><th>AVERAGE</th><th>OPERATOR</th><th>BAR TYPE</th><th>TAG</th><th>STATUS</th></tr>${[["RB011","05:20","0.2412","Mia","LB","","DONE"],["RB012","06:10","0.2488","Mia","LB","","ONGOING"],["RB010","04:40","0.3105","Mia","LB","Re-measure","DONE"]].map((r,i)=>`<tr class="${i==0&&e?"sel":""}"><td>${r[0]}</td><td>${r[1]}</td><td style="${r[2]>"0.3"?"color:#ff8a80;font-weight:600":""}">${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td><td><span class="p ${r[6]=="DONE"?"dn":"on"}">${r[6]}</span></td></tr>`).join("")}</table>`;
+const ED=`<div class="c col"><div class="k">EDIT · RB011 · LU2481</div><div><div class="k">OPERATOR</div><div class="in">Mia</div></div><div><div class="k">BAR TYPE</div><div class="in">LB ▾</div></div><div><div class="k">TAG</div><div class="in">NO TAG ▾</div></div><div><div class="k">REMARKS</div><div class="in" style="height:44px">…</div></div><div class="btn" style="text-align:center">SAVE</div></div>`;
+const D=[
+["Group sidebar + table + edit panel","Pareho ng sidebar ng buong page: groups sa kaliwa, napiling group sa gitna, edit panel sa kanan. Isang group lang ang nakikita, kaya hindi humahaba.",1,()=>`${HD}<div class="fl" style="align-items:flex-start;flex-wrap:nowrap">${SB(0)}<div class="col" style="flex:1"><div class="c"><div class="fl" style="justify-content:space-between"><b>LU2481 | MC-A | 12-07</b>${LIM}</div><div style="margin-top:6px">${CH}</div></div><div class="c">${TB(1)}</div></div><div style="width:210px;flex:none">${ED}</div></div>`],
+["Stacked groups + bottom edit bar","Kapareho ng Per shift tab (group sections nakasalansan). Ang edit ay nasa sticky bar sa ibaba.",0,()=>`${HD}<div class="col">${GS.slice(0,2).map(x=>`<div class="c"><b>${x}</b><div style="margin:6px 0">${CH}</div>${TB(0)}</div>`).join("")}<div class="c fl" style="border-color:var(--acc)"><b>RB011</b><span class="in">Mia</span><span class="in">LB ▾</span><span class="in">NO TAG ▾</span><span class="in" style="flex:1">Remarks…</span><span class="btn">SAVE</span></div></div>`],
+["Group tabs on top","Tabs ng group sa taas, table sa ilalim, edit drawer sa kanan kapag may pinili.",0,()=>`${HD}<div class="fl" style="margin-bottom:6px">${GS.map((x,i)=>`<span class="p ${i==0?"on":""}" style="${i?"background:var(--panel);border:1px solid var(--rule)":""};padding:3px 12px">${x}</span>`).join("")}</div><div class="fl" style="align-items:flex-start;flex-wrap:nowrap"><div class="c" style="flex:1">${LIM}<div style="margin:6px 0">${CH}</div>${TB(1)}</div><div style="width:210px;flex:none">${ED}</div></div>`],
+["Chart left, table right","Chart at limits sa kaliwa, table sa kanan; edit sa ilalim ng table.",0,()=>`${HD}<div class="g" style="grid-template-columns:1fr 1.6fr"><div class="col"><div class="c"><b>LU2481 | MC-A</b>${LIM}<div style="margin-top:8px">${CH}</div></div></div><div class="col"><div class="c">${TB(1)}</div>${ED}</div></div>`],
+["Card per rowbar, inline edit","Bawat rowbar ay card na may sariling dropdowns. Walang hiwalay na panel.",0,()=>`${HD}<div class="g" style="grid-template-columns:1fr 1fr">${["RB011","RB012","RB010","RB009"].map((r,i)=>`<div class="c" style="border-left:3px solid var(--${i==1?"acc":"ok"})"><div class="fl" style="justify-content:space-between"><b>${r} · LU2481</b><span class="p ${i==1?"on":"dn"}">${i==1?"ONGOING":"DONE"}</span></div><div class="mut">avg 0.24${i}2 · MC-A</div><div class="fl" style="margin-top:6px"><span class="in">Mia</span><span class="in">LB ▾</span><span class="in">NO TAG ▾</span></div></div>`).join("")}</div>`],
+["Compact table, edit in dialog","Table lang ang nasa window. Double-click ang rowbar, maliit na dialog para sa edit.",0,()=>`${HD}<div class="c">${TB(1)}</div><div class="c col" style="width:260px;margin:-70px 0 0 auto;position:relative;border-color:var(--acc);box-shadow:0 8px 24px #000a"><b>Edit RB011</b><div class="in">Mia</div><div class="fl"><span class="in">LB ▾</span><span class="in">NO TAG ▾</span></div><div class="fl"><span class="btn">SAVE</span><span class="chip">Cancel</span></div></div>`]
+];
+document.getElementById("nav").innerHTML=D.map((x,i)=>`<a href="#d${i+1}">${i+1}</a>`).join("");
+document.getElementById("out").innerHTML=D.map((x,i)=>`<section id="d${i+1}"><h2>${i+1}. ${x[0]}${x[2]?'<span class="rec">RECOMMENDED</span>':""}</h2><p class="why">${x[1]}</p><div class="f">${x[3]()}</div></section>`).join("");
+</script></body></html>

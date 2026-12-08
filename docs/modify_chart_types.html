@@ -1,0 +1,35 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>MODIFY: 6 chart types</title>
+<meta name="claude:search" content="Mock-up of 6 alternative chart types for the average per rowbar in the Dashboard Lot tracking Per shift MODIFY window: columns, lollipop, area, bullet rows, histogram and heat strip, each with UCL CL LCL limits. Sample data.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--plate:#0B0F14;--panel:#131A22;--ink:#fff;--mut:#D5DCE6;--rule:#243040;--acc:#3B82F6;--ok:#2EA043;--bad:#C0392B;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
+body{margin:0;background:var(--plate);color:var(--ink);font:12.5px/1.4 "Segoe UI",system-ui,sans-serif;padding:14px}
+h1{font-size:18px;margin:0 0 4px}.sub{color:var(--mut);margin:0 0 12px}
+nav{display:flex;gap:6px;margin-bottom:16px}nav a{color:var(--mut);background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:2px 10px;text-decoration:none}
+section{margin:0 0 24px}h2{font-size:14px;margin:0 0 2px}.why{color:var(--mut);margin:0 0 6px}.rec{background:var(--ok);color:#fff;border-radius:10px;padding:0 8px;font-size:11px;margin-left:6px}
+.f{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:10px;overflow-x:auto}svg{display:block;max-width:100%;height:auto}text{fill:#D5DCE6;font-size:10px}
+</style></head><body>
+<h1>Per shift &gt; MODIFY: 6 chart types</h1>
+<p class="sub">Mock-up lang (sample data). Pareho ang laman: AVERAGE ng bawat rowbar laban sa UCL / CL / LCL ng wafer. Pula = labas sa limit. Ang kasalukuyan ay line chart na may points.</p>
+<nav id="nav"></nav><div id="out"></div>
+<script>
+const V=[0.241,0.252,0.236,0.268,0.244,0.312,0.258,0.229,0.247,0.195],N=V.map((_,i)=>"RB"+String(i+1).padStart(3,"0")),U=0.30,C=0.25,Lc=0.20;
+const W=640,H=190,L=44,R=64,T=12,B=26,mn=0.17,mx=0.34;
+const Y=v=>T+(H-T-B)*(mx-v)/(mx-mn),X=i=>L+(W-L-R)*(i+0.5)/V.length,bw=(W-L-R)/V.length;
+const out=v=>v>U||v<Lc,col=v=>out(v)?"#C0392B":"#3B82F6";
+const lim=`<line x1="${L}" x2="${W-R}" y1="${Y(U)}" y2="${Y(U)}" stroke="#C0392B" stroke-dasharray="5 4"/><line x1="${L}" x2="${W-R}" y1="${Y(Lc)}" y2="${Y(Lc)}" stroke="#C0392B" stroke-dasharray="5 4"/><line x1="${L}" x2="${W-R}" y1="${Y(C)}" y2="${Y(C)}" stroke="#2EA043"/><text x="${W-R+6}" y="${Y(U)+3}">UCL 0.30</text><text x="${W-R+6}" y="${Y(C)+3}">CL 0.25</text><text x="${W-R+6}" y="${Y(Lc)+3}">LCL 0.20</text>`;
+const band=`<rect x="${L}" y="${Y(U)}" width="${W-L-R}" height="${Y(Lc)-Y(U)}" fill="#2EA04322"/>`;
+const ax=`${N.map((n,i)=>`<text x="${X(i)}" y="${H-8}" text-anchor="middle">${n.slice(2)}</text>`).join("")}`;
+const svg=(x)=>`<svg viewBox="0 0 ${W} ${H}" width="${W}"><rect width="${W}" height="${H}" rx="6" fill="#0B0F14"/>${x}${ax}</svg>`;
+const D=[
+["Columns with limit band","Bar bawat rowbar; pula kapag labas. Pinakamadaling basahin: kita agad kung alin ang lampas.",1,()=>svg(band+V.map((v,i)=>`<rect x="${X(i)-bw*0.32}" y="${Y(Math.max(v,mn))}" width="${bw*0.64}" height="${Y(mn)-Y(v)}" rx="2" fill="${col(v)}"/>`).join("")+lim)],
+["Lollipop (dot + stem)","Tuldok sa dulo ng manipis na linya mula sa CL. Malinis kapag maraming rowbar.",0,()=>svg(band+V.map((v,i)=>`<line x1="${X(i)}" x2="${X(i)}" y1="${Y(C)}" y2="${Y(v)}" stroke="${col(v)}" stroke-width="2"/><circle cx="${X(i)}" cy="${Y(v)}" r="5" fill="${col(v)}"/>`).join("")+lim)],
+["Area with limit band","Kulay na area sa ilalim ng average; maganda para sa trend.",0,()=>svg(band+`<polygon points="${X(0)},${Y(mn)} ${V.map((v,i)=>X(i)+","+Y(v)).join(" ")} ${X(V.length-1)},${Y(mn)}" fill="#3B82F644" stroke="#3B82F6" stroke-width="2"/>`+V.map((v,i)=>out(v)?`<circle cx="${X(i)}" cy="${Y(v)}" r="5" fill="#C0392B"/>`:"").join("")+lim)],
+["Bullet rows (horizontal)","Isang guhit kada rowbar na may marker sa loob ng UCL / LCL, parang VS LIMITS column.",0,()=>{const h=26,w=520,s=v=>40+(w-40)*(v-mn)/(mx-mn);return `<svg viewBox="0 0 ${W} ${h*6+10}" width="${W}"><rect width="${W}" height="${h*6+10}" rx="6" fill="#0B0F14"/>${V.slice(4,10).map((v,i)=>`<text x="6" y="${i*h+22}">${N[i+4]}</text><rect x="${s(Lc)}" y="${i*h+10}" width="${s(U)-s(Lc)}" height="14" fill="#2EA04333"/><line x1="${s(C)}" x2="${s(C)}" y1="${i*h+8}" y2="${i*h+26}" stroke="#2EA043"/><circle cx="${s(v)}" cy="${i*h+17}" r="6" fill="${col(v)}"/><text x="${s(v)+10}" y="${i*h+21}">${v.toFixed(3)}</text>`).join("")}</svg>`}],
+["Histogram (distribution)","Ilang rowbar ang nasa bawat range; kita kung nakasentro sa CL.",0,()=>{const bins=[0.17,0.2,0.22,0.24,0.26,0.28,0.30,0.32,0.34],cnt=bins.slice(0,-1).map((b,i)=>V.filter(v=>v>=b&&v<bins[i+1]).length),bwd=(W-L-R)/cnt.length,my=4,Yc=c=>T+(H-T-B)*(my-c)/my;return `<svg viewBox="0 0 ${W} ${H}" width="${W}"><rect width="${W}" height="${H}" rx="6" fill="#0B0F14"/>${cnt.map((c,i)=>`<rect x="${L+i*bwd+3}" y="${Yc(c)}" width="${bwd-6}" height="${Yc(0)-Yc(c)}" fill="${bins[i]>=U||bins[i+1]<=Lc?"#C0392B":"#3B82F6"}"/><text x="${L+i*bwd+bwd/2}" y="${H-8}" text-anchor="middle">${bins[i].toFixed(2)}</text>`).join("")}</svg>`}],
+["Heat strip","Isang hilera ng kulay (berde / pula) bawat rowbar. Pinakamaliit, mabilis i-scan.",0,()=>`<svg viewBox="0 0 ${W} 74" width="${W}"><rect width="${W}" height="74" rx="6" fill="#0B0F14"/>${V.map((v,i)=>`<rect x="${L+i*58}" y="10" width="52" height="34" rx="4" fill="${out(v)?"#C0392B":Math.abs(v-C)<0.015?"#2EA043":"#1f7a38"}"/><text x="${L+i*58+26}" y="31" text-anchor="middle" style="fill:#fff">${v.toFixed(3)}</text><text x="${L+i*58+26}" y="62" text-anchor="middle">${N[i].slice(2)}</text>`).join("")}</svg>`]
+];
+document.getElementById("nav").innerHTML=D.map((x,i)=>`<a href="#c${i+1}">${i+1}</a>`).join("");
+document.getElementById("out").innerHTML=D.map((x,i)=>`<section id="c${i+1}"><h2>${i+1}. ${x[0]}${x[2]?'<span class="rec">RECOMMENDED</span>':""}</h2><p class="why">${x[1]}</p><div class="f">${x[3]()}</div></section>`).join("");
+</script></body></html>

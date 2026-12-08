@@ -296,7 +296,7 @@ public sealed class LotShiftView
         openShift.Click += (_, _) => ShowShiftDialog(g, shifts, owner, onChanged);
         head.Children.Add(openShift);
 
-        // RENAME at OPEN FILE LOCATION: katabi ng OPEN. Isang group = diretso; marami = lalabas ang listahan ng group ng shift
+        // OPEN FILE LOCATION at EXPORT: katabi ng MODIFY. (Inalis na ang RENAME button.) Isang group = diretso; marami = lalabas ang listahan ng group ng shift
         var tools = new StackPanel { Orientation = Orientation.Horizontal };
         Button ToolBtn(string text, string tip, Action<LotGroupsView.Grp> act)
         {
@@ -317,7 +317,6 @@ public sealed class LotShiftView
             };
             return b;
         }
-        tools.Children.Add(ToolBtn("RENAME", "Rename the group of this shift", gp => groupsView.Rename(gp, owner, onChanged)));
         tools.Children.Add(ToolBtn("OPEN FILE LOCATION", "Open the folder of the group's Excel file in File Explorer", gp => LotGroupsView.OpenGroupLocation(gp, owner)));
         tools.Children.Add(ToolBtn("EXPORT TO EXCEL", "Export the group (with previous data of the wafer) to an Excel file you choose", gp => GroupExcelExport.Export(gp, owner)));      // S5-03e
         try { Slider_lapping.ButtonIcons.Apply(tools); } catch { /* icon lang; ligtas laktawan */ }
@@ -364,7 +363,7 @@ public sealed class LotShiftView
         var body = new StackPanel();
         body.Children.Add(new TextBlock
         {
-            Text = "MODIFY: change the Operator, Bar type, Remarks and Tag of the latest rowbars (press Enter or click away to save). PREVIOUS rows are locked.",
+            Text = "MODIFY: double-click a rowbar to edit its Operator, Bar type, Remarks and Tag. PREVIOUS rows are locked.",
             Foreground = (Brush)Application.Current.FindResource("MutedBrush"), Margin = new Thickness(2, 0, 0, 2), TextWrapping = TextWrapping.Wrap,
         });
         // iisang OPEN: kada group (wafer + machine) ang limits (UCL / CL / LCL), chart at table
@@ -376,7 +375,7 @@ public sealed class LotShiftView
                 Margin = new Thickness(2, 14, 0, 6),
             });
             var gp = grp;
-            body.Children.Add(LotGroupsView.BuildBody(gp, owner, onChanged, x => BuildGrid(g, x.Rows, true, true)));
+            body.Children.Add(LotGroupsView.BuildBody(gp, owner, onChanged, x => BuildGrid(g, x.Rows, true, true, null, true)));
         }
         return body;
     }
@@ -397,6 +396,29 @@ public sealed class LotShiftView
         win.Fill(dialogBody);
         FadeIn(dialogBody, 0);
         win.Show();
+    }
+
+    /// <summary>MODIFY window (design 6): maliit na dialog na may Operator, Bar type, Remarks at Tag ng isang rowbar. Gamit ang parehong panel at saving ng BuildModifyPanel.</summary>
+    private static void ShowEditDialog(ShiftGrp g, LotRowVm r, DataGrid grid)
+    {
+        try
+        {
+            var (panel, pick) = BuildModifyPanel(g);
+            pick(r, grid);
+            panel.Margin = new Thickness(0);
+            var close = new Button { Content = "CLOSE", Style = (Style)Application.Current.FindResource("GhostButton"), MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0), IsCancel = true };
+            var win = new Window
+            {
+                Title = $"Edit rowbar {r.RowbarNo}{r.Block}  \u00B7  {r.Machine}", Width = 400, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize,
+                ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = Window.GetWindow(grid),
+                Style = (Style)Application.Current.FindResource("AppWindow"),
+                Content = new StackPanel { Margin = new Thickness(22, 18, 22, 18), Children = { panel, close } },
+            };
+            win.Closing += (_, _) => System.Windows.Input.Keyboard.ClearFocus();        // i-save ang tina-type (LostFocus) bago magsara
+            win.Closed += (_, _) => { _picked = null; _pickedGrid = null; try { grid.Items.Refresh(); } catch { /* nasara na ang window */ } };
+            win.ShowDialog();
+        }
+        catch (Exception ex) { DashLog.Error("Edit dialog", ex); }
     }
 
     private static bool _prompting;
@@ -773,7 +795,7 @@ public sealed class LotShiftView
     }
 
     /// <summary>groupMode = table ng isang group: wala ang DATE, MACHINE at WAFER (nasa header ng group). May AVERAGE ang dalawa (pula kapag labas sa limit ng wafer).</summary>
-    private static DataGrid BuildGrid(ShiftGrp g, IEnumerable<LotRowVm> rows, bool groupMode, bool modify = false, Action<LotRowVm, DataGrid>? onPick = null)
+    private static DataGrid BuildGrid(ShiftGrp g, IEnumerable<LotRowVm> rows, bool groupMode, bool modify = false, Action<LotRowVm, DataGrid>? onPick = null, bool dialogEdit = false)
     {
         var grid = new DataGrid
         {
@@ -821,7 +843,7 @@ public sealed class LotShiftView
             Header = "VS LIMITS", MinWidth = 160, CanUserSort = false, Width = new DataGridLength(1, DataGridLengthUnitType.Auto),
             CellTemplate = new DataTemplate { VisualTree = new FrameworkElementFactory(typeof(LimitGauge)) },
         });
-        if (modify)
+        if (modify && !dialogEdit)          // dialogEdit (MODIFY window): read-only ang table; double-click = dialog ng pag-edit
             grid.Columns.Add(TextColumn("OPERATOR", 120, r => r.Operator, (r, v) =>
             {
                 RowEditStore.Update(r.SenderDir, d => d.Row(r.Id).Operator = v);
@@ -829,14 +851,14 @@ public sealed class LotShiftView
                 GroupExcelPatch.PatchRowAsync(r.SenderDir, r.Barcode, r.Start, v, null, null);
             }));
         else Col("OPERATOR", nameof(LotRowVm.Operator), 120);
-        if (onPick == null) grid.Columns.Add(ComboColumn("BAR TYPE", 110, _ => BarTypes, r => r.BarType, (r, v) =>
+        if (onPick == null && !dialogEdit) grid.Columns.Add(ComboColumn("BAR TYPE", 110, _ => BarTypes, r => r.BarType, (r, v) =>
         {
             RowEditStore.Update(r.SenderDir, d => d.Row(r.Id).BarType = v);
             r.BarType = v;
             GroupExcelPatch.PatchRowAsync(r.SenderDir, r.Barcode, r.Start, null, v, null);     // S5-03d
         }, modify));
         else Col("BAR TYPE", nameof(LotRowVm.BarType), 110);          // layout 25: sa shift card, MODIFY panel lang ang nag-eedit
-        if (modify)
+        if (modify && !dialogEdit)
             grid.Columns.Add(TextColumn("REMARKS", 160, r => r.Note, (r, v) =>
             {
                 RowEditStore.Update(r.SenderDir, d => d.Row(r.Id).Remarks = v);          // ilalapat ng TDK-TPC sa lot_tracking.json (Note)
@@ -846,7 +868,7 @@ public sealed class LotShiftView
         Col("STATUS", nameof(LotRowVm.StatusText), 170);
         grid.Columns.Add(AlarmColumn());          // S6-04: ALARM (FOR CONTINUE / CONTINUE RUNNING) kapareho ng Rowbar table
         var tagOptions = BaseTags.Concat(g.Rows.Select(r => r.Tag)).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (onPick == null) grid.Columns.Add(ComboColumn("TAG", 190, _ => tagOptions, r => r.Tag, (r, v) => SetTagWithConflict(grid, r, v), modify));
+        if (onPick == null && !dialogEdit) grid.Columns.Add(ComboColumn("TAG", 190, _ => tagOptions, r => r.Tag, (r, v) => SetTagWithConflict(grid, r, v), modify));
         else Col("TAG", nameof(LotRowVm.Tag), 190);                   // layout 25: read-only sa table; MODIFY panel lang ang nag-eedit
         // S4-16: pagpili ng row = hihingin ang operator ng shift (isang beses lang)
         grid.SelectionChanged += (_, _) =>
@@ -866,6 +888,16 @@ public sealed class LotShiftView
             }
             grid.PreviewMouseLeftButtonDown += (_, e) => PickFrom(e.OriginalSource);
             grid.GotKeyboardFocus += (_, e) => PickFrom(e.OriginalSource);
+        }
+        if (dialogEdit)
+        {
+            // MODIFY window: double-click ng rowbar = maliit na dialog para sa Operator, Bar type, Remarks at Tag
+            grid.ToolTip = "Double-click a rowbar to edit it";
+            grid.MouseDoubleClick += (_, e) =>
+            {
+                for (var d = e.OriginalSource as DependencyObject; d != null; d = (d is Visual || d is System.Windows.Media.Media3D.Visual3D) ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+                    if (d is DataGridRow row) { if (row.Item is LotRowVm rv) { e.Handled = true; ShowEditDialog(g, rv, grid); } return; }
+            };
         }
         // green = DONE, red = ONGOING (kapareho ng main table)
         grid.LoadingRow += (_, e) =>

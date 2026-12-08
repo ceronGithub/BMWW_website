@@ -894,6 +894,8 @@ public partial class MainWindow : Window
         LotCountText.Text = $"{shown.Count} of {_allLots.Count} lots  -  updated {DateTime.Now:HH:mm:ss}";
 
         _shownLots = shown;
+        try { _rowbarBoard.Render(RowbarBoardHost, shown, ShowRowbarDetail); }
+        catch (Exception ex) { DashLog.Error("Rowbar board", ex); }        // hindi dapat masira ang Lot tracking dahil dito
         try { _overview.Render(LotOverviewHost, shown, PickLot, LotAttentionHost); }
         catch (Exception ex) { DashLog.Error("Lot overview", ex); }       // hindi dapat masira ang Lot tracking dahil dito
         RenderGroups(false);
@@ -902,8 +904,33 @@ public partial class MainWindow : Window
     /// <summary>NEEDS ATTENTION: piliin ang row sa ALL MEASURE ROWBAR at i-scroll ito sa view.</summary>
     private void PickLot(LotRowVm r)
     {
-        try { LotSubTabs.SelectedIndex = 0; LotsGrid.UpdateLayout(); LotsGrid.SelectedItem = r; LotsGrid.ScrollIntoView(r); LotsGrid.BringIntoView(); }   // balik sa Rowbar sub-tab
+        try { LotSubTabs.SelectedIndex = 0; LotsGrid.UpdateLayout(); LotsGrid.SelectedItem = r; LotsGrid.ScrollIntoView(r); LotsGrid.BringIntoView(); ShowRowbarDetail(r); }   // balik sa Rowbar sub-tab + dialog ng detalye
         catch (Exception ex) { DashLog.Error("Pick lot", ex); }
+    }
+
+    private readonly RowbarBoardView _rowbarBoard = new();
+    private RowbarDetailWindow? _rowbarDetail;
+
+    /// <summary>Rowbar board: buksan ang dialog na may lahat ng detalye ng napiling rowbar (isang dialog lang ang bukas).</summary>
+    private void ShowRowbarDetail(LotRowVm r)
+    {
+        try
+        {
+            _rowbarDetail?.Close();
+            var w = new RowbarDetailWindow(r, path => LotImage_Click(new Button { Tag = path }, new RoutedEventArgs())) { Owner = this };
+            w.Closed += (_, _) => { if (ReferenceEquals(_rowbarDetail, w)) _rowbarDetail = null; };
+            _rowbarDetail = w;
+            w.Show();
+        }
+        catch (Exception ex) { DashLog.Error("Rowbar detail", ex); }
+    }
+
+    private void RowbarViewToggle_Click(object sender, RoutedEventArgs e)
+    {
+        bool toTable = RowbarBoardScroll.Visibility == Visibility.Visible;
+        RowbarBoardScroll.Visibility = toTable ? Visibility.Collapsed : Visibility.Visible;
+        RowbarTableCard.Visibility = toTable ? Visibility.Visible : Visibility.Collapsed;
+        RowbarViewToggle.Content = toTable ? "BOARD VIEW" : "TABLE VIEW";
     }
 
     // ---------- mga table ng group (Sheet 3, BA682) ----------

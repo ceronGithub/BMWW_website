@@ -290,7 +290,7 @@ public sealed class LotGroupsView
             if (err != null) MessageBox.Show(owner, "Could not save the name: " + err, "Rename group");
             onChanged();
         };
-        if (openShift == null) head.Children.Add(rename);
+        // RENAME button inalis (hiniling ni Ceron); hindi na idinadagdag sa header ng group card.
 
         // Open file location: ang folder ng Excel ng group ([Sender folder]\group_lot_monitoring\[key].xlsx); kapag may file, naka-select ito sa Explorer
         var open = new Button { Content = "OPEN FILE LOCATION", Style = (Style)Application.Current.FindResource("GhostButton"), Height = 26, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Open the folder of this group's Excel file in File Explorer" };

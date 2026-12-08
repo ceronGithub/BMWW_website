@@ -657,7 +657,7 @@
                             <!-- Lot tracking overview: buod (LOTS / ONGOING / DONE / OUT OF LIMIT / NEEDS ATTENTION) at listahan ng NEEDS ATTENTION -->
                             <StackPanel x:Name="LotOverviewHost" Margin="0,0,0,4"/>
                             <!-- Layout 7: sub-tabs sa loob ng Lot tracking (isang section lang ang bukas): Rowbar | Per shift & groups | Needs attention -->
-                            <TabControl x:Name="LotSubTabs" Style="{StaticResource PillTabs}" Margin="0,4,0,0">
+                            <TabControl x:Name="LotSubTabs" Style="{StaticResource SideTabs}" Margin="0,4,0,0">
                             <TabItem Header="Rowbar">
                             <Grid Height="440" TextElement.Foreground="{DynamicResource InkBrush}">
                             <Grid Margin="0">
@@ -666,12 +666,19 @@
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
                             <StackPanel Grid.Row="0" Margin="2,0,0,8">
-                                <TextBlock Text="ALL MEASURE ROWBAR" Style="{StaticResource SectionTitle}" Margin="0,0,0,2"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="ALL MEASURE ROWBAR" Style="{StaticResource SectionTitle}" Margin="0,0,0,2" VerticalAlignment="Center"/>
+                                    <Button x:Name="RowbarViewToggle" Content="TABLE VIEW" Style="{StaticResource GhostButton}" Height="26" Padding="10,0" Margin="14,0,0,0" Click="RowbarViewToggle_Click" ToolTip="Switch between the board (ONGOING | DONE | NEEDS ATTENTION) and the full table"/>
+                                </StackPanel>
                                 <!-- S5-03f: saan nagbabago ng measured rowbar -->
                                 <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
                                            Text="This table is read-only. To modify a measured rowbar (Operator, Bar type, Remarks, Tag), go to Lot tracking &gt; Per shift &amp; groups &gt; MODIFY in this Dashboard, or to Lot tracking in Slider_lapping on the machine PC (select the row, then SET OPERATOR / SET BAR TYPE / SET TAG; Barcode and Status are set only in Slider_lapping)."/>
                             </StackPanel>
-                            <Border Style="{StaticResource Card}" Padding="0,0,0,6" Grid.Row="1">
+                            <!-- Rowbar board: ONGOING | DONE | NEEDS ATTENTION; click = dialog na may lahat ng detalye (RowbarBoard.cs) -->
+                            <ScrollViewer x:Name="RowbarBoardScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel x:Name="RowbarBoardHost"/>
+                            </ScrollViewer>
+                            <Border x:Name="RowbarTableCard" Visibility="Collapsed" Style="{StaticResource Card}" Padding="0,0,0,6" Grid.Row="1">
 <DataGrid x:Name="LotsGrid" IsReadOnly="True" SelectionMode="Extended" HorizontalScrollBarVisibility="Auto">
                                 <!-- Sheet 3 (AB673): DONE = green highlight, ONGOING = red highlight -->
                                 <DataGrid.RowStyle>

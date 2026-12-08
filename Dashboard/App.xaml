@@ -82,6 +82,55 @@
                 <Setter Property="Padding" Value="14,11"/>
             </Style>
 
+            <!-- Lot tracking: sub-tabs sa kaliwa (sidebar). Sa Dashboard lang; hindi ginalaw ang Theme.xaml -->
+            <Style x:Key="SideTabItem" TargetType="TabItem">
+                <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+                <Setter Property="FontSize" Value="13"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="TabItem">
+                            <Grid Margin="0,0,0,4" SnapsToDevicePixels="True">
+                                <Border x:Name="hover" CornerRadius="8" Background="{StaticResource OverlayDarkBrush}" Opacity="0"/>
+                                <Border x:Name="sel" CornerRadius="8" Background="{StaticResource AccentBrush}" Opacity="0"/>
+                                <ContentPresenter ContentSource="Header" Margin="14,9" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                                  TextElement.Foreground="{TemplateBinding Foreground}"/>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="hover" Property="Opacity" Value="1"/></Trigger>
+                                <Trigger Property="IsSelected" Value="True">
+                                    <Setter Property="Foreground" Value="White"/>
+                                    <Setter TargetName="hover" Property="Opacity" Value="0"/>
+                                    <Setter TargetName="sel" Property="Opacity" Value="1"/>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="SideTabs" TargetType="TabControl">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="BorderThickness" Value="0"/>
+                <Setter Property="Padding" Value="0"/>
+                <Setter Property="ItemContainerStyle" Value="{StaticResource SideTabItem}"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="TabControl">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" IsItemsHost="True" Width="170" Margin="0,0,14,0"/>
+                                <ContentPresenter Grid.Column="1" ContentSource="SelectedContent"/>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <!-- Lahat ng table ng Dashboard: modern look galing sa Theme.xaml (ModernGrid), mas malinaw na font -->
             <Style TargetType="DataGrid" BasedOn="{StaticResource ModernGrid}">
                 <Setter Property="FontFamily" Value="Segoe UI"/>
