@@ -149,13 +149,19 @@ function Sync-Newest([string]$srcDir, [string]$dstDir) {
     return $n
 }
 
-function Sync-Sender([string]$sd, [string]$cd) {
+# S6-07: dalawang pass para hindi maantala ang status ng isang machine ng mabigat na sync ng ibang machine.
+# Pass 1 (mabilis): status, ongoing, master unit ng LAHAT ng machine. Pass 2 (mabigat): Master / Calibration, lot tracking, trend.
+function Sync-SenderFast([string]$sd, [string]$cd) {
     $n = 0
-    # UNA ang status at ang Master / Calibration (para ang Dashboard ang unang makakita ng bagong Master / Calibration,
-    # bago ang Endorsement), saka ang lot tracking at trend.
     foreach ($rel in @('machine_status\machine_status.json', 'machine_status\ongoing.json', 'master_unit\master_unit.json', 'master_unit\master_unit_progress.json')) {
         $n += Sync-File (Join-Path $sd $rel) (Join-Path $cd $rel)
     }
+    return $n
+}
+
+function Sync-SenderSlow([string]$sd, [string]$cd) {
+    $n = 0
+    # Master / Calibration muna (para ang Dashboard ang unang makakita ng bagong Master / Calibration, bago ang Endorsement), saka ang lot tracking at trend.
     $n += Sync-Newest (Join-Path $sd 'Correlation\Master')      (Join-Path $cd 'Correlation\Master')
     $n += Sync-Newest (Join-Path $sd 'Correlation\Calibration') (Join-Path $cd 'Correlation\Calibration')
     foreach ($rel in @('lot_tracking\lot_tracking.json', 'lot_tracking\group_overrides.json', 'lot_tracking\row_edits.json',
@@ -187,13 +193,22 @@ while ($true) {
             else {
                 $reachable = $true
                 $seen = @{}
+                $machines = @()
                 foreach ($pc in @(Get-ChildItem -LiteralPath $senderRoot -Directory)) {
                     foreach ($sn in @(Get-ChildItem -LiteralPath $pc.FullName -Directory)) {
                         $key = $pc.Name + '\' + $sn.Name
                         $seen[$key.ToLowerInvariant()] = $true
-                        try { $copied += Sync-Sender $sn.FullName (Join-Path $cacheDir ('sender\' + $key)) }
-                        catch { Write-Log ("Error in {0}: {1}" -f $key, $_.Exception.Message); $err = "Could not copy $key" }
+                        $machines += ,@($key, $sn.FullName)
                     }
+                }
+                # S6-07: pass 1 = status / ongoing ng LAHAT ng machine (mabilis); pass 2 = mabibigat na file
+                foreach ($m in $machines) {
+                    try { $copied += Sync-SenderFast $m[1] (Join-Path $cacheDir ('sender\' + $m[0])) }
+                    catch { Write-Log ("Error in {0}: {1}" -f $m[0], $_.Exception.Message); $err = "Could not copy " + $m[0] }
+                }
+                foreach ($m in $machines) {
+                    try { $copied += Sync-SenderSlow $m[1] (Join-Path $cacheDir ('sender\' + $m[0])) }
+                    catch { Write-Log ("Error in {0}: {1}" -f $m[0], $_.Exception.Message); $err = "Could not copy " + $m[0] }
                 }
                 # machines that no longer exist on the server are removed from the cache too (local files only)
                 $cacheSender = Join-Path $cacheDir 'sender'
