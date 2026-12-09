@@ -396,8 +396,6 @@
                     <!-- Machine status -->
                     <!-- Dashboard: Machines, Master &amp; Calibration at Trend ay nasa isang tab (sub-tabs) -->
                     <TabItem Header="Dashboard">
-                        <TabControl x:Name="DashboardTabs" Style="{StaticResource PillTabs}">
-                        <TabItem Header="Dashboard">
                         <!-- Machines: MachinesGrid (dati) + sa ilalim, strip ng lahat ng sinukat na rowbar kada shift (MachineRowbarStrip.cs) -->
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>
@@ -436,6 +434,198 @@
                         </ScrollViewer>
                     </TabItem>
 
+
+                    <!-- Lot tracking -->
+                    <TabItem Header="Lot tracking">
+                        <Grid Margin="0,8,0,0" TextElement.Foreground="{StaticResource InkBrush}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <WrapPanel Grid.Row="0" Margin="0,0,0,8">
+                                <TextBlock Text="Machine" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ComboBox x:Name="LotMachineFilter" Style="{StaticResource ModernCombo}" MinWidth="170" SelectionChanged="LotFilter_SelectionChanged"/>
+                                <TextBlock Text="Status" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="14,0,8,0"/>
+                                <ComboBox x:Name="LotFilter" Style="{StaticResource ModernCombo}" Width="140" SelectionChanged="LotFilter_SelectionChanged"/>
+                                <TextBlock Text="Tag" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="14,0,8,0"/>
+                                <ComboBox x:Name="LotTagFilter" Style="{StaticResource ModernCombo}" MinWidth="200" SelectionChanged="LotFilter_SelectionChanged"/>
+                                <TextBlock Text="Search wafer" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="14,0,8,0"/>
+                                <TextBox x:Name="LotSearchBox" Width="160" VerticalContentAlignment="Center" TextChanged="LotSearch_TextChanged"/>
+                                <TextBlock x:Name="LotCountText" VerticalAlignment="Center" Margin="14,0,0,0"
+                                           Foreground="{StaticResource MutedBrush}"/>
+                                <!-- Actions: Create group / Add selected lots to a group / Remove from group (piliin ang isa o maraming row) -->
+                                <Button Content="Create group" Style="{StaticResource GhostButton}" Margin="22,0,0,0" Click="LotCreateGroup_Click" Visibility="Collapsed"/>
+                                <TextBlock Text="Add selected to" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="14,0,8,0" Visibility="Collapsed"/>
+                                <ComboBox x:Name="LotGroupPick" Style="{StaticResource ModernCombo}" MinWidth="170" DropDownOpened="LotGroupPick_DropDownOpened" Visibility="Collapsed"/>
+                                <Button Content="ADD" Style="{StaticResource GreenButton}" Margin="8,0,0,0" Click="LotAddToGroup_Click" Visibility="Collapsed"/>
+                                <Button Content="REMOVE FROM GROUP" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="LotRemoveFromGroup_Click" Visibility="Collapsed"/>
+                                <TextBlock x:Name="LotActionText" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{StaticResource MutedBrush}"/>
+                                <!-- Sheet 3: may bagong group sa baba (lokal lang sa Dashboard) -->
+                                <Button x:Name="NewGroupChip" Style="{StaticResource GhostButton}" Margin="14,0,0,0" Visibility="Collapsed" Click="NewGroupChip_Click"/>
+                            </WrapPanel>
+                            <!-- S4-12 (AB621): ALL MEASURE ROWBAR sa taas; sa ilalim ang PER SHIFT at GROUPS na pinagsama (isang shift card, nasa loob ang group tables) -->
+                            <!-- Lot tracking layout fix (2026-12-06): isang page scroll lang; ang table ay may sapat na taas (440), ang combined ay lumalaki ayon sa laman -->
+                            <ScrollViewer x:Name="LotPageScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel Margin="0,0,10,0">
+                            <!-- Lot tracking overview: buod (LOTS / ONGOING / DONE / OUT OF LIMIT / NEEDS ATTENTION) at listahan ng NEEDS ATTENTION -->
+                            <StackPanel x:Name="LotOverviewHost" Margin="0,0,0,4"/>
+                            <!-- Layout 7: sub-tabs sa loob ng Lot tracking (isang section lang ang bukas): Rowbar | Per shift & groups -->
+                            <TabControl x:Name="LotSubTabs" Style="{StaticResource SideTabs}" Margin="0,4,0,0">
+                            <TabItem Header="Rowbar">
+                            <Grid Height="440" TextElement.Foreground="{DynamicResource InkBrush}">
+                            <Grid Margin="0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <StackPanel Grid.Row="0" Margin="2,0,0,8">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="ALL MEASURE ROWBAR" Style="{StaticResource SectionTitle}" Margin="0,0,0,2" VerticalAlignment="Center"/>
+                                    <Button x:Name="RowbarViewToggle" Content="TABLE VIEW" Style="{StaticResource GhostButton}" Height="26" Padding="10,0" Margin="14,0,0,0" Click="RowbarViewToggle_Click" ToolTip="Switch between the board (ONGOING | DONE | NEEDS ATTENTION) and the full table"/>
+                                </StackPanel>
+                                <!-- S5-03f: saan nagbabago ng measured rowbar -->
+                                <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                           Text="This table is read-only. To modify a measured rowbar (Operator, Bar type, Remarks, Tag), go to Lot tracking in BMWW on the machine PC (select the row, then SET OPERATOR / SET BAR TYPE / SET TAG; Barcode and Status are set only in BMWW)."/>
+                            </StackPanel>
+                            <!-- Rowbar board: ONGOING | DONE | NEEDS ATTENTION; click = dialog na may lahat ng detalye (RowbarBoard.cs) -->
+                            <ScrollViewer x:Name="RowbarBoardScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel x:Name="RowbarBoardHost"/>
+                            </ScrollViewer>
+                            <Border x:Name="RowbarTableCard" Visibility="Collapsed" Style="{StaticResource Card}" Padding="0,0,0,6" Grid.Row="1">
+<DataGrid x:Name="LotsGrid" IsReadOnly="True" SelectionMode="Extended" HorizontalScrollBarVisibility="Auto">
+                                <!-- Sheet 3 (AB673): DONE = green highlight, ONGOING = red highlight -->
+                                <DataGrid.RowStyle>
+                                    <Style TargetType="DataGridRow" BasedOn="{StaticResource ModernRow}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Status}" Value="DONE">
+                                                <Setter Property="Background" Value="#262E7D4F"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Status}" Value="ONGOING">
+                                                <Setter Property="Background" Value="#33C0392B"/>
+                                            </DataTrigger>
+                                            <!-- S5: ONGOING na lampas sa karaniwang oras ng pagsukat ng machine = kahel -->
+                                            <DataTrigger Binding="{Binding OverdueShown}" Value="True">
+                                                <Setter Property="Background" Value="#E67E22"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Tag}" Value="Incomplete">
+                                                <Setter Property="Background" Value="#C0392B"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                            </DataTrigger>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource HoverRowBrush}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="Background" Value="{StaticResource SelectRowBrush}"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DataGrid.RowStyle>
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="DATE" Binding="{Binding DateShow}" Width="Auto" MinWidth="110" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="LOT UNIT" Binding="{Binding LotUnit}" Width="Auto" MinWidth="110" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="WAFER" Binding="{Binding WaferShow}" Width="Auto" MinWidth="90" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="ROWBAR NO." Binding="{Binding RowbarNo}" Width="Auto" MinWidth="115" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="BLOCK" Binding="{Binding Block}" Width="Auto" MinWidth="80" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="MEAS. NO." Binding="{Binding MeasNoText}" Width="Auto" MinWidth="105" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="MACHINE NAME" Binding="{Binding Machine}" Width="Auto" MinWidth="150" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="START MEASURING TIME" Binding="{Binding Start}" Width="Auto" MinWidth="205" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="END MEASURING TIME" Binding="{Binding End}" Width="Auto" MinWidth="205" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="BARCODE" Binding="{Binding BarcodeShow}" Width="Auto" MinWidth="140" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="OPERATOR" Binding="{Binding OperatorShow}" Width="Auto" MinWidth="120" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="BAR TYPE" Binding="{Binding BarType}" Width="Auto" MinWidth="100" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="REMARKS" Binding="{Binding Note}" Width="*" MinWidth="160" CanUserSort="False"/>
+                                    <DataGridTemplateColumn Header="IMAGE" Width="Auto" MinWidth="96" CanUserSort="False">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Content="VIEW" Style="{StaticResource GhostButton}" Height="26" Padding="10,0" HorizontalAlignment="Left"
+                                                        Tag="{Binding ImagePath}" ToolTip="Open the image attached to this lot"
+                                                        Visibility="{Binding HasImage, Converter={StaticResource B2V}}" Click="LotImage_Click"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="STATUS" Width="Auto" MinWidth="180" CanUserSort="False">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{Binding StatusBrush}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left">
+                                                    <TextBlock Text="{Binding StatusText}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTemplateColumn Header="ALARM" Width="Auto" MinWidth="175" CanUserSort="False">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{Binding AlarmBrush}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding AlarmText}" Value="">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <TextBlock Text="{Binding AlarmText}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="TAG" Binding="{Binding Tag}" Width="Auto" MinWidth="130" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="GROUP" Binding="{Binding Group}" Width="Auto" MinWidth="120" CanUserSort="False"/>
+                                    <DataGridTemplateColumn Header="ACTIONS" Width="100" CanUserSort="False" Visibility="Collapsed">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Content="REMOVE" Style="{StaticResource GhostButton}" Height="26" Padding="10,0" HorizontalAlignment="Left"
+                                                        ToolTip="Remove this lot from its group (back to the automatic group)"
+                                                        Visibility="{Binding GroupManual, Converter={StaticResource B2V}}" Click="LotRowRemove_Click"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+</Border>
+                            </Grid>
+                            </Grid>
+                            </TabItem>
+                            <TabItem Header="Per shift &amp; groups">
+                            <!-- Sheet 3 (BA682) + PER SHIFT, pinagsama: bawat shift card ay may isang table kada group (SHIFT | LOT UNIT | MACHINE | DATE) sa loob -->
+                            <StackPanel x:Name="LotShiftPanel" Margin="0,10,0,0" TextElement.Foreground="{DynamicResource InkBrush}">
+                                <TextBlock Text="PER SHIFT &amp; GROUPS (all machines, per wafer, per machine)" Style="{StaticResource SectionTitle}" Margin="2,10,0,8"/>
+                                <StackPanel x:Name="LotShiftHost"/>
+                            </StackPanel>
+                            </TabItem>
+                            </TabControl>
+                            </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                    </TabItem>
+
+                    <!-- Endorsement (A-lite): kapareho ng BMWW, read-only; PRINT / EMAIL = pinakabagong PDF sa Server path -->
+                    <TabItem Header="Endorsement">
+                        <local:EndorsementTab x:Name="EndorsementHost" Margin="0,8,0,0"/>
+                    </TabItem>
+
+                    <!-- S4-22: TAGS (read-only): pill badge na may kulay at bilang ng lot kada tag -->
+                    <TabItem Header="Tags">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,8,0,0">
+                            <StackPanel Margin="0,0,10,0">
+                                <TextBlock Text="Tags are set in Lot tracking in BMWW. This page counts the lots of every machine." Foreground="{StaticResource MutedBrush}" Margin="2,0,0,14" TextWrapping="Wrap"/>
+                                <WrapPanel x:Name="TagsHost"/>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
+
+                    <!-- S4-28: TARGETING (2026-12-07: may laman na; TargetingPage.cs ang gumagawa ng laman, galing sa Excel / PPT ng dHDC targeting) -->
+                    <TabItem Header="Targeting">
+                        <StackPanel x:Name="TargetingHost" TextElement.Foreground="{DynamicResource InkBrush}"/>
+                    </TabItem>
+
+
+                    <!-- improvement_3 #14: ABOUT MACHINE/S: Master & Calibration at Trend (inilipat mula sa Dashboard) -->
+                    <TabItem Header="About machine/s">
+                        <TabControl x:Name="AboutMachineTabs" Style="{StaticResource PillTabs}">
                     <!-- Master & Calibration -->
                     <TabItem Header="Master &amp; Calibration">
                         <!-- BA271: scroll pataas / pababa para makita ang buong chart kapag maikli ang window -->
@@ -628,193 +818,6 @@
                         </TabControl>
                     </TabItem>
 
-                    <!-- Lot tracking -->
-                    <TabItem Header="Lot tracking">
-                        <Grid Margin="0,8,0,0" TextElement.Foreground="{StaticResource InkBrush}">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-                            <WrapPanel Grid.Row="0" Margin="0,0,0,8">
-                                <TextBlock Text="Machine" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                <ComboBox x:Name="LotMachineFilter" Style="{StaticResource ModernCombo}" MinWidth="170" SelectionChanged="LotFilter_SelectionChanged"/>
-                                <TextBlock Text="Status" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="14,0,8,0"/>
-                                <ComboBox x:Name="LotFilter" Style="{StaticResource ModernCombo}" Width="140" SelectionChanged="LotFilter_SelectionChanged"/>
-                                <TextBlock Text="Tag" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="14,0,8,0"/>
-                                <ComboBox x:Name="LotTagFilter" Style="{StaticResource ModernCombo}" MinWidth="200" SelectionChanged="LotFilter_SelectionChanged"/>
-                                <TextBlock Text="Search wafer" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="14,0,8,0"/>
-                                <TextBox x:Name="LotSearchBox" Width="160" VerticalContentAlignment="Center" TextChanged="LotSearch_TextChanged"/>
-                                <TextBlock x:Name="LotCountText" VerticalAlignment="Center" Margin="14,0,0,0"
-                                           Foreground="{StaticResource MutedBrush}"/>
-                                <!-- Actions: Create group / Add selected lots to a group / Remove from group (piliin ang isa o maraming row) -->
-                                <Button Content="Create group" Style="{StaticResource GhostButton}" Margin="22,0,0,0" Click="LotCreateGroup_Click" Visibility="Collapsed"/>
-                                <TextBlock Text="Add selected to" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="14,0,8,0" Visibility="Collapsed"/>
-                                <ComboBox x:Name="LotGroupPick" Style="{StaticResource ModernCombo}" MinWidth="170" DropDownOpened="LotGroupPick_DropDownOpened" Visibility="Collapsed"/>
-                                <Button Content="ADD" Style="{StaticResource GreenButton}" Margin="8,0,0,0" Click="LotAddToGroup_Click" Visibility="Collapsed"/>
-                                <Button Content="REMOVE FROM GROUP" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="LotRemoveFromGroup_Click" Visibility="Collapsed"/>
-                                <TextBlock x:Name="LotActionText" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{StaticResource MutedBrush}"/>
-                                <!-- Sheet 3: may bagong group sa baba (lokal lang sa Dashboard) -->
-                                <Button x:Name="NewGroupChip" Style="{StaticResource GhostButton}" Margin="14,0,0,0" Visibility="Collapsed" Click="NewGroupChip_Click"/>
-                            </WrapPanel>
-                            <!-- S4-12 (AB621): ALL MEASURE ROWBAR sa taas; sa ilalim ang PER SHIFT at GROUPS na pinagsama (isang shift card, nasa loob ang group tables) -->
-                            <!-- Lot tracking layout fix (2026-12-06): isang page scroll lang; ang table ay may sapat na taas (440), ang combined ay lumalaki ayon sa laman -->
-                            <ScrollViewer x:Name="LotPageScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                            <StackPanel Margin="0,0,10,0">
-                            <!-- Lot tracking overview: buod (LOTS / ONGOING / DONE / OUT OF LIMIT / NEEDS ATTENTION) at listahan ng NEEDS ATTENTION -->
-                            <StackPanel x:Name="LotOverviewHost" Margin="0,0,0,4"/>
-                            <!-- Layout 7: sub-tabs sa loob ng Lot tracking (isang section lang ang bukas): Rowbar | Per shift & groups -->
-                            <TabControl x:Name="LotSubTabs" Style="{StaticResource SideTabs}" Margin="0,4,0,0">
-                            <TabItem Header="Rowbar">
-                            <Grid Height="440" TextElement.Foreground="{DynamicResource InkBrush}">
-                            <Grid Margin="0">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="*"/>
-                            </Grid.RowDefinitions>
-                            <StackPanel Grid.Row="0" Margin="2,0,0,8">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="ALL MEASURE ROWBAR" Style="{StaticResource SectionTitle}" Margin="0,0,0,2" VerticalAlignment="Center"/>
-                                    <Button x:Name="RowbarViewToggle" Content="TABLE VIEW" Style="{StaticResource GhostButton}" Height="26" Padding="10,0" Margin="14,0,0,0" Click="RowbarViewToggle_Click" ToolTip="Switch between the board (ONGOING | DONE | NEEDS ATTENTION) and the full table"/>
-                                </StackPanel>
-                                <!-- S5-03f: saan nagbabago ng measured rowbar -->
-                                <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                           Text="This table is read-only. To modify a measured rowbar (Operator, Bar type, Remarks, Tag), go to Lot tracking in BMWW on the machine PC (select the row, then SET OPERATOR / SET BAR TYPE / SET TAG; Barcode and Status are set only in BMWW)."/>
-                            </StackPanel>
-                            <!-- Rowbar board: ONGOING | DONE | NEEDS ATTENTION; click = dialog na may lahat ng detalye (RowbarBoard.cs) -->
-                            <ScrollViewer x:Name="RowbarBoardScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                <StackPanel x:Name="RowbarBoardHost"/>
-                            </ScrollViewer>
-                            <Border x:Name="RowbarTableCard" Visibility="Collapsed" Style="{StaticResource Card}" Padding="0,0,0,6" Grid.Row="1">
-<DataGrid x:Name="LotsGrid" IsReadOnly="True" SelectionMode="Extended" HorizontalScrollBarVisibility="Auto">
-                                <!-- Sheet 3 (AB673): DONE = green highlight, ONGOING = red highlight -->
-                                <DataGrid.RowStyle>
-                                    <Style TargetType="DataGridRow" BasedOn="{StaticResource ModernRow}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Status}" Value="DONE">
-                                                <Setter Property="Background" Value="#262E7D4F"/>
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Status}" Value="ONGOING">
-                                                <Setter Property="Background" Value="#33C0392B"/>
-                                            </DataTrigger>
-                                            <!-- S5: ONGOING na lampas sa karaniwang oras ng pagsukat ng machine = kahel -->
-                                            <DataTrigger Binding="{Binding OverdueShown}" Value="True">
-                                                <Setter Property="Background" Value="#E67E22"/>
-                                                <Setter Property="Foreground" Value="White"/>
-                                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Tag}" Value="Incomplete">
-                                                <Setter Property="Background" Value="#C0392B"/>
-                                                <Setter Property="Foreground" Value="White"/>
-                                            </DataTrigger>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter Property="Background" Value="{StaticResource HoverRowBrush}"/>
-                                            </Trigger>
-                                            <Trigger Property="IsSelected" Value="True">
-                                                <Setter Property="Background" Value="{StaticResource SelectRowBrush}"/>
-                                            </Trigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </DataGrid.RowStyle>
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="DATE" Binding="{Binding DateShow}" Width="Auto" MinWidth="110" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="LOT UNIT" Binding="{Binding LotUnit}" Width="Auto" MinWidth="110" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="WAFER" Binding="{Binding WaferShow}" Width="Auto" MinWidth="90" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="ROWBAR NO." Binding="{Binding RowbarNo}" Width="Auto" MinWidth="115" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="BLOCK" Binding="{Binding Block}" Width="Auto" MinWidth="80" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="MEAS. NO." Binding="{Binding MeasNoText}" Width="Auto" MinWidth="105" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="MACHINE NAME" Binding="{Binding Machine}" Width="Auto" MinWidth="150" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="START MEASURING TIME" Binding="{Binding Start}" Width="Auto" MinWidth="205" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="END MEASURING TIME" Binding="{Binding End}" Width="Auto" MinWidth="205" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="BARCODE" Binding="{Binding BarcodeShow}" Width="Auto" MinWidth="140" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="OPERATOR" Binding="{Binding OperatorShow}" Width="Auto" MinWidth="120" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="BAR TYPE" Binding="{Binding BarType}" Width="Auto" MinWidth="100" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="REMARKS" Binding="{Binding Note}" Width="*" MinWidth="160" CanUserSort="False"/>
-                                    <DataGridTemplateColumn Header="IMAGE" Width="Auto" MinWidth="96" CanUserSort="False">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <Button Content="VIEW" Style="{StaticResource GhostButton}" Height="26" Padding="10,0" HorizontalAlignment="Left"
-                                                        Tag="{Binding ImagePath}" ToolTip="Open the image attached to this lot"
-                                                        Visibility="{Binding HasImage, Converter={StaticResource B2V}}" Click="LotImage_Click"/>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="STATUS" Width="Auto" MinWidth="180" CanUserSort="False">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <Border Background="{Binding StatusBrush}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left">
-                                                    <TextBlock Text="{Binding StatusText}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
-                                                </Border>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                    <DataGridTemplateColumn Header="ALARM" Width="Auto" MinWidth="175" CanUserSort="False">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <Border Background="{Binding AlarmBrush}" CornerRadius="10" Padding="10,2" HorizontalAlignment="Left">
-                                                    <Border.Style>
-                                                        <Style TargetType="Border">
-                                                            <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding AlarmText}" Value="">
-                                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                                </DataTrigger>
-                                                            </Style.Triggers>
-                                                        </Style>
-                                                    </Border.Style>
-                                                    <TextBlock Text="{Binding AlarmText}" Foreground="White" FontWeight="SemiBold" FontSize="11"/>
-                                                </Border>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                    <DataGridTextColumn Header="TAG" Binding="{Binding Tag}" Width="Auto" MinWidth="130" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="GROUP" Binding="{Binding Group}" Width="Auto" MinWidth="120" CanUserSort="False"/>
-                                    <DataGridTemplateColumn Header="ACTIONS" Width="100" CanUserSort="False" Visibility="Collapsed">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <Button Content="REMOVE" Style="{StaticResource GhostButton}" Height="26" Padding="10,0" HorizontalAlignment="Left"
-                                                        ToolTip="Remove this lot from its group (back to the automatic group)"
-                                                        Visibility="{Binding GroupManual, Converter={StaticResource B2V}}" Click="LotRowRemove_Click"/>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                </DataGrid.Columns>
-                            </DataGrid>
-</Border>
-                            </Grid>
-                            </Grid>
-                            </TabItem>
-                            <TabItem Header="Per shift &amp; groups">
-                            <!-- Sheet 3 (BA682) + PER SHIFT, pinagsama: bawat shift card ay may isang table kada group (SHIFT | LOT UNIT | MACHINE | DATE) sa loob -->
-                            <StackPanel x:Name="LotShiftPanel" Margin="0,10,0,0" TextElement.Foreground="{DynamicResource InkBrush}">
-                                <TextBlock Text="PER SHIFT &amp; GROUPS (all machines, per wafer, per machine)" Style="{StaticResource SectionTitle}" Margin="2,10,0,8"/>
-                                <StackPanel x:Name="LotShiftHost"/>
-                            </StackPanel>
-                            </TabItem>
-                            </TabControl>
-                            </StackPanel>
-                            </ScrollViewer>
-                        </Grid>
-                    </TabItem>
-
-                    <!-- Endorsement (A-lite): kapareho ng BMWW, read-only; PRINT / EMAIL = pinakabagong PDF sa Server path -->
-                    <TabItem Header="Endorsement">
-                        <local:EndorsementTab x:Name="EndorsementHost" Margin="0,8,0,0"/>
-                    </TabItem>
-
-                    <!-- S4-22: TAGS (read-only): pill badge na may kulay at bilang ng lot kada tag -->
-                    <TabItem Header="Tags">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,8,0,0">
-                            <StackPanel Margin="0,0,10,0">
-                                <TextBlock Text="Tags are set in Lot tracking in BMWW. This page counts the lots of every machine." Foreground="{StaticResource MutedBrush}" Margin="2,0,0,14" TextWrapping="Wrap"/>
-                                <WrapPanel x:Name="TagsHost"/>
-                            </StackPanel>
-                        </ScrollViewer>
-                    </TabItem>
-
-                    <!-- S4-28: TARGETING (2026-12-07: may laman na; TargetingPage.cs ang gumagawa ng laman, galing sa Excel / PPT ng dHDC targeting) -->
-                    <TabItem Header="Targeting">
-                        <StackPanel x:Name="TargetingHost" TextElement.Foreground="{DynamicResource InkBrush}"/>
-                    </TabItem>
-
                 </TabControl>
 
                 <!-- Walang data / hindi maabot ang server -->
@@ -861,6 +864,7 @@
                                                     <TextBlock Text="BMWW" Foreground="White" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0"/>
                                                 </StackPanel>
                                                 <RadioButton GroupName="Nav" Content="Dashboard" Tag="0" IsChecked="True" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                                                <RadioButton GroupName="Nav" Content="About machine/s" Tag="5" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
                                                 <RadioButton GroupName="Nav" Content="Lot tracking" Tag="1" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
                                                 <RadioButton GroupName="Nav" Content="Endorsement" Tag="2" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
                                                 <RadioButton GroupName="Nav" Content="Tags" Tag="3" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>

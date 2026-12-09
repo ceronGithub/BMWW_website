@@ -600,8 +600,10 @@ public partial class MainWindow : Window
             catch (Exception ex) { DashLog.Error("Focus Lot tracking", ex); }
             return;
         }
-        MainTabs.SelectedIndex = 0; SyncNav("0");
-        DashboardTabs.SelectedIndex = kind == "Master" || kind == "Calibration" || kind == "Master or Calibration" ? 1 : 0;      // Master Unit = Machines
+        // improvement_3 #14: Master / Calibration ay nasa ABOUT MACHINE/S na (Tag 5); Master Unit = Dashboard (Tag 0)
+        bool about = kind == "Master" || kind == "Calibration" || kind == "Master or Calibration";
+        MainTabs.SelectedIndex = about ? 5 : 0; SyncNav(about ? "5" : "0");
+        if (about) AboutMachineTabs.SelectedIndex = 0;
     }
 
     /// <summary>I-check ang sidebar item na tugma sa tab (para sumunod ang highlight).</summary>
