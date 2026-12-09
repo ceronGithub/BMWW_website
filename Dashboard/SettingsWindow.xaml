@@ -1,9 +1,36 @@
 <Window x:Class="Dashboard.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Dashboard Settings" Width="640" SizeToContent="Height" ResizeMode="NoResize"
+        Title="Dashboard Settings" Width="700" Height="640" SizeToContent="Manual" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Style="{StaticResource AppWindow}">
+
+    <Window.Resources>
+        <Style x:Key="RailIcon" TargetType="RadioButton">
+            <Setter Property="Width" Value="38"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd" CornerRadius="9" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{StaticResource CardEdgeBrush}"/></Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{StaticResource AccentBrush}"/>
+                                <Setter Property="Foreground" Value="White"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
 
     <!-- Settings ng Dashboard: Server path, Games, Server reader (BAT). (Ang CLO1A reader (BAT) ay nasa CLO1A bookmark > Settings na.) -->
     <Grid>
@@ -11,30 +38,23 @@
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="24,24,24,8">
-
-            <TextBlock Text="Server path" Style="{StaticResource SectionTitle}"/>
-            <TextBlock Text="The Dashboard reads machine status, Master / Calibration and lot tracking from here (read-only). Choose the folder that contains the &quot;sender&quot; folder."
-                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <TextBox x:Name="ServerBox"/>
-                <Button Grid.Column="1" Content="Browse..." Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="BrowseServer_Click"/>
-            </Grid>
-
-            <TextBlock Text="Games" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
-            <CheckBox x:Name="ShowGamesBox" Content="Show the Games button (Dama, Tic-Tac-Toe, Connect 4, Memory Match, Minesweeper, Snake)"/>
-            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                <TextBlock x:Name="PasswordText" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                <Button x:Name="PasswordBtn" Style="{StaticResource GhostButton}" Click="ChangePassword_Click"/>
-            </StackPanel>
-            <TextBlock Text="Games asks for the Games password every time it is opened. The password is saved in the Server path (settings\games_password.lock) and the file is locked, so it cannot be changed here. To change the Games password or the lock password, open BMWW > Settings > Change settings > Dashboard Games password (it asks for the current lock password). Each game starts only after you click START."
-                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
-
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <!-- improvement_3 #17: icon rail (layout 6): BAT files | About and Paths | Games -->
+            <Border Background="{StaticResource SubtleBrush}" BorderBrush="{StaticResource CardEdgeBrush}" BorderThickness="0,0,1,0" Width="52">
+                <StackPanel Margin="0,16,0,0" HorizontalAlignment="Center">
+                    <RadioButton x:Name="RailBat" GroupName="SettingsRail" Style="{StaticResource RailIcon}" Content="&#x2699;" ToolTip="BAT files" IsChecked="True" Checked="Rail_Checked"/>
+                    <RadioButton x:Name="RailPaths" GroupName="SettingsRail" Style="{StaticResource RailIcon}" Content="&#x1F4C1;" ToolTip="About and Paths" Checked="Rail_Checked"/>
+                    <RadioButton x:Name="RailGames" GroupName="SettingsRail" Style="{StaticResource RailIcon}" Content="&#x265F;" ToolTip="Games" Checked="Rail_Checked"/>
+                </StackPanel>
+            </Border>
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="24,24,24,8">
+            <StackPanel x:Name="PageBat" Visibility="Visible">
+            <TextBlock Text="BAT files" FontSize="18" FontWeight="Bold"/>
             <TextBlock Text="Server reader (BAT)" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
             <StackPanel Orientation="Horizontal">
                 <Ellipse x:Name="ReaderDot" Width="10" Height="10" VerticalAlignment="Center"/>
@@ -62,6 +82,35 @@
             </StackPanel>
             <TextBlock Text="Update_From_Folder.bat looks for the Folder name you type here inside the Update path you type here (you can use *, for example BMWW_*), and updates the Dashboard, BMWW and CLO1A with the newer files, without internet. The same values are used in the BMWW and CLO1A Settings (saved on this PC). Press Open BAT for the menu: [1] Install (the watcher starts now, hidden, and again at every Windows login), [2] Uninstall, [3] Start / [4] Stop for this session only, [5] Status, [6] Check for update now (asks Y/N). Start watcher runs it in a window you can watch. The Dashboard has its own watcher (BMWW and CLO1A have theirs). The apps are closed while the files are copied."
                        Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,6"/>
+            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                <Button Content="Open BAT" Style="{StaticResource GhostButton}" Click="OpenUpdateBat_Click"/>
+                <Button Content="Start watcher" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="StartUpdateWatcher_Click"/>
+                <Button Content="Open BAT location" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="OpenUpdateLocation_Click"/>
+            </StackPanel>
+
+            <!-- S4-26 Uninstaller -->
+            <TextBlock Text="BMWW DASHBOARD UNINSTALLER" Style="{StaticResource SectionTitle}" Margin="0,20,0,4"/>
+            <TextBlock Text="Before you uninstall the Dashboard: deletes every file it created on this PC (settings, log, local copy of the server files), then stops and removes the Dashboard BATs from Windows Startup. You see the full list first and must type the PC name. Nothing on the Server path is deleted (your Dashboard edits such as Tag, Operator, group names and wafer limits are shared with other PCs and stay there), and Excel files you exported are not touched. Deleting is permanent."
+                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+            <Button Content="Uninstall Dashboard..." Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="0,10,0,0" Click="Uninstall_Click"/>
+
+            </StackPanel>
+            <StackPanel x:Name="PagePaths" Visibility="Collapsed">
+            <TextBlock Text="About and Paths" FontSize="18" FontWeight="Bold"/>
+            <TextBlock Text="Server path" Style="{StaticResource SectionTitle}"/>
+            <TextBlock Text="The Dashboard reads machine status, Master / Calibration and lot tracking from here (read-only). Choose the folder that contains the &quot;sender&quot; folder."
+                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="ServerBox"/>
+                <Button Grid.Column="1" Content="Browse..." Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="BrowseServer_Click"/>
+            </Grid>
+
+            <TextBlock Text="Update path" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
+            <TextBlock Text="Used by Update_From_Folder.bat: the Folder name is searched inside the Update path (you can use *, for example BMWW_*)." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="110"/>
@@ -90,23 +139,25 @@
                 <TextBox x:Name="UpdateScanBox" Grid.Column="1" MaxLength="4"/>
                 <TextBlock Grid.Column="2" Text="5 to 3600" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0"/>
             </Grid>
-            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                <Button Content="Open BAT" Style="{StaticResource GhostButton}" Click="OpenUpdateBat_Click"/>
-                <Button Content="Start watcher" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="StartUpdateWatcher_Click"/>
-                <Button Content="Open BAT location" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="OpenUpdateLocation_Click"/>
-            </StackPanel>
-
-            <!-- S4-26 Uninstaller -->
-            <TextBlock Text="BMWW DASHBOARD UNINSTALLER" Style="{StaticResource SectionTitle}" Margin="0,20,0,4"/>
-            <TextBlock Text="Before you uninstall the Dashboard: deletes every file it created on this PC (settings, log, local copy of the server files), then stops and removes the Dashboard BATs from Windows Startup. You see the full list first and must type the PC name. Nothing on the Server path is deleted (your Dashboard edits such as Tag, Operator, group names and wafer limits are shared with other PCs and stay there), and Excel files you exported are not touched. Deleting is permanent."
-                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
-            <Button Content="Uninstall Dashboard..." Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="0,10,0,0" Click="Uninstall_Click"/>
-
             <TextBlock Text="About" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
             <TextBlock Text="SOFTWARE DEV. CALSE&#xD1;A, CERON MATTHEW P." FontWeight="SemiBold"/>
             <TextBlock Text="CO-CREATOR : BMWW TEAM" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0"/>
             </StackPanel>
-        </ScrollViewer>
+            <StackPanel x:Name="PageGames" Visibility="Collapsed">
+            <TextBlock Text="Games" FontSize="18" FontWeight="Bold"/>
+            <Border Height="12"/>
+            <CheckBox x:Name="ShowGamesBox" Content="Show the ADVANCE-SETTINGS button, which opens Games (Dama, Tic-Tac-Toe, Connect 4, Memory Match, Minesweeper, Snake)"/>
+            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                <TextBlock x:Name="PasswordText" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <Button x:Name="PasswordBtn" Style="{StaticResource GhostButton}" Click="ChangePassword_Click"/>
+            </StackPanel>
+            <TextBlock Text="Games asks for the Games password every time it is opened. The password is saved in the Server path (settings\games_password.lock) and the file is locked, so it cannot be changed here. To change the Games password or the lock password, open BMWW > Settings > Change settings > Dashboard Games password (it asks for the current lock password). Each game starts only after you click START."
+                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+
+            </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
         <!-- Cancel / Save ay laging nakikita sa baba -->
         <StackPanel Grid.Row="1" Margin="24,0,24,20">
             <TextBlock x:Name="ErrorText" Foreground="{StaticResource BadBrush}" FontWeight="SemiBold"

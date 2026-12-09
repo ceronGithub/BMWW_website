@@ -109,6 +109,15 @@ public partial class SettingsWindow : Window
         UpdateStatusText.Text = text;
     }
 
+    /// <summary>Icon rail: isang page lang ang nakikita (BAT files, About and Paths, Games).</summary>
+    private void Rail_Checked(object sender, RoutedEventArgs e)
+    {
+        if (PageBat == null || PagePaths == null || PageGames == null) return;      // nabubuo pa ang window
+        PageBat.Visibility = RailBat.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        PagePaths.Visibility = RailPaths.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        PageGames.Visibility = RailGames.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     /// <summary>Buksan ang menu ng BMWW_server_reader.bat (Install / Uninstall / Start / Stop / Status / Watch live).</summary>
     private void OpenReaderBat_Click(object sender, RoutedEventArgs e)
     {
