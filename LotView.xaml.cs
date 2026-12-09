@@ -493,22 +493,36 @@ public partial class LotView : UserControl
         await SaveAsync();
     }
 
+    private bool _filling;                                   // true habang kinakarga ng code ang mga box (hindi ito "binago ng user")
+    private readonly HashSet<string> _dirty = new();         // mga box na binago ng user at hindi pa naa-APPLY
+
+    private void Field_Changed(object sender, EventArgs e)
+    {
+        if (!_filling && sender is FrameworkElement { Name.Length: > 0 } fe) _dirty.Add(fe.Name);
+    }
+
     private void Grid_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         var one = LotGrid.SelectedItems.Count == 1 ? LotGrid.SelectedItem as LotRow : null;
         if (one == null) return;
-        if (!NoteBox.IsKeyboardFocusWithin) NoteBox.Text = one.Note;      // huwag burahin ang tina-type
-        if (!OperatorBox.IsKeyboardFocusWithin) OperatorBox.Text = one.Operator;
-        if (!LotUnitBox.IsKeyboardFocusWithin) LotUnitBox.Text = one.LotUnit;
-        if (!WaferBox.IsKeyboardFocusWithin) WaferBox.Text = one.Wafer;
-        if (!RowbarBox.IsKeyboardFocusWithin) RowbarBox.Text = one.RowbarNo;
-        if (!BlockBox.IsKeyboardFocusWithin) BlockBox.Text = one.Block;
-        if (!MeasNoBox.IsKeyboardFocusWithin) MeasNoBox.Text = one.MeasNoText;
-        if (!MachineBox.IsKeyboardFocusWithin) MachineBox.Text = one.Machine;
-        BarTypeBox.SelectedIndex = one.BarType == "LB" ? 1 : one.BarType == "MB" ? 2 : 0;
-        StatusBox.SelectedIndex = !one.StatusManual ? 0 : one.IsOngoing ? 1 : 2;
-        var idx = Array.IndexOf(LotConfig.Tags, one.Tag);
-        TagBox.SelectedIndex = idx < 0 ? 0 : idx;
+        FillFields(one);
+    }
+
+    private void FillFields(LotRow one)
+    {
+        _filling = true;
+        try
+        {
+            void T(TextBox tb, string v) { if (!tb.IsKeyboardFocusWithin) { tb.Text = v; _dirty.Remove(tb.Name); } }   // huwag burahin ang tina-type
+            T(NoteBox, one.Note); T(OperatorBox, one.Operator); T(LotUnitBox, one.LotUnit); T(WaferBox, one.Wafer);
+            T(RowbarBox, one.RowbarNo); T(BlockBox, one.Block); T(MeasNoBox, one.MeasNoText); T(MachineBox, one.Machine);
+            BarTypeBox.SelectedIndex = one.BarType == "LB" ? 1 : one.BarType == "MB" ? 2 : 0;
+            StatusBox.SelectedIndex = !one.StatusManual ? 0 : one.IsOngoing ? 1 : 2;
+            var idx = Array.IndexOf(LotConfig.Tags, one.Tag);
+            TagBox.SelectedIndex = idx < 0 ? 0 : idx;
+            _dirty.Remove(nameof(BarTypeBox)); _dirty.Remove(nameof(StatusBox)); _dirty.Remove(nameof(TagBox));
+        }
+        finally { _filling = false; }
     }
 
     private void BarcodeBox_KeyDown(object sender, KeyEventArgs e)
@@ -613,14 +627,13 @@ public partial class LotView : UserControl
         await AfterEditAsync();
     }
 
-    // ---------- Lot unit / Wafer / Rowbar No. / Block / Meas. No. / Machine name (lahat puwedeng baguhin ng user; Date, oras at Average ay hindi) ----------
+    // ---------- APPLY: Lot unit / Wafer / Rowbar No. / Block / Meas. No. / Machine name at iba pa (lahat puwedeng baguhin ng user; Date, oras at Average ay hindi) ----------
 
     private void EditBox_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Enter || sender is not TextBox tb) return;
+        if (e.Key != Key.Enter) return;
         e.Handled = true;
-        var btn = FindName(tb.Name.Replace("Box", "Button")) as Button;
-        btn?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        ApplyAll_Click(sender, e);
     }
 
     /// <summary>Kung may naka-set na buong Lot unit at isang bahagi lang ang babaguhin: ilipat muna ang Lot unit sa Wafer / Rowbar / Block para hindi mawala ang iba.</summary>
@@ -634,71 +647,74 @@ public partial class LotView : UserControl
         r.LotUnitEdit = "";
     }
 
-    private async void SetLotUnit_Click(object sender, RoutedEventArgs e)
+    /// <summary>APPLY: isinasave sa napiling rows ang mga field na binago lang ng user. Blangko sa binagong box = balik sa automatic.</summary>
+    private async void ApplyAll_Click(object sender, RoutedEventArgs e)
     {
         var rows = SelectedRows();
         if (rows.Count == 0) { ShowEdit("Select at least one row first.", false); return; }
-        var v = LotUnitBox.Text.Trim();
-        foreach (var r in rows) { r.LotUnitEdit = v; r.WaferEdit = r.RowbarEdit = r.BlockEdit = ""; }
-        ShowEdit(v.Length == 0 ? $"Lot unit set back to automatic on {rows.Count} row(s)." : $"Lot unit \"{v}\" set on {rows.Count} row(s).", true);
-        await AfterEditAsync();
-    }
+        bool D(string name) => _dirty.Contains(name);
 
-    private async void SetWafer_Click(object sender, RoutedEventArgs e)
-    {
-        var rows = SelectedRows();
-        if (rows.Count == 0) { ShowEdit("Select at least one row first.", false); return; }
-        var v = WaferBox.Text.Trim();
-        foreach (var r in rows) { SplitLotUnit(r); r.WaferEdit = v; }
-        ShowEdit(v.Length == 0 ? $"Wafer set back to automatic on {rows.Count} row(s)." : $"Wafer \"{v}\" set on {rows.Count} row(s).", true);
-        await AfterEditAsync();
-    }
-
-    private async void SetRowbar_Click(object sender, RoutedEventArgs e)
-    {
-        var rows = SelectedRows();
-        if (rows.Count == 0) { ShowEdit("Select at least one row first.", false); return; }
-        var v = RowbarBox.Text.Trim();
-        foreach (var r in rows) { SplitLotUnit(r); r.RowbarEdit = v; }
-        ShowEdit(v.Length == 0 ? $"Rowbar No. set back to automatic on {rows.Count} row(s)." : $"Rowbar No. \"{v}\" set on {rows.Count} row(s).", true);
-        await AfterEditAsync();
-    }
-
-    private async void SetBlock_Click(object sender, RoutedEventArgs e)
-    {
-        var rows = SelectedRows();
-        if (rows.Count == 0) { ShowEdit("Select at least one row first.", false); return; }
-        var v = BlockBox.Text.Trim();
-        foreach (var r in rows) { SplitLotUnit(r); r.BlockEdit = v; }
-        ShowEdit(v.Length == 0 ? $"Block set back to automatic on {rows.Count} row(s)." : $"Block \"{v}\" set on {rows.Count} row(s).", true);
-        await AfterEditAsync();
-    }
-
-    private async void SetMeasNo_Click(object sender, RoutedEventArgs e)
-    {
-        var rows = SelectedRows();
-        if (rows.Count == 0) { ShowEdit("Select at least one row first.", false); return; }
-        var text = MeasNoBox.Text.Trim();
-        int? v = null;
-        if (text.Length > 0)
+        // i-check muna lahat bago may baguhin
+        var barcode = BarcodeBox.Text.Trim();
+        bool doBarcode = D(nameof(BarcodeBox)) && barcode.Length > 0;
+        if (doBarcode && rows.Count != 1) { ShowEdit("Select exactly one row to set its barcode.", false); return; }
+        int? meas = null;
+        if (D(nameof(MeasNoBox)) && MeasNoBox.Text.Trim().Length > 0)
         {
-            if (!int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) || n <= 0)
+            if (!int.TryParse(MeasNoBox.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var n) || n <= 0)
             { ShowEdit("Meas. No. must be a whole number greater than 0 (or empty for automatic).", false); return; }
-            v = n;
+            meas = n;
         }
-        foreach (var r in rows) r.MeasNoEdit = v;
-        ShowEdit(v == null ? $"Meas. No. set back to automatic on {rows.Count} row(s)." : $"Meas. No. {v} set on {rows.Count} row(s).", true);
-        await AfterEditAsync();
-    }
 
-    private async void SetMachine_Click(object sender, RoutedEventArgs e)
-    {
-        var rows = SelectedRows();
-        if (rows.Count == 0) { ShowEdit("Select at least one row first.", false); return; }
-        var v = MachineBox.Text.Trim();
-        foreach (var r in rows) r.Machine = v;
-        ShowEdit(v.Length == 0 ? $"Machine name set back to the PC name on {rows.Count} row(s)." : $"Machine name \"{v}\" set on {rows.Count} row(s).", true);
+        var done = new List<string>();
+        if (doBarcode) { rows[0].Barcode = barcode; rows[0].Unknown = false; BarcodeBox.Clear(); done.Add("barcode"); }
+        if (D(nameof(LotUnitBox)))
+        {
+            var v = LotUnitBox.Text.Trim();
+            foreach (var r in rows) { r.LotUnitEdit = v; r.WaferEdit = r.RowbarEdit = r.BlockEdit = ""; }
+            done.Add("lot unit");
+        }
+        if (D(nameof(WaferBox)))  { var v = WaferBox.Text.Trim();  foreach (var r in rows) { SplitLotUnit(r); r.WaferEdit = v; }  done.Add("wafer"); }
+        if (D(nameof(RowbarBox))) { var v = RowbarBox.Text.Trim(); foreach (var r in rows) { SplitLotUnit(r); r.RowbarEdit = v; } done.Add("rowbar no."); }
+        if (D(nameof(BlockBox)))  { var v = BlockBox.Text.Trim();  foreach (var r in rows) { SplitLotUnit(r); r.BlockEdit = v; }  done.Add("block"); }
+        if (D(nameof(MeasNoBox))) { foreach (var r in rows) r.MeasNoEdit = meas; done.Add("meas. no."); }
+        if (D(nameof(MachineBox))) { var v = MachineBox.Text.Trim(); foreach (var r in rows) r.Machine = v; done.Add("machine name"); }
+        if (D(nameof(OperatorBox))) { var v = OperatorBox.Text.Trim(); foreach (var r in rows) r.Operator = v; done.Add("operator"); }
+        if (D(nameof(NoteBox))) { var v = NoteBox.Text.Trim(); foreach (var r in rows) r.Note = v; done.Add("remarks"); }
+        if (D(nameof(TagBox)))
+        {
+            var tag = TagBox.SelectedIndex >= 0 ? LotConfig.Tags[TagBox.SelectedIndex] : "";
+            foreach (var r in rows)
+            {
+                r.Tag = tag; r.TagManual = tag.Length > 0; r.TagAuto = false;
+                if (tag.Length == 0) LotTracker.AutoTag(r);
+            }
+            done.Add("tag");
+        }
+        if (D(nameof(BarTypeBox)))
+        {
+            var type = BarTypeBox.SelectedIndex == 1 ? "LB" : BarTypeBox.SelectedIndex == 2 ? "MB" : "";
+            foreach (var r in rows) { r.BarType = type; LotTracker.AutoTag(r); }
+            done.Add("bar type");
+        }
+        if (D(nameof(StatusBox)))
+        {
+            int pick = StatusBox.SelectedIndex;
+            foreach (var r in rows)
+            {
+                if (pick == 1) { r.Status = LotConfig.Ongoing; r.End = null; r.StatusManual = true; }
+                else if (pick == 2) { r.Status = LotConfig.Done; r.End ??= DateTime.Now; r.StatusManual = true; }
+                else r.StatusManual = false;
+                LotTracker.AutoTag(r);
+            }
+            done.Add("status");
+        }
+
+        _dirty.Clear();
+        if (done.Count == 0) { ShowEdit("Nothing changed. Edit a field first, then press APPLY.", false); return; }
+        ShowEdit($"Applied {string.Join(", ", done)} on {rows.Count} row(s).", true);
         await AfterEditAsync();
+        if (rows.Count == 1) FillFields(rows[0]);
     }
 
     private async void AttachImage_Click(object sender, RoutedEventArgs e)

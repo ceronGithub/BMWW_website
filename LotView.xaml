@@ -11,6 +11,29 @@
             <Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
         </Style>
 
+        <!-- Edit panel (layout 21): underline fields -->
+        <Style x:Key="UnderlineBox" TargetType="TextBox">
+            <Setter Property="Height" Value="32"/>
+            <Setter Property="Padding" Value="2,0"/>
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource RuleBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd" Background="Transparent" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="0,0,0,1">
+                            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderThickness" Value="0,0,0,2"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
         <Style x:Key="LHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource ModernHeader}"/>
         <Style x:Key="LCell" TargetType="DataGridCell" BasedOn="{StaticResource ModernCell}"/>
 
@@ -209,10 +232,9 @@
             <Border Style="{StaticResource Card}" Padding="22,20">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="90"/>
-                        <ColumnDefinition Width="320"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -221,91 +243,66 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <TextBlock Grid.Row="0" Text="BARCODE" Style="{StaticResource FieldLabel}"/>
-                    <TextBox x:Name="BarcodeBox" Grid.Row="0" Grid.Column="1" Height="34" Padding="10,0" VerticalContentAlignment="Center" Margin="0,0,12,12"
-                             ToolTip="Scan the barcode here or type it, then press Enter or SET BARCODE."
-                             KeyDown="BarcodeBox_KeyDown"/>
-                    <Button x:Name="BarcodeButton" Grid.Row="0" Grid.Column="2" Content="SET BARCODE" Style="{StaticResource PrimaryButton}"
-                            MinWidth="130" Height="34" Padding="12,0" Margin="0,0,0,12" Click="SetBarcode_Click"/>
+                    <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,20,14">
+                        <TextBlock Text="BARCODE" Style="{StaticResource FieldLabel}" Margin="0,0,0,2"/>
+                        <TextBox x:Name="BarcodeBox" Style="{StaticResource UnderlineBox}" TextChanged="Field_Changed" ToolTip="Scan the barcode here or type it, then press Enter (sets the barcode right away) or APPLY." KeyDown="BarcodeBox_KeyDown"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="0" Grid.Column="1" Margin="0,0,20,14">
+                        <TextBlock Text="LOT UNIT" Style="{StaticResource FieldLabel}" Margin="0,0,0,2"/>
+                        <TextBox x:Name="LotUnitBox" Style="{StaticResource UnderlineBox}" TextChanged="Field_Changed" ToolTip="Type the full lot unit (e.g. 4A25C20A); it fills Wafer, Rowbar No. and Block. Empty = automatic (from the barcode)." KeyDown="EditBox_KeyDown"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="0" Grid.Column="2" Margin="0,0,20,14">
+                        <TextBlock Text="WAFER" Style="{StaticResource FieldLabel}" Margin="0,0,0,2"/>
+                        <TextBox x:Name="WaferBox" Style="{StaticResource UnderlineBox}" TextChanged="Field_Changed" KeyDown="EditBox_KeyDown"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,20,14">
+                        <TextBlock Text="ROWBAR NO." Style="{StaticResource FieldLabel}" Margin="0,0,0,2"/>
+                        <TextBox x:Name="RowbarBox" Style="{StaticResource UnderlineBox}" TextChanged="Field_Changed" KeyDown="EditBox_KeyDown"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,20,14">
+                        <TextBlock Text="BLOCK" Style="{StaticResource FieldLabel}" Margin="0,0,0,2"/>
+                        <TextBox x:Name="BlockBox" Style="{StaticResource UnderlineBox}" TextChanged="Field_Changed" KeyDown="EditBox_KeyDown"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,0,20,14">
+                        <TextBlock Text="MEAS. NO." Style="{StaticResource FieldLabel}" Margin="0,0,0,2"/>
+                        <TextBox x:Name="MeasNoBox" Style="{StaticResource UnderlineBox}" TextChanged="Field_Changed" ToolTip="Numbers only. Empty = automatic." KeyDown="EditBox_KeyDown"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,20,14">
+                        <TextBlock Text="MACHINE NAME" Style="{StaticResource FieldLabel}" Margin="0,0,0,2"/>
+                        <TextBox x:Name="MachineBox" Style="{StaticResource UnderlineBox}" TextChanged="Field_Changed" ToolTip="Empty = the PC name." KeyDown="EditBox_KeyDown"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="2" Grid.Column="1" Margin="0,0,20,14">
+                        <TextBlock Text="OPERATOR" Style="{StaticResource FieldLabel}" Margin="0,0,0,2"/>
+                        <TextBox x:Name="OperatorBox" Style="{StaticResource UnderlineBox}" TextChanged="Field_Changed" KeyDown="OperatorBox_KeyDown"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="2" Grid.Column="2" Margin="0,0,20,14">
+                        <TextBlock Text="BAR TYPE" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="BarTypeBox" Style="{StaticResource ModernCombo}" SelectionChanged="Field_Changed"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="3" Grid.Column="0" Margin="0,0,20,14">
+                        <TextBlock Text="STATUS" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="StatusBox" Style="{StaticResource ModernCombo}" SelectionChanged="Field_Changed" ToolTip="Automatic = the app decides (newest = ONGOING, the ones before it = DONE). ONGOING or DONE = you decide."/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="3" Grid.Column="1" Margin="0,0,20,14">
+                        <TextBlock Text="TAG" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="TagBox" Style="{StaticResource ModernCombo}" SelectionChanged="Field_Changed"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="3" Grid.Column="2" Margin="0,0,20,14">
+                        <TextBlock Text="REMARKS" Style="{StaticResource FieldLabel}" Margin="0,0,0,2"/>
+                        <TextBox x:Name="NoteBox" Style="{StaticResource UnderlineBox}" TextChanged="Field_Changed" KeyDown="EditBox_KeyDown"/>
+                    </StackPanel>
 
-                    <TextBlock Grid.Row="1" Text="TAG" Style="{StaticResource FieldLabel}"/>
-                    <ComboBox x:Name="TagBox" Style="{StaticResource ModernCombo}" Grid.Row="1" Grid.Column="1" Margin="0,0,12,12"/>
-                    <Button x:Name="TagButton" Grid.Row="1" Grid.Column="2" Content="SET TAG" Style="{StaticResource PrimaryButton}"
-                            MinWidth="130" Height="34" Padding="12,0" Margin="0,0,0,12" Click="SetTag_Click"/>
+                    <StackPanel Grid.Row="4" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,4,0,0">
+                        <Button x:Name="ApplyButton" Content="APPLY TO SELECTED ROWS" Style="{StaticResource PrimaryButton}"
+                                MinWidth="220" Height="36" Padding="14,0" Click="ApplyAll_Click"
+                                ToolTip="Saves only the fields you changed on the selected rows."/>
+                        <Button x:Name="ImageButton" Content="ATTACH IMAGE" Style="{StaticResource GhostButton}"
+                                MinWidth="140" Height="36" Padding="12,0" Margin="10,0,0,0" Click="AttachImage_Click"/>
+                    </StackPanel>
 
-                    <TextBlock Grid.Row="2" Text="OPERATOR" Style="{StaticResource FieldLabel}"/>
-                    <TextBox x:Name="OperatorBox" Grid.Row="2" Grid.Column="1" Height="34" Padding="10,0" VerticalContentAlignment="Center" Margin="0,0,12,12"
-                             KeyDown="OperatorBox_KeyDown"/>
-                    <Button x:Name="OperatorButton" Grid.Row="2" Grid.Column="2" Content="SET OPERATOR" Style="{StaticResource PrimaryButton}"
-                            MinWidth="130" Height="34" Padding="12,0" Margin="0,0,0,12" Click="SetOperator_Click"/>
-
-                    <TextBlock Grid.Row="3" Text="BAR TYPE" Style="{StaticResource FieldLabel}"/>
-                    <ComboBox x:Name="BarTypeBox" Style="{StaticResource ModernCombo}" Grid.Row="3" Grid.Column="1" Margin="0,0,12,12"/>
-                    <Button x:Name="BarTypeButton" Grid.Row="3" Grid.Column="2" Content="SET BAR TYPE" Style="{StaticResource PrimaryButton}"
-                            MinWidth="130" Height="34" Padding="12,0" Margin="0,0,0,12" Click="SetBarType_Click"/>
-
-                    <TextBlock Grid.Row="4" Text="STATUS" Style="{StaticResource FieldLabel}"/>
-                    <ComboBox x:Name="StatusBox" Style="{StaticResource ModernCombo}" Grid.Row="4" Grid.Column="1" Margin="0,0,12,12"
-                              ToolTip="Automatic = the app decides (newest = ONGOING, the ones before it = DONE). ONGOING or DONE = you decide."/>
-                    <Button x:Name="StatusButton" Grid.Row="4" Grid.Column="2" Content="SET STATUS" Style="{StaticResource PrimaryButton}"
-                            MinWidth="130" Height="34" Padding="12,0" Margin="0,0,0,12" Click="SetStatus_Click"/>
-
-                    <TextBlock Grid.Row="5" Text="REMARKS" Style="{StaticResource FieldLabel}"/>
-                    <TextBox x:Name="NoteBox" Grid.Row="5" Grid.Column="1" Height="34" Padding="10,0" VerticalContentAlignment="Center" Margin="0,0,12,0"/>
-                    <Button x:Name="NoteButton" Grid.Row="5" Grid.Column="2" Content="SET REMARKS" Style="{StaticResource PrimaryButton}"
-                            MinWidth="130" Height="34" Padding="12,0" Click="SetNote_Click"/>
-                    <Button x:Name="ImageButton" Grid.Row="5" Grid.Column="3" Content="ATTACH IMAGE" Style="{StaticResource GhostButton}"
-                            MinWidth="140" Height="34" Padding="12,0" Margin="10,0,0,0" Click="AttachImage_Click"/>
-
-                    <TextBlock Grid.Row="6" Text="LOT UNIT" Style="{StaticResource FieldLabel}" Margin="0,12,0,0"/>
-                    <TextBox x:Name="LotUnitBox" Grid.Row="6" Grid.Column="1" Height="34" Padding="10,0" VerticalContentAlignment="Center" Margin="0,12,12,0"
-                             ToolTip="Type the full lot unit (e.g. 4A25C20A); it fills Wafer, Rowbar No. and Block. Leave empty and press SET to go back to automatic (from the barcode)."
-                             KeyDown="EditBox_KeyDown"/>
-                    <Button x:Name="LotUnitButton" Grid.Row="6" Grid.Column="2" Content="SET LOT UNIT" Style="{StaticResource PrimaryButton}"
-                            MinWidth="130" Height="34" Padding="12,0" Margin="0,12,0,0" Click="SetLotUnit_Click"/>
-
-                    <TextBlock Grid.Row="7" Text="WAFER" Style="{StaticResource FieldLabel}" Margin="0,12,0,0"/>
-                    <TextBox x:Name="WaferBox" Grid.Row="7" Grid.Column="1" Height="34" Padding="10,0" VerticalContentAlignment="Center" Margin="0,12,12,0"
-                             KeyDown="EditBox_KeyDown"/>
-                    <Button x:Name="WaferButton" Grid.Row="7" Grid.Column="2" Content="SET WAFER" Style="{StaticResource PrimaryButton}"
-                            MinWidth="130" Height="34" Padding="12,0" Margin="0,12,0,0" Click="SetWafer_Click"/>
-
-                    <TextBlock Grid.Row="8" Text="ROWBAR NO." Style="{StaticResource FieldLabel}" Margin="0,12,0,0"/>
-                    <TextBox x:Name="RowbarBox" Grid.Row="8" Grid.Column="1" Height="34" Padding="10,0" VerticalContentAlignment="Center" Margin="0,12,12,0"
-                             KeyDown="EditBox_KeyDown"/>
-                    <Button x:Name="RowbarButton" Grid.Row="8" Grid.Column="2" Content="SET ROWBAR NO." Style="{StaticResource PrimaryButton}"
-                            MinWidth="130" Height="34" Padding="12,0" Margin="0,12,0,0" Click="SetRowbar_Click"/>
-
-                    <TextBlock Grid.Row="9" Text="BLOCK" Style="{StaticResource FieldLabel}" Margin="0,12,0,0"/>
-                    <TextBox x:Name="BlockBox" Grid.Row="9" Grid.Column="1" Height="34" Padding="10,0" VerticalContentAlignment="Center" Margin="0,12,12,0"
-                             KeyDown="EditBox_KeyDown"/>
-                    <Button x:Name="BlockButton" Grid.Row="9" Grid.Column="2" Content="SET BLOCK" Style="{StaticResource PrimaryButton}"
-                            MinWidth="130" Height="34" Padding="12,0" Margin="0,12,0,0" Click="SetBlock_Click"/>
-
-                    <TextBlock Grid.Row="10" Text="MEAS. NO." Style="{StaticResource FieldLabel}" Margin="0,12,0,0"/>
-                    <TextBox x:Name="MeasNoBox" Grid.Row="10" Grid.Column="1" Height="34" Padding="10,0" VerticalContentAlignment="Center" Margin="0,12,12,0"
-                             ToolTip="Numbers only. Leave empty and press SET to go back to automatic."
-                             KeyDown="EditBox_KeyDown"/>
-                    <Button x:Name="MeasNoButton" Grid.Row="10" Grid.Column="2" Content="SET MEAS. NO." Style="{StaticResource PrimaryButton}"
-                            MinWidth="130" Height="34" Padding="12,0" Margin="0,12,0,0" Click="SetMeasNo_Click"/>
-
-                    <TextBlock Grid.Row="11" Text="MACHINE NAME" Style="{StaticResource FieldLabel}" Margin="0,12,0,0"/>
-                    <TextBox x:Name="MachineBox" Grid.Row="11" Grid.Column="1" Height="34" Padding="10,0" VerticalContentAlignment="Center" Margin="0,12,12,0"
-                             ToolTip="Leave empty and press SET to go back to the PC name."
-                             KeyDown="EditBox_KeyDown"/>
-                    <Button x:Name="MachineButton" Grid.Row="11" Grid.Column="2" Content="SET MACHINE NAME" Style="{StaticResource PrimaryButton}"
-                            MinWidth="130" Height="34" Padding="12,0" Margin="0,12,0,0" Click="SetMachine_Click"/>
-
-                    <TextBlock x:Name="EditStatus" Grid.Row="12" Grid.ColumnSpan="4" TextWrapping="Wrap" FontWeight="SemiBold"
+                    <TextBlock x:Name="EditStatus" Grid.Row="5" Grid.ColumnSpan="3" TextWrapping="Wrap" FontWeight="SemiBold"
                                Margin="0,14,0,0" Visibility="Collapsed"/>
                 </Grid>
             </Border>
