@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Dashboard;
 
-/// <summary>Laman ng CLO1AReader\status.json (isinusulat ng clo1a_reader.ps1 kada ikot, kada 2 segundo).</summary>
+/// <summary>Laman ng CLO1AReader\status.json (isinusulat ng CLO1A_server_reader.ps1 kada ikot, kada 2 segundo).</summary>
 public class Clo1aReaderStatusJson
 {
     public DateTime? UpdatedAt { get; set; }
@@ -27,7 +27,7 @@ public class Clo1aReaderInfo
 }
 
 /// <summary>
-/// clo1a_reader.bat (background): kada 2 segundo ini-scan ang [Server]\CLO1A at kinokopya ang _log at _status sa
+/// CLO1A_server_reader.bat (background): kada 2 segundo ini-scan ang [Server]\CLO1A at kinokopya ang _log at _status sa
 /// %APPDATA%\Dashboard\CLO1AReader\Cache (kapareho ng folder sa server). Ang CLO1A tab ang lokal na kopya na lang ang binabasa.
 /// Kapag hindi tumatakbo ang BAT, direkta pa ring binabasa ang server (tulad ng dati). Read-only ang BAT sa server.
 /// </summary>
@@ -44,8 +44,8 @@ public static class Clo1aReader
         Path.Combine(AppData, "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "TDK-TPC Dashboard CLO1A Reader.vbs");
     private static readonly JsonSerializerOptions Opt = new() { PropertyNameCaseInsensitive = true };
 
-    /// <summary>Ang clo1a_reader.bat katabi ng exe (kasama sa build at publish).</summary>
-    public static string ReaderBat => Path.Combine(AppContext.BaseDirectory, "clo1a_reader.bat");
+    /// <summary>Ang CLO1A_server_reader.bat katabi ng exe (kasama sa build at publish).</summary>
+    public static string ReaderBat => Path.Combine(AppContext.BaseDirectory, "CLO1A_server_reader.bat");
 
     /// <summary>Tinitingnan kung tumatakbo ang reader (heartbeat). Magaan: lokal na file lang.</summary>
     public static Clo1aReaderInfo Check()

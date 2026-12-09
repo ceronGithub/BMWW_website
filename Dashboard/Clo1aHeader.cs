@@ -10,7 +10,7 @@ namespace Dashboard;
 
 /// <summary>
 /// Header ng CLO1A bookmark: kapareho ng header ng BMWW (HeaderBar): title, SERVER PATH, Refresh + Auto-refresh (2 s),
-/// at Status card (Connection / Reader / Last refresh). Read-only: binabasa lang ang Server path at ang status ng clo1a_reader.bat.
+/// at Status card (Connection / Reader / Last refresh). Read-only: binabasa lang ang Server path at ang status ng CLO1A_server_reader.bat.
 /// Gumagana lang habang bukas ang CLO1A bookmark. Hindi ginagalaw ang header ng BMWW.
 /// </summary>
 public partial class MainWindow
@@ -137,7 +137,7 @@ public partial class MainWindow
             var st = info.Status;
             var last = st?.LastOkAt?.ToString("hh:mm:ss tt", Inv) ?? "-";
 
-            // Reader (clo1a_reader.bat)
+            // Reader (CLO1A_server_reader.bat)
             string rText, rBrush, rTip;
             switch (info.State)
             {
@@ -147,15 +147,15 @@ public partial class MainWindow
                     break;
                 case Clo1aReaderState.Running:
                     rText = "Reader running"; rBrush = "OkBrush";
-                    rTip = $"clo1a_reader.bat is running. The CLO1A view reads its local copy (last scan {last}).\nClick to open the reader BAT.";
+                    rTip = $"CLO1A_server_reader.bat is running. The CLO1A view reads its local copy (last scan {last}).\nClick to open the reader BAT.";
                     break;
                 case Clo1aReaderState.NotRunning:
                     rText = "Reader NOT running"; rBrush = "BadBrush";
-                    rTip = "clo1a_reader.bat is installed but not running, so the server is read directly and may lag.\nClick, then choose [3] Start in the BAT menu.";
+                    rTip = "CLO1A_server_reader.bat is installed but not running, so the server is read directly and may lag.\nClick, then choose [3] Start in the BAT menu.";
                     break;
                 default:
                     rText = "Reader not installed"; rBrush = "BadBrush";
-                    rTip = "clo1a_reader.bat is not installed, so the server is read directly and may lag.\nClick, then choose [1] Install in the BAT menu.";
+                    rTip = "CLO1A_server_reader.bat is not installed, so the server is read directly and may lag.\nClick, then choose [1] Install in the BAT menu.";
                     break;
             }
             _c1ReaderText.Text = rText;
@@ -210,7 +210,7 @@ public partial class MainWindow
         var bat = Clo1aReader.ReaderBat;
         try
         {
-            if (!File.Exists(bat)) { Toast("clo1a_reader.bat was not found next to the Dashboard.", ToastKind.Bad); return; }
+            if (!File.Exists(bat)) { Toast("CLO1A_server_reader.bat was not found next to the Dashboard.", ToastKind.Bad); return; }
             Process.Start(new ProcessStartInfo(bat) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(bat)! });
         }
         catch (Exception ex)

@@ -29,7 +29,7 @@ public class DashLoader
     private const double SlowEverySeconds = 6;
 
     /// <summary>
-    /// readFrom = lokal na kopya ng dashboard_server_reader.bat (ServerCache, kapareho ng laman ng server); doon binabasa ang mga file.
+    /// readFrom = lokal na kopya ng BMWW_server_reader.bat (ServerCache, kapareho ng laman ng server); doon binabasa ang mga file.
     /// Ang SenderDir ng bawat machine ay nananatiling ang totoong folder sa server (doon sumusulat ang Dashboard at doon binubuksan ang folder).
     /// Walang readFrom = direktang binabasa ang server (kapag hindi tumatakbo ang reader).
     /// </summary>

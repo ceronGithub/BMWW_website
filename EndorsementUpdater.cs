@@ -17,7 +17,7 @@ public static class EndorsementUpdater
     private const int PendingIntervalSeconds = 5;       // habang naghihintay ng DashboardLeadSeconds: mas madalas ang tingin
     /// <summary>
     /// Ang Dashboard muna ang dapat ma-update bago ang Endorsement (Master / Calibration). Ang Dashboard ay nagbabasa sa lokal na kopya
-    /// (dashboard_server_reader, kada ~2 segundo) habang ang updater na ito ay direkta sa Server path, kaya dati nauuna ang Endorsement.
+    /// (BMWW_server_reader, kada ~2 segundo) habang ang updater na ito ay direkta sa Server path, kaya dati nauuna ang Endorsement.
     /// Kapag may nabago, maghihintay muna ng ganito karaming segundo bago i-save ang Endorsement.
     /// </summary>
     private const int DashboardLeadSeconds = 20;

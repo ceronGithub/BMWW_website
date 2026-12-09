@@ -227,7 +227,7 @@ public class DashSnapshot
     public List<DashMachine> Machines { get; set; } = new();
     public string Signature { get; set; } = "";
 
-    /// <summary>True = galing sa lokal na kopya ng dashboard_server_reader.bat (ServerCache), hindi direkta sa server.</summary>
+    /// <summary>True = galing sa lokal na kopya ng BMWW_server_reader.bat (ServerCache), hindi direkta sa server.</summary>
     public bool FromCache { get; set; }
 }
 

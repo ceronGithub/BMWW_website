@@ -201,14 +201,14 @@ public partial class SettingsInfoView : UserControl
                 ("Uninstall", "Double-click dashboard_reader.bat and choose [2] Uninstall. It stops the reader and removes it from Windows Startup. The data source files are not touched."),
                 ("Good to know", "The Data source path, reader interval and lookback days are set in the Dashboard Settings, not here. Choose [5] Status in the BAT to see if it is running and the last log lines. The log is in %AppData%\\Dashboard\\Reader\\reader.log."),
             }),
-        new("Dashboard Server Reader (BAT)", "dashboard_server_reader.bat",
+        new("Dashboard Server Reader (BAT)", "BMWW_server_reader.bat",
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dashboard", "ServerReader"),
             30, "TDK-TPC Dashboard Server Reader.vbs", new[]
             {
-                ("Purpose", "dashboard_server_reader.bat keeps reading the Server path of the TDK-TPC Dashboard in the background and keeps a local copy of the small files the Dashboard needs in %AppData%\\Dashboard\\ServerCache. The Dashboard reads that local copy, so a slow or broken network can no longer make it lag or show errors. It only reads the server; it never writes or deletes anything there."),
-                ("Install", "1. Press Open dashboard_server_reader.bat location (below).\n2. Double-click dashboard_server_reader.bat and choose [1] Install.\nIt starts now, hidden in the background, and starts again at every Windows login. dashboard_server_reader.ps1 must stay in the same folder as the BAT (next to the Dashboard exe). Do this on the PC where the Dashboard is used."),
+                ("Purpose", "BMWW_server_reader.bat keeps reading the Server path of the TDK-TPC Dashboard in the background and keeps a local copy of the small files the Dashboard needs in %AppData%\\Dashboard\\ServerCache. The Dashboard reads that local copy, so a slow or broken network can no longer make it lag or show errors. It only reads the server; it never writes or deletes anything there."),
+                ("Install", "1. Press Open BMWW_server_reader.bat location (below).\n2. Double-click BMWW_server_reader.bat and choose [1] Install.\nIt starts now, hidden in the background, and starts again at every Windows login. BMWW_server_reader.ps1 must stay in the same folder as the BAT (next to the Dashboard exe). Do this on the PC where the Dashboard is used."),
                 ("Start", "To start it by hand for this session only, choose [3] Start. To stop it, choose [4] Stop. To watch it work in the BAT window, choose [6] Watch live. The Reader button in the Dashboard header opens the same menu."),
-                ("Uninstall", "Double-click dashboard_server_reader.bat and choose [2] Uninstall. It stops the reader and removes it from Windows Startup. Nothing on the server is touched."),
+                ("Uninstall", "Double-click BMWW_server_reader.bat and choose [2] Uninstall. It stops the reader and removes it from Windows Startup. Nothing on the server is touched."),
                 ("Good to know", "The Dashboard header shows Reader running (green) or Reader NOT running (red). When the reader is not running, the Dashboard reads the server directly (the old way) and may lag. The Server path is the one set in the Dashboard Settings. Choose [5] Status in the BAT to see if it is running and the last log lines. The log is in %AppData%\\Dashboard\\ServerReader\\reader.log."),
             }),
         new("Excel Restyle (BAT)", "excel_restyle.bat", null, 0, null, new[]

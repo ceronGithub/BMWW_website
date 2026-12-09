@@ -39,7 +39,7 @@ public partial class SettingsWindow : Window
         };
         UpdatePasswordText();
 
-        // Status ng dashboard_server_reader.bat: lokal na file lang ang tinitingnan (magaan), kada 2 segundo habang bukas ang window
+        // Status ng BMWW_server_reader.bat: lokal na file lang ang tinitingnan (magaan), kada 2 segundo habang bukas ang window
         RefreshReaderStatus();
         RefreshClo1aStatus();
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
@@ -84,7 +84,7 @@ public partial class SettingsWindow : Window
         ReaderStatusText.Text = text;
     }
 
-    /// <summary>Status ng clo1a_reader.bat: berde = tumatakbo; amber = tumatakbo pero walang abot sa server / wala pang CLO1A folder; pula = hindi tumatakbo o hindi naka-install.</summary>
+    /// <summary>Status ng CLO1A_server_reader.bat: berde = tumatakbo; amber = tumatakbo pero walang abot sa server / wala pang CLO1A folder; pula = hindi tumatakbo o hindi naka-install.</summary>
     private void RefreshClo1aStatus()
     {
         string brush, text;
@@ -121,13 +121,13 @@ public partial class SettingsWindow : Window
         Clo1aStatusText.Text = text;
     }
 
-    /// <summary>Buksan ang menu ng clo1a_reader.bat (Install / Uninstall / Start / Stop / Status / Watch live / Change Server path).</summary>
+    /// <summary>Buksan ang menu ng CLO1A_server_reader.bat (Install / Uninstall / Start / Stop / Status / Watch live / Change Server path).</summary>
     private void OpenClo1aBat_Click(object sender, RoutedEventArgs e)
     {
         var bat = Clo1aReader.ReaderBat;
         try
         {
-            if (!File.Exists(bat)) { ShowError("clo1a_reader.bat was not found next to the Dashboard: " + bat); return; }
+            if (!File.Exists(bat)) { ShowError("CLO1A_server_reader.bat was not found next to the Dashboard: " + bat); return; }
             Process.Start(new ProcessStartInfo(bat) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(bat)! });
         }
         catch (Exception ex)
@@ -143,7 +143,7 @@ public partial class SettingsWindow : Window
         var bat = Clo1aReader.ReaderBat;
         try
         {
-            if (!File.Exists(bat)) { ShowError("clo1a_reader.bat was not found next to the Dashboard: " + bat); return; }
+            if (!File.Exists(bat)) { ShowError("CLO1A_server_reader.bat was not found next to the Dashboard: " + bat); return; }
             Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{bat}\"") { UseShellExecute = true });
         }
         catch (Exception ex)
@@ -153,13 +153,13 @@ public partial class SettingsWindow : Window
         }
     }
 
-    /// <summary>Buksan ang menu ng dashboard_server_reader.bat (Install / Uninstall / Start / Stop / Status / Watch live).</summary>
+    /// <summary>Buksan ang menu ng BMWW_server_reader.bat (Install / Uninstall / Start / Stop / Status / Watch live).</summary>
     private void OpenReaderBat_Click(object sender, RoutedEventArgs e)
     {
         var bat = ServerCache.ReaderBat;
         try
         {
-            if (!File.Exists(bat)) { ShowError("dashboard_server_reader.bat was not found next to the Dashboard: " + bat); return; }
+            if (!File.Exists(bat)) { ShowError("BMWW_server_reader.bat was not found next to the Dashboard: " + bat); return; }
             Process.Start(new ProcessStartInfo(bat) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(bat)! });
         }
         catch (Exception ex)
@@ -175,7 +175,7 @@ public partial class SettingsWindow : Window
         var bat = ServerCache.ReaderBat;
         try
         {
-            if (!File.Exists(bat)) { ShowError("dashboard_server_reader.bat was not found next to the Dashboard: " + bat); return; }
+            if (!File.Exists(bat)) { ShowError("BMWW_server_reader.bat was not found next to the Dashboard: " + bat); return; }
             Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{bat}\"") { UseShellExecute = true });
         }
         catch (Exception ex)

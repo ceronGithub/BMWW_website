@@ -40,12 +40,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- dashboard_server_reader: nakalagay katabi ng exe; tuloy-tuloy na binabasa ang Server path at ginagawang lokal na kopya (ServerCache) -->
-    <None Include="dashboard_server_reader.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="dashboard_server_reader.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <!-- clo1a_reader: nakalagay katabi ng exe; kada 2 segundo ini-scan ang [Server]\CLO1A at ginagawang lokal na kopya (para sa CLO1A tab) -->
-    <None Include="clo1a_reader.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <None Include="clo1a_reader.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- BMWW_server_reader: nakalagay katabi ng exe; tuloy-tuloy na binabasa ang Server path at ginagawang lokal na kopya (ServerCache) -->
+    <None Include="BMWW_server_reader.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="BMWW_server_reader.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- CLO1A_server_reader: nakalagay katabi ng exe; kada 2 segundo ini-scan ang [Server]\CLO1A at ginagawang lokal na kopya (para sa CLO1A tab) -->
+    <None Include="CLO1A_server_reader.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="CLO1A_server_reader.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- dashboard_excel_restyle.bat: ina-update ang mga umiiral nang group Excel sa bagong style (restyle-excel) -->
     <None Include="dashboard_excel_restyle.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

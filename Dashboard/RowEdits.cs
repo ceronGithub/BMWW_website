@@ -85,7 +85,7 @@ public static class RowEditStore
         change(data);
         var body = JsonSerializer.Serialize(data, Opt);
         WriteAtomic(PathOf(senderDir), body);
-        // ang reader (dashboard_server_reader.bat) ay kokopya nito sa lokal na cache sa susunod na ikot; para agad makita, isinusulat din dito
+        // ang reader (BMWW_server_reader.bat) ay kokopya nito sa lokal na cache sa susunod na ikot; para agad makita, isinusulat din dito
         try
         {
             var cached = PathOf(ServerCache.SenderDirInCache(senderDir));

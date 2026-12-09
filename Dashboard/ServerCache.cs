@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Dashboard;
 
-/// <summary>Laman ng ServerReader\status.json (isinusulat ng dashboard_server_reader.ps1 kada ikot).</summary>
+/// <summary>Laman ng ServerReader\status.json (isinusulat ng BMWW_server_reader.ps1 kada ikot).</summary>
 public class ServerReaderStatusJson
 {
     public DateTime? UpdatedAt { get; set; }
@@ -31,7 +31,7 @@ public class ServerReaderInfo
 }
 
 /// <summary>
-/// Ang tuloy-tuloy na pagbasa sa server ay ginagawa ng dashboard_server_reader.bat (background): kinokopya nito ang maliliit na file na kailangan
+/// Ang tuloy-tuloy na pagbasa sa server ay ginagawa ng BMWW_server_reader.bat (background): kinokopya nito ang maliliit na file na kailangan
 /// ng Dashboard sa %APPDATA%\Dashboard\ServerCache, kapareho ng folder sa server. Ang Dashboard ang lokal na kopya na lang ang binabasa, kaya
 /// hindi na nagla-lag o nag-e-error ang window kapag mabagal o putol ang network.
 /// Kapag hindi tumatakbo ang BAT: may pulang indication sa Dashboard at direkta pa ring binabasa ang server (tulad ng dati).
@@ -52,8 +52,8 @@ public static class ServerCache
 
     private static readonly JsonSerializerOptions Opt = new() { PropertyNameCaseInsensitive = true };
 
-    /// <summary>Ang dashboard_server_reader.bat katabi ng exe (kasama sa build at publish).</summary>
-    public static string ReaderBat => Path.Combine(AppContext.BaseDirectory, "dashboard_server_reader.bat");
+    /// <summary>Ang BMWW_server_reader.bat katabi ng exe (kasama sa build at publish).</summary>
+    public static string ReaderBat => Path.Combine(AppContext.BaseDirectory, "BMWW_server_reader.bat");
 
     /// <summary>Ang sender folder ng machine sa lokal na kopya (kapareho ng [Server]\sender\[PC]\[Sender]).</summary>
     public static string SenderDirInCache(string senderDir)

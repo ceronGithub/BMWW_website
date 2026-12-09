@@ -53,7 +53,7 @@ ASSUMPTIONS (puwedeng baguhin)
   - Ang name matcher ng PROFILE vs CLO1A (H3ABCBE_33 vs H3ABCBE_3) ay wala pa dito: ipinapasa muna ang lahat ng madetect.
 
 DASHBOARD: CLO1A READER (BAT)
-  Dashboard\clo1a_reader.bat (+ clo1a_reader.ps1), katabi ng TDK-TPC-Dashboard.exe. Dashboard > Settings > CLO1A reader (BAT) > Open BAT.
+  Dashboard\CLO1A_server_reader.bat (+ CLO1A_server_reader.ps1), katabi ng TDK-TPC-Dashboard.exe. Dashboard > Settings > CLO1A reader (BAT) > Open BAT.
   [1] Install  Hinihingi ang Server path (ang folder na may CLO1A folder). Magsisimula agad (hidden) at sa bawat Windows login.
   [7] Change Server path.   [2] Uninstall.   [3] Start / [4] Stop (session lang).   [5] Status.   [6] Watch live.
   Kada 2 segundo ini-scan ang <Server>\CLO1A at kinokopya ang _log at _status sa %APPDATA%\Dashboard\CLO1AReader\Cache.

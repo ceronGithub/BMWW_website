@@ -174,7 +174,7 @@ public static class Clo1aPage
         s.Configured = true;
         try
         {
-            // tumatakbo ang clo1a_reader.bat (kada 2 segundo): lokal na kopya ang binabasa (walang network sa window); kung hindi, direkta sa server
+            // tumatakbo ang CLO1A_server_reader.bat (kada 2 segundo): lokal na kopya ang binabasa (walang network sa window); kung hindi, direkta sa server
             var reader = Clo1aReader.Check();
             string root;
             if (reader.UseCache)

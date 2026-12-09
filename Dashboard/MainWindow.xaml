@@ -255,7 +255,7 @@
                                     </StackPanel>
                                 </Border>
                             </Grid>
-                            <!-- dashboard_server_reader.bat: berde = tumatakbo (lokal na kopya ang binabasa); pula = hindi tumatakbo (direkta sa server, puwedeng mag-lag). Pindot = buksan ang BAT -->
+                            <!-- BMWW_server_reader.bat: berde = tumatakbo (lokal na kopya ang binabasa); pula = hindi tumatakbo (direkta sa server, puwedeng mag-lag). Pindot = buksan ang BAT -->
                             <Grid Margin="0,0,0,8">
                                 <TextBlock Text="Reader" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center"/>
                                 <Border x:Name="ReaderPill" Background="{StaticResource BarMutedBrush}" CornerRadius="13" Padding="12,5" HorizontalAlignment="Right"

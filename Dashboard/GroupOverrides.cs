@@ -53,7 +53,7 @@ public static class GroupOverrideStore
         }
         var body = JsonSerializer.Serialize(new { overrides = map }, Opt);
         WriteAtomic(PathOf(senderDir), body);
-        // ang reader (dashboard_server_reader.bat) ay kokopya nito sa lokal na cache sa susunod na ikot; para agad makita ang pagbabago, isinusulat din dito
+        // ang reader (BMWW_server_reader.bat) ay kokopya nito sa lokal na cache sa susunod na ikot; para agad makita ang pagbabago, isinusulat din dito
         try
         {
             var cached = PathOf(ServerCache.SenderDirInCache(senderDir));

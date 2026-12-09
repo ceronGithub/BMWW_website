@@ -277,7 +277,7 @@ public partial class MainWindow : Window
             // background thread: ang Server path
             var work = await Task.Run(() =>
             {
-                // tumatakbo ang dashboard_server_reader.bat = lokal na kopya ng server ang binabasa (walang network sa window); kung hindi, direkta sa server
+                // tumatakbo ang BMWW_server_reader.bat = lokal na kopya ng server ang binabasa (walang network sa window); kung hindi, direkta sa server
                 var reader = ServerCache.Check(server);
                 var readFrom = reader.UseCache ? ServerCache.CacheDir : null;
                 var snap = server.Length == 0 ? new DashSnapshot() : _loader.Load(server, readFrom);
@@ -409,7 +409,7 @@ public partial class MainWindow : Window
         }
     }
 
-    // ---------- dashboard_server_reader.bat (indication kung tumatakbo ang reader) ----------
+    // ---------- BMWW_server_reader.bat (indication kung tumatakbo ang reader) ----------
 
     private string _readerSig = "";
 
@@ -434,7 +434,7 @@ public partial class MainWindow : Window
                 break;
             case ServerReaderState.Running when reader.UseCache:
                 text = "Reader running"; brush = "OkBrush";
-                tip = $"dashboard_server_reader.bat is running. The Dashboard reads its local copy of the server (last full copy {last}).\nClick to open the reader BAT.";
+                tip = $"BMWW_server_reader.bat is running. The Dashboard reads its local copy of the server (last full copy {last}).\nClick to open the reader BAT.";
                 break;
             case ServerReaderState.Running:
                 text = "Reader running - waiting for the first copy"; brush = "WarnBrush";
@@ -442,11 +442,11 @@ public partial class MainWindow : Window
                 break;
             case ServerReaderState.NotRunning:
                 text = "Reader NOT running"; brush = "BadBrush";
-                tip = "dashboard_server_reader.bat is installed but not running, so the Dashboard reads the server directly and may lag or show errors.\nClick, then choose [3] Start in the BAT menu.";
+                tip = "BMWW_server_reader.bat is installed but not running, so the Dashboard reads the server directly and may lag or show errors.\nClick, then choose [3] Start in the BAT menu.";
                 break;
             default:
                 text = "Reader not installed"; brush = "BadBrush";
-                tip = "dashboard_server_reader.bat is not installed, so the Dashboard reads the server directly and may lag or show errors.\nClick, then choose [1] Install in the BAT menu.";
+                tip = "BMWW_server_reader.bat is not installed, so the Dashboard reads the server directly and may lag or show errors.\nClick, then choose [1] Install in the BAT menu.";
                 break;
         }
         ReaderText.Text = text;
@@ -460,7 +460,7 @@ public partial class MainWindow : Window
 
     private void ReaderPill_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => OpenReaderBat();
 
-    /// <summary>Buksan ang menu ng dashboard_server_reader.bat (Install / Uninstall / Start / Stop / Status / Watch live).</summary>
+    /// <summary>Buksan ang menu ng BMWW_server_reader.bat (Install / Uninstall / Start / Stop / Status / Watch live).</summary>
     private void OpenReaderBat()
     {
         var bat = ServerCache.ReaderBat;
@@ -468,7 +468,7 @@ public partial class MainWindow : Window
         {
             if (!File.Exists(bat))
             {
-                Toast("dashboard_server_reader.bat was not found next to the Dashboard: " + bat, ToastKind.Bad);
+                Toast("BMWW_server_reader.bat was not found next to the Dashboard: " + bat, ToastKind.Bad);
                 return;
             }
             Process.Start(new ProcessStartInfo(bat) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(bat)! });

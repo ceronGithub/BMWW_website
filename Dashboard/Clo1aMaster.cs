@@ -15,7 +15,7 @@ namespace Dashboard;
 /// Kapareho ng Master correl ng BMWW: X = Master (reference), Y = Actual (RES), regression (R2, Slope, Intercept), kulay Green / Yellow / Red kada point,
 /// at status PASS / WARNING / FAIL ayon sa R2 (kaparehong limit ng MasterConfig: PASS &gt;= 0.99, FAIL &lt; 0.97).
 /// Mga value na 0.00 = walang reading (hindi binibilang). Mga value na Max / Min ng header (saturated) at mga spike = Red, hindi kasama sa regression.
-/// Walang sinusulat sa server o sa source; binabasa lang ang file (galing sa lokal na kopya ng clo1a_reader.bat, o direkta sa server kung wala pa roon).
+/// Walang sinusulat sa server o sa source; binabasa lang ang file (galing sa lokal na kopya ng CLO1A_server_reader.bat, o direkta sa server kung wala pa roon).
 /// </summary>
 public static class Clo1aMaster
 {
