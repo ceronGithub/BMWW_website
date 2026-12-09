@@ -107,6 +107,13 @@
                     <DatePicker x:Name="LotEnd" Width="140" VerticalAlignment="Center" Margin="0,0,18,0" SelectedDateChanged="Date_Changed"/>
                     <Button Content="CLEAR DATES" Style="{StaticResource GhostButton}" MinWidth="110" Height="34" Padding="12,0" Margin="0,0,10,0" Click="ClearDates_Click"/>
                     <Button Content="REFRESH" Style="{StaticResource GhostButton}" MinWidth="110" Height="34" Padding="12,0" Click="Refresh_Click"/>
+                    <ComboBox x:Name="ExtendHours" Style="{StaticResource ModernCombo}" Width="110" SelectedIndex="0" Margin="24,0,10,0">
+                        <ComboBoxItem Content="1 hour"/>
+                        <ComboBoxItem Content="2 hours"/>
+                        <ComboBoxItem Content="3 hours"/>
+                        <ComboBoxItem Content="4 hours"/>
+                    </ComboBox>
+                    <Button Content="EXTEND SHIFT" Style="{StaticResource PrimaryButton}" Background="{StaticResource OkBrush}" MinWidth="130" Height="34" Padding="12,0" Click="Extend_Click"/>
                 </WrapPanel>
             </Border>
 

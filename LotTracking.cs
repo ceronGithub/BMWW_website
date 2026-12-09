@@ -127,7 +127,8 @@ public class LotRow
     // BAR TYPE: manual muna; kung wala, galing sa slider count ng file: 90 = LB, 70 = MB (iba = ipakita ang bilang, incomplete)
     [JsonIgnore] public string BarTypeText => BarType.Length > 0 ? BarType
         : Sliders == LotConfig.LbSliders ? "LB" : Sliders == LotConfig.MbSliders ? "MB" : SliderText;
-    [JsonIgnore] public string StatusText => IsOngoing ? "ONGOING MEASURE" : Status;
+    public bool Extended { get; set; }                   // sinukat habang EXTENDED ang shift
+    [JsonIgnore] public string StatusText => (IsOngoing ? "ONGOING MEASURE" : Status) + (Extended ? " \u00B7 EXTENDED" : "");
     [JsonIgnore] public string TagText => Tag.Length == 0 ? "NO TAG" : Tag;
 
     // Mga naka-merge na cell (DATE, WAFER, BARCODE, OPERATOR): ipinapakita lang sa unang row ng magkakasunod na pareho. Kinukuwenta sa LotFormat.ApplyMerge.

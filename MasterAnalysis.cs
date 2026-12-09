@@ -573,6 +573,9 @@ public static class MasterAnalysis
     /// <summary>Anong shift ang oras na ito: (Name, DayKey) o null kung labas sa dalawang shift. Oras ay galing sa Settings.</summary>
     public static (string Name, string DayKey)? GetShiftOf(DateTime date, ShiftTimes t)
     {
+        var extended = ShiftExtensions.Find(date);          // EXTENDED: bilang pa rin sa in-extend na shift
+        if (extended != null) return (extended.Name, extended.DayKey);
+
         // segundo ng araw (default: Morning 06:50 AM - 06:30 PM, Night 06:50 PM - 06:30 AM)
         int second = date.Hour * 3600 + date.Minute * 60 + date.Second;
         int dayStart = SettingsRules.ParseTime(t.DayStart) ?? 24600;      // 06:50:00

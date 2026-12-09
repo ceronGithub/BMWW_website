@@ -229,6 +229,10 @@ public partial class LotView : UserControl
                 }
             }
 
+            // EXTENDED: markahan ang lot na nagsimula o natapos habang extended ang shift
+            foreach (var r in _state.Rows.Where(r => !r.Extended))
+                if (ShiftExtensions.Find(r.Start) != null || (r.End.HasValue && ShiftExtensions.Find(r.End.Value) != null)) { r.Extended = true; changed = true; }
+
             // average ng mga DONE na wala pang average
             var need = LotTracker.NeedAverage(_state).Select(r => (r.Id, r.DataPath)).ToList();
             if (need.Count > 0)
@@ -475,6 +479,19 @@ public partial class LotView : UserControl
     }
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => _ = TickAsync();
+
+    private void Extend_Click(object sender, RoutedEventArgs e)
+    {
+        int hours = ExtendHours.SelectedIndex + 1;
+        if (MessageBox.Show($"Extend the shift by {hours} hour(s) after its end time?", "EXTEND SHIFT",
+                MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+
+        var item = ShiftExtensions.Start(_settings.Shifts, hours, DateTime.Now);
+        MessageBox.Show(item == null ? "The extension could not be saved."
+                : $"{item.Name} shift {item.DayKey} is EXTENDED until {item.Until:hh:mm tt}.",
+            "EXTEND SHIFT", MessageBoxButton.OK, item == null ? MessageBoxImage.Warning : MessageBoxImage.Information);
+        _ = TickAsync();
+    }
 
     // ---------- pag-edit ng napiling rows ----------
 

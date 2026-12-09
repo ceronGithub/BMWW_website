@@ -37,6 +37,7 @@ public class OngoingJson
 /// <summary>Isang row ng lot_tracking.json.</summary>
 public class LotRowJson
 {
+    public bool Extended { get; set; }               // sinukat habang EXTENDED ang shift (galing sa BMWW)
     public string Id { get; set; } = "";             // [DS2|DS3]|[key]; para sa manual na group (group_overrides.json)
     public string Source { get; set; } = "";
     public string Barcode { get; set; } = "";
@@ -418,6 +419,7 @@ public class LotRowVm
     public bool AverageOut { get; set; }                  // S4-15: labas sa UCL / LCL ng wafer (pula sa table)
     public WaferLimit? Limit { get; set; }                // limit ng wafer ng row (para sa VS LIMITS gauge)
     public string Note { get; set; } = "";
+    public bool Extended { get; set; }
     public DateTime StartTime { get; set; }
 
     // S5-03: bahagi ng "previous" ng wafer (mula sa mas naunang shift, kahit anong machine). Blangko = latest ng group.
@@ -447,7 +449,7 @@ public class LotRowVm
     public bool OverdueShown { get; set; }
     public bool Overdue => Status == "ONGOING" && TypicalMinutes > 0 && (DateTime.Now - StartTime).TotalMinutes > TypicalMinutes * LotTiming.Factor;
 
-    public string StatusLabel() => (Status == "ONGOING" ? (Updating ? "ONGOING \u00B7 UPDATING" : "ONGOING MEASURE") : Status) + (OverdueShown ? " \u00B7 OVER TIME" : "");
+    public string StatusLabel() => (Status == "ONGOING" ? (Updating ? "ONGOING \u00B7 UPDATING" : "ONGOING MEASURE") : Status) + (OverdueShown ? " \u00B7 OVER TIME" : "") + (Extended ? " \u00B7 EXTENDED" : "");
 
     /// <summary>Ayusin ang StatusText kung nagbago ang "updating". Ibabalik kung may nagbago.</summary>
     public bool RefreshUpdating()
@@ -552,6 +554,7 @@ public class LotRowVm
             Average = Fmt.Num(r.Average),
             AverageValue = r.Average,
             Note = edit?.Remarks ?? r.Note,
+            Extended = r.Extended,
             StartTime = r.Start,
             EndTime = r.End,
             Date = r.Start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
