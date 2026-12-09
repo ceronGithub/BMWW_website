@@ -42,6 +42,36 @@ public static class UpdateSource
         File.WriteAllLines(FilePath, new[] { "path=" + path.Trim(), "folder=" + folder.Trim(), "scan=" + scan });
     }
 
+    /// <summary>
+    /// Status ng update watcher (Update_From_Folder.bat /watch) ng isang app: BMWW.exe, BMWW-Dashboard.exe o CLO1A.exe.
+    /// Running = sariwa ang heartbeat ng BAT (%AppData%\BMWW-Update\watch_&lt;app&gt;\heartbeat.txt; laman = scan seconds, isinusulat bawat ikot);
+    /// Installed = nasa Windows Startup ang .vbs ng app na iyon. Lokal na file lang ang binabasa (magaan).
+    /// </summary>
+    public static (bool Running, bool Installed, DateTime? LastBeat) WatcherStatus(string exeName)
+    {
+        var app = System.IO.Path.GetFileNameWithoutExtension(exeName);
+        var vbs = app.Equals("BMWW-Dashboard", StringComparison.OrdinalIgnoreCase) ? "BMWW Dashboard Update Watcher.vbs"
+                : app.Equals("CLO1A", StringComparison.OrdinalIgnoreCase) ? "CLO1A Update Watcher.vbs"
+                : "BMWW Update Watcher.vbs";
+        bool installed = false, running = false;
+        DateTime? last = null;
+        try
+        {
+            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            installed = File.Exists(System.IO.Path.Combine(appData, "Microsoft", "Windows", "Start Menu", "Programs", "Startup", vbs));
+            var beat = System.IO.Path.Combine(appData, "BMWW-Update", "watch_" + app, "heartbeat.txt");
+            if (File.Exists(beat))
+            {
+                last = File.GetLastWriteTime(beat);
+                int scan = DefaultScan;
+                try { if (int.TryParse(File.ReadAllText(beat).Trim(), out var n) && n >= 5) scan = n; } catch { /* habang sinusulat */ }
+                running = (DateTime.Now - last.Value).TotalSeconds < scan * 2 + 60;   // may palugit para sa pag-copy (robocopy)
+            }
+        }
+        catch { /* hindi mabasa: hindi tumatakbo */ }
+        return (running, installed, last);
+    }
+
     /// <summary>Mensahe kung may mali sa input (blangko = okay, hindi pa naka-set).</summary>
     public static string? Problem(string path, string folder, string scanText, out int scan)
     {

@@ -273,6 +273,15 @@ public partial class MainWindow : Window
         SyncStatus.Text = "Sync: " + (running ? "running" : "not running") + "   |   Auto-start at login: " + (File.Exists(startup) ? "installed" : "not installed");
         SyncStatus.Foreground = running ? OkBrush : MutedBrush;
         UpdateDetectorStatus(running);
+        UpdateWatcherStatus();
+    }
+
+    /// <summary>Status ng update watcher ng CLO1A (Update_From_Folder.bat /clo1a /watch): heartbeat ng BAT + Startup .vbs.</summary>
+    private void UpdateWatcherStatus()
+    {
+        var w = TdkTpc.Update.UpdateSource.WatcherStatus("CLO1A.exe");
+        UpdateStatus.Text = "Update watcher: " + (w.Running ? "running" : "not running") + "   |   Auto-start at login: " + (w.Installed ? "installed" : "not installed");
+        UpdateStatus.Foreground = w.Running ? OkBrush : MutedBrush;
     }
 
     /// <summary>Status ng clo1a_status_detector: tumatakbo ba (detector_heartbeat.txt sa Saving path), at ang huling nakita niyang Sync (status.txt).</summary>
@@ -373,8 +382,8 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Isang check ng Update_From_Folder.bat para sa CLO1A.</summary>
-    private void OpenUpdate_Click(object sender, RoutedEventArgs e) => RunUpdateBat("/clo1a");
+    /// <summary>Menu ng Update_From_Folder.bat para sa CLO1A (Install / Uninstall / Start / Stop / Status / Check now). Dati "/clo1a" lang = diretsong check.</summary>
+    private void OpenUpdate_Click(object sender, RoutedEventArgs e) => RunUpdateBat("/clo1a /menu");
 
     /// <summary>Tuloy-tuloy na pag-scan ng folder name sa path.</summary>
     private void StartUpdateWatcher_Click(object sender, RoutedEventArgs e) => RunUpdateBat("/clo1a /watch");

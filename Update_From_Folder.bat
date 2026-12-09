@@ -12,6 +12,9 @@ rem    Kung wala pang naka-set sa Settings, ginagamit ang UPDATE_SOURCE.txt (isa
 rem
 rem  PAANO:
 rem    Double-click (walang argument)    = MENU: Install / Uninstall / Start / Stop / Status / Check now
+rem    Update_From_Folder.bat /dashboard /menu  (o /clo1a /menu) = MENU ng app na iyon (ito ang "Open BAT" ng Dashboard at CLO1A)
+rem    Isang watcher KADA APP (BMWW, Dashboard, CLO1A): sariling title, sariling Stop / Status, sariling heartbeat
+rem    (%AppData%\BMWW-Update\watch_<app>\heartbeat.txt) na binabasa ng Settings ng app para sa Status.
 rem    Update_From_Folder.bat            = may tanong na Y/N kapag may bago
 rem    Update_From_Folder.bat /auto      = walang tanong; pagkatapos ng check, binubuksan ang app
 rem    Update_From_Folder.bat /watch     = TULOY-TULOY: ini-scan ang folder name sa path kada UpdateScanSeconds;
@@ -30,12 +33,15 @@ set "WATCH=0"
 set "OPEN=BMWW.exe"
 set "ARGSRC="
 set "INSTALL=0"
+set "MENU=0"
+set "APPSET="
 set "XF=Update_App.bat Update_From_Folder.bat UPDATE_SOURCE.txt BMWW_settings.json"
 set "SELF=%~f0"
 set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
 if "%~1"=="" goto :menu
 for %%A in (%*) do call :arg "%%~A"
 
+if "%MENU%"=="1" goto :menu
 if "%INSTALL%"=="1" goto :install
 if "%WATCH%"=="1" goto :watch
 
@@ -97,8 +103,9 @@ rem ------------------------------------------------------------
 rem  TULOY-TULOY na pag-scan ng folder name sa path
 rem ------------------------------------------------------------
 :watch
-title BMWW - Update watcher
-for /f %%N in ('tasklist /v /fo csv /fi "imagename eq cmd.exe" ^| find /c "BMWW - Update watcher"') do if %%N GTR 1 (
+call :appinfo
+title %WTITLE%
+for /f %%N in ('tasklist /v /fo csv /fi "imagename eq cmd.exe" ^| find /c "%WTITLE%"') do if %%N GTR 1 (
     echo The update watcher is already running.
     exit /b 0
 )
@@ -134,6 +141,9 @@ if exist "%APP%\%OPEN%" start "" /max "%APP%\%OPEN%"
 set "LASTMSG="
 
 :wsleep
+rem  heartbeat: para makita ng Settings ng app na tumatakbo ang watcher (laman = scan seconds)
+if not exist "%HBDIR%\" mkdir "%HBDIR%" >nul 2>&1
+> "%HBDIR%\heartbeat.txt" echo %SCANN%
 timeout /t %SCANN% /nobreak >nul
 goto :wloop
 
@@ -159,7 +169,7 @@ rem ------------------------------------------------------------
 rem  MENU (double-click)
 rem ------------------------------------------------------------
 :menu
-call :detect
+if not defined APPSET call :detect
 call :appinfo
 cls
 echo ==================================================
@@ -230,12 +240,22 @@ if not exist "%APP%\%OPEN%" if exist "%APP%\CLO1A.exe" set "OPEN=CLO1A.exe"
 exit /b 0
 
 :appinfo
+rem  WTITLE / PSW / HBDIR: kada app ang watcher, kaya ang Status, Stop at "already running" ay sa app na ito lang
 set "FLAG="
 set "VBS=%STARTUP%\BMWW Update Watcher.vbs"
+set "WTITLE=BMWW - Update watcher [BMWW]"
+set "PSW=$_.CommandLine -notlike '*/dashboard*' -and $_.CommandLine -notlike '*/clo1a*'"
+set "HBDIR=%APPDATA%\BMWW-Update\watch_BMWW"
 if /i "%OPEN%"=="BMWW-Dashboard.exe" set "FLAG=/dashboard"
 if /i "%OPEN%"=="BMWW-Dashboard.exe" set "VBS=%STARTUP%\BMWW Dashboard Update Watcher.vbs"
+if /i "%OPEN%"=="BMWW-Dashboard.exe" set "WTITLE=BMWW - Update watcher [Dashboard]"
+if /i "%OPEN%"=="BMWW-Dashboard.exe" set "PSW=$_.CommandLine -like '*/dashboard*'"
+if /i "%OPEN%"=="BMWW-Dashboard.exe" set "HBDIR=%APPDATA%\BMWW-Update\watch_BMWW-Dashboard"
 if /i "%OPEN%"=="CLO1A.exe" set "FLAG=/clo1a"
 if /i "%OPEN%"=="CLO1A.exe" set "VBS=%STARTUP%\CLO1A Update Watcher.vbs"
+if /i "%OPEN%"=="CLO1A.exe" set "WTITLE=BMWW - Update watcher [CLO1A]"
+if /i "%OPEN%"=="CLO1A.exe" set "PSW=$_.CommandLine -like '*/clo1a*'"
+if /i "%OPEN%"=="CLO1A.exe" set "HBDIR=%APPDATA%\BMWW-Update\watch_CLO1A"
 exit /b 0
 
 :writevbs
@@ -244,19 +264,21 @@ exit /b 0
 
 :isrunning
 set "RUNNING="
-powershell -NoProfile -Command "if (Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cmd.exe' -and $_.CommandLine -like '*Update_From_Folder.bat*/watch*' }) { exit 0 } else { exit 1 }" && set "RUNNING=1"
+powershell -NoProfile -Command "if (Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cmd.exe' -and $_.CommandLine -like '*Update_From_Folder.bat*/watch*' -and %PSW% }) { exit 0 } else { exit 1 }" && set "RUNNING=1"
 exit /b 0
 
 :stopwatch
-powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cmd.exe' -and $_.CommandLine -like '*Update_From_Folder.bat*/watch*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"
+powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cmd.exe' -and $_.CommandLine -like '*Update_From_Folder.bat*/watch*' -and %PSW% } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"
+if exist "%HBDIR%\heartbeat.txt" del /q "%HBDIR%\heartbeat.txt" >nul 2>&1
 exit /b 0
 
 :arg
 if /i "%~1"=="/auto" (set "AUTO=1" & exit /b 0)
 if /i "%~1"=="/watch" (set "WATCH=1" & exit /b 0)
 if /i "%~1"=="/install" (set "INSTALL=1" & exit /b 0)
-if /i "%~1"=="/dashboard" (set "OPEN=BMWW-Dashboard.exe" & exit /b 0)
-if /i "%~1"=="/clo1a" (set "OPEN=CLO1A.exe" & exit /b 0)
+if /i "%~1"=="/menu" (set "MENU=1" & exit /b 0)
+if /i "%~1"=="/dashboard" (set "OPEN=BMWW-Dashboard.exe" & set "APPSET=1" & exit /b 0)
+if /i "%~1"=="/clo1a" (set "OPEN=CLO1A.exe" & set "APPSET=1" & exit /b 0)
 if not defined ARGSRC set "ARGSRC=%~1"
 exit /b 0
 

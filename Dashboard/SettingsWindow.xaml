@@ -68,8 +68,12 @@
             </StackPanel>
 
             <TextBlock Text="Update from folder (BAT)" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
-            <TextBlock Text="Update_From_Folder.bat looks for the Folder name you type here inside the Update path you type here (you can use *, for example BMWW_*), and updates the Dashboard, BMWW and CLO1A with the newer files, without internet. The same values are used in the BMWW and CLO1A Settings (saved on this PC). Open BAT checks once and asks Y/N. Start watcher keeps scanning the folder name in the path every few seconds and updates by itself; only one watcher runs at a time. The apps are closed while the files are copied."
-                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+            <StackPanel Orientation="Horizontal">
+                <Ellipse x:Name="UpdateDot" Width="10" Height="10" VerticalAlignment="Center"/>
+                <TextBlock x:Name="UpdateStatusText" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="540" Margin="8,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+            <TextBlock Text="Update_From_Folder.bat looks for the Folder name you type here inside the Update path you type here (you can use *, for example BMWW_*), and updates the Dashboard, BMWW and CLO1A with the newer files, without internet. The same values are used in the BMWW and CLO1A Settings (saved on this PC). Press Open BAT for the menu: [1] Install (the watcher starts now, hidden, and again at every Windows login), [2] Uninstall, [3] Start / [4] Stop for this session only, [5] Status, [6] Check for update now (asks Y/N). Start watcher runs it in a window you can watch. The Dashboard has its own watcher (BMWW and CLO1A have theirs). The apps are closed while the files are copied."
+                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,6"/>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="110"/>

@@ -42,8 +42,9 @@ public partial class SettingsWindow : Window
         // Status ng BMWW_server_reader.bat: lokal na file lang ang tinitingnan (magaan), kada 2 segundo habang bukas ang window
         RefreshReaderStatus();
         RefreshClo1aStatus();
+        RefreshUpdateStatus();
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-        timer.Tick += (_, _) => { RefreshReaderStatus(); RefreshClo1aStatus(); };
+        timer.Tick += (_, _) => { RefreshReaderStatus(); RefreshClo1aStatus(); RefreshUpdateStatus(); };
         timer.Start();
         Closed += (_, _) => timer.Stop();
     }
@@ -82,6 +83,31 @@ public partial class SettingsWindow : Window
         }
         ReaderDot.Fill = Palette.Get(brush);
         ReaderStatusText.Text = text;
+    }
+
+    /// <summary>Status ng update watcher ng Dashboard (Update_From_Folder.bat /dashboard /watch): heartbeat ng BAT + Startup .vbs.</summary>
+    private void RefreshUpdateStatus()
+    {
+        string brush, text;
+        try
+        {
+            var w = TdkTpc.Update.UpdateSource.WatcherStatus("BMWW-Dashboard.exe");
+            if (w.Running)
+            {
+                brush = "OkBrush";
+                text = "Watcher running" + (w.LastBeat is DateTime t ? $" (last check {t.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture)})" : "")
+                       + (w.Installed ? ". Starts at every login." : ". Not installed: it will not start at login.");
+            }
+            else if (w.Installed) { brush = "BadBrush"; text = "Installed but NOT running. Press Open BAT and choose [3] Start."; }
+            else { brush = "WarnBrush"; text = "Watcher not installed. Press Open BAT and choose [1] Install."; }
+        }
+        catch (Exception ex)
+        {
+            DashLog.Error("Settings update watcher status", ex);
+            brush = "WarnBrush"; text = "Cannot read the update watcher status: " + ex.Message;
+        }
+        UpdateDot.Fill = Palette.Get(brush);
+        UpdateStatusText.Text = text;
     }
 
     /// <summary>Status ng CLO1A_server_reader.bat: berde = tumatakbo; amber = tumatakbo pero walang abot sa server / wala pang CLO1A folder; pula = hindi tumatakbo o hindi naka-install.</summary>
@@ -236,8 +262,9 @@ public partial class SettingsWindow : Window
         }
     }
 
-    /// <summary>Isang check ng Update_From_Folder.bat para sa Dashboard (may tanong na Y/N).</summary>
-    private void OpenUpdateBat_Click(object sender, RoutedEventArgs e) => RunUpdateBat("/dashboard", "Open update bat (settings)");
+    /// <summary>Menu ng Update_From_Folder.bat para sa Dashboard (Install / Uninstall / Start / Stop / Status / Check now).
+    /// Dati "/dashboard" lang = diretsong check (Y/N), kaya walang Install / Uninstall / Start / Stop na lumalabas.</summary>
+    private void OpenUpdateBat_Click(object sender, RoutedEventArgs e) => RunUpdateBat("/dashboard /menu", "Open update bat (settings)");
 
     /// <summary>Tuloy-tuloy na pag-scan ng folder name sa path (Update_From_Folder.bat /watch).</summary>
     private void StartUpdateWatcher_Click(object sender, RoutedEventArgs e) => RunUpdateBat("/dashboard /watch", "Start update watcher (settings)");

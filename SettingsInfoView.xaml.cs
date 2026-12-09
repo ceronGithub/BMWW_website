@@ -170,8 +170,23 @@ public partial class SettingsInfoView : UserControl
 
     // ---------- Ibang BAT: machine_status_detector, BMWW_monitor, dashboard_reader ----------
 
+    /// <param name="Probe">Para sa BAT na walang heartbeat sa DataDir (Monitor, Update watcher): sariling check ng Running / Installed.</param>
     private sealed record BatGuide(string Title, string File, string? DataDir, int FreshSeconds, string? StartupVbs,
-                                   (string Label, string Text)[] Rows);
+                                   (string Label, string Text)[] Rows,
+                                   Func<(bool Running, bool Installed, DateTime? Last)>? Probe = null);
+
+    /// <summary>Monitor (BMWW.exe --monitor): may sariling mutex (App.xaml.cs), kaya iyon ang tanda na bukas ito.</summary>
+    private static (bool Running, bool Installed, DateTime? Last) MonitorProbe()
+    {
+        bool running = false, installed = false;
+        try
+        {
+            if (System.Threading.Mutex.TryOpenExisting(@"Local\BMWW.Monitor", out var m)) { running = true; m.Dispose(); }
+        }
+        catch { /* walang access: tingnan na lang na hindi bukas */ }
+        try { installed = File.Exists(Path.Combine(StartupFolder, "BMWW Monitor.vbs")); } catch { }
+        return (running, installed, null);
+    }
 
     private static readonly BatGuide[] BatGuides =
     {
@@ -185,12 +200,14 @@ public partial class SettingsInfoView : UserControl
                 ("Uninstall", "Double-click machine_status_detector.bat and choose [2] Uninstall. It stops the detector and removes it from Windows Startup. Nothing in the data sources is deleted."),
                 ("Good to know", "The detector reads the Data sources from the settings file in your Saving path, so after you change them here it uses the new paths on its next check. Choose [5] Status in the BAT to see if it is running and the last log lines. The log is in %AppData%\\BMWW\\StatusDetector\\detector.log."),
             }),
-        new("Monitor (BAT)", "BMWW_monitor.bat", null, 0, null, new[]
+        new("Monitor (BAT)", "BMWW_monitor.bat", null, 0, "BMWW Monitor.vbs", new[]
             {
                 ("Purpose", "BMWW_monitor.bat opens the BMWW Monitor (project monitoring): the latest status, master, trend and lot monitoring of every machine, read from the Server path. It is read-only."),
-                ("Use", "Double-click BMWW_monitor.bat and choose [3] Start to open the Monitor window. [1] Install also opens it at every Windows login, [2] Uninstall removes it, [4] Stop closes the Monitor only, and [5] shows the status. BMWW.exe must be in the same folder as the BAT. If it is not, the BAT shows the path where it looked."),
+                ("Install", "1. Press Open BMWW_monitor.bat location (below).\n2. Double-click BMWW_monitor.bat and choose [1] Install.\nIt opens the Monitor now and again at every Windows login. BMWW.exe must be in the same folder as the BAT. If it is not, the BAT shows the path where it looked."),
+                ("Start", "To open the Monitor by hand, choose [3] Start. To close it, choose [4] Stop (it closes the Monitor only, not BMWW). Choose [5] Status to see if it is open. Only one Monitor can be open at a time."),
+                ("Uninstall", "Double-click BMWW_monitor.bat and choose [2] Uninstall. It closes the Monitor and removes it from Windows Startup. Nothing on the Server path is touched."),
                 ("Good to know", "The Monitor window checks the Server path by itself and updates when something changes, so just leave it open. Make sure the Server path is set in these Settings first."),
-            }),
+            }, MonitorProbe),
         new("Dashboard Reader (BAT)", "dashboard_reader.bat",
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dashboard", "Reader"),
             30, "BMWW Dashboard Reader.vbs", new[]
@@ -224,13 +241,15 @@ public partial class SettingsInfoView : UserControl
                 ("Use", "1. Press Open dashboard_excel_restyle.bat location (below).\n2. Double-click dashboard_excel_restyle.bat and choose [1] Restyle now, or [2] Install to run it hidden at every Windows login. BMWW-Dashboard.exe must be in the same folder as the BAT. Do this on the PC where the Dashboard is used."),
                 ("Good to know", "The Server path is the one set in the Dashboard Settings. A file open in Excel is skipped and tried again the next time. Choose [4] Show log in the BAT to see what was updated (%AppData%\\Dashboard\\excel_restyle\\restyle.log). Uninstalling the Dashboard removes it from Windows Startup."),
             }),
-        new("Update From Folder (BAT)", "Update_From_Folder.bat", null, 0, null, new[]
+        new("Update From Folder (BAT)", "Update_From_Folder.bat", null, 0, "BMWW Update Watcher.vbs", new[]
             {
                 ("Purpose", "Update_From_Folder.bat updates BMWW, the Dashboard and CLO1A without internet. It looks for the Folder name you set inside the Update path you set, and copies only the files that are newer. It never deletes anything in the app folder and does not touch the settings."),
                 ("Settings", "You set the Update path and the Folder name yourself: press Change settings and fill in Update from folder (the same fields are in the Dashboard and CLO1A Settings). They are saved on this PC (%AppData%\\BMWW-Update\\update.cfg), and the BAT always reads them from there. The folder name can use * (for example BMWW_*); the newest match is used. Nothing is searched until you set them."),
-                ("Use", "1. Press Open Update_From_Folder.bat location (below).\n2. Double-click Update_From_Folder.bat for the menu: [1] Install, [2] Uninstall, [3] Start, [4] Stop, [5] Status, [6] Check for update now.\nUpdate_From_Folder.bat /auto does not ask. Update_From_Folder.bat /watch keeps scanning the folder name in the path every few seconds; when there is a newer file it closes the apps, copies, and opens the app again. Add /dashboard or /clo1a for those apps."),
-                ("Good to know", "Only one watcher can run at a time. To keep it always on, choose [1] Install in the menu. The apps are closed while the files are copied, so do not update in the middle of a measurement."),
-            }),
+                ("Install", "1. Press Open Update_From_Folder.bat location (below).\n2. Double-click Update_From_Folder.bat and choose [1] Install.\nThe update watcher starts now, hidden in the background, and again at every Windows login. It keeps scanning the Folder name in the Update path; when there is a newer file it closes the apps, copies, and opens the app again."),
+                ("Start", "To start the watcher by hand for this session only, choose [3] Start. To stop it, choose [4] Stop. Choose [5] Status to see if it is running, or [6] Check for update now to check once (it asks Y/N)."),
+                ("Uninstall", "Double-click Update_From_Folder.bat and choose [2] Uninstall. It stops the watcher and removes it from Windows Startup. Nothing in the app folder or the Update path is deleted."),
+                ("Good to know", "Each app has its own watcher: BMWW (this one), the Dashboard and CLO1A (Open BAT in their Settings opens the same menu for that app), and Stop or Uninstall here does not stop the others. Update_From_Folder.bat /auto does not ask. The apps are closed while the files are copied, so do not update in the middle of a measurement."),
+            }, () => TdkTpc.Update.UpdateSource.WatcherStatus("BMWW.exe")),
     };
 
     private readonly List<(BatGuide Guide, System.Windows.Shapes.Rectangle Dot, TextBlock Text)> _batStatus = new();
@@ -251,7 +270,7 @@ public partial class SettingsInfoView : UserControl
             var stack = new StackPanel();
             var rows = new List<UIElement>();
 
-            if (g.DataDir != null)
+            if (g.DataDir != null || g.Probe != null)
             {
                 var dot = new System.Windows.Shapes.Rectangle { Width = 9, Height = 9, Fill = (Brush)FindResource("WarnBrush"), VerticalAlignment = VerticalAlignment.Center };
                 var txt = new TextBlock { Text = "Checking...", FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 0, 0, 0) };
@@ -330,13 +349,22 @@ public partial class SettingsInfoView : UserControl
             string brush, msg;
             try
             {
-                bool installed = g.StartupVbs != null && File.Exists(Path.Combine(StartupFolder, g.StartupVbs));
-                var beat = Path.Combine(g.DataDir!, "heartbeat.txt");
-                bool running = File.Exists(beat) && (DateTime.Now - File.GetLastWriteTime(beat)).TotalSeconds < g.FreshSeconds;
+                bool installed, running;
+                DateTime? last;
+                if (g.Probe != null)
+                    (running, installed, last) = g.Probe();
+                else
+                {
+                    installed = g.StartupVbs != null && File.Exists(Path.Combine(StartupFolder, g.StartupVbs));
+                    var beat = Path.Combine(g.DataDir!, "heartbeat.txt");
+                    running = File.Exists(beat) && (DateTime.Now - File.GetLastWriteTime(beat)).TotalSeconds < g.FreshSeconds;
+                    last = running ? File.GetLastWriteTime(beat) : null;
+                }
                 if (running)
                 {
                     brush = "OkBrush";
-                    msg = $"Running. Last check {File.GetLastWriteTime(beat):HH:mm:ss}. " + (installed ? "Starts at every login." : "Not installed: it will not start at login.");
+                    msg = "Running. " + (last is DateTime t ? $"Last check {t:HH:mm:ss}. " : "")
+                          + (installed ? "Starts at every login." : "Not installed: it will not start at login.");
                 }
                 else if (installed)
                 {
