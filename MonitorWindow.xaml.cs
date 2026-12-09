@@ -36,7 +36,7 @@ public class MonitorSettings
 }
 
 /// <summary>
-/// Sec 12 - project monitoring: binubuksan ng "TDK-TPC.exe --monitor" (o ng slider_monitor.bat). Ipinapakita ang parehong laman ng
+/// Sec 12 - project monitoring: binubuksan ng "TDK-TPC.exe --monitor" (o ng BMWW_monitor.bat). Ipinapakita ang parehong laman ng
 /// Endorsement (status, master, trend, lot monitoring ng bawat machine), galing sa Server path lang, read-only. Kusang nag-a-update
 /// kapag may nabago sa server (tingnan ang EndorsementView).
 /// </summary>

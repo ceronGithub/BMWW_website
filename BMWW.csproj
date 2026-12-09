@@ -48,8 +48,8 @@
     <!-- machine_status_detector: binubuksan ang TDK-TPC kapag may bagong file sa Data source 1 / 4 at naka-close ang app -->
     <None Include="machine_status_detector.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="machine_status_detector.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <!-- slider_monitor.bat: binubuksan ang Monitor (Sec 12) -->
-    <None Include="slider_monitor.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- BMWW_monitor.bat: binubuksan ang Monitor (Sec 12) -->
+    <None Include="BMWW_monitor.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- endorsement_updater.bat: walang window; ina-update ang Endorsement xlsx kapag may nabago -->
     <None Include="endorsement_updater.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- excel_restyle.bat: ina-update ang mga umiiral nang Excel sa bagong style (restyle-excel) -->

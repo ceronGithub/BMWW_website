@@ -490,8 +490,8 @@ Rule [DECIDED]: lahat ng data ay galing sa SERVER PATH lang.
     - Hiwalay ang Saving at Server (root = Saving path / sender folder). Log ng bawat binura: [root]\cleanup\cleanup_log.csv.
     - Hindi tumatakbo habang busy ang Master / Calibration / Trend; huling takbo ay nasa [Saving]\state\[PC]\cleanup_state.json.
 
-  Monitor (Sec 12). Bagong: MonitorWindow.xaml/.xaml.cs, slider_monitor.bat; binago ang App.xaml.cs (--monitor).
-    - "TDK-TPC.exe --monitor" (o slider_monitor.bat) ay nagbubukas ng hiwalay na window na may parehong laman ng Endorsement
+  Monitor (Sec 12). Bagong: MonitorWindow.xaml/.xaml.cs, BMWW_monitor.bat; binago ang App.xaml.cs (--monitor).
+    - "TDK-TPC.exe --monitor" (o BMWW_monitor.bat) ay nagbubukas ng hiwalay na window na may parehong laman ng Endorsement
       (Sec 11), galing sa Server path lang, read-only; kusang nag-a-update kapag may nabago sa server.
     - Sariling settings: %APPDATA%\BMWW\monitor_settings.json (Server path lang; "Server path..." button).
     - Sariling single instance (hiwalay sa main app), kaya puwedeng sabay na tumakbo ang main app at ang Monitor.

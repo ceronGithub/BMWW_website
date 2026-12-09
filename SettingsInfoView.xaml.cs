@@ -168,7 +168,7 @@ public partial class SettingsInfoView : UserControl
         }
     }
 
-    // ---------- Ibang BAT: machine_status_detector, slider_monitor, dashboard_reader ----------
+    // ---------- Ibang BAT: machine_status_detector, BMWW_monitor, dashboard_reader ----------
 
     private sealed record BatGuide(string Title, string File, string? DataDir, int FreshSeconds, string? StartupVbs,
                                    (string Label, string Text)[] Rows);
@@ -185,10 +185,10 @@ public partial class SettingsInfoView : UserControl
                 ("Uninstall", "Double-click machine_status_detector.bat and choose [2] Uninstall. It stops the detector and removes it from Windows Startup. Nothing in the data sources is deleted."),
                 ("Good to know", "The detector reads the Data sources from the settings file in your Saving path, so after you change them here it uses the new paths on its next check. Choose [5] Status in the BAT to see if it is running and the last log lines. The log is in %AppData%\\BMWW\\StatusDetector\\detector.log."),
             }),
-        new("Monitor (BAT)", "slider_monitor.bat", null, 0, null, new[]
+        new("Monitor (BAT)", "BMWW_monitor.bat", null, 0, null, new[]
             {
-                ("Purpose", "slider_monitor.bat opens the TDK-TPC Monitor (project monitoring): the latest status, master, trend and lot monitoring of every machine, read from the Server path. It is read-only."),
-                ("Use", "Double-click slider_monitor.bat. There is no Install and no menu; it just opens the Monitor window. TDK-TPC.exe must be in the same folder as the BAT. If it is not, the BAT shows the path where it looked."),
+                ("Purpose", "BMWW_monitor.bat opens the TDK-TPC Monitor (project monitoring): the latest status, master, trend and lot monitoring of every machine, read from the Server path. It is read-only."),
+                ("Use", "Double-click BMWW_monitor.bat. There is no Install and no menu; it just opens the Monitor window. TDK-TPC.exe must be in the same folder as the BAT. If it is not, the BAT shows the path where it looked."),
                 ("Good to know", "The Monitor window checks the Server path by itself and updates when something changes, so just leave it open. Make sure the Server path is set in these Settings first."),
             }),
         new("Dashboard Reader (BAT)", "dashboard_reader.bat",
