@@ -98,7 +98,7 @@ public partial class MainWindow : Window
         var r = DashShortcut.Ensure(_settings, afterSetup);
         string? text = r.State switch
         {
-            DashShortcutState.Created => "The TDK-TPC Dashboard shortcut was created on your Desktop.",
+            DashShortcutState.Created => "The BMWW Dashboard shortcut was created on your Desktop.",
             DashShortcutState.Updated => "The Dashboard shortcut on your Desktop already existed, so it was updated to point to this app.",
             DashShortcutState.AlreadyExists when afterSetup => "The Dashboard shortcut already exists on your Desktop. Nothing was created.",
             DashShortcutState.Failed when afterSetup => r.Message,
@@ -282,7 +282,7 @@ public partial class MainWindow : Window
                 var readFrom = reader.UseCache ? ServerCache.CacheDir : null;
                 var snap = server.Length == 0 ? new DashSnapshot() : _loader.Load(server, readFrom);
                 bool shiftFound = false;
-                var shifts = server.Length == 0 ? new ShiftTimesJson() : DashShift.Load(readFrom ?? server, out shiftFound);   // isinulat ng TDK-TPC
+                var shifts = server.Length == 0 ? new ShiftTimesJson() : DashShift.Load(readFrom ?? server, out shiftFound);   // isinulat ng BMWW
                 return (Snap: snap, Shifts: shifts, ShiftFound: shiftFound, Reader: reader);
             });
 
@@ -736,7 +736,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             DashLog.Error("Trend chart enlarge", ex);
-            MessageBox.Show(this, $"Cannot open the chart:\n{ex.Message}", "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, $"Cannot open the chart:\n{ex.Message}", "BMWW", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         e.Handled = true;
     }
@@ -1060,7 +1060,7 @@ public partial class MainWindow : Window
         if ((sender as FrameworkElement)?.DataContext is LotRowVm row) ApplyGroup(new List<LotRowVm> { row }, null);
     }
 
-    /// <summary>Isulat ang group (o alisin kapag group = null) sa group_overrides.json ng bawat machine ng mga napiling row. Kusang nilalapat ito ng TDK-TPC.</summary>
+    /// <summary>Isulat ang group (o alisin kapag group = null) sa group_overrides.json ng bawat machine ng mga napiling row. Kusang nilalapat ito ng BMWW.</summary>
     private void ApplyGroup(List<LotRowVm> rows, string? group)
     {
         try

@@ -177,7 +177,7 @@ public partial class MainWindow : Window
         if (OngoingProbe.Locks(_ongoing))
         {
             e.Cancel = true;
-            MessageBox.Show(this, "A measurement is still ongoing. TDK-TPC can be minimized, but it cannot be closed until the measurement is done.",
+            MessageBox.Show(this, "A measurement is still ongoing. BMWW can be minimized, but it cannot be closed until the measurement is done.",
                 "Ongoing measurement", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
@@ -462,7 +462,7 @@ public partial class MainWindow : Window
         NotifyShortcut(afterSetup: true);           // kakatapos lang mag-setup -> gawin ang shortcut at laging may message
     }
 
-    // TDK-TPC shortcut sa Desktop.
+    // BMWW shortcut sa Desktop.
     // afterSetup = true: kakatapos lang mag-setup ng paths -> laging may message (nagawa / existing na / hindi nagawa).
     // afterSetup = false: pagbukas ng app -> tahimik, mag-message lang kapag bagong nagawa.
     private void NotifyShortcut(bool afterSetup = false)
@@ -470,15 +470,15 @@ public partial class MainWindow : Window
         var r = DesktopShortcut.Ensure(_settings, afterSetup);
         string? text = r.State switch
         {
-            ShortcutState.Created => "The TDK-TPC shortcut (exe) was created on your Desktop.",
-            ShortcutState.Updated => "The TDK-TPC shortcut on your Desktop already existed, so it was updated to point to this app.",
-            ShortcutState.AlreadyExists when afterSetup => "The TDK-TPC shortcut (exe) already exists on your Desktop. Nothing was created.",
+            ShortcutState.Created => "The BMWW shortcut (exe) was created on your Desktop.",
+            ShortcutState.Updated => "The BMWW shortcut on your Desktop already existed, so it was updated to point to this app.",
+            ShortcutState.AlreadyExists when afterSetup => "The BMWW shortcut (exe) already exists on your Desktop. Nothing was created.",
             ShortcutState.Failed when afterSetup => r.Message,
             _ => null,
         };
         if (text == null) return;
 
-        MessageBox.Show(this, text, "TDK-TPC", MessageBoxButton.OK,
+        MessageBox.Show(this, text, "BMWW", MessageBoxButton.OK,
             r.State == ShortcutState.Failed ? MessageBoxImage.Warning : MessageBoxImage.Information);
     }
 

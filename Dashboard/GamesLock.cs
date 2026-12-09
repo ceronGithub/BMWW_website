@@ -10,7 +10,7 @@ namespace Dashboard;
 ///   [Server path]\settings\games_password.lock
 /// Ang laman ng file ay naka-encrypt (AES-256-CBC + HMAC-SHA256) gamit ang lock password, kaya hindi ito mababasa o mapapalitan ng kamay.
 /// Kapag palitan ng ibang file na hindi gawa gamit ang lock password, hindi ito tatanggapin (hindi mabubuksan ang Games).
-/// Ang BMWW (TDK-TPC) Settings lang ang makakapag-set ng Games password at ng lock password (kailangan ang lock password).
+/// Ang BMWW Settings lang ang makakapag-set ng Games password at ng lock password (kailangan ang lock password).
 /// Ang Dashboard ay bumabasa lang: wala itong lock password; ang AppKey ay panloob na susi lang para mabasa ang file (hindi ang lock password).
 /// V2 ng file: may LockSalt / LockHash (hash ng lock password; para sa BMWW lang) na kasama sa MAC.
 /// Kapag WALA pang lock file, LOCKED ang Games (S4-25): hindi na ito gumagawa ng default na file. Ang BMWW Settings > Dashboard Games password ang gumagawa nito.

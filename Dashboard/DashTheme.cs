@@ -6,7 +6,7 @@ namespace Dashboard;
 /// <summary>
 /// Ang look ng Dashboard: "Dark Console" (madilim na console, navy sidebar). Ang dating "Clean Console" (light) ay nasa CleanColors pa rin.
 /// Kinukulayan lang ang mga brush ng Theme.xaml habang tumatakbo ang Dashboard (hindi binabago ang Theme.xaml,
-/// kaya hindi apektado ang TDK-TPC). 
+/// kaya hindi apektado ang BMWW). 
 /// </summary>
 public static class DashTheme
 {

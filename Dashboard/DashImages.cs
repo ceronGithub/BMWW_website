@@ -62,7 +62,7 @@ public class MachineImagesVm
     public FrameworkElement? MasterTrendNative { get; set; }
 }
 
-/// <summary>Mga parameter ng trend, kapareho ng TrendMetrics.List ng TDK-TPC (ayos at pangalan ng png).</summary>
+/// <summary>Mga parameter ng trend, kapareho ng TrendMetrics.List ng BMWW (ayos at pangalan ng png).</summary>
 public static class DashTrendMetrics
 {
     public static readonly string[] Labels = { "Mean Offset", "Stdev", "CV", "Slope", "Intercept", "R2" };

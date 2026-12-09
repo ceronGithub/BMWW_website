@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 
 /// <summary>
-/// Pare-parehong itsura ng LAHAT ng Excel na ginagawa o ina-update ng TDK-TPC (BMWW) at ng Dashboard:
+/// Pare-parehong itsura ng LAHAT ng Excel na ginagawa o ina-update ng BMWW at ng Dashboard:
 ///   - puting background (walang gridlines), text naka-center (pahalang at patayo), wrap text, auto fit
 ///   - lahat ng header ay may kulay (asul, puting bold na text)
 ///   - bawat data ay table format na Table Style Dark 10 (totoong Excel Table)

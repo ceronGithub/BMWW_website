@@ -8,16 +8,16 @@ public enum DashShortcutState { NotReady, Created, Updated, AlreadyExists, Faile
 public record DashShortcutResult(DashShortcutState State, string Message = "");
 
 /// <summary>
-/// Kapag naka-set na ang Server path, kusang gumagawa ng "TDK-TPC Dashboard" shortcut (may logo ng exe) sa Desktop.
+/// Kapag naka-set na ang Server path, kusang gumagawa ng "BMWW Dashboard" shortcut (may logo ng exe) sa Desktop.
 /// - Pagkatapos mag-save ng Settings (force = true): laging may resulta (Created / Updated / AlreadyExists / Failed) para may message.
 /// - Pagbukas ng Dashboard (force = false): tahimik; gagawa lang kung hindi pa kailanman nagawa para sa exe na ito.
 ///   Kung sadyang na-delete ng user ang shortcut, hindi na ito uulitin sa pagbukas (uulitin kapag nag-save ulit ng Settings).
-/// Kapareho ng DesktopShortcut ng TDK-TPC. Binubura ito ng Uninstall Dashboard.
+/// Kapareho ng DesktopShortcut ng BMWW. Binubura ito ng Uninstall Dashboard.
 /// </summary>
 public static class DashShortcut
 {
-    public const string ShortcutName = "TDK-TPC Dashboard.lnk";
-    private const string ExeName = "TDK-TPC-Dashboard.exe";
+    public const string ShortcutName = "BMWW Dashboard.lnk";
+    private const string ExeName = "BMWW-Dashboard.exe";
 
     private const string UpdateBatName = "Update_From_Folder.bat";
     private const string UpdateBatArgs = "/auto /dashboard";
@@ -88,7 +88,7 @@ public static class DashShortcut
             link.WorkingDirectory = exeDir;
             link.WindowStyle = hasBat ? 7 : 1;         // BAT: naka-minimize ang maliit na window habang nagche-check
             link.IconLocation = exe + ",0";           // logo mula sa exe
-            link.Description = "TDK-TPC Dashboard";
+            link.Description = "BMWW Dashboard";
             link.Save();
 
             WriteMarker(state);

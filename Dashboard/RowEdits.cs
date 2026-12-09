@@ -16,7 +16,7 @@ public class RowEdit
     public string? Remarks { get; set; }        // Remarks (Note) na itinakda sa Dashboard (MODIFY); "" = blangko
 }
 
-/// <summary>S5: sino ang huling nagtakda ng TAG ng row. Nananatili ito kahit nailapat na ng TDK-TPC ang edit (ang "rows" lang ang inaalis nito). Version = bilang ng pagbabago ng TAG ng row.</summary>
+/// <summary>S5: sino ang huling nagtakda ng TAG ng row. Nananatili ito kahit nailapat na ng BMWW ang edit (ang "rows" lang ang inaalis nito). Version = bilang ng pagbabago ng TAG ng row.</summary>
 public class TagStamp
 {
     public string Tag { get; set; } = "";
@@ -37,7 +37,7 @@ public class RowEditData
     public Dictionary<string, RowEdit> Rows { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Operator ng shift ng isang machine ("[petsa]|[Shift]" -> pangalan). Isang beses lang hinihingi; iyon na ang operator ng shift na iyon.</summary>
     public Dictionary<string, string> ShiftOperators { get; set; } = new(StringComparer.OrdinalIgnoreCase);
-    /// <summary>S5: huling nagtakda ng TAG kada row (multi-user). Hindi ginagalaw ng TDK-TPC (ang "rows" lang ang inaalis nito).</summary>
+    /// <summary>S5: huling nagtakda ng TAG kada row (multi-user). Hindi ginagalaw ng BMWW (ang "rows" lang ang inaalis nito).</summary>
     public Dictionary<string, TagStamp> TagStamps { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public RowEdit Row(string id)
@@ -50,7 +50,7 @@ public class RowEditData
 /// <summary>
 /// Isinusulat ng Dashboard (kasama ng group_overrides.json): [Sender folder]\lot_tracking\row_edits.json
 ///   { "rows": { "[row Id]": { "operator": "...", "barType": "LB", "tag": "..." } }, "shiftOperators": { "2026-12-05|Morning": "..." } }
-/// Ang TDK-TPC ng machine (LotTracker.ApplyRowEdits) ang naglalapat ng "rows" sa lot_tracking.json at nag-aalis ng mga nailapat na.
+/// Ang BMWW ng machine (LotTracker.ApplyRowEdits) ang naglalapat ng "rows" sa lot_tracking.json at nag-aalis ng mga nailapat na.
 /// Ang "shiftOperators" ay nananatili (para sa mga bagong row ng parehong shift; display lang sa Dashboard).
 /// </summary>
 public static class RowEditStore

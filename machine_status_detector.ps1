@@ -1,13 +1,13 @@
 # machine_status_detector.ps1  (launched by machine_status_detector.bat)
-# Purpose: keep watching Data source 1, 2, 3 and 4 of the TDK-TPC Settings.
-# When a new or changed CSV appears and TDK-TPC is NOT running, open it (TDK-TPC.exe --auto).
-# When TDK-TPC is already running, its built-in detector does the work (status, auto focus, auto correl),
+# Purpose: keep watching Data source 1, 2, 3 and 4 of the BMWW Settings.
+# When a new or changed CSV appears and BMWW is NOT running, open it (BMWW.exe --auto).
+# When BMWW is already running, its built-in detector does the work (status, auto focus, auto correl),
 # so this script does nothing in that case. It only reads files; it never writes to the data sources.
 param([int]$Interval = 15)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $here    = Split-Path -Parent $MyInvocation.MyCommand.Path
-$exe     = Join-Path $here 'TDK-TPC.exe'
+$exe     = Join-Path $here 'BMWW.exe'
 $appData = Join-Path $env:APPDATA 'BMWW'
 $dir     = Join-Path $appData 'StatusDetector'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -16,7 +16,7 @@ $logFile   = Join-Path $dir 'detector.log'
 $beatFile  = Join-Path $dir 'heartbeat.txt'
 
 # only one watcher at a time
-$mutex = New-Object System.Threading.Mutex($false, 'Local\TDK-TPC.StatusDetector')
+$mutex = New-Object System.Threading.Mutex($false, 'Local\BMWW.StatusDetector')
 if (-not $mutex.WaitOne(0)) { exit 0 }
 
 function Write-Log([string]$text) {
@@ -55,9 +55,9 @@ while ($true) {
         $old = if (Test-Path -LiteralPath $stampFile) { (Get-Content -LiteralPath $stampFile -Raw).Trim() } else { '' }
         if ($stamp -ne $old) {
             Set-Content -LiteralPath $stampFile -Value $stamp
-            $running = @(Get-Process -Name 'TDK-TPC' -ErrorAction SilentlyContinue).Count -gt 0
+            $running = @(Get-Process -Name 'BMWW' -ErrorAction SilentlyContinue).Count -gt 0
             if ($old -ne '' -and -not $running -and (Test-Path -LiteralPath $exe)) {
-                Write-Log 'New or changed file detected and TDK-TPC is closed: opening it.'
+                Write-Log 'New or changed file detected and BMWW is closed: opening it.'
                 Start-Process -FilePath $exe -ArgumentList '--auto'
             }
         }

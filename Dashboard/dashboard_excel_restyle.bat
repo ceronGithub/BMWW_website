@@ -1,35 +1,35 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-title TDK-TPC Dashboard - Excel Restyle
+title BMWW Dashboard - Excel Restyle
 
 rem ============================================================
 rem  dashboard_excel_restyle.bat
 rem  Updates the EXISTING Excel files to the new look (same as newly created ones):
 rem  white background, colored headers, text centered + wrap text, auto fit, Table Style Dark 10
 rem  (tables with merged cells get the Dark 10 look, because Excel does not allow merged cells inside a real table).
-rem  Runs TDK-TPC-Dashboard.exe --restyle-excel: no window, then it exits.
+rem  Runs BMWW-Dashboard.exe --restyle-excel: no window, then it exits.
 rem  Looks in [Server path]\sender (from the Dashboard Settings) for group_lot_monitoring\[key].xlsx only.
 rem  The Dashboard already updates these files when a group is renamed; this brings the older ones to the new look.
 rem  Each file is marked once it is done, so running this again only touches the new / not yet updated files.
 rem  A file that is open in Excel is skipped and tried again the next time. Files that contain a chart are never touched.
 rem  Install = run it once at every Windows login (hidden), so old files are always brought to the new look.
-rem  Needs TDK-TPC-Dashboard.exe in the same folder (or in the publish folder next to this file).
+rem  Needs BMWW-Dashboard.exe in the same folder (or in the publish folder next to this file).
 rem  Log: %APPDATA%\Dashboard\excel_restyle\restyle.log
 rem ============================================================
 
 set "EXE="
-for %%P in ("%~dp0TDK-TPC-Dashboard.exe" "%~dp0publish\TDK-TPC-Dashboard.exe" "%~dp0bin\Release\net8.0-windows\win-x64\TDK-TPC-Dashboard.exe" "%~dp0bin\Debug\net8.0-windows\win-x64\TDK-TPC-Dashboard.exe") do (
+for %%P in ("%~dp0BMWW-Dashboard.exe" "%~dp0publish\BMWW-Dashboard.exe" "%~dp0bin\Release\net8.0-windows\win-x64\BMWW-Dashboard.exe" "%~dp0bin\Debug\net8.0-windows\win-x64\BMWW-Dashboard.exe") do (
     if not defined EXE if exist "%%~P" set "EXE=%%~P"
 )
 set "APPDIR=%APPDATA%\Dashboard\excel_restyle"
 set "LOG=%APPDIR%\restyle.log"
 set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
-set "VBS=%STARTUP%\TDK-TPC Dashboard Excel Restyle.vbs"
+set "VBS=%STARTUP%\BMWW Dashboard Excel Restyle.vbs"
 
 :menu
 cls
 echo ==================================================
-echo   TDK-TPC Dashboard - Excel Restyle
+echo   BMWW Dashboard - Excel Restyle
 echo ==================================================
 echo   [1] Restyle now   (update the existing Excel files once)
 echo   [2] Install       (run at every Windows login, hidden)
@@ -105,9 +105,9 @@ if exist "%LOG%" powershell -NoProfile -Command "Get-Content -LiteralPath '%LOG%
 exit /b 0
 
 :missing
-echo TDK-TPC-Dashboard.exe was not found. The BAT looked in:
+echo BMWW-Dashboard.exe was not found. The BAT looked in:
 echo   %~dp0
 echo   %~dp0publish\
-echo Publish the app first, or put this BAT next to TDK-TPC-Dashboard.exe.
+echo Publish the app first, or put this BAT next to BMWW-Dashboard.exe.
 pause
 goto menu

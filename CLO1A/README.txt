@@ -17,7 +17,7 @@ SAVING PATH (bago)
   Blangko = default na %APPDATA%\CLO1A. Kapag nagpalit at nag-Save: kokopyahin ang mga file sa bagong folder (hindi ino-overwrite ang nandoon na, hindi binubura ang luma),
   at ang clo1a_sync.bat / clo1a_sync.ps1 ay kusang susunod sa bagong folder (tuwing 2 segundo, walang restart).
   Ang maliit na pointer file lang na saving_path.txt ang laging nasa %APPDATA%\CLO1A (para malaman kung nasaan ang Saving path).
-  Hindi nalilipat: ang CLO1A Sync.vbs sa Windows Startup (kailangan doon ng Windows), ang orihinal na update.cfg sa %AppData%\TDK-TPC-Update (shared ng TDK-TPC / Dashboard), at ang _log / _status sa SERVER.
+  Hindi nalilipat: ang CLO1A Sync.vbs sa Windows Startup (kailangan doon ng Windows), ang orihinal na update.cfg sa %AppData%\BMWW-Update (shared ng BMWW / Dashboard), at ang _log / _status sa SERVER.
   Kapag hindi maabot ang Saving path (hal. network drive na patay), gagamitin pansamantala ang huling settings na nabasa ng clo1a_sync.
 
 STATUS DETECTOR (clo1a_status_detector.bat + .ps1, katabi ng CLO1A.exe)
@@ -53,7 +53,7 @@ ASSUMPTIONS (puwedeng baguhin)
   - Ang name matcher ng PROFILE vs CLO1A (H3ABCBE_33 vs H3ABCBE_3) ay wala pa dito: ipinapasa muna ang lahat ng madetect.
 
 DASHBOARD: CLO1A READER (BAT)
-  Dashboard\CLO1A_server_reader.bat (+ CLO1A_server_reader.ps1), katabi ng TDK-TPC-Dashboard.exe. Dashboard > Settings > CLO1A reader (BAT) > Open BAT.
+  Dashboard\CLO1A_server_reader.bat (+ CLO1A_server_reader.ps1), katabi ng BMWW-Dashboard.exe. Dashboard > Settings > CLO1A reader (BAT) > Open BAT.
   [1] Install  Hinihingi ang Server path (ang folder na may CLO1A folder). Magsisimula agad (hidden) at sa bawat Windows login.
   [7] Change Server path.   [2] Uninstall.   [3] Start / [4] Stop (session lang).   [5] Status.   [6] Watch live.
   Kada 2 segundo ini-scan ang <Server>\CLO1A at kinokopya ang _log at _status sa %APPDATA%\Dashboard\CLO1AReader\Cache.

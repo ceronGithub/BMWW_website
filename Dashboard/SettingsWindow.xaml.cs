@@ -317,7 +317,7 @@ public partial class SettingsWindow : Window
         ErrorText.Visibility = Visibility.Visible;
     }
 
-    // S4-26: TDK-TPC DASHBOARD UNINSTALLER
+    // S4-26: BMWW DASHBOARD UNINSTALLER
     private void Uninstall_Click(object sender, RoutedEventArgs e)
     {
         new DashUninstallWindow { Owner = this }.ShowDialog();

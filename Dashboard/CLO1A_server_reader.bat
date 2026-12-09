@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-title TDK-TPC Dashboard - CLO1A Reader
+title BMWW Dashboard - CLO1A Reader
 
 rem ============================================================
 rem  CLO1A_server_reader.bat
@@ -15,7 +15,7 @@ set "PS1=%~dp0CLO1A_server_reader.ps1"
 set "APPDIR=%APPDATA%\Dashboard\CLO1AReader"
 set "SPFILE=%APPDIR%\server_path.txt"
 set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
-set "VBS=%STARTUP%\TDK-TPC Dashboard CLO1A Reader.vbs"
+set "VBS=%STARTUP%\BMWW Dashboard CLO1A Reader.vbs"
 set "BEAT=%APPDIR%\heartbeat.txt"
 
 if /i "%~1"=="hidden" goto hidden
@@ -23,7 +23,7 @@ if /i "%~1"=="hidden" goto hidden
 :menu
 cls
 echo ==================================================
-echo   TDK-TPC Dashboard - CLO1A Reader
+echo   BMWW Dashboard - CLO1A Reader
 echo ==================================================
 echo   [1] Install   (ask Server path, start now and at every login, hidden)
 echo   [2] Uninstall (stop and remove from startup)

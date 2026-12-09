@@ -61,7 +61,7 @@ GENERAL RULES
 1. SELF-CONTAINED DESKTOP APPLICATION   (improvements #1)
 ================================================================
 
-  [DONE] Self-contained single-file exe (TDK-TPC.exe), publish.yml.
+  [DONE] Self-contained single-file exe (BMWW.exe), publish.yml.
   Natitira:
   1.3 Golden rule: bawat file/folder na ginagawa sa saving path ay
       ginagawa rin sa server path sa parehong relative structure.
@@ -491,7 +491,7 @@ Rule [DECIDED]: lahat ng data ay galing sa SERVER PATH lang.
     - Hindi tumatakbo habang busy ang Master / Calibration / Trend; huling takbo ay nasa [Saving]\state\[PC]\cleanup_state.json.
 
   Monitor (Sec 12). Bagong: MonitorWindow.xaml/.xaml.cs, BMWW_monitor.bat; binago ang App.xaml.cs (--monitor).
-    - "TDK-TPC.exe --monitor" (o BMWW_monitor.bat) ay nagbubukas ng hiwalay na window na may parehong laman ng Endorsement
+    - "BMWW.exe --monitor" (o BMWW_monitor.bat) ay nagbubukas ng hiwalay na window na may parehong laman ng Endorsement
       (Sec 11), galing sa Server path lang, read-only; kusang nag-a-update kapag may nabago sa server.
     - Sariling settings: %APPDATA%\BMWW\monitor_settings.json (Server path lang; "Server path..." button).
     - Sariling single instance (hiwalay sa main app), kaya puwedeng sabay na tumakbo ang main app at ang Monitor.

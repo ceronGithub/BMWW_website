@@ -7,9 +7,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Slider_lapping</RootNamespace>
-    <AssemblyName>TDK-TPC</AssemblyName>
-    <Product>TDK-TPC</Product>
-    <ApplicationIcon>TDK-TPC.ico</ApplicationIcon>
+    <AssemblyName>BMWW</AssemblyName>
+    <Product>BMWW</Product>
+    <ApplicationIcon>BMWW.ico</ApplicationIcon>
     <!-- self-contained: kasama na ang .NET runtime sa EXE, hindi na kailangan mag-install ng .NET sa company PC -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
@@ -18,11 +18,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Resource Include="TDK-TPC.ico" />
+    <Resource Include="BMWW.ico" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Dashboard ay hiwalay na project (Dashboard\Dashboard.csproj): huwag isama ang mga file nito sa TDK-TPC -->
+    <!-- Dashboard ay hiwalay na project (Dashboard\Dashboard.csproj): huwag isama ang mga file nito sa BMWW -->
     <Compile Remove="Dashboard\**" />
     <Page Remove="Dashboard\**" />
     <ApplicationDefinition Remove="Dashboard\**" />
@@ -32,20 +32,20 @@
 
   <ItemGroup>
     <!-- Guard: ang mga file na ito ay pag-aari ng Dashboard\ project. Kahit mapunta sa repo root (hal. na-extract ang zip sa ibabaw),
-         hindi sila kokompilahin ng TDK-TPC. -->
+         hindi sila kokompilahin ng BMWW. -->
     <Compile Remove="MachineRowbarStrip.cs;Bookmarks.cs;DamaView.xaml.cs;DashEndorsement.cs;DashImages.cs;DashLoader.cs;DashLog.cs;DashModels.cs;DashSettings.cs;DashTheme.cs;EndorsementTab.xaml.cs;GameStart.cs;GamesWindow.xaml.cs;LayoutVariants.cs;MiniGames.cs;ReaderFeed.cs;SettingsWindow.xaml.cs;WindowsLogin.cs" />
     <Page Remove="DamaView.xaml;EndorsementTab.xaml;GamesWindow.xaml;SettingsWindow.xaml" />
     <None Remove="dashboard_reader.bat;dashboard_reader.ps1" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Sender_Sync.bat: nakalagay katabi ng TDK-TPC.exe (build at publish) -->
+    <!-- Sender_Sync.bat: nakalagay katabi ng BMWW.exe (build at publish) -->
     <None Include="Sender_Sync.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <!-- Update_App.bat: isang click na update ng lahat (TDK-TPC at Dashboard) sa PC na iyon -->
+    <!-- Update_App.bat: isang click na update ng lahat (BMWW at Dashboard) sa PC na iyon -->
     <None Include="Update_App.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Update_From_Folder.bat: walang internet; kinokopya ang mas bagong file galing sa isang folder (UPDATE_SOURCE.txt) -->
     <None Include="Update_From_Folder.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
-    <!-- machine_status_detector: binubuksan ang TDK-TPC kapag may bagong file sa Data source 1 / 4 at naka-close ang app -->
+    <!-- machine_status_detector: binubuksan ang BMWW kapag may bagong file sa Data source 1 / 4 at naka-close ang app -->
     <None Include="machine_status_detector.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="machine_status_detector.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- slider_monitor.bat: binubuksan ang Monitor (Sec 12) -->
@@ -62,7 +62,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- CLO1A ay hiwalay na project (CLO1A\CLO1A.csproj): huwag isama ang mga file nito sa TDK-TPC -->
+    <!-- CLO1A ay hiwalay na project (CLO1A\CLO1A.csproj): huwag isama ang mga file nito sa BMWW -->
     <Compile Remove="CLO1A\**" />
     <Page Remove="CLO1A\**" />
     <ApplicationDefinition Remove="CLO1A\**" />

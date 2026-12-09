@@ -77,7 +77,7 @@ public static class UserInputProbe
         var keys = Keywords(raw);
         if (keys.Count == 0) return "";
 
-        uint self = (uint)Environment.ProcessId;      // hindi isinasama ang sariling window ng TDK-TPC
+        uint self = (uint)Environment.ProcessId;      // hindi isinasama ang sariling window ng BMWW
         string found = "";
         EnumWindows((h, _) =>
         {

@@ -7,12 +7,12 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>CLO1A</RootNamespace>
-    <!-- hiwalay na project: huwag isama ang Dashboard at ang root files ng TDK-TPC -->
+    <!-- hiwalay na project: huwag isama ang Dashboard at ang root files ng BMWW -->
     <EnableDefaultCompileItems>true</EnableDefaultCompileItems>
     <AssemblyName>CLO1A</AssemblyName>
     <Product>CLO1A</Product>
-    <ApplicationIcon>..\TDK-TPC.ico</ApplicationIcon>
-    <!-- self-contained, kapareho ng TDK-TPC at Dashboard: hindi na kailangan mag-install ng .NET sa PC -->
+    <ApplicationIcon>..\BMWW.ico</ApplicationIcon>
+    <!-- self-contained, kapareho ng BMWW at Dashboard: hindi na kailangan mag-install ng .NET sa PC -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>

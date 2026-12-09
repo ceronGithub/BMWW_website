@@ -6,7 +6,7 @@ publish/
 *.user
 *.suo
 
-# Dashboard files live ONLY in Dashboard/ - huwag ilagay sa repo root (sumisira sa TDK-TPC build)
+# Dashboard files live ONLY in Dashboard/ - huwag ilagay sa repo root (sumisira sa BMWW build)
 /Bookmarks.cs
 /DamaView.xaml
 /DamaView.xaml.cs

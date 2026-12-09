@@ -1,12 +1,12 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-title TDK-TPC - Machine Status Detector
+title BMWW - Machine Status Detector
 
 rem ============================================================
 rem  machine_status_detector.bat
-rem  Keeps watching Data source 1 and Data source 4 (from the TDK-TPC Settings).
-rem  If a new or changed CSV appears while TDK-TPC is closed, it opens TDK-TPC.
-rem  If TDK-TPC is already open (even minimized or hidden), TDK-TPC itself brings
+rem  Keeps watching Data source 1 and Data source 4 (from the BMWW Settings).
+rem  If a new or changed CSV appears while BMWW is closed, it opens BMWW.
+rem  If BMWW is already open (even minimized or hidden), BMWW itself brings
 rem  itself to the front, updates the machine status and runs the auto correl.
 rem  It only reads files. Needs machine_status_detector.ps1 in the same folder.
 rem ============================================================
@@ -14,7 +14,7 @@ rem ============================================================
 set "PS1=%~dp0machine_status_detector.ps1"
 set "APPDIR=%APPDATA%\BMWW\StatusDetector"
 set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
-set "VBS=%STARTUP%\TDK-TPC Status Detector.vbs"
+set "VBS=%STARTUP%\BMWW Status Detector.vbs"
 set "BEAT=%APPDIR%\heartbeat.txt"
 
 if /i "%~1"=="hidden" goto hidden
@@ -22,7 +22,7 @@ if /i "%~1"=="hidden" goto hidden
 :menu
 cls
 echo ==================================================
-echo   TDK-TPC - Machine Status Detector
+echo   BMWW - Machine Status Detector
 echo ==================================================
 echo   [1] Install   (start now and at every Windows login, hidden)
 echo   [2] Uninstall (stop and remove from startup)

@@ -7,10 +7,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Dashboard</RootNamespace>
-    <AssemblyName>TDK-TPC-Dashboard</AssemblyName>
-    <Product>TDK-TPC Dashboard</Product>
-    <ApplicationIcon>..\TDK-TPC.ico</ApplicationIcon>
-    <!-- self-contained, kapareho ng TDK-TPC: hindi na kailangan mag-install ng .NET sa PC -->
+    <AssemblyName>BMWW-Dashboard</AssemblyName>
+    <Product>BMWW Dashboard</Product>
+    <ApplicationIcon>..\BMWW.ico</ApplicationIcon>
+    <!-- self-contained, kapareho ng BMWW: hindi na kailangan mag-install ng .NET sa PC -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
@@ -18,15 +18,15 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Iisang design lang: ginagamit ang Theme.xaml ng TDK-TPC (naka-link, hindi kinopya) -->
+    <!-- Iisang design lang: ginagamit ang Theme.xaml ng BMWW (naka-link, hindi kinopya) -->
     <Page Include="..\Theme.xaml" Link="Theme.xaml" />
 
-    <!-- Endorsement: iisang pahina lang din ang gamit ng TDK-TPC at Dashboard (naka-link, hindi kinopya).
-         EndorsementPage ay nagba-bind sa EndorsementCard; walang ibang kailangan mula sa TDK-TPC. -->
+    <!-- Endorsement: iisang pahina lang din ang gamit ng BMWW at Dashboard (naka-link, hindi kinopya).
+         EndorsementPage ay nagba-bind sa EndorsementCard; walang ibang kailangan mula sa BMWW. -->
     <Page Include="..\EndorsementPage.xaml" Link="EndorsementPage.xaml" />
     <Compile Include="..\EndorsementPage.xaml.cs" Link="EndorsementPage.xaml.cs" DependentUpon="EndorsementPage.xaml" />
     <Compile Include="..\EndorsementCard.cs" Link="EndorsementCard.cs" />
-    <!-- S4-10: banner ng cleanup (code lang, kapareho ng sa TDK-TPC; naka-link, hindi kinopya) -->
+    <!-- S4-10: banner ng cleanup (code lang, kapareho ng sa BMWW; naka-link, hindi kinopya) -->
     <Compile Include="..\CleanupBanner.cs" Link="CleanupBanner.cs" />
     <!-- S4-24: credits strip (code lang; naka-link, hindi kinopya) -->
     <Compile Include="..\CreditsBar.cs" Link="CreditsBar.cs" />

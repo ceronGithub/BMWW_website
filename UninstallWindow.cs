@@ -7,7 +7,7 @@ using System.Windows.Media;
 namespace BMWW;
 
 /// <summary>
-/// S4-26 - dialog ng TDK-TPC UNINSTALLER (gawa sa code, walang XAML). Mga hakbang:
+/// S4-26 - dialog ng BMWW UNINSTALLER (gawa sa code, walang XAML). Mga hakbang:
 ///   1) i-scan at ipakita ang listahan ng buburahin (walang binubura pa)
 ///   2) i-type ang pangalan ng PC para ma-enable ang UNINSTALL (permanent ang pagbura)
 ///   3) loading bar habang nagbubura
@@ -36,7 +36,7 @@ public class UninstallWindow : Window
     {
         _settings = settings;
         _isMeasuring = isMeasuring;
-        Title = "TDK-TPC UNINSTALLER";
+        Title = "BMWW UNINSTALLER";
         Width = 760;
         Height = 640;
         MinWidth = 640;
@@ -53,7 +53,7 @@ public class UninstallWindow : Window
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         _intro.TextWrapping = TextWrapping.Wrap;
-        _intro.Text = "This deletes every file TDK-TPC created for THIS PC (" + SettingsRules.MachineFolderName + ") in the Saving path and in the Server path, " +
+        _intro.Text = "This deletes every file BMWW created for THIS PC (" + SettingsRules.MachineFolderName + ") in the Saving path and in the Server path, " +
                       "stops and removes the BATs, then asks you to finish removing the app. Deleting is permanent and cannot be undone. " +
                       "Do not run it while a measurement is ongoing. Other PCs / machines on the Server path and the Data sources are not touched.";
         Grid.SetRow(_intro, 0);
@@ -116,7 +116,7 @@ public class UninstallWindow : Window
         _openFolder.Visibility = Visibility.Collapsed;
         _openFolder.Click += OpenFolder_Click;
         ApplyStyle(_openFolder, "GhostButton");
-        _closeApp.Content = "Close TDK-TPC";
+        _closeApp.Content = "Close BMWW";
         _closeApp.MinWidth = 130;
         _closeApp.Height = 34;
         _closeApp.Margin = new Thickness(10, 0, 0, 0);
@@ -196,7 +196,7 @@ public class UninstallWindow : Window
         }
         var ask = MessageBox.Show(this,
             $"Delete {_plan.TotalFiles:N0} files ({Size(_plan.TotalBytes)}) permanently?\n\nThis cannot be undone.",
-            "TDK-TPC UNINSTALLER", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            "BMWW UNINSTALLER", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (ask != MessageBoxResult.Yes) return;
 
         _running = true;
@@ -229,7 +229,7 @@ public class UninstallWindow : Window
         if (result.Complete)
         {
             _status.Foreground = Res("OkBrush", Brushes.Green);
-            _status.Text = $"Done. {result.Deleted:N0} files were deleted. To finish uninstalling, press Close TDK-TPC, then delete the app folder " +
+            _status.Text = $"Done. {result.Deleted:N0} files were deleted. To finish uninstalling, press Close BMWW, then delete the app folder " +
                            $"({AppContext.BaseDirectory.TrimEnd('\\')}) and its Desktop shortcut if it is still there.";
             _go.Visibility = Visibility.Collapsed;
             _cancel.Visibility = Visibility.Collapsed;

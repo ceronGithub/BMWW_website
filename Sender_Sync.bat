@@ -12,7 +12,7 @@ rem    Saving\Correlation\<Master|Calibration>\<PC>\*   ->  Sender\Correlation\<
 rem    Saving\Repeatability\<Master|Calibration>\<PC>\* ->  Sender\Repeatability\<Master|Calibration>\*
 rem    Saving\trend\<PC>\master_trend.xlsx, master_trend.png, trend_latest.png  ->  Sender\trend\
 rem
-rem  The paths are read from the TDK-TPC Settings (BMWW_settings.json).
+rem  The paths are read from the BMWW Settings (BMWW_settings.json).
 rem  Install also adds it to the Windows Startup folder: it starts at login, hidden in the background
 rem  (no window). Use [4] Stop in the menu to stop it.
 rem ============================================================
@@ -70,7 +70,7 @@ call :load_settings
 if not errorlevel 1 goto install_go
 echo %ERR%
 echo.
-echo Open TDK-TPC, go to Settings, press Change settings and fill in
+echo Open BMWW, go to Settings, press Change settings and fill in
 echo the Server path, Saving path and Sender name first.
 pause
 goto menu
@@ -384,9 +384,9 @@ set "SENDER="
 set "DEST="
 set "ERR="
 for /f "usebackq tokens=1,* delims==" %%A in (`powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='SilentlyContinue'; $a=Join-Path $env:APPDATA 'BMWW'; $f=$null; $p=Join-Path $a 'location.txt'; if(Test-Path $p){$d=(Get-Content -Raw $p).Trim(); $f=Join-Path $d 'BMWW_settings.json'}; if(-not $f -or -not (Test-Path $f)){$f=Join-Path $a 'settings.json'}; $j=Get-Content -Raw $f | ConvertFrom-Json; 'S='+(($j.SavingPath+'').Trim().TrimEnd('\')); 'V='+(($j.ServerPath+'').Trim().TrimEnd('\')); 'N='+(($j.SenderName+'').Trim())"`) do if "%%A"=="S" (set "SAVING=%%B") else if "%%A"=="V" (set "SERVER=%%B") else if "%%A"=="N" set "SENDER=%%B"
-if not defined SAVING set "ERR=The Saving path is not set in the TDK-TPC Settings." & exit /b 1
-if not defined SERVER set "ERR=The Server path is not set in the TDK-TPC Settings." & exit /b 1
-if not defined SENDER set "ERR=The Sender name is not set in the TDK-TPC Settings." & exit /b 1
+if not defined SAVING set "ERR=The Saving path is not set in the BMWW Settings." & exit /b 1
+if not defined SERVER set "ERR=The Server path is not set in the BMWW Settings." & exit /b 1
+if not defined SENDER set "ERR=The Sender name is not set in the BMWW Settings." & exit /b 1
 if /i "%SAVING%"=="%SERVER%" set "ERR=The Saving path and the Server path are the same, so there is nothing to copy." & exit /b 1
 set "DEST=%SERVER%\sender\%MACHINE%\%SENDER%"
 exit /b 0

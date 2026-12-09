@@ -6,7 +6,7 @@ using System.Windows.Media.Animation;
 namespace BMWW;
 
 /// <summary>
-/// S4-24 (A749): credits sa ilalim ng bawat page ng TDK-TPC at ng Dashboard. Manipis na strip (hindi nakakaharang), may icon ng
+/// S4-24 (A749): credits sa ilalim ng bawat page ng BMWW at ng Dashboard. Manipis na strip (hindi nakakaharang), may icon ng
 /// SOFTWARE DEV at ng CO-CREATOR, fade-in kapag bumukas, at mahinang shimmer na dumadaan paminsan-minsan. Code lang (walang XAML),
 /// kaya naka-link ang file sa Dashboard (Dashboard.csproj). Ang buong pangalan ay nasa About ng Settings.
 /// </summary>

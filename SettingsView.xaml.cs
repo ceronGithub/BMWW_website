@@ -546,7 +546,7 @@ public partial class SettingsView : UserControl
         var updProblem = UpdateSource.Problem(UpdatePathBox.Text, UpdateFolderBox.Text, UpdateScanBox.Text, out var updScan);
         if (updProblem != null)
         {
-            MessageBox.Show(owner, updProblem, "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(owner, updProblem, "BMWW", MessageBoxButton.OK, MessageBoxImage.Warning);
             UpdatePathBox.Focus();
             return;
         }
@@ -644,7 +644,7 @@ public partial class SettingsView : UserControl
         };
         SettingsService.Save(s);
         try { UpdateSource.Save(UpdatePathBox.Text, UpdateFolderBox.Text, updScan); }
-        catch (Exception ex) { MessageBox.Show(owner, "Cannot save the update path:\n" + ex.Message, "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch (Exception ex) { MessageBox.Show(owner, "Cannot save the update path:\n" + ex.Message, "BMWW", MessageBoxButton.OK, MessageBoxImage.Warning); }
         Saved?.Invoke(this, EventArgs.Empty);
     }
 
@@ -655,14 +655,14 @@ public partial class SettingsView : UserControl
         if (dlg.ShowDialog(Window.GetWindow(this)) == true) UpdatePathBox.Text = dlg.FolderName;
     }
 
-    // S4-26: TDK-TPC UNINSTALLER. Gumagamit ng NAKA-SAVE na settings (hindi ang hindi pa nase-save sa form).
+    // S4-26: BMWW UNINSTALLER. Gumagamit ng NAKA-SAVE na settings (hindi ang hindi pa nase-save sa form).
     private void Uninstall_Click(object sender, RoutedEventArgs e)
     {
         var main = Window.GetWindow(this) as MainWindow;
         if (main != null && main.IsMeasuring)
         {
             MessageBox.Show(main, "A measurement is still ongoing. Wait until it is done, then run the uninstaller again.",
-                "TDK-TPC UNINSTALLER", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "BMWW UNINSTALLER", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
         var saved = SettingsService.Load();

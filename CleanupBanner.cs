@@ -7,7 +7,7 @@ namespace BMWW;
 
 /// <summary>
 /// S4-10 (d)(e): manipis na amber na banner na may gumagalaw na text (marquee) at X na pansamantalang nagtatago (babalik kinabukasan
-/// o sa susunod na pagbukas ng app). Code lang (walang XAML) para magamit ng TDK-TPC at ng Dashboard (naka-link ang file).
+/// o sa susunod na pagbukas ng app). Code lang (walang XAML) para magamit ng BMWW at ng Dashboard (naka-link ang file).
 /// Update(text): walang text = nakatago.
 /// </summary>
 public sealed class CleanupBanner : Border
@@ -82,7 +82,7 @@ public sealed class CleanupBanner : Border
 
     /// <summary>
     /// Text ng babala kapag 0 hanggang 2 araw na lang bago ang next. Null kung malayo pa o lampas na.
-    /// machine = pangalan ng machine (Dashboard); blangko sa TDK-TPC.
+    /// machine = pangalan ng machine (Dashboard); blangko sa BMWW.
     /// </summary>
     public static string? TextFor(DateTime next, DateTime now, int savingDays, int serverDays, int lotDays, string? machine)
     {
@@ -90,7 +90,7 @@ public sealed class CleanupBanner : Border
         if (left < 0 || left > WarnDays) return null;
         var when = left == 0 ? "today" : left == 1 ? "tomorrow" : "in " + left + " days";
         var who = string.IsNullOrWhiteSpace(machine) ? "" : machine + ": ";
-        var lot = lotDays > 0 ? $"DONE lot rows older than {lotDays} days" : "old DONE lot rows";      // 0 = lumang TDK-TPC na walang LotDays
+        var lot = lotDays > 0 ? $"DONE lot rows older than {lotDays} days" : "old DONE lot rows";      // 0 = lumang BMWW na walang LotDays
         return $"{who}Cleanup {when} ({next:yyyy-MM-dd}): export files older than {savingDays} days (Saving path) / {serverDays} days (Server path), and {lot}, will be deleted.";
     }
 }

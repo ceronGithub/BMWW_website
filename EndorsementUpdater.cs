@@ -54,7 +54,7 @@ public static class EndorsementUpdater
         var s = SettingsService.Load();               // kada tick, para masunod ang bagong Settings
         if (string.IsNullOrWhiteSpace(s.ServerPath) && string.IsNullOrWhiteSpace(s.SavingPath))
         {
-            Log("Waiting: Saving path / Server path is not set in TDK-TPC Settings.", true);
+            Log("Waiting: Saving path / Server path is not set in BMWW Settings.", true);
             return;
         }
 

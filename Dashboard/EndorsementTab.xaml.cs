@@ -9,7 +9,7 @@ namespace Dashboard;
 /// <summary>
 /// Endorsement tab ng Dashboard (A-lite, read-only). Ang MainWindow ang tumatawag ng Update kada refresh;
 /// muling iginuguhit lang kapag may nabago sa server o nagpalit ang shift (bagong shift = malinis ang pahina).
-/// PRINT at EMAIL: pinakabagong PDF sa [Server path]\endorsement\, gawa ng TDK-TPC.
+/// PRINT at EMAIL: pinakabagong PDF sa [Server path]\endorsement\, gawa ng BMWW.
 /// </summary>
 public partial class EndorsementTab : UserControl
 {
@@ -60,7 +60,7 @@ public partial class EndorsementTab : UserControl
         var sig = key + "|" + shifts.DayStart + shifts.DayEnd + shifts.NightStart + shifts.NightEnd + "\n" + snap.Signature;
         var time = DateTime.Now.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture);
         InfoText.Text = $"{DashShift.Label(key)}   |   {snap.Machines.Count} machine(s)   |   checked {time}   |   refreshes by itself when the server changes." +
-                        (shiftFound ? "" : "   Shift times are not in the Server path yet: using the default (open TDK-TPC once to write them).");
+                        (shiftFound ? "" : "   Shift times are not in the Server path yet: using the default (open BMWW once to write them).");
 
         if (!force && sig == _signature) return;
         _signature = sig;
@@ -107,15 +107,15 @@ public partial class EndorsementTab : UserControl
         ActionText.Foreground = (System.Windows.Media.Brush)FindResource(bad ? "BadBrush" : "MutedBrush");
     }
 
-    private const string NoReport = "There is no saved report yet. TDK-TPC creates it at the shift change, or with Create Report in its Endorsement tab.";
+    private const string NoReport = "There is no saved report yet. BMWW creates it at the shift change, or with Create Report in its Endorsement tab.";
 
-    /// <summary>Binubuksan ang pinakabagong Endorsement_*.xlsx (gawa ng TDK-TPC). Binubuksan lang; walang binabago.</summary>
+    /// <summary>Binubuksan ang pinakabagong Endorsement_*.xlsx (gawa ng BMWW). Binubuksan lang; walang binabago.</summary>
     private void Excel_Click(object sender, RoutedEventArgs e)
     {
         try
         {
             var xlsx = DashReport.LatestXlsx(_server);
-            if (xlsx == null) { ShowAction("There is no saved Excel report yet. TDK-TPC creates it at the shift change, together with the PDF.", true); return; }
+            if (xlsx == null) { ShowAction("There is no saved Excel report yet. BMWW creates it at the shift change, together with the PDF.", true); return; }
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(xlsx) { UseShellExecute = true });
             ShowAction($"Opened {Path.GetFileName(xlsx)}.", false);
         }

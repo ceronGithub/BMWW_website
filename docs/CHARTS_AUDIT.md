@@ -1,6 +1,6 @@
 # CHARTS AUDIT (2026-12-07, BMWW)
 
-Deep check ng lahat ng chart sa repo (TDK-TPC at Dashboard). Walang binago sa design; ang ginawa lang ay ang dalawang nakalistang GAP sa ibaba.
+Deep check ng lahat ng chart sa repo (BMWW at Dashboard). Walang binago sa design; ang ginawa lang ay ang dalawang nakalistang GAP sa ibaba.
 HINDI PA NA-BUILD / NA-TEST sa Windows (walang dotnet sa pinagbuuan).
 
 ## Paano iginuguhit ang mga chart
@@ -10,7 +10,7 @@ mula kaliwa pakanan (1.6 s) kapag lumabas ang chart at inuulit kada 60 segundo h
 ## Listahan
 | Chart | File | Animation |
 |---|---|---|
-| Trend at Master trend (TDK-TPC) | TrendCharts.cs, TrendView.xaml.cs | OO (ChartAnimator) |
+| Trend at Master trend (BMWW) | TrendCharts.cs, TrendView.xaml.cs | OO (ChartAnimator) |
 | Master at Calibration: Correl scatter, Diff vs Master, Repeatability | MasterCharts.cs, MasterView.xaml.cs, CalibrationView.xaml.cs | OO (ChartAnimator) |
 | Master Unit AVERAGE TREND | MasterUnitChart.cs, MasterUnitView.xaml.cs | OO (ChartAnimator) |
 | Dashboard Trend at Master trend (native) | Dashboard\DashTrendChart.cs | OO (DashChartAnimator) |

@@ -7,7 +7,7 @@ namespace Dashboard;
 
 /// <summary>
 /// Settings ng Dashboard: Server path lang (+ auto-refresh). %APPDATA%\Dashboard\dashboard_settings.json
-/// Kung wala pang Server path, kinukuha muna ang nasa monitor_settings.json ng TDK-TPC (binabasa lang, hindi binabago).
+/// Kung wala pang Server path, kinukuha muna ang nasa monitor_settings.json ng BMWW (binabasa lang, hindi binabago).
 /// </summary>
 public class DashSettings
 {

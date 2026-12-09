@@ -4,7 +4,7 @@ namespace TdkTpc.Update;
 
 /// <summary>
 /// Path at folder name ng bagong build para sa Update_From_Folder.bat. Ang USER ang nagse-set nito sa Settings
-/// (TDK-TPC, Dashboard o CLO1A); isa lang ito sa PC (%AppData%\TDK-TPC-Update\update.cfg), kaya iisa ang nababasa ng .bat.
+/// (BMWW, Dashboard o CLO1A); isa lang ito sa PC (%AppData%\BMWW-Update\update.cfg), kaya iisa ang nababasa ng .bat.
 /// Format: path=..., folder=..., scan=... (isang linya bawat isa).
 /// </summary>
 public static class UpdateSource
@@ -12,7 +12,7 @@ public static class UpdateSource
     public const int DefaultScan = 30;
 
     public static string FilePath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TDK-TPC-Update", "update.cfg");
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BMWW-Update", "update.cfg");
 
     public static (string Path, string Folder, int Scan) Load()
     {
@@ -48,7 +48,7 @@ public static class UpdateSource
         scan = DefaultScan;
         path = path.Trim(); folder = folder.Trim();
         if (path.Length > 0 && !Path.IsPathRooted(path)) return "Update path: use a full path, for example D:\\Builds or \\\\server\\share.";
-        if (folder.IndexOfAny(new[] { '\\', '/', ':', '"', '<', '>', '|' }) >= 0) return "Update folder name: only the folder name (no path). You can use * (for example TDK-TPC_*).";
+        if (folder.IndexOfAny(new[] { '\\', '/', ':', '"', '<', '>', '|' }) >= 0) return "Update folder name: only the folder name (no path). You can use * (for example BMWW_*).";
         if (path.Length > 0 && folder.Length == 0) return "Update folder name: type the name of the folder to look for inside the path.";
         if (!string.IsNullOrWhiteSpace(scanText) && (!int.TryParse(scanText.Trim(), out scan) || scan < 5 || scan > 3600))
         { scan = DefaultScan; return "Update scan seconds: a number from 5 to 3600."; }

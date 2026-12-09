@@ -34,7 +34,7 @@ public partial class App : Application
         // (excel_restyle.bat). Lumalabas pagkatapos. Log: %APPDATA%\BMWW\excel_restyle\restyle.log
         if (e.Args.Any(a => string.Equals(a, "--restyle-excel", StringComparison.OrdinalIgnoreCase)))
         {
-            _restyleMutex = new Mutex(true, @"Local\TDK-TPC.ExcelRestyle", out bool createdRestyle);
+            _restyleMutex = new Mutex(true, @"Local\BMWW.ExcelRestyle", out bool createdRestyle);
             if (!createdRestyle) { Environment.Exit(0); return; }
             StartupUri = null;                      // huwag buksan ang MainWindow
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -46,7 +46,7 @@ public partial class App : Application
         bool monitor = e.Args.Any(a => string.Equals(a, "--monitor", StringComparison.OrdinalIgnoreCase));
         if (monitor)
         {
-            _monitorMutex = new Mutex(true, @"Local\TDK-TPC.Monitor", out bool created);
+            _monitorMutex = new Mutex(true, @"Local\BMWW.Monitor", out bool created);
             if (!created) { Environment.Exit(0); return; }
             StartupUri = null;                      // huwag buksan ang MainWindow
         }
@@ -55,7 +55,7 @@ public partial class App : Application
         bool updater = e.Args.Any(a => string.Equals(a, "--endorsement-updater", StringComparison.OrdinalIgnoreCase));
         if (updater)
         {
-            _updaterMutex = new Mutex(true, @"Local\TDK-TPC.EndorsementUpdater", out bool createdUpdater);
+            _updaterMutex = new Mutex(true, @"Local\BMWW.EndorsementUpdater", out bool createdUpdater);
             if (!createdUpdater) { Environment.Exit(0); return; }
             StartupUri = null;                      // huwag buksan ang MainWindow
         }
@@ -98,7 +98,7 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Pagsara ng app: siguraduhing tuluyang mawawala ang TDK-TPC.exe sa Task Manager.
+    /// Pagsara ng app: siguraduhing tuluyang mawawala ang BMWW.exe sa Task Manager.
     /// Ang mga background task (pagbabasa ng CSV / network path) ay hindi dapat makapigil sa paglabas.
     /// Ang mga program na binuksan ng app (halimbawa Excel) ay hindi isinasara.
     /// </summary>
@@ -126,7 +126,7 @@ public partial class App : Application
             string text = ex is MasterError or CalibrationError
                 ? ex.Message
                 : $"Something unexpected happened: {ex.Message}\n\nDetails were saved in:\n{ErrorTrap.LogFile}";
-            MessageBox.Show(text, "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(text, "BMWW", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally { _showing = false; }
     }

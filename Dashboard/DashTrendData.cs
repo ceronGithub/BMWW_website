@@ -38,7 +38,7 @@ public class DashTrendSeries
 
 /// <summary>
 /// Binabasa ang Data sheet ng trend_latest.xlsx at master_trend.xlsx (read-only; galing sa Server path).
-/// Ang layout ng column ay kapareho ng TrendExport.WriteWorkbook ng TDK-TPC:
+/// Ang layout ng column ay kapareho ng TrendExport.WriteWorkbook ng BMWW:
 /// Point | Shift day | Shift | Record time | Cantilever | Cantilever change | File | Set by user | 6 value | (UCL, CL, LCL) x 6.
 /// </summary>
 public static class DashTrendReader

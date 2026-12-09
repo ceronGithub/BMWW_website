@@ -2,7 +2,7 @@ using System.IO;
 
 namespace BMWW;
 
-/// <summary>Resulta ng pag-check / paggawa ng TDK-TPC shortcut sa Desktop.</summary>
+/// <summary>Resulta ng pag-check / paggawa ng BMWW shortcut sa Desktop.</summary>
 public enum ShortcutState
 {
     /// <summary>Hindi pa kumpleto ang paths; wala pang gagawin.</summary>
@@ -20,14 +20,14 @@ public enum ShortcutState
 public record ShortcutResult(ShortcutState State, string Message = "");
 
 /// <summary>
-/// Kapag kumpleto na ang mga path sa Settings, gumagawa ng TDK-TPC shortcut (may TDK logo) sa Desktop.
+/// Kapag kumpleto na ang mga path sa Settings, gumagawa ng BMWW shortcut (may TDK logo) sa Desktop.
 /// - Pagkatapos ng setup (force = true): laging may resulta (Created / Updated / AlreadyExists / Failed) para may message.
 /// - Pagbukas ng app (force = false): tahimik; gagawa lang kung wala pa at hindi pa kailanman nagawa para sa exe na ito.
 ///   Kung na-delete ng user ang shortcut, hindi na ito uulitin sa pagbukas (pero uulitin kapag nag-setup ulit).
 /// </summary>
 public static class DesktopShortcut
 {
-    private const string ShortcutName = "TDK-TPC.lnk";
+    private const string ShortcutName = "BMWW.lnk";
 
     private const string UpdateBatName = "Update_From_Folder.bat";
     private const string UpdateBatArgs = "/auto";
@@ -51,12 +51,12 @@ public static class DesktopShortcut
         {
             if (requireComplete && (settings == null || !settings.IsComplete)) return new(ShortcutState.NotReady);
 
-            // exe lang ng TDK-TPC; hindi kasama kapag "dotnet run" (dotnet.exe ang process)
+            // exe lang ng BMWW; hindi kasama kapag "dotnet run" (dotnet.exe ang process)
             var exe = Environment.ProcessPath;
             if (string.IsNullOrEmpty(exe) ||
-                !string.Equals(Path.GetFileName(exe), "TDK-TPC.exe", StringComparison.OrdinalIgnoreCase))
+                !string.Equals(Path.GetFileName(exe), "BMWW.exe", StringComparison.OrdinalIgnoreCase))
                 return new(ShortcutState.Failed,
-                    "The shortcut was not created because the app is not running from TDK-TPC.exe (for example, it was started with dotnet run).");
+                    "The shortcut was not created because the app is not running from BMWW.exe (for example, it was started with dotnet run).");
 
             var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
             if (string.IsNullOrEmpty(desktop) || !Directory.Exists(desktop))
@@ -107,7 +107,7 @@ public static class DesktopShortcut
             link.WorkingDirectory = exeDir;
             link.WindowStyle = hasBat ? 7 : 1;         // BAT: naka-minimize ang maliit na window habang nagche-check
             link.IconLocation = exe + ",0";           // TDK logo mula sa exe
-            link.Description = "TDK-TPC";
+            link.Description = "BMWW";
             link.Save();
 
             WriteMarker(state);

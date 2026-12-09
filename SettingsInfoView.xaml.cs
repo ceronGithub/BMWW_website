@@ -106,13 +106,13 @@ public partial class SettingsInfoView : UserControl
         var r = DesktopShortcut.CreateOrCheck();
         string text = r.State switch
         {
-            ShortcutState.Created => "The TDK-TPC shortcut (exe) was created on your Desktop.",
-            ShortcutState.Updated => "The TDK-TPC shortcut on your Desktop already existed, so it was updated to point to this app.",
-            ShortcutState.AlreadyExists => "The TDK-TPC shortcut (exe) already exists on your Desktop. Nothing was created.",
+            ShortcutState.Created => "The BMWW shortcut (exe) was created on your Desktop.",
+            ShortcutState.Updated => "The BMWW shortcut on your Desktop already existed, so it was updated to point to this app.",
+            ShortcutState.AlreadyExists => "The BMWW shortcut (exe) already exists on your Desktop. Nothing was created.",
             ShortcutState.Failed => r.Message,
             _ => "The shortcut was not created.",
         };
-        MessageBox.Show(Window.GetWindow(this), text, "TDK-TPC", MessageBoxButton.OK,
+        MessageBox.Show(Window.GetWindow(this), text, "BMWW", MessageBoxButton.OK,
             r.State == ShortcutState.Failed ? MessageBoxImage.Warning : MessageBoxImage.Information);
     }
 
@@ -124,7 +124,7 @@ public partial class SettingsInfoView : UserControl
         var path = (row.CheckPath ?? row.Value ?? "").Trim();
         if (path.Length == 0 || path == "\u2014")
         {
-            MessageBox.Show(Window.GetWindow(this), $"{row.Label} is not set. Press Change settings to set it.", "TDK-TPC",
+            MessageBox.Show(Window.GetWindow(this), $"{row.Label} is not set. Press Change settings to set it.", "BMWW",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -133,7 +133,7 @@ public partial class SettingsInfoView : UserControl
         {
             if (!Directory.Exists(path))
             {
-                MessageBox.Show(Window.GetWindow(this), $"The folder cannot be found:\n{path}", "TDK-TPC",
+                MessageBox.Show(Window.GetWindow(this), $"The folder cannot be found:\n{path}", "BMWW",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -141,7 +141,7 @@ public partial class SettingsInfoView : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show(Window.GetWindow(this), $"Cannot open the folder:\n{path}\n\n{ex.Message}", "TDK-TPC",
+            MessageBox.Show(Window.GetWindow(this), $"Cannot open the folder:\n{path}\n\n{ex.Message}", "BMWW",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -155,15 +155,15 @@ public partial class SettingsInfoView : UserControl
             if (!File.Exists(bat))
             {
                 MessageBox.Show(Window.GetWindow(this),
-                    $"Sender_Sync.bat cannot be found next to the app:\n{bat}\n\nCopy Sender_Sync.bat into the same folder as TDK-TPC.exe.",
-                    "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    $"Sender_Sync.bat cannot be found next to the app:\n{bat}\n\nCopy Sender_Sync.bat into the same folder as BMWW.exe.",
+                    "BMWW", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{bat}\"") { UseShellExecute = true });
         }
         catch (Exception ex)
         {
-            MessageBox.Show(Window.GetWindow(this), $"Cannot open the folder:\n{bat}\n\n{ex.Message}", "TDK-TPC",
+            MessageBox.Show(Window.GetWindow(this), $"Cannot open the folder:\n{bat}\n\n{ex.Message}", "BMWW",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -177,9 +177,9 @@ public partial class SettingsInfoView : UserControl
     {
         new("Machine Status Detector (BAT)", "machine_status_detector.bat",
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BMWW", "StatusDetector"),
-            60, "TDK-TPC Status Detector.vbs", new[]
+            60, "BMWW Status Detector.vbs", new[]
             {
-                ("Purpose", "machine_status_detector.bat watches Data source 1 to 4 (set in these Settings) and checks them every 15 seconds. When a new or changed CSV appears while TDK-TPC is closed, it opens TDK-TPC by itself. If TDK-TPC is already open, TDK-TPC brings itself to the front, updates the machine status and runs the auto correl. It only reads files; it never writes or deletes anything in the data sources."),
+                ("Purpose", "machine_status_detector.bat watches Data source 1 to 4 (set in these Settings) and checks them every 15 seconds. When a new or changed CSV appears while BMWW is closed, it opens BMWW by itself. If BMWW is already open, BMWW brings itself to the front, updates the machine status and runs the auto correl. It only reads files; it never writes or deletes anything in the data sources."),
                 ("Install", "1. Press Open machine_status_detector.bat location (below).\n2. Double-click machine_status_detector.bat and choose [1] Install.\nIt starts now, hidden in the background, and adds itself to Windows Startup so it starts at every login. machine_status_detector.ps1 must stay in the same folder as the BAT."),
                 ("Start", "To start it by hand for this session only, choose [3] Start. To stop it, choose [4] Stop. To watch it work in the BAT window, choose [6] Watch live. Only one detector can run at a time."),
                 ("Uninstall", "Double-click machine_status_detector.bat and choose [2] Uninstall. It stops the detector and removes it from Windows Startup. Nothing in the data sources is deleted."),
@@ -187,15 +187,15 @@ public partial class SettingsInfoView : UserControl
             }),
         new("Monitor (BAT)", "BMWW_monitor.bat", null, 0, null, new[]
             {
-                ("Purpose", "BMWW_monitor.bat opens the TDK-TPC Monitor (project monitoring): the latest status, master, trend and lot monitoring of every machine, read from the Server path. It is read-only."),
-                ("Use", "Double-click BMWW_monitor.bat and choose [3] Start to open the Monitor window. [1] Install also opens it at every Windows login, [2] Uninstall removes it, [4] Stop closes the Monitor only, and [5] shows the status. TDK-TPC.exe must be in the same folder as the BAT. If it is not, the BAT shows the path where it looked."),
+                ("Purpose", "BMWW_monitor.bat opens the BMWW Monitor (project monitoring): the latest status, master, trend and lot monitoring of every machine, read from the Server path. It is read-only."),
+                ("Use", "Double-click BMWW_monitor.bat and choose [3] Start to open the Monitor window. [1] Install also opens it at every Windows login, [2] Uninstall removes it, [4] Stop closes the Monitor only, and [5] shows the status. BMWW.exe must be in the same folder as the BAT. If it is not, the BAT shows the path where it looked."),
                 ("Good to know", "The Monitor window checks the Server path by itself and updates when something changes, so just leave it open. Make sure the Server path is set in these Settings first."),
             }),
         new("Dashboard Reader (BAT)", "dashboard_reader.bat",
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dashboard", "Reader"),
-            30, "TDK-TPC Dashboard Reader.vbs", new[]
+            30, "BMWW Dashboard Reader.vbs", new[]
             {
-                ("Purpose", "dashboard_reader.bat keeps reading the Data source set in the TDK-TPC Dashboard Settings and writes the result to %AppData%\\Dashboard\\Reader\\feed.json. The Dashboard shows it in its Data source tab, together with the reader status. It only reads the Data source; it never writes or deletes anything there."),
+                ("Purpose", "dashboard_reader.bat keeps reading the Data source set in the BMWW Dashboard Settings and writes the result to %AppData%\\Dashboard\\Reader\\feed.json. The Dashboard shows it in its Data source tab, together with the reader status. It only reads the Data source; it never writes or deletes anything there."),
                 ("Install", "1. Press Open dashboard_reader.bat location (below).\n2. Double-click dashboard_reader.bat and choose [1] Install.\nIt starts now, hidden in the background, and starts again at every Windows login. dashboard_reader.ps1 must stay in the same folder as the BAT (next to the Dashboard exe)."),
                 ("Start", "To start it by hand for this session only, choose [3] Start. To stop it, choose [4] Stop. To watch it work in the BAT window, choose [6] Watch live. The Open reader button in the Dashboard opens the same menu."),
                 ("Uninstall", "Double-click dashboard_reader.bat and choose [2] Uninstall. It stops the reader and removes it from Windows Startup. The data source files are not touched."),
@@ -203,9 +203,9 @@ public partial class SettingsInfoView : UserControl
             }),
         new("Dashboard Server Reader (BAT)", "BMWW_server_reader.bat",
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dashboard", "ServerReader"),
-            30, "TDK-TPC Dashboard Server Reader.vbs", new[]
+            30, "BMWW Dashboard Server Reader.vbs", new[]
             {
-                ("Purpose", "BMWW_server_reader.bat keeps reading the Server path of the TDK-TPC Dashboard in the background and keeps a local copy of the small files the Dashboard needs in %AppData%\\Dashboard\\ServerCache. The Dashboard reads that local copy, so a slow or broken network can no longer make it lag or show errors. It only reads the server; it never writes or deletes anything there."),
+                ("Purpose", "BMWW_server_reader.bat keeps reading the Server path of the BMWW Dashboard in the background and keeps a local copy of the small files the Dashboard needs in %AppData%\\Dashboard\\ServerCache. The Dashboard reads that local copy, so a slow or broken network can no longer make it lag or show errors. It only reads the server; it never writes or deletes anything there."),
                 ("Install", "1. Press Open BMWW_server_reader.bat location (below).\n2. Double-click BMWW_server_reader.bat and choose [1] Install.\nIt starts now, hidden in the background, and starts again at every Windows login. BMWW_server_reader.ps1 must stay in the same folder as the BAT (next to the Dashboard exe). Do this on the PC where the Dashboard is used."),
                 ("Start", "To start it by hand for this session only, choose [3] Start. To stop it, choose [4] Stop. To watch it work in the BAT window, choose [6] Watch live. The Reader button in the Dashboard header opens the same menu."),
                 ("Uninstall", "Double-click BMWW_server_reader.bat and choose [2] Uninstall. It stops the reader and removes it from Windows Startup. Nothing on the server is touched."),
@@ -216,18 +216,18 @@ public partial class SettingsInfoView : UserControl
                 ("Purpose", "excel_restyle.bat updates the Excel files that already exist (created before the new style) so they look like the new ones: white background, colored headers, centered wrapped text, auto fit and Table Style Dark 10. Tables with merged cells get the Dark 10 look, because Excel does not allow merged cells inside a real table."),
                 ("Files", "It looks in the Saving path and in [Server path]\\sender: group_lot_monitoring\\*.xlsx, lot_monitoring.xlsx, and the Correlation and Repeatability exports. It does not touch Endorsement_*.xlsx (the Endorsement Auto Updater rebuilds the current shift) or the trend files (rebuilt on the next Run Trend / Update Master Trend), and never a file that has a chart."),
                 ("Use", "1. Press Open excel_restyle.bat location (below).\n2. Double-click excel_restyle.bat and choose [1] Restyle now to update the old files once, or [2] Install to run it hidden at every Windows login.\nEach file is marked when it is done, so running it again only touches the files that are not updated yet."),
-                ("Good to know", "A file that is open in Excel is skipped and tried again the next time. Choose [4] Show log in the BAT to see what was updated. The log is in %AppData%\\BMWW\\excel_restyle\\restyle.log. TDK-TPC.exe must be in the same folder as the BAT."),
+                ("Good to know", "A file that is open in Excel is skipped and tried again the next time. Choose [4] Show log in the BAT to see what was updated. The log is in %AppData%\\BMWW\\excel_restyle\\restyle.log. BMWW.exe must be in the same folder as the BAT."),
             }),
         new("Dashboard Excel Restyle (BAT)", "dashboard_excel_restyle.bat", null, 0, null, new[]
             {
                 ("Purpose", "dashboard_excel_restyle.bat does the same for the Dashboard: it updates the group Excel files that already exist ([Server path]\\sender\\...\\group_lot_monitoring\\*.xlsx) to the new style. The Dashboard already updates these files when a group is renamed; this brings the older ones to the new look."),
-                ("Use", "1. Press Open dashboard_excel_restyle.bat location (below).\n2. Double-click dashboard_excel_restyle.bat and choose [1] Restyle now, or [2] Install to run it hidden at every Windows login. TDK-TPC-Dashboard.exe must be in the same folder as the BAT. Do this on the PC where the Dashboard is used."),
+                ("Use", "1. Press Open dashboard_excel_restyle.bat location (below).\n2. Double-click dashboard_excel_restyle.bat and choose [1] Restyle now, or [2] Install to run it hidden at every Windows login. BMWW-Dashboard.exe must be in the same folder as the BAT. Do this on the PC where the Dashboard is used."),
                 ("Good to know", "The Server path is the one set in the Dashboard Settings. A file open in Excel is skipped and tried again the next time. Choose [4] Show log in the BAT to see what was updated (%AppData%\\Dashboard\\excel_restyle\\restyle.log). Uninstalling the Dashboard removes it from Windows Startup."),
             }),
         new("Update From Folder (BAT)", "Update_From_Folder.bat", null, 0, null, new[]
             {
-                ("Purpose", "Update_From_Folder.bat updates TDK-TPC, the Dashboard and CLO1A without internet. It looks for the Folder name you set inside the Update path you set, and copies only the files that are newer. It never deletes anything in the app folder and does not touch the settings."),
-                ("Settings", "You set the Update path and the Folder name yourself: press Change settings and fill in Update from folder (the same fields are in the Dashboard and CLO1A Settings). They are saved on this PC (%AppData%\\TDK-TPC-Update\\update.cfg), and the BAT always reads them from there. The folder name can use * (for example TDK-TPC_*); the newest match is used. Nothing is searched until you set them."),
+                ("Purpose", "Update_From_Folder.bat updates BMWW, the Dashboard and CLO1A without internet. It looks for the Folder name you set inside the Update path you set, and copies only the files that are newer. It never deletes anything in the app folder and does not touch the settings."),
+                ("Settings", "You set the Update path and the Folder name yourself: press Change settings and fill in Update from folder (the same fields are in the Dashboard and CLO1A Settings). They are saved on this PC (%AppData%\\BMWW-Update\\update.cfg), and the BAT always reads them from there. The folder name can use * (for example BMWW_*); the newest match is used. Nothing is searched until you set them."),
                 ("Use", "1. Press Open Update_From_Folder.bat location (below).\n2. Double-click Update_From_Folder.bat for the menu: [1] Install, [2] Uninstall, [3] Start, [4] Stop, [5] Status, [6] Check for update now.\nUpdate_From_Folder.bat /auto does not ask. Update_From_Folder.bat /watch keeps scanning the folder name in the path every few seconds; when there is a newer file it closes the apps, copies, and opens the app again. Add /dashboard or /clo1a for those apps."),
                 ("Good to know", "Only one watcher can run at a time. To keep it always on, choose [1] Install in the menu. The apps are closed while the files are copied, so do not update in the middle of a measurement."),
             }),
@@ -381,15 +381,15 @@ public partial class SettingsInfoView : UserControl
             if (bat == null)
             {
                 MessageBox.Show(Window.GetWindow(this),
-                    $"{name} cannot be found next to the app or in its parent folders:\n{AppContext.BaseDirectory}\n\nCopy {name} into the same folder as TDK-TPC.exe.",
-                    "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    $"{name} cannot be found next to the app or in its parent folders:\n{AppContext.BaseDirectory}\n\nCopy {name} into the same folder as BMWW.exe.",
+                    "BMWW", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{bat}\"") { UseShellExecute = true });
         }
         catch (Exception ex)
         {
-            MessageBox.Show(Window.GetWindow(this), $"Cannot open the folder:\n{bat}\n\n{ex.Message}", "TDK-TPC",
+            MessageBox.Show(Window.GetWindow(this), $"Cannot open the folder:\n{bat}\n\n{ex.Message}", "BMWW",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }

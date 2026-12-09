@@ -36,7 +36,7 @@ public static class ButtonIcons
             case "RESET TO DEFAULT": case "RESET GAMES PASSWORD TO DEFAULT": return "↺";
             case "CHANGE SETTINGS": return "⚙";
             case "CREATE DESKTOP SHORTCUT": return "❖";
-            case "UNINSTALL TDK-TPC": return "✖";
+            case "UNINSTALL BMWW": return "✖";
             case "SEARCH": return "⌕";                  // S4-29: Search Files
             case "STOP": return "■";
             case "CLEAR": return "⌫";

@@ -48,7 +48,7 @@ public static class ServerCache
     private static readonly string BeatFile = Path.Combine(ReaderDir, "heartbeat.txt");
     private static readonly string StatusFile = Path.Combine(ReaderDir, "status.json");
     private static readonly string StartupVbs =
-        Path.Combine(AppData, "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "TDK-TPC Dashboard Server Reader.vbs");
+        Path.Combine(AppData, "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "BMWW Dashboard Server Reader.vbs");
 
     private static readonly JsonSerializerOptions Opt = new() { PropertyNameCaseInsensitive = true };
 

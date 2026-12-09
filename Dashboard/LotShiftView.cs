@@ -223,7 +223,7 @@ public sealed class LotShiftView
         sum.Inlines.Add((previousN > 0 ? $"{grp.Rows.Count} lots ({latest.Count} latest + {previousN} previous)" : $"{grp.Rows.Count} lots") + $"  \u00B7  {done} DONE" + (ongoing > 0 ? $"  \u00B7  {ongoing} ONGOING" : ""));
         if (outN > 0) sum.Inlines.Add(new System.Windows.Documents.Run($"  \u00B7  {outN} OUT OF LIMIT") { Foreground = R("BadBrush"), FontWeight = FontWeights.SemiBold });
         sum.Inlines.Add("  \u00B7  " + LotGroupsView.ExcelStamp(grp));          // S5-03b: kailan huling na-update ang Excel ng group
-        sum.ToolTip = "Excel file of this group (updated by TDK-TPC):\n" + LotGroupsView.ExcelPath(grp);
+        sum.ToolTip = "Excel file of this group (updated by BMWW):\n" + LotGroupsView.ExcelPath(grp);
         head.Children.Add(sum);
 
         var bodyHost = new Border { Margin = new Thickness(0, 6, 0, 0) };
@@ -342,7 +342,7 @@ public sealed class LotShiftView
         return new Border { Padding = new Thickness(10, 8, 10, 10), CornerRadius = new CornerRadius(8), Child = box, Background = (Brush)Application.Current.FindResource("PanelBrush"), Margin = new Thickness(0, 0, 0, 10) };
     }
 
-    // S4-16: iisa ang operator ng isang shift sa isang machine. Kung may nakatakda na (Dashboard o TDK-TPC), iyon ang gagamitin ng mga row na blangko.
+    // S4-16: iisa ang operator ng isang shift sa isang machine. Kung may nakatakda na (Dashboard o BMWW), iyon ang gagamitin ng mga row na blangko.
     private static void FillOperators(ShiftGrp g)
     {
         foreach (var byMachine in g.Rows.Where(r => r.SenderDir.Length > 0).GroupBy(r => r.SenderDir, StringComparer.OrdinalIgnoreCase))
@@ -440,7 +440,7 @@ public sealed class LotShiftView
             RowEditStore.Update(row.SenderDir, d =>
             {
                 d.ShiftOperators[g.Key] = name;                                // para sa mga susunod na row ng shift na ito
-                foreach (var b in blanks) d.Row(b.Id).Operator = name;         // ilalapat ng TDK-TPC sa lot_tracking.json
+                foreach (var b in blanks) d.Row(b.Id).Operator = name;         // ilalapat ng BMWW sa lot_tracking.json
             });
             foreach (var b in blanks) { b.Operator = name; b.ShiftOps[g.Key] = name; GroupExcelPatch.PatchRowAsync(b.SenderDir, b.Barcode, b.Start, name, null, null); }
             grid.Items.Refresh();
@@ -448,7 +448,7 @@ public sealed class LotShiftView
         catch (Exception ex)
         {
             DashLog.Error("Operator prompt", ex);
-            MessageBox.Show(Window.GetWindow(grid), "Could not save the operator to the server:\n" + ex.Message, "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(Window.GetWindow(grid), "Could not save the operator to the server:\n" + ex.Message, "BMWW", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally { _prompting = false; }
     }
@@ -485,7 +485,7 @@ public sealed class LotShiftView
             catch (Exception ex)
             {
                 DashLog.Error("Row edit " + header, ex);
-                MessageBox.Show(Window.GetWindow(cb), "Could not save the change to the server:\n" + ex.Message, "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(Window.GetWindow(cb), "Could not save the change to the server:\n" + ex.Message, "BMWW", MessageBoxButton.OK, MessageBoxImage.Warning);
                 cb.Tag = true; cb.SelectedItem = current(r); cb.Tag = false;
             }
             e.Handled = true;
@@ -519,7 +519,7 @@ public sealed class LotShiftView
             catch (Exception ex)
             {
                 DashLog.Error("Row edit " + header, ex);
-                MessageBox.Show(Window.GetWindow(tb), "Could not save the change to the server:\n" + ex.Message, "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(Window.GetWindow(tb), "Could not save the change to the server:\n" + ex.Message, "BMWW", MessageBoxButton.OK, MessageBoxImage.Warning);
                 tb.Text = current(r);
             }
         }
@@ -618,7 +618,7 @@ public sealed class LotShiftView
             {
                 DashLog.Error("MODIFY panel " + what, ex);
                 Say("Could not save: " + ex.Message, true);
-                MessageBox.Show(Window.GetWindow(fields), "Could not save the change to the server:\n" + ex.Message, "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(Window.GetWindow(fields), "Could not save the change to the server:\n" + ex.Message, "BMWW", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return false;
             }
         }
@@ -778,7 +778,7 @@ public sealed class LotShiftView
                 conflict.Theirs.At.ToString("hh:mm:ss tt", System.Globalization.CultureInfo.InvariantCulture) + ".\n" +
                 "You are setting it to \"" + v + "\" (you were looking at \"" + r.Tag + "\").\n\n" +
                 "Yes = overwrite with your TAG\nNo = keep theirs",
-                "TDK-TPC", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+                "BMWW", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
             if (ans == MessageBoxResult.Yes) conflict = RowEditStore.SetTag(r.SenderDir, r.Id, newTag, r.TagVersion, true, out version);
             else
             {
@@ -862,7 +862,7 @@ public sealed class LotShiftView
         if (modify && !dialogEdit)
             grid.Columns.Add(TextColumn("REMARKS", 160, r => r.Note, (r, v) =>
             {
-                RowEditStore.Update(r.SenderDir, d => d.Row(r.Id).Remarks = v);          // ilalapat ng TDK-TPC sa lot_tracking.json (Note)
+                RowEditStore.Update(r.SenderDir, d => d.Row(r.Id).Remarks = v);          // ilalapat ng BMWW sa lot_tracking.json (Note)
                 r.Note = v;
             }, fill: true));
         else Col("REMARKS", nameof(LotRowVm.Note), 160, fill: true);

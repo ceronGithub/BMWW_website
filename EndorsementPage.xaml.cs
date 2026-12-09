@@ -57,7 +57,7 @@ public partial class EndorsementPage : UserControl
         {
             if (path.Length == 0 || !File.Exists(path))
             {
-                MessageBox.Show(Window.GetWindow(this), $"The file cannot be found:\n{path}", "TDK-TPC",
+                MessageBox.Show(Window.GetWindow(this), $"The file cannot be found:\n{path}", "BMWW",
                     MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
@@ -65,14 +65,14 @@ public partial class EndorsementPage : UserControl
         }
         catch (Exception ex)
         {
-            MessageBox.Show(Window.GetWindow(this), $"Cannot open the folder:\n{path}\n\n{ex.Message}", "TDK-TPC",
+            MessageBox.Show(Window.GetWindow(this), $"Cannot open the folder:\n{path}\n\n{ex.Message}", "BMWW",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
     /// <summary>
     /// Pindot sa kahit anong chart (Master chart, Trend, Master trend): bubukas sa isang dialog na malaki. Ctrl + gulong = zoom,
-    /// double-click = ibalik sa fit, Esc = isara. Ginawa sa code para gumana pareho sa TDK-TPC at Dashboard (iisang pahina).
+    /// double-click = ibalik sa fit, Esc = isara. Ginawa sa code para gumana pareho sa BMWW at Dashboard (iisang pahina).
     /// </summary>
     private void Chart_Click(object sender, MouseButtonEventArgs e)
     {
@@ -81,7 +81,7 @@ public partial class EndorsementPage : UserControl
         try { ShowChartDialog(Window.GetWindow(this), title, source); }
         catch (Exception ex)
         {
-            MessageBox.Show(Window.GetWindow(this), $"Cannot open the chart:\n{ex.Message}", "TDK-TPC",
+            MessageBox.Show(Window.GetWindow(this), $"Cannot open the chart:\n{ex.Message}", "BMWW",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         e.Handled = true;

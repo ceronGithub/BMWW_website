@@ -27,7 +27,7 @@ if ($Interval -lt 1) { $Interval = 1 }
 if ($Interval -gt 60) { $Interval = 60 }
 
 # only one reader at a time
-$mutex = New-Object System.Threading.Mutex($false, 'Local\TDK-TPC.DashboardServerReader')
+$mutex = New-Object System.Threading.Mutex($false, 'Local\BMWW.DashboardServerReader')
 if (-not $mutex.WaitOne(0)) { exit 0 }
 
 function Write-Log([string]$text) {

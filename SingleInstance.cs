@@ -4,13 +4,13 @@ using System.Windows;
 namespace BMWW;
 
 /// <summary>
-/// Sec 1.5 / 4.3 - isang TDK-TPC lang ang tumatakbo. Kapag may nagbukas ulit (halimbawa ang machine_status_detector.bat
+/// Sec 1.5 / 4.3 - isang BMWW lang ang tumatakbo. Kapag may nagbukas ulit (halimbawa ang machine_status_detector.bat
 /// o ang shortcut), hindi na ito magbubukas ng bago: ang tumatakbo na ang ilalabas sa harap (un-minimize / un-hide / focus).
 /// </summary>
 public static class SingleInstance
 {
-    private const string MutexName = @"Local\TDK-TPC.SingleInstance";
-    private const string ShowEventName = @"Local\TDK-TPC.Show";
+    private const string MutexName = @"Local\BMWW.SingleInstance";
+    private const string ShowEventName = @"Local\BMWW.Show";
 
     private static Mutex? _mutex;
     private static EventWaitHandle? _showEvent;
@@ -38,7 +38,7 @@ public static class SingleInstance
                 try { ev.WaitOne(); onShow(); }
                 catch { return; }
             }
-        }) { IsBackground = true, Name = "TDK-TPC show listener" }.Start();
+        }) { IsBackground = true, Name = "BMWW show listener" }.Start();
     }
 
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);

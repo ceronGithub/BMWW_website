@@ -367,7 +367,7 @@ public static class DashTrendChart
 }
 
 /// <summary>
-/// Animation ng native chart ng Dashboard (kapareho ng ChartAnimator ng TDK-TPC): ang Clip ng canvas ay lumalaki mula kaliwa pakanan,
+/// Animation ng native chart ng Dashboard (kapareho ng ChartAnimator ng BMWW): ang Clip ng canvas ay lumalaki mula kaliwa pakanan,
 /// kaya gumuguhit ang linya at isa-isang lumalabas ang points. Replay kada 60 segundo habang nakikita ang page. Hindi nire-recompute ang data.
 /// Kapag naka-scroll ang chart (Master trend), ang nakikitang bahagi ang iginuguhit.
 /// </summary>

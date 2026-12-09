@@ -18,9 +18,9 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
-      # TDK-TPC at Dashboard: parehong self-contained single-file exe, iisang publish folder at iisang zip.
-      # Walang magkaparehong pangalan ng file (TDK-TPC.exe / TDK-TPC-Dashboard.exe, magkaiba ang .bat).
-      - name: Publish TDK-TPC
+      # BMWW at Dashboard: parehong self-contained single-file exe, iisang publish folder at iisang zip.
+      # Walang magkaparehong pangalan ng file (BMWW.exe / BMWW-Dashboard.exe, magkaiba ang .bat).
+      - name: Publish BMWW
         run: dotnet publish BMWW.csproj -c Release -o publish
 
       - name: Publish Dashboard
@@ -32,11 +32,11 @@ jobs:
 
       - name: Zip
         shell: pwsh
-        run: Compress-Archive -Path publish\* -DestinationPath TDK-TPC-win-x64.zip -Force
+        run: Compress-Archive -Path publish\* -DestinationPath BMWW-win-x64.zip -Force
 
       - uses: actions/upload-artifact@v4
         with:
-          name: TDK-TPC-win-x64
+          name: BMWW-win-x64
           path: publish/
           if-no-files-found: error
 
@@ -46,4 +46,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release delete latest-build --cleanup-tag -y || true
-          gh release create latest-build TDK-TPC-win-x64.zip --target "$GITHUB_SHA" --title "Latest build (self-contained)" --notes "Self-contained TDK-TPC.exe + TDK-TPC-Dashboard.exe at mga .bat. Walang kailangang .NET sa PC."
+          gh release create latest-build BMWW-win-x64.zip --target "$GITHUB_SHA" --title "Latest build (self-contained)" --notes "Self-contained BMWW.exe + BMWW-Dashboard.exe at mga .bat. Walang kailangang .NET sa PC."

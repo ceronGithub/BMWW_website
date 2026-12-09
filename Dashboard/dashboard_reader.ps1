@@ -3,7 +3,7 @@
 #   %APPDATA%\Dashboard\Reader\feed.json   (the Dashboard displays this file in its "Data source" tab).
 # Data source files: [BARCODE]_[yyMMddHHmmss].csv (data) and [BARCODE]_[yyMMddHHmmss]_Time.csv (has the end time).
 # One run = the data file + its _Time file. _Time file present = DONE, otherwise ONGOING.
-# Average = average of L18, L19, L20 of the data file (same rule as the lot unit average of TDK-TPC).
+# Average = average of L18, L19, L20 of the data file (same rule as the lot unit average of BMWW).
 # It only reads the Data source; it never writes, moves or deletes anything there.
 param([int]$Interval = 0)
 
@@ -19,7 +19,7 @@ $inv          = [System.Globalization.CultureInfo]::InvariantCulture
 $maxRuns      = 500
 
 # only one reader at a time
-$mutex = New-Object System.Threading.Mutex($false, 'Local\TDK-TPC.DashboardReader')
+$mutex = New-Object System.Threading.Mutex($false, 'Local\BMWW.DashboardReader')
 if (-not $mutex.WaitOne(0)) { exit 0 }
 
 function Write-Log([string]$text) {

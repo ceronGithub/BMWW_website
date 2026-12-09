@@ -68,7 +68,7 @@
             </StackPanel>
 
             <TextBlock Text="Update from folder (BAT)" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
-            <TextBlock Text="Update_From_Folder.bat looks for the Folder name you type here inside the Update path you type here (you can use *, for example TDK-TPC_*), and updates the Dashboard, TDK-TPC and CLO1A with the newer files, without internet. The same values are used in the TDK-TPC and CLO1A Settings (saved on this PC). Open BAT checks once and asks Y/N. Start watcher keeps scanning the folder name in the path every few seconds and updates by itself; only one watcher runs at a time. The apps are closed while the files are copied."
+            <TextBlock Text="Update_From_Folder.bat looks for the Folder name you type here inside the Update path you type here (you can use *, for example BMWW_*), and updates the Dashboard, BMWW and CLO1A with the newer files, without internet. The same values are used in the BMWW and CLO1A Settings (saved on this PC). Open BAT checks once and asks Y/N. Start watcher keeps scanning the folder name in the path every few seconds and updates by itself; only one watcher runs at a time. The apps are closed while the files are copied."
                        Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
             <Grid>
                 <Grid.ColumnDefinitions>
@@ -105,7 +105,7 @@
             </StackPanel>
 
             <!-- S4-26 Uninstaller -->
-            <TextBlock Text="TDK-TPC DASHBOARD UNINSTALLER" Style="{StaticResource SectionTitle}" Margin="0,20,0,4"/>
+            <TextBlock Text="BMWW DASHBOARD UNINSTALLER" Style="{StaticResource SectionTitle}" Margin="0,20,0,4"/>
             <TextBlock Text="Before you uninstall the Dashboard: deletes every file it created on this PC (settings, log, local copy of the server files), then stops and removes the Dashboard BATs from Windows Startup. You see the full list first and must type the PC name. Nothing on the Server path is deleted (your Dashboard edits such as Tag, Operator, group names and wafer limits are shared with other PCs and stay there), and Excel files you exported are not touched. Deleting is permanent."
                        Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
             <Button Content="Uninstall Dashboard..." Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="0,10,0,0" Click="Uninstall_Click"/>

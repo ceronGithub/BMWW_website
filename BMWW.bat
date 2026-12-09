@@ -37,6 +37,6 @@ if errorlevel 1 (
     exit /b 1
 )
 echo.
-echo Tapos na: %~dp0publish\TDK-TPC.exe
+echo Tapos na: %~dp0publish\BMWW.exe
 pause
 exit /b 0

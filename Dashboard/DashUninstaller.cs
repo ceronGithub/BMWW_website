@@ -7,16 +7,16 @@ using System.Windows.Media;
 namespace Dashboard;
 
 /// <summary>
-/// S4-26 - TDK-TPC-DASHBOARD UNINSTALLER (kapareho ng BMWW\Uninstaller.cs, pero para sa Dashboard).
+/// S4-26 - BMWW-DASHBOARD UNINSTALLER (kapareho ng BMWW\Uninstaller.cs, pero para sa Dashboard).
 /// Ang Dashboard ay may isinusulat na maliliit na file sa Server path (edit ng user: row_edits.json, group_overrides.json, group_titles.json, names.json,
-/// wafer_limits.json at games_password.lock). Pag-aari ang mga iyon ng lahat ng PC / user at ng TDK-TPC ng machine, kaya HINDI binubura ng uninstaller.
+/// wafer_limits.json at games_password.lock). Pag-aari ang mga iyon ng lahat ng PC / user at ng BMWW ng machine, kaya HINDI binubura ng uninstaller.
 /// Ang mga Excel na na-export (EXPORT TO EXCEL) ay nasa lugar na pinili ng user, kaya hindi rin ginagalaw.
 /// Ang binubura ay ang mga ginawa nito sa PC na ito:
 ///   %AppData%\Dashboard  (dashboard_settings.json, dashboard.log, Reader, ServerReader, ServerCache, CLO1AReader)
-///   Startup: "TDK-TPC Dashboard Reader.vbs", "TDK-TPC Dashboard Server Reader.vbs" at "TDK-TPC Dashboard CLO1A Reader.vbs"
+///   Startup: "BMWW Dashboard Reader.vbs", "BMWW Dashboard Server Reader.vbs" at "BMWW Dashboard CLO1A Reader.vbs"
 ///   Hinihinto: dashboard_reader at BMWW_server_reader (ang mga BAT)
-/// HINDI ginagalaw: ang Server path (kasama ang shared na settings at Games password), ang Data sources, at ang data ng TDK-TPC
-/// (%AppData%\BMWW; iyon ay ang uninstaller ng TDK-TPC). DELIKADO: permanent; may listahan muna at kailangang i-type ang pangalan ng PC.
+/// HINDI ginagalaw: ang Server path (kasama ang shared na settings at Games password), ang Data sources, at ang data ng BMWW
+/// (%AppData%\BMWW; iyon ay ang uninstaller ng BMWW). DELIKADO: permanent; may listahan muna at kailangang i-type ang pangalan ng PC.
 /// </summary>
 public static class DashUninstaller
 {
@@ -59,11 +59,11 @@ public static class DashUninstaller
     private static IEnumerable<string> StartupFiles()
     {
         var startup = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
-        yield return System.IO.Path.Combine(startup, "TDK-TPC Dashboard Reader.vbs");
-        yield return System.IO.Path.Combine(startup, "TDK-TPC Dashboard Server Reader.vbs");
-        yield return System.IO.Path.Combine(startup, "TDK-TPC Dashboard CLO1A Reader.vbs");
-        yield return System.IO.Path.Combine(startup, "TDK-TPC Dashboard Excel Restyle.vbs");
-        yield return System.IO.Path.Combine(startup, "TDK-TPC Dashboard Update Watcher.vbs");
+        yield return System.IO.Path.Combine(startup, "BMWW Dashboard Reader.vbs");
+        yield return System.IO.Path.Combine(startup, "BMWW Dashboard Server Reader.vbs");
+        yield return System.IO.Path.Combine(startup, "BMWW Dashboard CLO1A Reader.vbs");
+        yield return System.IO.Path.Combine(startup, "BMWW Dashboard Excel Restyle.vbs");
+        yield return System.IO.Path.Combine(startup, "BMWW Dashboard Update Watcher.vbs");
         yield return DashShortcut.DesktopLink;          // shortcut sa Desktop
     }
 
@@ -161,7 +161,7 @@ public class DashUninstallWindow : Window
 
     public DashUninstallWindow()
     {
-        Title = "TDK-TPC DASHBOARD UNINSTALLER";
+        Title = "BMWW DASHBOARD UNINSTALLER";
         Width = 720;
         Height = 560;
         MinWidth = 600;
@@ -180,7 +180,7 @@ public class DashUninstallWindow : Window
             Text = "This deletes every file the Dashboard created on THIS PC (" + Environment.MachineName + "): its settings, log and the local copy of the " +
                    "server files, and it stops and removes the Dashboard BATs from Windows Startup. Deleting is permanent. " +
                    "Nothing on the Server path is deleted: the edits you made in the Dashboard (Operator, Bar type, Tag, group names, wafer limits, Games password) " +
-                   "are shared with the other PCs and stay there. Excel files you exported are not touched, and the TDK-TPC data is not touched.",
+                   "are shared with the other PCs and stay there. Excel files you exported are not touched, and the BMWW data is not touched.",
         };
         Grid.SetRow(intro, 0);
         root.Children.Add(intro);
@@ -271,7 +271,7 @@ public class DashUninstallWindow : Window
         sb.AppendLine();
         sb.AppendLine("- The Dashboard BATs (dashboard_reader, BMWW_server_reader, CLO1A_server_reader) are stopped and removed from Windows Startup.");
         sb.AppendLine("- Not touched: the Server path (including your Dashboard edits: row_edits, group names, wafer limits, group overrides), the Games password,");
-        sb.AppendLine("  the Excel files you exported, the Data sources and the TDK-TPC data.");
+        sb.AppendLine("  the Excel files you exported, the Data sources and the BMWW data.");
         _list.Text = sb.ToString();
         _confirmBox.IsEnabled = true;
         _confirmBox.Focus();
@@ -289,7 +289,7 @@ public class DashUninstallWindow : Window
     {
         if (_plan == null || _running) return;
         var ask = MessageBox.Show(this, $"Delete {_plan.TotalFiles:N0} files ({Size(_plan.TotalBytes)}) permanently?\n\nThis cannot be undone.",
-            "TDK-TPC DASHBOARD UNINSTALLER", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            "BMWW DASHBOARD UNINSTALLER", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (ask != MessageBoxResult.Yes) return;
 
         _running = true;

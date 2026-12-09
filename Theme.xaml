@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- Palette: surface-plate grey, graphite ink, gauge blue, go/no-go status colors -->
-    <!-- Palette (PlateBrush, PanelBrush, InkBrush, ..., RowLineBrush) ay nasa ThemePalette.xaml (light, TDK-TPC) at Dashboard\DashPalette.xaml (dark, Dashboard). I-merge ang palette BAGO ang Theme.xaml. -->
+    <!-- Palette (PlateBrush, PanelBrush, InkBrush, ..., RowLineBrush) ay nasa ThemePalette.xaml (light, BMWW) at Dashboard\DashPalette.xaml (dark, Dashboard). I-merge ang palette BAGO ang Theme.xaml. -->
     <!-- Background ng mga input (TextBox / ComboBox). Puti dito; ang Dashboard (dark console) ay kinukulayan ito ng DashTheme. -->
 
     <!-- Hover overlays (alpha included) -->

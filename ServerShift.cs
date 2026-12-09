@@ -6,7 +6,7 @@ namespace BMWW;
 
 /// <summary>
 /// Shift times sa Server path, para mabasa ng Dashboard (read-only) at pareho ang shift na ipinapakita sa Endorsement.
-///   [Server path]\settings\shift_times.json     (iisang file para sa lahat ng machine; ang TDK-TPC lang ang sumusulat)
+///   [Server path]\settings\shift_times.json     (iisang file para sa lahat ng machine; ang BMWW lang ang sumusulat)
 /// Isinusulat kapag nag-Save sa Settings at kapag nagsimula ang Endorsement tab. Hindi nagsusulat kung pareho pa ang laman.
 /// Kapag hindi maabot ang server, walang mangyayari (susubukan ulit sa susunod).
 /// </summary>

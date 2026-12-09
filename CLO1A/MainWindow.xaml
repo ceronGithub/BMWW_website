@@ -112,7 +112,7 @@
                         <StackPanel>
                             <TextBlock Text="📦  Update from folder" FontWeight="SemiBold" FontSize="14"/>
                             <TextBlock TextWrapping="Wrap" Foreground="#6B7C90" Margin="0,4,0,10" FontSize="11.5"
-                                       Text="Update_From_Folder.bat looks for the Folder name inside the Update path (you can use *, for example TDK-TPC_*) and updates CLO1A, TDK-TPC and the Dashboard with the newer files, without internet. The same values are used in the TDK-TPC and Dashboard Settings. Press Save to keep them."/>
+                                       Text="Update_From_Folder.bat looks for the Folder name inside the Update path (you can use *, for example BMWW_*) and updates CLO1A, BMWW and the Dashboard with the newer files, without internet. The same values are used in the BMWW and Dashboard Settings. Press Save to keep them."/>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="90"/>

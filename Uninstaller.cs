@@ -27,7 +27,7 @@ public class UninstallResult
 }
 
 /// <summary>
-/// S4-26 - TDK-TPC UNINSTALLER. Binubura ang LAHAT ng ginawa ng app para sa PC na ito, para hindi na manual ang pagbura
+/// S4-26 - BMWW UNINSTALLER. Binubura ang LAHAT ng ginawa ng app para sa PC na ito, para hindi na manual ang pagbura
 /// bago i-uninstall ang app:
 ///   Saving path : [Saving]\...\[PC name]\ (lahat ng folder na ang pangalan ay ang PC name, hanggang 3 antas ang lalim)
 ///                 at ang [Saving]\BMWW_settings.json
@@ -143,14 +143,14 @@ public static class Uninstaller
     {
         var startup = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
         var desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-        yield return Path.Combine(startup, "TDK-TPC Status Detector.vbs");
-        yield return Path.Combine(startup, "TDK-TPC Endorsement Updater.vbs");
-        yield return Path.Combine(startup, "TDK-TPC Excel Restyle.vbs");
-        yield return Path.Combine(startup, "TDK-TPC Monitor.vbs");
-        yield return Path.Combine(startup, "TDK-TPC Update Watcher.vbs");
+        yield return Path.Combine(startup, "BMWW Status Detector.vbs");
+        yield return Path.Combine(startup, "BMWW Endorsement Updater.vbs");
+        yield return Path.Combine(startup, "BMWW Excel Restyle.vbs");
+        yield return Path.Combine(startup, "BMWW Monitor.vbs");
+        yield return Path.Combine(startup, "BMWW Update Watcher.vbs");
         yield return Path.Combine(startup, "Sender Sync.lnk");
         yield return Path.Combine(desktop, "Sender Sync.lnk");
-        yield return Path.Combine(desktop, "TDK-TPC.lnk");
+        yield return Path.Combine(desktop, "BMWW.lnk");
     }
 
     private static string? SafeFull(string? p)

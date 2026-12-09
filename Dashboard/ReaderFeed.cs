@@ -54,7 +54,7 @@ public static class ReaderFeed
     private static readonly string FeedFile = Path.Combine(Dir, "feed.json");
     private static readonly string BeatFile = Path.Combine(Dir, "heartbeat.txt");
     private static readonly string StartupVbs =
-        Path.Combine(AppData, "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "TDK-TPC Dashboard Reader.vbs");
+        Path.Combine(AppData, "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "BMWW Dashboard Reader.vbs");
 
     private static readonly JsonSerializerOptions Opt = new() { PropertyNameCaseInsensitive = true };
 

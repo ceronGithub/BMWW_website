@@ -13,7 +13,7 @@ namespace Dashboard;
 /// Sheet 3 (BA682): isang table kada GROUP sa ilalim ng Lot tracking, awtomatiko.
 /// Ang group ay ang apat na header: SHIFT | LOT UNIT (wafer) | MACHINE | DATE. Kapag nagbago ang isa (hal. nagpalit ang shift), bagong table agad.
 /// NEW chip = bagong group; nawawala kapag in-click ang group o pagkalipas ng 2 oras. Lokal lang ito sa Dashboard (hindi sinusulat sa server),
-/// kaya hindi nagkakagulo ang mga computer. Ang Excel ng bawat group ay ginagawa ng TDK-TPC (GroupLotMonitoringExport) na may parehong key.
+/// kaya hindi nagkakagulo ang mga computer. Ang Excel ng bawat group ay ginagawa ng BMWW (GroupLotMonitoringExport) na may parehong key.
 /// Rename: ang key ay laging ang apat na header; ang pangalan ay display name lang, nasa [Sender folder]\group_lot_monitoring\names.json.
 /// </summary>
 public sealed class LotGroupsView
@@ -32,7 +32,7 @@ public sealed class LotGroupsView
 
     public int NewCount => _newSince.Count;
 
-    // ---------- pag-group (kapareho ng TDK-TPC: GroupLotMonitoringExport.KeyOf) ----------
+    // ---------- pag-group (kapareho ng BMWW: GroupLotMonitoringExport.KeyOf) ----------
 
     public static string Clean(string t)
     {
@@ -44,7 +44,7 @@ public sealed class LotGroupsView
     {
         var s = DashShift.ShiftOf(t, shifts);
         if (s != null) return (s.Value.Name, s.Value.DayKey);
-        // labas sa shift (puwang sa Settings): pinakamalapit na shift ang katapat ng ShiftAssigner ng TDK-TPC; dito, hati ng araw
+        // labas sa shift (puwang sa Settings): pinakamalapit na shift ang katapat ng ShiftAssigner ng BMWW; dito, hati ng araw
         return t.Hour < 12 ? ("Morning", t.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)) : ("Night", t.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
     }
 
@@ -90,7 +90,7 @@ public sealed class LotGroupsView
     /// <summary>S5-03b: path ng Excel ng group ([Sender folder]\\group_lot_monitoring\\[key].xlsx).</summary>
     public static string ExcelPath(Grp g) => string.IsNullOrWhiteSpace(g.SenderDir) ? "" : ShiftFolder.Locate(Path.Combine(g.SenderDir, Folder), g.Key);
 
-    /// <summary>S5-03b: indication kung kailan huling na-update ng TDK-TPC ang Excel ng group (oras ng file sa server). Hindi nagta-throw.</summary>
+    /// <summary>S5-03b: indication kung kailan huling na-update ng BMWW ang Excel ng group (oras ng file sa server). Hindi nagta-throw.</summary>
     public static string ExcelStamp(Grp g)
     {
         try
@@ -395,7 +395,7 @@ public sealed class LotGroupsView
         if (chart != null) body.Children.Add(chart);
         else body.Children.Add(new TextBlock
         {
-            Text = "No chart: no rowbar here has an AVERAGE yet. The AVERAGE is computed by TDK-TPC on the machine PC after the lot is DONE.",
+            Text = "No chart: no rowbar here has an AVERAGE yet. The AVERAGE is computed by BMWW on the machine PC after the lot is DONE.",
             Foreground = (Brush)Application.Current.FindResource("MutedBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 6),
         });
         body.Children.Add(table);

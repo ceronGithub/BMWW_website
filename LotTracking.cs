@@ -663,7 +663,7 @@ public static class LotTracker
         return changed || applied.Count > 0;
     }
 
-    /// <summary>Alisin sa row_edits.json ang mga nailapat na (para hindi mabalik ang mga susunod na pagbabago ng user sa TDK-TPC). Ang shiftOperators ay hindi ginagalaw.</summary>
+    /// <summary>Alisin sa row_edits.json ang mga nailapat na (para hindi mabalik ang mga susunod na pagbabago ng user sa BMWW). Ang shiftOperators ay hindi ginagalaw.</summary>
     public static void ConsumeRowEdits(AppSettings s, IReadOnlyCollection<string> ids)
     {
         if (ids.Count == 0) return;

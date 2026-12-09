@@ -23,7 +23,7 @@ $logFile      = Join-Path $readerDir 'reader.log'
 if ($Interval -lt 1) { $Interval = 1 }
 
 # only one reader at a time
-$mutex = New-Object System.Threading.Mutex($false, 'Local\TDK-TPC.DashboardClo1aReader')
+$mutex = New-Object System.Threading.Mutex($false, 'Local\BMWW.DashboardClo1aReader')
 if (-not $mutex.WaitOne(0)) { exit 0 }
 
 function Write-Log([string]$text) {

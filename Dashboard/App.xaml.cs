@@ -26,7 +26,7 @@ public partial class App : Application
         // Log: %APPDATA%\Dashboard\excel_restyle\restyle.log
         if (e.Args.Any(a => string.Equals(a, "--restyle-excel", StringComparison.OrdinalIgnoreCase)))
         {
-            _restyleMutex = new System.Threading.Mutex(true, @"Local\TDK-TPC-Dashboard.ExcelRestyle", out bool created);
+            _restyleMutex = new System.Threading.Mutex(true, @"Local\BMWW-Dashboard.ExcelRestyle", out bool created);
             if (!created) { Environment.Exit(0); return; }
             StartupUri = null;                      // huwag buksan ang MainWindow
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -40,7 +40,7 @@ public partial class App : Application
             args.Handled = true;
             DashLog.Error("UI", args.Exception);
             MessageBox.Show("Something went wrong: " + args.Exception.Message + "\n\nSee the log: " + DashLog.FilePath,
-                "TDK-TPC Dashboard", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "BMWW Dashboard", MessageBoxButton.OK, MessageBoxImage.Warning);
         };
         TaskScheduler.UnobservedTaskException += (_, args) =>
         {

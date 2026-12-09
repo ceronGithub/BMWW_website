@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-title TDK-TPC Dashboard - Data Source Reader
+title BMWW Dashboard - Data Source Reader
 
 rem ============================================================
 rem  dashboard_reader.bat
@@ -14,7 +14,7 @@ rem ============================================================
 set "PS1=%~dp0dashboard_reader.ps1"
 set "APPDIR=%APPDATA%\Dashboard\Reader"
 set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
-set "VBS=%STARTUP%\TDK-TPC Dashboard Reader.vbs"
+set "VBS=%STARTUP%\BMWW Dashboard Reader.vbs"
 set "BEAT=%APPDIR%\heartbeat.txt"
 
 if /i "%~1"=="hidden" goto hidden
@@ -22,7 +22,7 @@ if /i "%~1"=="hidden" goto hidden
 :menu
 cls
 echo ==================================================
-echo   TDK-TPC Dashboard - Data Source Reader
+echo   BMWW Dashboard - Data Source Reader
 echo ==================================================
 echo   [1] Install   (start now and at every Windows login, hidden)
 echo   [2] Uninstall (stop and remove from startup)

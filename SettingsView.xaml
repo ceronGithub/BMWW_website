@@ -247,7 +247,7 @@
 
                 <!-- Update from folder (BAT): ang user ang nagse-set ng path at folder name; iyon ang hahanapin ng Update_From_Folder.bat -->
                 <TextBlock Text="Update from folder" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
-                <TextBlock Text="Where Update_From_Folder.bat looks for the new build. Type the Path (the folder that holds the builds) and the Folder name to look for inside it (you can use *, for example TDK-TPC_*). The BAT searches that folder name in this path again and again, and updates TDK-TPC, the Dashboard and CLO1A when it finds newer files. The same values are used in the Dashboard and CLO1A Settings (saved on this PC)."
+                <TextBlock Text="Where Update_From_Folder.bat looks for the new build. Type the Path (the folder that holds the builds) and the Folder name to look for inside it (you can use *, for example BMWW_*). The BAT searches that folder name in this path again and again, and updates BMWW, the Dashboard and CLO1A when it finds newer files. The same values are used in the Dashboard and CLO1A Settings (saved on this PC)."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                 <Border Style="{StaticResource Sheet}">
                     <StackPanel>
@@ -386,10 +386,10 @@
                     </StackPanel>
                 </Border>
                 <!-- S4-26 Uninstaller -->
-                <TextBlock Text="TDK-TPC UNINSTALLER" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
+                <TextBlock Text="BMWW UNINSTALLER" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
                 <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,8"
                            Text="Before you uninstall the app: deletes every file it created for this PC in the Saving path and the Server path, stops and removes the BATs, then asks you to finish removing the app. You see the full list first and must type the PC name. Deleting is permanent."/>
-                <Button Content="Uninstall TDK-TPC..." Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Click="Uninstall_Click"/>
+                <Button Content="Uninstall BMWW..." Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Click="Uninstall_Click"/>
                 <TextBlock Text="About" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
                 <TextBlock Text="SOFTWARE DEV. CALSE&#xD1;A, CERON MATTHEW P." FontWeight="SemiBold"/>
                 <TextBlock Text="CO-CREATOR : BMWW TEAM" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0"/>

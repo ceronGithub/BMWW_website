@@ -7,7 +7,7 @@ namespace Dashboard;
 
 // ================= Raw data (galing sa server, read-only) =================
 
-/// <summary>Laman ng machine_status.json (kapareho ng MachineStatusData ng TDK-TPC; mga kailangan lang ng Dashboard).</summary>
+/// <summary>Laman ng machine_status.json (kapareho ng MachineStatusData ng BMWW; mga kailangan lang ng Dashboard).</summary>
 public class StatusJson
 {
     public string Machine { get; set; } = "";
@@ -23,13 +23,13 @@ public class StatusJson
     public DateTime UpdatedAt { get; set; }
 }
 
-/// <summary>Laman ng machine_status\ongoing.json (isinulat ng TDK-TPC). Kind blangko = walang ongoing.</summary>
+/// <summary>Laman ng machine_status\ongoing.json (isinulat ng BMWW). Kind blangko = walang ongoing.</summary>
 public class OngoingJson
 {
     public string Kind { get; set; } = "";
     public DateTime Since { get; set; }
     public DateTime UpdatedAt { get; set; }
-    public bool UserInput { get; set; }              // ALARM: may window na naghihintay ng user input (Settings > Alarm ng TDK-TPC)
+    public bool UserInput { get; set; }              // ALARM: may window na naghihintay ng user input (Settings > Alarm ng BMWW)
     public string AlarmWindow { get; set; } = "";
     public bool Running { get; set; }               // S6-06: tumatakbo na ang machine (Stop button), bago pa isulat ang CSV
 }
@@ -49,11 +49,11 @@ public class LotRowJson
     public string Group { get; set; } = "";
     public double? Average { get; set; }
     public int? Sliders { get; set; }                // slider count ng data file (bar type); para sa Endorsement
-    public string Operator { get; set; } = "";       // Lot Monitoring: manual input sa TDK-TPC
+    public string Operator { get; set; } = "";       // Lot Monitoring: manual input sa BMWW
     public string BarType { get; set; } = "";        // Lot Monitoring: manual LB / MB (blangko = galing sa slider count)
     public string? ImageFile { get; set; }           // larawang inattach ng user: [Server]\sender\[PC]\[Sender]\lot_tracking\images\[ImageFile]
     public DateTime? UpdatedAt { get; set; }         // huling pagbabago ng DATA file habang ONGOING ("updating" indicator)
-    public string LotUnitEdit { get; set; } = "";    // manual na Lot unit / Wafer / Rowbar No. / Block / Meas. No. galing sa TDK-TPC (blangko = galing sa barcode)
+    public string LotUnitEdit { get; set; } = "";    // manual na Lot unit / Wafer / Rowbar No. / Block / Meas. No. galing sa BMWW (blangko = galing sa barcode)
     public string WaferEdit { get; set; } = "";
     public string RowbarEdit { get; set; } = "";
     public string BlockEdit { get; set; } = "";
@@ -108,13 +108,13 @@ public class DashMachine
     public StatusJson? Status { get; set; }
     public OngoingJson? Ongoing { get; set; }
 
-    /// <summary>Master / Calibration / Master Unit / Lot na kasalukuyang minemeasure; blangko kung wala o luma na ang heartbeat (TDK-TPC na-off).</summary>
+    /// <summary>Master / Calibration / Master Unit / Lot na kasalukuyang minemeasure; blangko kung wala o luma na ang heartbeat (BMWW na-off).</summary>
     public string OngoingKind =>
         Ongoing != null && (DateTime.Now - Ongoing.UpdatedAt).TotalSeconds < 60
             ? (Ongoing.Kind.Length > 0 ? Ongoing.Kind : Ongoing.Running ? "Measurement" : "")      // S6-06: "Measurement" = tumatakbo na pero wala pang CSV (hindi pa alam kung Master / Calibration / Lot)
             : "";
 
-    /// <summary>ALARM: gaano katagal (segundo) pinaniniwalaan ang USER INPUT mula sa huling heartbeat ng TDK-TPC (nagsusulat kada 2 segundo).</summary>
+    /// <summary>ALARM: gaano katagal (segundo) pinaniniwalaan ang USER INPUT mula sa huling heartbeat ng BMWW (nagsusulat kada 2 segundo).</summary>
     public const double AlarmFreshSeconds = 30;
 
     /// <summary>S6-01: may window (Settings > Alarm, kasama ang error dialog) na naghihintay ng user; kahit anong klase ng measurement (Master / Calibration / Master Unit / Lot).</summary>
@@ -172,7 +172,7 @@ public class DashMachine
     public double? StandardReading { get; set; }             // master unit standard reading (master_unit.json)
     public string MasterTrendFile { get; set; } = "";        // trend\master_trend.xlsx (blangko kung wala)
     public DashTrendSeries? MasterTrendSeries { get; set; }  // S4-11: data ng master_trend.xlsx para sa native chart (null = wala pa; png ang gagamitin)
-    public DashTrendSeries? LatestTrendSeries { get; set; }  // S4-11: data ng trend_latest.xlsx (isinusulat ng TDK-TPC sa server tuwing Run Trend)
+    public DashTrendSeries? LatestTrendSeries { get; set; }  // S4-11: data ng trend_latest.xlsx (isinusulat ng BMWW sa server tuwing Run Trend)
 
     /// <summary>Pangalan + oras ng mga file; kapag nagbago, nagbago ang laman sa server.</summary>
     public string Signature { get; set; } = "";
@@ -195,7 +195,7 @@ public class MasterUnitJson
     public double? StandardReading { get; set; }
 }
 
-/// <summary>master_unit\master_unit_progress.json (isinulat ng TDK-TPC): ilang run na ang tapos sa bawat master slider.</summary>
+/// <summary>master_unit\master_unit_progress.json (isinulat ng BMWW): ilang run na ang tapos sa bawat master slider.</summary>
 public class MasterUnitProgressJson
 {
     public int Needed { get; set; } = 5;
@@ -210,7 +210,7 @@ public class MasterUnitProgressItemJson
     public DateTime Latest { get; set; }
 }
 
-/// <summary>Susunod na cleanup ng isang machine; isinusulat ng TDK-TPC (CleanupService.WriteNext), binabasa lang ng Dashboard.</summary>
+/// <summary>Susunod na cleanup ng isang machine; isinusulat ng BMWW (CleanupService.WriteNext), binabasa lang ng Dashboard.</summary>
 public class CleanupNextJson
 {
     public bool Enabled { get; set; }
@@ -462,7 +462,7 @@ public class LotRowVm
         }
         bool overdue = Overdue;                          // S5: lumampas na sa karaniwang oras ng pagsukat
         if (overdue != OverdueShown) { OverdueShown = overdue; StatusText = StatusLabel(); flipped = true; }
-        bool alarm = AlarmOn;                            // nag-stale ang heartbeat (TDK-TPC na-off) = bumabalik sa CONTINUE
+        bool alarm = AlarmOn;                            // nag-stale ang heartbeat (BMWW na-off) = bumabalik sa CONTINUE
         if (alarm != AlarmShown) { AlarmShown = alarm; flipped = true; }
         return flipped;
     }
@@ -475,7 +475,7 @@ public class LotRowVm
     public string AlarmText => Status != "ONGOING" ? "" : AlarmOn ? "FOR CONTINUE" : "CONTINUE RUNNING";
     public Brush AlarmBrush => Palette.Get(AlarmOn ? "BadBrush" : "OkBrush");
 
-    // Lot Monitoring header (kapareho ng TDK-TPC Lot Tracking)
+    // Lot Monitoring header (kapareho ng BMWW Lot Tracking)
     public string Date { get; set; } = "";
     public string LotUnit { get; set; } = "";
     public string Wafer { get; set; } = "";
@@ -493,7 +493,7 @@ public class LotRowVm
 
     /// <summary>Meas. No.: ilang beses nang nasukat ang lot unit sa machine na ito (1, 2, 3 ...).</summary>
     public int MeasNo { get; set; }
-    public int? MeasNoEdit { get; set; }             // manual galing sa TDK-TPC; ang nauuna kaysa sa bilang
+    public int? MeasNoEdit { get; set; }             // manual galing sa BMWW; ang nauuna kaysa sa bilang
     public string MeasNoText => MeasNo > 0 ? MeasNo.ToString(CultureInfo.InvariantCulture) : "";
 
     public static void ApplyMeasNo(IEnumerable<LotRowVm> all)
@@ -513,7 +513,7 @@ public class LotRowVm
     {
         var status = string.IsNullOrWhiteSpace(r.Status) ? "" : r.Status.Trim().ToUpperInvariant();
         var unit = UnitName.Match((r.Barcode ?? "").Trim());
-        // manual (galing sa TDK-TPC) ang nauuna: Wafer / Rowbar / Block edit, tapos Lot unit edit, tapos barcode
+        // manual (galing sa BMWW) ang nauuna: Wafer / Rowbar / Block edit, tapos Lot unit edit, tapos barcode
         var editUnit = string.IsNullOrWhiteSpace(r.LotUnitEdit) ? null : UnitName.Match(r.LotUnitEdit.Trim());
         var baseUnit = editUnit ?? unit;
         string wafer = !string.IsNullOrEmpty(r.WaferEdit) ? r.WaferEdit : baseUnit.Success ? baseUnit.Groups["w"].Value : "";
@@ -527,7 +527,7 @@ public class LotRowVm
         string image = "";
         if (!string.IsNullOrWhiteSpace(r.ImageFile) && !string.IsNullOrWhiteSpace(m.SenderDir))
             image = System.IO.Path.Combine(m.SenderDir, "lot_tracking", "images", System.IO.Path.GetFileName(r.ImageFile));
-        m.RowEdits.Rows.TryGetValue(r.Id ?? "", out var edit);              // S4-16: hindi pa nailalapat ng TDK-TPC; ipakita agad
+        m.RowEdits.Rows.TryGetValue(r.Id ?? "", out var edit);              // S4-16: hindi pa nailalapat ng BMWW; ipakita agad
         if (edit?.BarType is { Length: > 0 } editedBar) barType = editedBar;
         var vm = new LotRowVm
         {

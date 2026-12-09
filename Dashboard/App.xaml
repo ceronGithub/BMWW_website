@@ -141,7 +141,7 @@
                 <Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
             </Style>
 
-            <!-- ===== Dark theme: mga bahaging light pa rin (default ng Windows). Sa Dashboard lang; hindi binago ang Theme.xaml ng TDK-TPC. ===== -->
+            <!-- ===== Dark theme: mga bahaging light pa rin (default ng Windows). Sa Dashboard lang; hindi binago ang Theme.xaml ng BMWW. ===== -->
 
             <!-- ToolTip: madilim, kapareho ng panel -->
             <Style TargetType="ToolTip">

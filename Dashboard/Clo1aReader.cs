@@ -41,7 +41,7 @@ public static class Clo1aReader
     private static readonly string BeatFile = Path.Combine(ReaderDir, "heartbeat.txt");
     private static readonly string StatusFile = Path.Combine(ReaderDir, "status.json");
     private static readonly string StartupVbs =
-        Path.Combine(AppData, "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "TDK-TPC Dashboard CLO1A Reader.vbs");
+        Path.Combine(AppData, "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "BMWW Dashboard CLO1A Reader.vbs");
     private static readonly JsonSerializerOptions Opt = new() { PropertyNameCaseInsensitive = true };
 
     /// <summary>Ang CLO1A_server_reader.bat katabi ng exe (kasama sa build at publish).</summary>

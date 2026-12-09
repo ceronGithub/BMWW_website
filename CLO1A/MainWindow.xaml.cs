@@ -198,7 +198,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Kopya ng update.cfg (Update path / Folder name / Scan) sa Saving path, para kumpleto ang lahat ng settings sa iisang folder.
-    /// Ang orihinal ay nananatili sa %AppData%\TDK-TPC-Update (shared ito ng TDK-TPC, Dashboard at Update_From_Folder.bat), kaya hindi ginagalaw.
+    /// Ang orihinal ay nananatili sa %AppData%\BMWW-Update (shared ito ng BMWW, Dashboard at Update_From_Folder.bat), kaya hindi ginagalaw.
     /// </summary>
     private static void MirrorUpdateCfg()
     {

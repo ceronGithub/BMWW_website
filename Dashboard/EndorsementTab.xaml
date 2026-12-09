@@ -15,8 +15,8 @@
     </UserControl.Resources>
 
     <!-- Endorsement ng Dashboard (A-lite). Read-only: binabasa lang ang Server path.
-         Parehong pahina ng TDK-TPC (EndorsementPage.xaml, naka-link). PRINT at EMAIL ay gumagamit ng pinakabagong PDF
-         sa [Server path]\endorsement\ (gawa ng TDK-TPC); walang Save PDF dito. -->
+         Parehong pahina ng BMWW (EndorsementPage.xaml, naka-link). PRINT at EMAIL ay gumagamit ng pinakabagong PDF
+         sa [Server path]\endorsement\ (gawa ng BMWW); walang Save PDF dito. -->
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="0,8,14,8">
 

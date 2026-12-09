@@ -9,12 +9,12 @@ using BMWW;
 namespace Dashboard;
 
 // =====================================================================
-//  Endorsement ng Dashboard (A-lite): kapareho ng pahina ng TDK-TPC (EndorsementPage.xaml, naka-link),
+//  Endorsement ng Dashboard (A-lite): kapareho ng pahina ng BMWW (EndorsementPage.xaml, naka-link),
 //  pero READ-ONLY: binabasa lang ang Server path. Hindi ito nagre-render o nagsusulat ng PDF;
-//  ang PDF ay ginagawa ng TDK-TPC (kusa sa palitan ng shift, o Create Report) at binabasa lang dito para sa PRINT at EMAIL.
+//  ang PDF ay ginagawa ng BMWW (kusa sa palitan ng shift, o Create Report) at binabasa lang dito para sa PRINT at EMAIL.
 // =====================================================================
 
-/// <summary>Shift times na isinulat ng TDK-TPC: [Server path]\settings\shift_times.json</summary>
+/// <summary>Shift times na isinulat ng BMWW: [Server path]\settings\shift_times.json</summary>
 public class ShiftTimesJson
 {
     public string DayStart { get; set; } = "07:30:02";
@@ -59,7 +59,7 @@ public static class DashShift
         return fallback;
     }
 
-    /// <summary>Kapareho ng MasterAnalysis.GetShiftOf ng TDK-TPC.</summary>
+    /// <summary>Kapareho ng MasterAnalysis.GetShiftOf ng BMWW.</summary>
     public static (string Name, string DayKey)? ShiftOf(DateTime date, ShiftTimesJson t)
     {
         int second = date.Hour * 3600 + date.Minute * 60 + date.Second;
@@ -97,7 +97,7 @@ public static class DashShift
     }
 }
 
-/// <summary>Bubuo ng EndorsementCard (ang card ng TDK-TPC) mula sa DashMachine. Tinatawag sa UI thread (kailangan ang brushes at decode ng larawan).</summary>
+/// <summary>Bubuo ng EndorsementCard (ang card ng BMWW) mula sa DashMachine. Tinatawag sa UI thread (kailangan ang brushes at decode ng larawan).</summary>
 public static class DashEndorsement
 {
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -220,7 +220,7 @@ public static class DashEndorsement
         var mt = m.Images.FirstOrDefault(i => i.Caption == ImgKeys.MasterTrend);
         var tl = m.Images.FirstOrDefault(i => i.Caption == ImgKeys.LatestTrend);
         // Sa screen ng Dashboard, ipinapakita ang pinakabagong Trend kahit hindi ito galing sa shift na ito
-        // (may paalala sa caption). Ang PDF / print ay gawa ng TDK-TPC at shift lang ang laman, kaya hindi ito apektado.
+        // (may paalala sa caption). Ang PDF / print ay gawa ng BMWW at shift lang ang laman, kaya hindi ito apektado.
         bool latestIn = tl != null;
         const string NotThisShift = "  (not in this shift)";
 
@@ -359,7 +359,7 @@ public static class DashEndorsement
 }
 
 /// <summary>
-/// PRINT at EMAIL ng Dashboard: ginagamit ang PINAKABAGONG PDF sa [Server path]\endorsement\ (gawa ng TDK-TPC).
+/// PRINT at EMAIL ng Dashboard: ginagamit ang PINAKABAGONG PDF sa [Server path]\endorsement\ (gawa ng BMWW).
 /// Hindi nagre-render at hindi nagsusulat ng anuman sa server.
 /// </summary>
 public static class DashReport
@@ -388,7 +388,7 @@ public static class DashReport
         }
     }
 
-    /// <summary>Pinakabagong Endorsement_*.xlsx (gawa ng TDK-TPC kasabay ng PDF); null kung wala pa. Hindi isinasama ang temp file ng Excel (~$).</summary>
+    /// <summary>Pinakabagong Endorsement_*.xlsx (gawa ng BMWW kasabay ng PDF); null kung wala pa. Hindi isinasama ang temp file ng Excel (~$).</summary>
     public static string? LatestXlsx(string serverPath)
     {
         var root = Root(serverPath);

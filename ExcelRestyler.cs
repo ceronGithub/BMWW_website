@@ -9,12 +9,12 @@ using ClosedXML.Excel;
 /// <summary>
 /// "--restyle-excel": ina-update ang mga UMIIRAL NANG Excel (ginawa bago ang bagong style) para pareho ng mga bagong gawa
 /// (XlStyle: puting background, header may kulay, center + wrap, Table Style Dark 10 / Dark 10 look kapag may merge).
-/// Kinakausap lang ng excel_restyle.bat (TDK-TPC) at dashboard_excel_restyle.bat (Dashboard). Walang window.
+/// Kinakausap lang ng excel_restyle.bat (BMWW) at dashboard_excel_restyle.bat (Dashboard). Walang window.
 ///
 /// Mga file na inaayos (ayon sa folder / pangalan):
-///   group_lot_monitoring\[key].xlsx   (TDK-TPC at Dashboard)
-///   lot_monitoring.xlsx                (TDK-TPC lang)
-///   Correlation\...\*.xlsx, Repeatability\...\*.xlsx   (TDK-TPC lang; may larawan ng chart sa loob)
+///   group_lot_monitoring\[key].xlsx   (BMWW at Dashboard)
+///   lot_monitoring.xlsx                (BMWW lang)
+///   Correlation\...\*.xlsx, Repeatability\...\*.xlsx   (BMWW lang; may larawan ng chart sa loob)
 /// Hindi ginagalaw: Endorsement_*.xlsx at trend*.xlsx / master_trend.xlsx (may totoong chart; ang app mismo ang gumagawa ulit ng mga ito
 /// sa susunod na update / Run Trend), at ANUMANG file na may chart sa loob (para hindi masira).
 /// Ligtas ulitin: ang inayos na file ay may marka (custom property), kaya nilalaktawan na. Ang file na bukas sa Excel ay nilalaktawan

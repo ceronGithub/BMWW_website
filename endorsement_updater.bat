@@ -1,32 +1,32 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-title TDK-TPC - Endorsement Auto Updater
+title BMWW - Endorsement Auto Updater
 
 rem ============================================================
 rem  endorsement_updater.bat
-rem  Runs TDK-TPC.exe --endorsement-updater: no window, always running in the background.
-rem  It keeps checking the Saving path, Server path and Data source 1, 2, 3 (from the TDK-TPC Settings).
+rem  Runs BMWW.exe --endorsement-updater: no window, always running in the background.
+rem  It keeps checking the Saving path, Server path and Data source 1, 2, 3 (from the BMWW Settings).
 rem  When anything changes, it updates the Endorsement Excel of the current shift:
 rem    [Saving path / Server path]\endorsement\[date]-[shift]\Endorsement_[date]-[shift].xlsx
 rem  New shift = a new Excel file (the finished shift is saved one last time).
 rem  It only reads the folders; it writes only into the endorsement folder.
-rem  Needs TDK-TPC.exe in the same folder (or in the publish folder next to this file).
+rem  Needs BMWW.exe in the same folder (or in the publish folder next to this file).
 rem  Log: %APPDATA%\BMWW\endorsement_updater\updater.log
 rem ============================================================
 
 set "EXE="
-for %%P in ("%~dp0TDK-TPC.exe" "%~dp0publish\TDK-TPC.exe" "%~dp0bin\Release\net8.0-windows\win-x64\TDK-TPC.exe" "%~dp0bin\Debug\net8.0-windows\win-x64\TDK-TPC.exe") do (
+for %%P in ("%~dp0BMWW.exe" "%~dp0publish\BMWW.exe" "%~dp0bin\Release\net8.0-windows\win-x64\BMWW.exe" "%~dp0bin\Debug\net8.0-windows\win-x64\BMWW.exe") do (
     if not defined EXE if exist "%%~P" set "EXE=%%~P"
 )
 set "APPDIR=%APPDATA%\BMWW\endorsement_updater"
 set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
-set "VBS=%STARTUP%\TDK-TPC Endorsement Updater.vbs"
+set "VBS=%STARTUP%\BMWW Endorsement Updater.vbs"
 set "BEAT=%APPDIR%\heartbeat.txt"
 
 :menu
 cls
 echo ==================================================
-echo   TDK-TPC - Endorsement Auto Updater
+echo   BMWW - Endorsement Auto Updater
 echo ==================================================
 echo   [1] Install   (start now and at every Windows login, hidden)
 echo   [2] Uninstall (stop and remove from startup)
@@ -97,8 +97,8 @@ echo    Excel file: [Saving path / Server path]\endorsement\[date]-[shift]\Endor
 echo    The content comes from the Server path, so new data appears once it is there.
 echo.
 echo  BEFORE YOU START
-echo    1. Open TDK-TPC once and set the Saving path, Server path and Data source 1, 2, 3 in Settings.
-echo    2. Keep TDK-TPC.exe in the same folder as this file (or in the publish folder).
+echo    1. Open BMWW once and set the Saving path, Server path and Data source 1, 2, 3 in Settings.
+echo    2. Keep BMWW.exe in the same folder as this file (or in the publish folder).
 echo.
 echo  MENU
 echo    [1] Install   - starts now and at every Windows login, hidden. Best for daily use.
@@ -110,7 +110,7 @@ echo.
 echo  NOTES
 echo    - It has no window. Use [5] Status to see if it is running.
 echo    - If the Excel is open in Excel, it cannot be updated. It tries again at the next change. Close it or open a copy.
-echo    - It can run together with TDK-TPC. Both write the same file with the same content.
+echo    - It can run together with BMWW. Both write the same file with the same content.
 echo    - Log: %APPDIR%\updater.log
 echo.
 pause
@@ -126,11 +126,11 @@ powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $
 exit /b 0
 
 :missing
-echo TDK-TPC.exe was not found. The BAT looked in:
+echo BMWW.exe was not found. The BAT looked in:
 echo   %~dp0
 echo   %~dp0publish\
 echo   %~dp0bin\Release\net8.0-windows\win-x64\
 echo   %~dp0bin\Debug\net8.0-windows\win-x64\
-echo Publish TDK-TPC first (BMWW.bat, option 2), or put this BAT next to TDK-TPC.exe.
+echo Publish BMWW first (BMWW.bat, option 2), or put this BAT next to BMWW.exe.
 pause
 goto menu
