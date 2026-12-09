@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
+using TdkTpc.Update;
 
 namespace Slider_lapping;
 
@@ -62,6 +63,10 @@ public partial class SettingsView : UserControl
     /// <summary>Ilagay ang kasalukuyang settings sa form (tinatawag tuwing bubuksan ang Settings page).</summary>
     public void Load(AppSettings s, double baseDelayMs = 0, string? highlightLabel = null)
     {
+        var upd = UpdateSource.Load();
+        UpdatePathBox.Text = upd.Path;
+        UpdateFolderBox.Text = upd.Folder;
+        UpdateScanBox.Text = upd.Scan.ToString(CultureInfo.InvariantCulture);
         _items = new List<PathItem>
         {
             new() { Label = "Server path",   Value = s.ServerPath },
@@ -537,6 +542,15 @@ public partial class SettingsView : UserControl
     {
         var owner = Window.GetWindow(this);
 
+        // Update from folder: path at folder name na hahanapin ng Update_From_Folder.bat
+        var updProblem = UpdateSource.Problem(UpdatePathBox.Text, UpdateFolderBox.Text, UpdateScanBox.Text, out var updScan);
+        if (updProblem != null)
+        {
+            MessageBox.Show(owner, updProblem, "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Warning);
+            UpdatePathBox.Focus();
+            return;
+        }
+
         // 1) lahat dapat may laman
         foreach (var it in _items)
         {
@@ -629,7 +643,16 @@ public partial class SettingsView : UserControl
             Cleanup     = cleanup,
         };
         SettingsService.Save(s);
+        try { UpdateSource.Save(UpdatePathBox.Text, UpdateFolderBox.Text, updScan); }
+        catch (Exception ex) { MessageBox.Show(owner, "Cannot save the update path:\n" + ex.Message, "TDK-TPC", MessageBoxButton.OK, MessageBoxImage.Warning); }
         Saved?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void UpdateBrowse_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFolderDialog { Title = "Choose the folder that holds the new builds" };
+        if (Directory.Exists(UpdatePathBox.Text.Trim())) dlg.InitialDirectory = UpdatePathBox.Text.Trim();
+        if (dlg.ShowDialog(Window.GetWindow(this)) == true) UpdatePathBox.Text = dlg.FolderName;
     }
 
     // S4-26: TDK-TPC UNINSTALLER. Gumagamit ng NAKA-SAVE na settings (hindi ang hindi pa nase-save sa form).

@@ -224,6 +224,13 @@ public partial class SettingsInfoView : UserControl
                 ("Use", "1. Press Open dashboard_excel_restyle.bat location (below).\n2. Double-click dashboard_excel_restyle.bat and choose [1] Restyle now, or [2] Install to run it hidden at every Windows login. TDK-TPC-Dashboard.exe must be in the same folder as the BAT. Do this on the PC where the Dashboard is used."),
                 ("Good to know", "The Server path is the one set in the Dashboard Settings. A file open in Excel is skipped and tried again the next time. Choose [4] Show log in the BAT to see what was updated (%AppData%\\Dashboard\\excel_restyle\\restyle.log). Uninstalling the Dashboard removes it from Windows Startup."),
             }),
+        new("Update From Folder (BAT)", "Update_From_Folder.bat", null, 0, null, new[]
+            {
+                ("Purpose", "Update_From_Folder.bat updates TDK-TPC, the Dashboard and CLO1A without internet. It looks for the Folder name you set inside the Update path you set, and copies only the files that are newer. It never deletes anything in the app folder and does not touch the settings."),
+                ("Settings", "You set the Update path and the Folder name yourself: press Change settings and fill in Update from folder (the same fields are in the Dashboard and CLO1A Settings). They are saved on this PC (%AppData%\\TDK-TPC-Update\\update.cfg), and the BAT always reads them from there. The folder name can use * (for example TDK-TPC_*); the newest match is used. Nothing is searched until you set them."),
+                ("Use", "1. Press Open Update_From_Folder.bat location (below).\n2. Double-click Update_From_Folder.bat: it checks once and asks Y/N when there is something newer.\nUpdate_From_Folder.bat /auto does not ask. Update_From_Folder.bat /watch keeps scanning the folder name in the path every few seconds; when there is a newer file it closes the apps, copies, and opens the app again. Add /dashboard or /clo1a for those apps."),
+                ("Good to know", "Only one watcher can run at a time. To keep it always on, put a shortcut to Update_From_Folder.bat /watch /auto in Windows Startup. The apps are closed while the files are copied, so do not update in the middle of a measurement."),
+            }),
     };
 
     private readonly List<(BatGuide Guide, System.Windows.Shapes.Rectangle Dot, TextBlock Text)> _batStatus = new();
@@ -258,6 +265,15 @@ public partial class SettingsInfoView : UserControl
                 _batStatus.Add((g, dot, txt));
             }
 
+            if (g.File == "Update_From_Folder.bat")
+            {
+                _updPathText = new TextBlock { Style = textStyle };
+                _updFolderText = new TextBlock { Style = textStyle };
+                rows.Add(MakeBatRow(new TextBlock { Text = "Update path", Style = labelStyle }, _updPathText));
+                rows.Add(MakeBatRow(new TextBlock { Text = "Folder name", Style = labelStyle }, _updFolderText));
+                RefreshUpdateSource();
+            }
+
             foreach (var (label, text) in g.Rows)
                 rows.Add(MakeBatRow(new TextBlock { Text = label, Style = labelStyle },
                                     new TextBlock { Text = text, Style = textStyle }));
@@ -279,6 +295,17 @@ public partial class SettingsInfoView : UserControl
         }
     }
 
+    private TextBlock? _updPathText, _updFolderText;
+
+    /// <summary>Ipakita ang kasalukuyang Update path / Folder name na nase-set ng user (Change settings).</summary>
+    private void RefreshUpdateSource()
+    {
+        if (_updPathText == null || _updFolderText == null) return;
+        var u = TdkTpc.Update.UpdateSource.Load();
+        _updPathText.Text = string.IsNullOrWhiteSpace(u.Path) ? "Not set - press Change settings > Update from folder" : u.Path;
+        _updFolderText.Text = string.IsNullOrWhiteSpace(u.Folder) ? "Not set" : u.Folder;
+    }
+
     private Border MakeBatRow(UIElement label, UIElement content)
     {
         var grid = new Grid();
@@ -297,6 +324,7 @@ public partial class SettingsInfoView : UserControl
     /// <summary>Heartbeat check ng detector at dashboard reader (kapareho ng Status [5] ng kanilang BAT).</summary>
     private void RefreshBatStatuses()
     {
+        RefreshUpdateSource();
         foreach (var (g, dot, text) in _batStatus)
         {
             string brush, msg;

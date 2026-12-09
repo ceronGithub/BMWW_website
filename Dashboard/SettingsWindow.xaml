@@ -67,6 +67,43 @@
                 <Button Content="Open BAT location" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="OpenRestyleLocation_Click"/>
             </StackPanel>
 
+            <TextBlock Text="Update from folder (BAT)" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
+            <TextBlock Text="Update_From_Folder.bat looks for the Folder name you type here inside the Update path you type here (you can use *, for example TDK-TPC_*), and updates the Dashboard, TDK-TPC and CLO1A with the newer files, without internet. The same values are used in the TDK-TPC and CLO1A Settings (saved on this PC). Open BAT checks once and asks Y/N. Start watcher keeps scanning the folder name in the path every few seconds and updates by itself; only one watcher runs at a time. The apps are closed while the files are copied."
+                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="110"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Update path" VerticalAlignment="Center"/>
+                <TextBox x:Name="UpdatePathBox" Grid.Column="1"/>
+                <Button Grid.Column="2" Content="Browse..." Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="BrowseUpdate_Click"/>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="110"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Folder name" VerticalAlignment="Center"/>
+                <TextBox x:Name="UpdateFolderBox" Grid.Column="1"/>
+            </Grid>
+            <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="110"/>
+                    <ColumnDefinition Width="80"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Scan every (s)" VerticalAlignment="Center"/>
+                <TextBox x:Name="UpdateScanBox" Grid.Column="1" MaxLength="4"/>
+                <TextBlock Grid.Column="2" Text="5 to 3600" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+            </Grid>
+            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                <Button Content="Open BAT" Style="{StaticResource GhostButton}" Click="OpenUpdateBat_Click"/>
+                <Button Content="Start watcher" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="StartUpdateWatcher_Click"/>
+                <Button Content="Open BAT location" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="OpenUpdateLocation_Click"/>
+            </StackPanel>
+
             <!-- S4-26 Uninstaller -->
             <TextBlock Text="TDK-TPC DASHBOARD UNINSTALLER" Style="{StaticResource SectionTitle}" Margin="0,20,0,4"/>
             <TextBlock Text="Before you uninstall the Dashboard: deletes every file it created on this PC (settings, log, local copy of the server files), then stops and removes the Dashboard BATs from Windows Startup. You see the full list first and must type the PC name. Nothing on the Server path is deleted (your Dashboard edits such as Tag, Operator, group names and wafer limits are shared with other PCs and stay there), and Excel files you exported are not touched. Deleting is permanent."

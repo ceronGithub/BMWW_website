@@ -25,4 +25,14 @@
     <None Include="clo1a_sync.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- UpdateSource: path at folder name na ise-set ng user sa Settings (naka-link, hindi kinopya) -->
+    <Compile Include="..\UpdateSource.cs" Link="UpdateSource.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Update_From_Folder.bat: iisang file (naka-link, hindi kinopya) - walang internet; naghahanap ng folder name sa path at tuloy-tuloy na nagsa-scan -->
+    <None Include="..\Update_From_Folder.bat" Link="Update_From_Folder.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

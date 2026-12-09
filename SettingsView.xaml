@@ -245,6 +245,49 @@
                     </Border>
                 </Border>
 
+                <!-- Update from folder (BAT): ang user ang nagse-set ng path at folder name; iyon ang hahanapin ng Update_From_Folder.bat -->
+                <TextBlock Text="Update from folder" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
+                <TextBlock Text="Where Update_From_Folder.bat looks for the new build. Type the Path (the folder that holds the builds) and the Folder name to look for inside it (you can use *, for example TDK-TPC_*). The BAT searches that folder name in this path again and again, and updates TDK-TPC, the Dashboard and CLO1A when it finds newer files. The same values are used in the Dashboard and CLO1A Settings (saved on this PC)."
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <Border Style="{StaticResource Sheet}">
+                    <StackPanel>
+                        <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Update path" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBox x:Name="UpdatePathBox" Grid.Column="1"/>
+                                <Button Grid.Column="2" Content="Browse" Style="{StaticResource GhostButton}" Padding="14,6" Margin="10,0,0,0" Click="UpdateBrowse_Click"/>
+                            </Grid>
+                        </Border>
+                        <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Folder name" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBox x:Name="UpdateFolderBox" Grid.Column="1"/>
+                            </Grid>
+                        </Border>
+                        <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="90"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Scan every (s)" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBox x:Name="UpdateScanBox" Grid.Column="1" MaxLength="4"/>
+                                <TextBlock Grid.Column="2" Text="5 to 3600 seconds (used by the watcher, /watch)" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
                 <!-- Lot tags (T15) -->
                 <TextBlock Text="Lot tags" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
                 <TextBlock Text="The tags you can pick in Lot tracking (SET TAG). One per line, or separate with a semicolon. Add a tag by typing it; remove a tag by deleting its line. &quot;Incomplete&quot; is automatic and is always there. Removing a tag: NEW lots only = lots that already have it keep it, but it can no longer be picked; ALL lots = it is also taken off every lot of this PC that has it (they go back to automatic)."

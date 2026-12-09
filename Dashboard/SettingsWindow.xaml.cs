@@ -23,6 +23,10 @@ public partial class SettingsWindow : Window
         Loaded += (_, _) => { try { Slider_lapping.ButtonIcons.Apply(this); } catch { /* icon lang; ligtas laktawan */ } };   // S4-29
 
         ServerBox.Text = current.ServerPath;
+        var upd = TdkTpc.Update.UpdateSource.Load();
+        UpdatePathBox.Text = upd.Path;
+        UpdateFolderBox.Text = upd.Folder;
+        UpdateScanBox.Text = upd.Scan.ToString();
         ShowGamesBox.IsChecked = current.ShowGames;
 
         Result = new DashSettings
@@ -215,6 +219,44 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private static string UpdateBat => Path.Combine(AppContext.BaseDirectory, "Update_From_Folder.bat");
+
+    private void RunUpdateBat(string args, string what)
+    {
+        var bat = UpdateBat;
+        try
+        {
+            if (!File.Exists(bat)) { ShowError("Update_From_Folder.bat was not found next to the Dashboard: " + bat); return; }
+            Process.Start(new ProcessStartInfo(bat, args) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(bat)! });
+        }
+        catch (Exception ex)
+        {
+            DashLog.Error(what, ex);
+            ShowError("Cannot open the update BAT: " + ex.Message);
+        }
+    }
+
+    /// <summary>Isang check ng Update_From_Folder.bat para sa Dashboard (may tanong na Y/N).</summary>
+    private void OpenUpdateBat_Click(object sender, RoutedEventArgs e) => RunUpdateBat("/dashboard", "Open update bat (settings)");
+
+    /// <summary>Tuloy-tuloy na pag-scan ng folder name sa path (Update_From_Folder.bat /watch).</summary>
+    private void StartUpdateWatcher_Click(object sender, RoutedEventArgs e) => RunUpdateBat("/dashboard /watch", "Start update watcher (settings)");
+
+    private void OpenUpdateLocation_Click(object sender, RoutedEventArgs e)
+    {
+        var bat = UpdateBat;
+        try
+        {
+            if (!File.Exists(bat)) { ShowError("Update_From_Folder.bat was not found next to the Dashboard: " + bat); return; }
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{bat}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            DashLog.Error("Open update bat location", ex);
+            ShowError("Cannot open the folder: " + ex.Message);
+        }
+    }
+
     private void UpdatePasswordText()
     {
         PasswordText.Text = "Games password: saved in the Server path (locked file)";
@@ -237,6 +279,8 @@ public partial class SettingsWindow : Window
         if (dlg.ShowDialog(this) == true) box.Text = dlg.FolderName;
     }
 
+    private void BrowseUpdate_Click(object sender, RoutedEventArgs e) => Browse(UpdatePathBox, "Choose the folder that holds the new builds");
+
     private void Cancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;
 
     private void Save_Click(object sender, RoutedEventArgs e)
@@ -244,6 +288,11 @@ public partial class SettingsWindow : Window
         var server = ServerBox.Text.Trim();
 
         if (!CheckFolder(server, "Server path")) return;
+
+        var updProblem = TdkTpc.Update.UpdateSource.Problem(UpdatePathBox.Text, UpdateFolderBox.Text, UpdateScanBox.Text, out var updScan);
+        if (updProblem != null) { ShowError(updProblem); return; }
+        try { TdkTpc.Update.UpdateSource.Save(UpdatePathBox.Text, UpdateFolderBox.Text, updScan); }
+        catch (Exception ex) { ShowError("Cannot save the update path: " + ex.Message); return; }
 
         Result.ServerPath = server;
         Result.ShowGames = ShowGamesBox.IsChecked == true;

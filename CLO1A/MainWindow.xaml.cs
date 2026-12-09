@@ -29,6 +29,10 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         BuildRows();
+        var upd = TdkTpc.Update.UpdateSource.Load();
+        UpdatePathBox.Text = upd.Path;
+        UpdateFolderBox.Text = upd.Folder;
+        UpdateScanBox.Text = upd.Scan.ToString();
         _timer.Tick += (_, _) => UpdateSyncStatus();
         _timer.Start();
         UpdateSyncStatus();
@@ -117,6 +121,15 @@ public partial class MainWindow : Window
             _machineBox.Focus();
             return;
         }
+        var updProblem = TdkTpc.Update.UpdateSource.Problem(UpdatePathBox.Text, UpdateFolderBox.Text, UpdateScanBox.Text, out var updScan);
+        if (updProblem != null)
+        {
+            MessageBox.Show(this, updProblem, "CLO1A", MessageBoxButton.OK, MessageBoxImage.Warning);
+            UpdatePathBox.Focus();
+            return;
+        }
+        try { TdkTpc.Update.UpdateSource.Save(UpdatePathBox.Text, UpdateFolderBox.Text, updScan); }
+        catch (Exception ex) { MessageBox.Show(this, "Cannot save the update path:\n" + ex.Message, "CLO1A", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
         _settings.MachineName = _machineBox.Text.Trim();
         foreach (var f in Clo1aSettings.Fields) _settings.Set(f.Key, ValueOf(f.Key));
         try
@@ -206,4 +219,36 @@ public partial class MainWindow : Window
             MessageBox.Show(this, ex.Message, "CLO1A", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
+
+    private void BrowseUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Choose the folder that holds the new builds" };
+        if (Directory.Exists(UpdatePathBox.Text.Trim())) dlg.InitialDirectory = UpdatePathBox.Text.Trim();
+        if (dlg.ShowDialog(this) == true) UpdatePathBox.Text = dlg.FolderName;
+    }
+
+    private void RunUpdateBat(string args)
+    {
+        var dir = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
+        var bat = Path.Combine(dir, "Update_From_Folder.bat");
+        if (!File.Exists(bat))
+        {
+            MessageBox.Show(this, "Update_From_Folder.bat was not found next to CLO1A.exe.", "CLO1A", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        try
+        {
+            Process.Start(new ProcessStartInfo(bat, args) { UseShellExecute = true, WorkingDirectory = dir });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "CLO1A", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    /// <summary>Isang check ng Update_From_Folder.bat para sa CLO1A.</summary>
+    private void OpenUpdate_Click(object sender, RoutedEventArgs e) => RunUpdateBat("/clo1a");
+
+    /// <summary>Tuloy-tuloy na pag-scan ng folder name sa path.</summary>
+    private void StartUpdateWatcher_Click(object sender, RoutedEventArgs e) => RunUpdateBat("/clo1a /watch");
 }
