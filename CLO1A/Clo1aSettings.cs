@@ -31,7 +31,7 @@ public sealed class Clo1aSettings
         new("ProfilePath", "PROFILE", "Folder ng profile data (hal. \\\\phlsvr209.saeph.biz\\WYKO\\DATA). Hindi kasama ang subfolders."),
         new("MasterPath", "MASTER", "C:\\CLO1A2\\dat  (ang folder mismo lang, hindi kasama ang subfolders)."),
         new("Clo1aPath", "CLO1A", "C:\\CLO1A2\\dat\\ALL FOLDER  (kasama ang lahat ng subfolder)."),
-        new("ServerPath", "SERVER", "Destination ng lahat. Gagawa ng <Server>\\CLO1A\\<PTR|FS|PROFILE|MASTER|CLO1A>\\ dito. Kailangan ito para may maipasa.")
+        new("ServerPath", "SERVER", "Destination ng lahat. Gagawa ng <Server>\\CLO1A\\<Machine name>\\<PTR|FS|PROFILE|MASTER|CLO1A>\\<date>\\ dito. Kailangan ito para may maipasa.")
     };
 
     /// <summary>Default na folder (%AppData%\CLO1A). Dito lang laging nakalagay ang maliit na pointer file (saving_path.txt) para malaman kung nasaan ang Saving path.</summary>
