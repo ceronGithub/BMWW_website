@@ -103,16 +103,25 @@ public class LotRow
     public string BarType { get; set; } = "";
     public string Machine { get; set; } = "";
 
+    // Manual na pag-edit ng Lot unit / Wafer / Rowbar No. / Block / Meas. No. (blangko = awtomatiko, galing sa barcode). Date, oras at Average ay hindi puwedeng baguhin.
+    public string LotUnitEdit { get; set; } = "";
+    public string WaferEdit { get; set; } = "";
+    public string RowbarEdit { get; set; } = "";
+    public string BlockEdit { get; set; } = "";
+    public int? MeasNoEdit { get; set; }
+
     [JsonIgnore] public string BarcodeText => Unknown ? Barcode + "  (no barcode)" : Barcode;
     [JsonIgnore] public string StartText => LotFormat.Time(Start);
     [JsonIgnore] public string EndText => End.HasValue ? LotFormat.Time(End.Value) : "";
     [JsonIgnore] public string AverageText => Average.HasValue ? Average.Value.ToString("0.0000", CultureInfo.InvariantCulture) : "";
     [JsonIgnore] public bool IsOngoing => Status == LotConfig.Ongoing;
     // Lot unit (hal. 4A25C20A) = Wafer (4A25C) + Rowbar No. (20) + Block (A); kinukuha sa barcode, walang dagdag na save
-    [JsonIgnore] public string Wafer => LotFormat.Part(Barcode, "w");
-    [JsonIgnore] public string RowbarNo => LotFormat.Part(Barcode, "r");
-    [JsonIgnore] public string Block => LotFormat.Part(Barcode, "b");
-    [JsonIgnore] public string LotUnit => Wafer.Length == 0 ? "" : Wafer + RowbarNo + Block;
+    // Manual (LotUnitEdit / WaferEdit / RowbarEdit / BlockEdit) ang nauuna; kung wala, galing sa barcode.
+    [JsonIgnore] public string Wafer => WaferEdit.Length > 0 ? WaferEdit : LotFormat.Part(LotUnitEdit.Length > 0 ? LotUnitEdit : Barcode, "w");
+    [JsonIgnore] public string RowbarNo => RowbarEdit.Length > 0 ? RowbarEdit : LotFormat.Part(LotUnitEdit.Length > 0 ? LotUnitEdit : Barcode, "r");
+    [JsonIgnore] public string Block => BlockEdit.Length > 0 ? BlockEdit : LotFormat.Part(LotUnitEdit.Length > 0 ? LotUnitEdit : Barcode, "b");
+    [JsonIgnore] public string LotUnit => LotUnitEdit.Length > 0 && WaferEdit.Length + RowbarEdit.Length + BlockEdit.Length == 0 ? LotUnitEdit
+        : Wafer.Length == 0 ? "" : Wafer + RowbarNo + Block;
     [JsonIgnore] public string DateText => Start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     [JsonIgnore] public string MachineText => Machine.Length > 0 ? Machine : SettingsRules.MachineFolderName;
     // BAR TYPE: manual muna; kung wala, galing sa slider count ng file: 90 = LB, 70 = MB (iba = ipakita ang bilang, incomplete)
@@ -163,7 +172,10 @@ public static class LotFormat
         {
             int n = 0;
             foreach (var r in g.OrderBy(x => x.Start).ThenBy(x => x.Id))
-                r.MeasNo = r.LotUnit.Length == 0 ? 0 : ++n;
+            {
+                int auto = r.LotUnit.Length == 0 ? 0 : ++n;
+                r.MeasNo = r.MeasNoEdit ?? auto;             // manual ang nauuna
+            }
         }
     }
 

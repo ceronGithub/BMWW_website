@@ -53,6 +53,11 @@ public class LotRowJson
     public string BarType { get; set; } = "";        // Lot Monitoring: manual LB / MB (blangko = galing sa slider count)
     public string? ImageFile { get; set; }           // larawang inattach ng user: [Server]\sender\[PC]\[Sender]\lot_tracking\images\[ImageFile]
     public DateTime? UpdatedAt { get; set; }         // huling pagbabago ng DATA file habang ONGOING ("updating" indicator)
+    public string LotUnitEdit { get; set; } = "";    // manual na Lot unit / Wafer / Rowbar No. / Block / Meas. No. galing sa TDK-TPC (blangko = galing sa barcode)
+    public string WaferEdit { get; set; } = "";
+    public string RowbarEdit { get; set; } = "";
+    public string BlockEdit { get; set; } = "";
+    public int? MeasNoEdit { get; set; }
 }
 
 public class LotStateJson
@@ -488,6 +493,7 @@ public class LotRowVm
 
     /// <summary>Meas. No.: ilang beses nang nasukat ang lot unit sa machine na ito (1, 2, 3 ...).</summary>
     public int MeasNo { get; set; }
+    public int? MeasNoEdit { get; set; }             // manual galing sa TDK-TPC; ang nauuna kaysa sa bilang
     public string MeasNoText => MeasNo > 0 ? MeasNo.ToString(CultureInfo.InvariantCulture) : "";
 
     public static void ApplyMeasNo(IEnumerable<LotRowVm> all)
@@ -496,7 +502,10 @@ public class LotRowVm
         {
             int n = 0;
             foreach (var r in g.OrderBy(x => x.StartTime))
-                r.MeasNo = r.LotUnit.Length == 0 ? 0 : ++n;
+            {
+                int auto = r.LotUnit.Length == 0 ? 0 : ++n;
+                r.MeasNo = r.MeasNoEdit ?? auto;
+            }
         }
     }
 
@@ -504,9 +513,14 @@ public class LotRowVm
     {
         var status = string.IsNullOrWhiteSpace(r.Status) ? "" : r.Status.Trim().ToUpperInvariant();
         var unit = UnitName.Match((r.Barcode ?? "").Trim());
-        string wafer = unit.Success ? unit.Groups["w"].Value : "";
-        string rowbar = unit.Success ? unit.Groups["r"].Value : "";
-        string block = unit.Success ? unit.Groups["b"].Value : "";
+        // manual (galing sa TDK-TPC) ang nauuna: Wafer / Rowbar / Block edit, tapos Lot unit edit, tapos barcode
+        var editUnit = string.IsNullOrWhiteSpace(r.LotUnitEdit) ? null : UnitName.Match(r.LotUnitEdit.Trim());
+        var baseUnit = editUnit ?? unit;
+        string wafer = !string.IsNullOrEmpty(r.WaferEdit) ? r.WaferEdit : baseUnit.Success ? baseUnit.Groups["w"].Value : "";
+        string rowbar = !string.IsNullOrEmpty(r.RowbarEdit) ? r.RowbarEdit : baseUnit.Success ? baseUnit.Groups["r"].Value : "";
+        string block = !string.IsNullOrEmpty(r.BlockEdit) ? r.BlockEdit : baseUnit.Success ? baseUnit.Groups["b"].Value : "";
+        string lotUnit = !string.IsNullOrWhiteSpace(r.LotUnitEdit) && r.WaferEdit.Length + r.RowbarEdit.Length + r.BlockEdit.Length == 0 ? r.LotUnitEdit.Trim()
+            : wafer.Length > 0 ? wafer + rowbar + block : "";
         // BAR TYPE: manual muna; kung wala, galing sa slider count: 90 = LB, 70 = MB (iba = ipakita ang bilang)
         string barType = !string.IsNullOrWhiteSpace(r.BarType) ? r.BarType.Trim()
             : r.Sliders == 90 ? "LB" : r.Sliders == 70 ? "MB" : r.Sliders?.ToString(CultureInfo.InvariantCulture) ?? "";
@@ -541,7 +555,8 @@ public class LotRowVm
             StartTime = r.Start,
             EndTime = r.End,
             Date = r.Start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            LotUnit = unit.Success ? wafer + rowbar + block : "",
+            LotUnit = lotUnit,
+            MeasNoEdit = r.MeasNoEdit,
             Wafer = wafer,
             RowbarNo = rowbar,
             Block = block,

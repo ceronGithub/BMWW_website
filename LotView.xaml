@@ -222,6 +222,12 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <TextBlock Grid.Row="0" Text="BARCODE" Style="{StaticResource FieldLabel}"/>
@@ -260,7 +266,46 @@
                     <Button x:Name="ImageButton" Grid.Row="5" Grid.Column="3" Content="ATTACH IMAGE" Style="{StaticResource GhostButton}"
                             MinWidth="140" Height="34" Padding="12,0" Margin="10,0,0,0" Click="AttachImage_Click"/>
 
-                    <TextBlock x:Name="EditStatus" Grid.Row="6" Grid.ColumnSpan="4" TextWrapping="Wrap" FontWeight="SemiBold"
+                    <TextBlock Grid.Row="6" Text="LOT UNIT" Style="{StaticResource FieldLabel}" Margin="0,12,0,0"/>
+                    <TextBox x:Name="LotUnitBox" Grid.Row="6" Grid.Column="1" Height="34" Padding="10,0" VerticalContentAlignment="Center" Margin="0,12,12,0"
+                             ToolTip="Type the full lot unit (e.g. 4A25C20A); it fills Wafer, Rowbar No. and Block. Leave empty and press SET to go back to automatic (from the barcode)."
+                             KeyDown="EditBox_KeyDown"/>
+                    <Button x:Name="LotUnitButton" Grid.Row="6" Grid.Column="2" Content="SET LOT UNIT" Style="{StaticResource PrimaryButton}"
+                            MinWidth="130" Height="34" Padding="12,0" Margin="0,12,0,0" Click="SetLotUnit_Click"/>
+
+                    <TextBlock Grid.Row="7" Text="WAFER" Style="{StaticResource FieldLabel}" Margin="0,12,0,0"/>
+                    <TextBox x:Name="WaferBox" Grid.Row="7" Grid.Column="1" Height="34" Padding="10,0" VerticalContentAlignment="Center" Margin="0,12,12,0"
+                             KeyDown="EditBox_KeyDown"/>
+                    <Button x:Name="WaferButton" Grid.Row="7" Grid.Column="2" Content="SET WAFER" Style="{StaticResource PrimaryButton}"
+                            MinWidth="130" Height="34" Padding="12,0" Margin="0,12,0,0" Click="SetWafer_Click"/>
+
+                    <TextBlock Grid.Row="8" Text="ROWBAR NO." Style="{StaticResource FieldLabel}" Margin="0,12,0,0"/>
+                    <TextBox x:Name="RowbarBox" Grid.Row="8" Grid.Column="1" Height="34" Padding="10,0" VerticalContentAlignment="Center" Margin="0,12,12,0"
+                             KeyDown="EditBox_KeyDown"/>
+                    <Button x:Name="RowbarButton" Grid.Row="8" Grid.Column="2" Content="SET ROWBAR NO." Style="{StaticResource PrimaryButton}"
+                            MinWidth="130" Height="34" Padding="12,0" Margin="0,12,0,0" Click="SetRowbar_Click"/>
+
+                    <TextBlock Grid.Row="9" Text="BLOCK" Style="{StaticResource FieldLabel}" Margin="0,12,0,0"/>
+                    <TextBox x:Name="BlockBox" Grid.Row="9" Grid.Column="1" Height="34" Padding="10,0" VerticalContentAlignment="Center" Margin="0,12,12,0"
+                             KeyDown="EditBox_KeyDown"/>
+                    <Button x:Name="BlockButton" Grid.Row="9" Grid.Column="2" Content="SET BLOCK" Style="{StaticResource PrimaryButton}"
+                            MinWidth="130" Height="34" Padding="12,0" Margin="0,12,0,0" Click="SetBlock_Click"/>
+
+                    <TextBlock Grid.Row="10" Text="MEAS. NO." Style="{StaticResource FieldLabel}" Margin="0,12,0,0"/>
+                    <TextBox x:Name="MeasNoBox" Grid.Row="10" Grid.Column="1" Height="34" Padding="10,0" VerticalContentAlignment="Center" Margin="0,12,12,0"
+                             ToolTip="Numbers only. Leave empty and press SET to go back to automatic."
+                             KeyDown="EditBox_KeyDown"/>
+                    <Button x:Name="MeasNoButton" Grid.Row="10" Grid.Column="2" Content="SET MEAS. NO." Style="{StaticResource PrimaryButton}"
+                            MinWidth="130" Height="34" Padding="12,0" Margin="0,12,0,0" Click="SetMeasNo_Click"/>
+
+                    <TextBlock Grid.Row="11" Text="MACHINE NAME" Style="{StaticResource FieldLabel}" Margin="0,12,0,0"/>
+                    <TextBox x:Name="MachineBox" Grid.Row="11" Grid.Column="1" Height="34" Padding="10,0" VerticalContentAlignment="Center" Margin="0,12,12,0"
+                             ToolTip="Leave empty and press SET to go back to the PC name."
+                             KeyDown="EditBox_KeyDown"/>
+                    <Button x:Name="MachineButton" Grid.Row="11" Grid.Column="2" Content="SET MACHINE NAME" Style="{StaticResource PrimaryButton}"
+                            MinWidth="130" Height="34" Padding="12,0" Margin="0,12,0,0" Click="SetMachine_Click"/>
+
+                    <TextBlock x:Name="EditStatus" Grid.Row="12" Grid.ColumnSpan="4" TextWrapping="Wrap" FontWeight="SemiBold"
                                Margin="0,14,0,0" Visibility="Collapsed"/>
                 </Grid>
             </Border>

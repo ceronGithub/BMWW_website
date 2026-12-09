@@ -499,6 +499,12 @@ public partial class LotView : UserControl
         if (one == null) return;
         if (!NoteBox.IsKeyboardFocusWithin) NoteBox.Text = one.Note;      // huwag burahin ang tina-type
         if (!OperatorBox.IsKeyboardFocusWithin) OperatorBox.Text = one.Operator;
+        if (!LotUnitBox.IsKeyboardFocusWithin) LotUnitBox.Text = one.LotUnit;
+        if (!WaferBox.IsKeyboardFocusWithin) WaferBox.Text = one.Wafer;
+        if (!RowbarBox.IsKeyboardFocusWithin) RowbarBox.Text = one.RowbarNo;
+        if (!BlockBox.IsKeyboardFocusWithin) BlockBox.Text = one.Block;
+        if (!MeasNoBox.IsKeyboardFocusWithin) MeasNoBox.Text = one.MeasNoText;
+        if (!MachineBox.IsKeyboardFocusWithin) MachineBox.Text = one.Machine;
         BarTypeBox.SelectedIndex = one.BarType == "LB" ? 1 : one.BarType == "MB" ? 2 : 0;
         StatusBox.SelectedIndex = !one.StatusManual ? 0 : one.IsOngoing ? 1 : 2;
         var idx = Array.IndexOf(LotConfig.Tags, one.Tag);
@@ -604,6 +610,94 @@ public partial class LotView : UserControl
         var note = NoteBox.Text.Trim();
         foreach (var r in rows) r.Note = note;
         ShowEdit($"Remarks saved on {rows.Count} row(s).", true);
+        await AfterEditAsync();
+    }
+
+    // ---------- Lot unit / Wafer / Rowbar No. / Block / Meas. No. / Machine name (lahat puwedeng baguhin ng user; Date, oras at Average ay hindi) ----------
+
+    private void EditBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || sender is not TextBox tb) return;
+        e.Handled = true;
+        var btn = FindName(tb.Name.Replace("Box", "Button")) as Button;
+        btn?.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+
+    /// <summary>Kung may naka-set na buong Lot unit at isang bahagi lang ang babaguhin: ilipat muna ang Lot unit sa Wafer / Rowbar / Block para hindi mawala ang iba.</summary>
+    private static void SplitLotUnit(LotRow r)
+    {
+        if (r.LotUnitEdit.Length == 0) return;
+        if (LotFormat.Part(r.LotUnitEdit, "w").Length > 0)
+        {
+            r.WaferEdit = r.Wafer; r.RowbarEdit = r.RowbarNo; r.BlockEdit = r.Block;
+        }
+        r.LotUnitEdit = "";
+    }
+
+    private async void SetLotUnit_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = SelectedRows();
+        if (rows.Count == 0) { ShowEdit("Select at least one row first.", false); return; }
+        var v = LotUnitBox.Text.Trim();
+        foreach (var r in rows) { r.LotUnitEdit = v; r.WaferEdit = r.RowbarEdit = r.BlockEdit = ""; }
+        ShowEdit(v.Length == 0 ? $"Lot unit set back to automatic on {rows.Count} row(s)." : $"Lot unit \"{v}\" set on {rows.Count} row(s).", true);
+        await AfterEditAsync();
+    }
+
+    private async void SetWafer_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = SelectedRows();
+        if (rows.Count == 0) { ShowEdit("Select at least one row first.", false); return; }
+        var v = WaferBox.Text.Trim();
+        foreach (var r in rows) { SplitLotUnit(r); r.WaferEdit = v; }
+        ShowEdit(v.Length == 0 ? $"Wafer set back to automatic on {rows.Count} row(s)." : $"Wafer \"{v}\" set on {rows.Count} row(s).", true);
+        await AfterEditAsync();
+    }
+
+    private async void SetRowbar_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = SelectedRows();
+        if (rows.Count == 0) { ShowEdit("Select at least one row first.", false); return; }
+        var v = RowbarBox.Text.Trim();
+        foreach (var r in rows) { SplitLotUnit(r); r.RowbarEdit = v; }
+        ShowEdit(v.Length == 0 ? $"Rowbar No. set back to automatic on {rows.Count} row(s)." : $"Rowbar No. \"{v}\" set on {rows.Count} row(s).", true);
+        await AfterEditAsync();
+    }
+
+    private async void SetBlock_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = SelectedRows();
+        if (rows.Count == 0) { ShowEdit("Select at least one row first.", false); return; }
+        var v = BlockBox.Text.Trim();
+        foreach (var r in rows) { SplitLotUnit(r); r.BlockEdit = v; }
+        ShowEdit(v.Length == 0 ? $"Block set back to automatic on {rows.Count} row(s)." : $"Block \"{v}\" set on {rows.Count} row(s).", true);
+        await AfterEditAsync();
+    }
+
+    private async void SetMeasNo_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = SelectedRows();
+        if (rows.Count == 0) { ShowEdit("Select at least one row first.", false); return; }
+        var text = MeasNoBox.Text.Trim();
+        int? v = null;
+        if (text.Length > 0)
+        {
+            if (!int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var n) || n <= 0)
+            { ShowEdit("Meas. No. must be a whole number greater than 0 (or empty for automatic).", false); return; }
+            v = n;
+        }
+        foreach (var r in rows) r.MeasNoEdit = v;
+        ShowEdit(v == null ? $"Meas. No. set back to automatic on {rows.Count} row(s)." : $"Meas. No. {v} set on {rows.Count} row(s).", true);
+        await AfterEditAsync();
+    }
+
+    private async void SetMachine_Click(object sender, RoutedEventArgs e)
+    {
+        var rows = SelectedRows();
+        if (rows.Count == 0) { ShowEdit("Select at least one row first.", false); return; }
+        var v = MachineBox.Text.Trim();
+        foreach (var r in rows) r.Machine = v;
+        ShowEdit(v.Length == 0 ? $"Machine name set back to the PC name on {rows.Count} row(s)." : $"Machine name \"{v}\" set on {rows.Count} row(s).", true);
         await AfterEditAsync();
     }
 
