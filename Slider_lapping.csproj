@@ -33,7 +33,7 @@
   <ItemGroup>
     <!-- Guard: ang mga file na ito ay pag-aari ng Dashboard\ project. Kahit mapunta sa repo root (hal. na-extract ang zip sa ibabaw),
          hindi sila kokompilahin ng TDK-TPC. -->
-    <Compile Remove="Bookmarks.cs;DamaView.xaml.cs;DashEndorsement.cs;DashImages.cs;DashLoader.cs;DashLog.cs;DashModels.cs;DashSettings.cs;DashTheme.cs;EndorsementTab.xaml.cs;GameStart.cs;GamesWindow.xaml.cs;LayoutVariants.cs;MiniGames.cs;ReaderFeed.cs;SettingsWindow.xaml.cs;WindowsLogin.cs" />
+    <Compile Remove="MachineRowbarStrip.cs;Bookmarks.cs;DamaView.xaml.cs;DashEndorsement.cs;DashImages.cs;DashLoader.cs;DashLog.cs;DashModels.cs;DashSettings.cs;DashTheme.cs;EndorsementTab.xaml.cs;GameStart.cs;GamesWindow.xaml.cs;LayoutVariants.cs;MiniGames.cs;ReaderFeed.cs;SettingsWindow.xaml.cs;WindowsLogin.cs" />
     <Page Remove="DamaView.xaml;EndorsementTab.xaml;GamesWindow.xaml;SettingsWindow.xaml" />
     <None Remove="dashboard_reader.bat;dashboard_reader.ps1" />
   </ItemGroup>
