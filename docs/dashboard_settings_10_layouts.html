@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard Settings: 10 layouts</title>
+<style>
+:root{--bg:#0A0E13;--panel:#111821;--sub:#18222E;--edge:#243241;--ink:#E8EEF5;--mut:#8FA3B8;--acc:#3B82F6;--ok:#22C55E;--warn:#F59E0B;--bad:#EF4444}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif;padding:20px 16px 60px}
+h1{font-size:20px;margin:0 0 4px}
+.lead{color:var(--mut);margin:0 0 18px;max-width:860px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(520px,1fr));gap:18px}
+.opt{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:12px;min-width:0}
+.opt>h2{font-size:13px;margin:0 0 8px;color:var(--mut);font-weight:600}
+.opt>h2 b{color:var(--ink)}
+.win{background:var(--bg);border:1px solid var(--edge);border-radius:8px;height:330px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.bar{background:#0E141B;border-bottom:1px solid var(--edge);padding:6px 10px;font-size:12px;color:var(--mut);display:flex;justify-content:space-between}
+.body{flex:1;min-height:0;display:flex;overflow:hidden}
+.foot{border-top:1px solid var(--edge);padding:6px 10px;display:flex;justify-content:flex-end;gap:6px;background:#0E141B}
+.btn{background:var(--sub);border:1px solid var(--edge);color:var(--ink);border-radius:6px;padding:3px 9px;font-size:12px}
+.btn.g{background:#15803D;border-color:#15803D}
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:9px 11px;margin:0 0 8px}
+.card h4{margin:0 0 5px;font-size:12.5px}
+.card p{margin:0 0 5px;color:var(--mut);font-size:11.5px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}
+.in{background:var(--sub);border:1px solid var(--edge);border-radius:5px;padding:3px 7px;color:var(--mut);font-size:11.5px;margin:2px 0 5px}
+.pane{padding:10px 12px;overflow:auto;flex:1;min-width:0}
+.nav{width:148px;border-right:1px solid var(--edge);padding:8px;background:#0E141B;display:flex;flex-direction:column;gap:3px;flex:none}
+.nav i{font-style:normal;padding:6px 9px;border-radius:6px;color:var(--mut);font-size:12.5px}
+.nav i.on{background:var(--acc);color:#fff}
+.tabs{display:flex;gap:4px;padding:8px 10px 0;border-bottom:1px solid var(--edge)}
+.tabs i{font-style:normal;padding:6px 12px;border-radius:7px 7px 0 0;color:var(--mut);font-size:12.5px}
+.tabs i.on{background:var(--panel);color:var(--ink);border:1px solid var(--edge);border-bottom:none}
+.pills{display:flex;gap:6px;padding:8px 10px}
+.pills i{font-style:normal;padding:4px 12px;border-radius:99px;border:1px solid var(--edge);color:var(--mut);font-size:12px}
+.pills i.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.col{flex:1;min-width:0;padding:8px;overflow:auto;border-right:1px solid var(--edge)}
+.col:last-child{border-right:none}
+.col>h3{margin:0 0 6px;font-size:11px;letter-spacing:.08em;color:var(--mut);text-transform:uppercase}
+.acc{border:1px solid var(--edge);border-radius:8px;margin-bottom:6px;background:var(--panel)}
+.acc>div:first-child{padding:7px 10px;font-weight:600;font-size:12.5px;display:flex;justify-content:space-between}
+.acc>div+div{padding:0 10px 8px;border-top:1px solid var(--edge)}
+.rail{width:44px;border-right:1px solid var(--edge);background:#0E141B;display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:10px;flex:none}
+.rail i{font-style:normal;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--sub);color:var(--mut);font-size:14px}
+.rail i.on{background:var(--acc);color:#fff}
+.steps{display:flex;align-items:center;gap:6px;padding:8px 12px;font-size:12px;color:var(--mut)}
+.steps b{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--sub);font-size:11px}
+.steps b.on{background:var(--acc);color:#fff}
+.steps u{flex:1;height:1px;background:var(--edge)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px;width:100%}
+.tile{background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:14px 10px;text-align:center;font-size:12.5px}
+.tile s{display:block;font-size:22px;text-decoration:none;margin-bottom:4px}
+.tile small{display:block;color:var(--mut);font-size:11px;margin-top:2px}
+.sep{height:1px;background:var(--edge);margin:8px 0}
+.note{color:var(--mut);font-size:11.5px;max-width:860px;margin:18px 0 0}
+</style>
+</head>
+<body>
+<h1>BMWW Dashboard &gt; Settings: 10 layouts</h1>
+<p class="lead">Each layout separates the Settings into three groups, as you asked: <b>BAT files</b> (Server reader, Excel restyle, Update from folder, Uninstaller), <b>About and Paths</b> (Server path, Update path, About) and <b>Games</b> (show button, Games password). The CLO1A read BAT is removed. These are static mockups. Tell me the number you want and I will build only that one.</p>
+<div class="grid" id="g"></div>
+<p class="note">The sidebar button that opened Games is now named ADVANCE-SETTINGS. Nothing in the real Settings window has changed yet apart from removing the CLO1A reader BAT.</p>
+
+<script>
+const C={
+ bat:`<div class="card"><h4><span class="dot"></span>Server reader (BAT)</h4><p>Running. Reads the Server path in the background.</p><span class="btn">Open BAT</span> <span class="btn">Open BAT location</span></div>
+      <div class="card"><h4>Excel restyle (BAT)</h4><p>Restyles existing group Excel files.</p><span class="btn">Open BAT</span> <span class="btn">Open BAT location</span></div>
+      <div class="card"><h4><span class="dot"></span>Update from folder (BAT)</h4><p>Watcher running. Scan every 60 s.</p><span class="btn">Open BAT</span> <span class="btn">Start watcher</span></div>
+      <div class="card"><h4>Uninstaller</h4><p>Deletes files created by the Dashboard on this PC.</p><span class="btn">Uninstall Dashboard...</span></div>`,
+ path:`<div class="card"><h4>Server path</h4><p>Folder that contains the sender folder.</p><div class="in">\\\\phlsvr215\\Slider MRPC...\\BMM_SERVER</div><span class="btn">Browse...</span></div>
+       <div class="card"><h4>Update path</h4><div class="in">Update path</div><div class="in">Folder name  BMWW_*</div><div class="in">Scan every (s)  60</div></div>
+       <div class="card"><h4>About</h4><p><b style="color:var(--ink)">SOFTWARE DEV. CALSEÑA, CERON MATTHEW P.</b><br>CO-CREATOR : BMWW TEAM</p></div>`,
+ games:`<div class="card"><h4>Games</h4><p>Show the ADVANCE-SETTINGS button</p><div class="in">☑ Show the button</div><p>Games password: locked in the Server path.</p></div>`,
+ batMini:`<div class="card"><h4><span class="dot"></span>Server reader</h4><span class="btn">Open BAT</span></div><div class="card"><h4>Excel restyle</h4><span class="btn">Open BAT</span></div><div class="card"><h4><span class="dot"></span>Update from folder</h4><span class="btn">Open BAT</span></div><div class="card"><h4>Uninstaller</h4><span class="btn">Uninstall...</span></div>`,
+ pathMini:`<div class="card"><h4>Server path</h4><div class="in">\\\\phlsvr215\\...\\BMM_SERVER</div></div><div class="card"><h4>Update path</h4><div class="in">BMWW_*  every 60 s</div></div><div class="card"><h4>About</h4><p>CALSEÑA, CERON MATTHEW P.</p></div>`
+};
+const foot='<div class="foot"><span class="btn">Cancel</span><span class="btn g">Save</span></div>';
+const bar='<div class="bar"><span>Dashboard Settings</span><span>—  ▢  ✕</span></div>';
+const L=[
+ ['1. Left menu','Three menu items on the left, one page at the right. Closest to a normal app.',
+  `<div class="nav"><i class="on">BAT files</i><i>About &amp; Paths</i><i>Games</i></div><div class="pane">${C.bat}</div>`],
+ ['2. Top tabs','Three tabs across the top, the page below.',
+  `<div style="flex:1;display:flex;flex-direction:column;min-width:0"><div class="tabs"><i>BAT files</i><i class="on">About &amp; Paths</i><i>Games</i></div><div class="pane">${C.path}</div></div>`],
+ ['3. Pill tabs','Rounded pill tabs, the same style as the sub-tabs elsewhere in the Dashboard.',
+  `<div style="flex:1;display:flex;flex-direction:column;min-width:0"><div class="pills"><i>BAT files</i><i>About &amp; Paths</i><i class="on">Games</i></div><div class="pane">${C.games}</div></div>`],
+ ['4. Three columns','Everything visible at once. No clicking between pages. Needs a wider window.',
+  `<div class="col"><h3>BAT files</h3>${C.batMini}</div><div class="col"><h3>About &amp; Paths</h3>${C.pathMini}</div><div class="col"><h3>Games</h3>${C.games}</div>`],
+ ['5. Accordion','One scrolling page, each group opens and closes.',
+  `<div class="pane"><div class="acc"><div><span>BAT files</span><span>▾</span></div><div><div class="card" style="margin-top:8px"><h4><span class="dot"></span>Server reader (BAT)</h4><span class="btn">Open BAT</span></div></div></div><div class="acc"><div><span>About &amp; Paths</span><span>▸</span></div></div><div class="acc"><div><span>Games</span><span>▸</span></div></div></div>`],
+ ['6. Icon rail','Narrow icon strip on the left, labels on hover. Saves the most width.',
+  `<div class="rail"><i class="on">⚙</i><i>📁</i><i>♟</i></div><div class="pane"><h4 style="margin:0 0 8px">BAT files</h4>${C.batMini}</div>`],
+ ['7. Tiles then detail','A start page of three big tiles; click one to open it with a Back button.',
+  `<div class="tiles"><div class="tile"><s>⚙</s>BAT files<small>4 items</small></div><div class="tile"><s>📁</s>About &amp; Paths<small>Server, Update, About</small></div><div class="tile"><s>♟</s>Games<small>Button, password</small></div></div>`],
+ ['8. Wizard steps','Step 1, 2, 3 with Next. Good for first-time setup, slow for daily use.',
+  `<div style="flex:1;display:flex;flex-direction:column;min-width:0"><div class="steps"><b class="on">1</b>About &amp; Paths<u></u><b>2</b>BAT files<u></u><b>3</b>Games</div><div class="pane">${C.path}</div></div>`],
+ ['9. Left menu with status','Like layout 1 but each item shows a status dot (reader running, watcher running).',
+  `<div class="nav"><i class="on">BAT files <span class="dot" style="margin:0 0 0 6px"></span></i><i>About &amp; Paths</i><i>Games</i></div><div class="pane">${C.bat}</div>`],
+ ['10. Two panes','Left: Paths and About, always visible. Right: tabs for BAT files and Games.',
+  `<div class="col" style="max-width:44%"><h3>About &amp; Paths</h3>${C.pathMini}</div><div style="flex:1;display:flex;flex-direction:column;min-width:0"><div class="tabs"><i class="on">BAT files</i><i>Games</i></div><div class="pane">${C.batMini}</div></div>`]
+];
+document.getElementById('g').innerHTML=L.map(([t,d,h])=>`<div class="opt"><h2><b>${t}</b>: ${d}</h2><div class="win">${bar}<div class="body">${h}</div>${foot}</div></div>`).join('');
+</script>
+</body>
+</html>

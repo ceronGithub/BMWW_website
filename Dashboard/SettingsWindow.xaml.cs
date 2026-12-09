@@ -41,10 +41,9 @@ public partial class SettingsWindow : Window
 
         // Status ng BMWW_server_reader.bat: lokal na file lang ang tinitingnan (magaan), kada 2 segundo habang bukas ang window
         RefreshReaderStatus();
-        RefreshClo1aStatus();
         RefreshUpdateStatus();
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-        timer.Tick += (_, _) => { RefreshReaderStatus(); RefreshClo1aStatus(); RefreshUpdateStatus(); };
+        timer.Tick += (_, _) => { RefreshReaderStatus(); RefreshUpdateStatus(); };
         timer.Start();
         Closed += (_, _) => timer.Stop();
     }
@@ -108,75 +107,6 @@ public partial class SettingsWindow : Window
         }
         UpdateDot.Fill = Palette.Get(brush);
         UpdateStatusText.Text = text;
-    }
-
-    /// <summary>Status ng CLO1A_server_reader.bat: berde = tumatakbo; amber = tumatakbo pero walang abot sa server / wala pang CLO1A folder; pula = hindi tumatakbo o hindi naka-install.</summary>
-    private void RefreshClo1aStatus()
-    {
-        string brush, text;
-        try
-        {
-            var info = Clo1aReader.Check();
-            var st = info.Status;
-            var last = st?.LastOkAt?.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture) ?? "-";
-            switch (info.State)
-            {
-                case Clo1aReaderState.Running when st is { Reachable: false }:
-                    brush = "WarnBrush"; text = "Running, but the Server path cannot be reached now (" + (string.IsNullOrEmpty(st.ServerPath) ? "no Server path set" : st.ServerPath) + "). Press Open BAT and choose [7] to change it.";
-                    break;
-                case Clo1aReaderState.Running when st is { HasRoot: false }:
-                    brush = "WarnBrush"; text = "Running, but there is no CLO1A folder yet in " + st.ServerPath + ". Start clo1a_sync on a sender PC (CLO1A.exe > Open sync menu).";
-                    break;
-                case Clo1aReaderState.Running:
-                    brush = "OkBrush"; text = $"Running. Scans every 2 seconds. The CLO1A tab reads its local copy (last scan {last}).";
-                    break;
-                case Clo1aReaderState.NotRunning:
-                    brush = "BadBrush"; text = "Installed but NOT running. Press Open BAT and choose [3] Start.";
-                    break;
-                default:
-                    brush = "BadBrush"; text = "NOT installed. Press Open BAT and choose [1] Install.";
-                    break;
-            }
-        }
-        catch (Exception ex)
-        {
-            DashLog.Error("Settings CLO1A reader status", ex);
-            brush = "WarnBrush"; text = "Cannot read the CLO1A reader status: " + ex.Message;
-        }
-        Clo1aDot.Fill = Palette.Get(brush);
-        Clo1aStatusText.Text = text;
-    }
-
-    /// <summary>Buksan ang menu ng CLO1A_server_reader.bat (Install / Uninstall / Start / Stop / Status / Watch live / Change Server path).</summary>
-    private void OpenClo1aBat_Click(object sender, RoutedEventArgs e)
-    {
-        var bat = Clo1aReader.ReaderBat;
-        try
-        {
-            if (!File.Exists(bat)) { ShowError("CLO1A_server_reader.bat was not found next to the Dashboard: " + bat); return; }
-            Process.Start(new ProcessStartInfo(bat) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(bat)! });
-        }
-        catch (Exception ex)
-        {
-            DashLog.Error("Open CLO1A reader bat (settings)", ex);
-            ShowError("Cannot open the CLO1A reader BAT: " + ex.Message);
-        }
-    }
-
-    /// <summary>Ipakita ang BAT sa File Explorer (para makopya sa ibang PC).</summary>
-    private void OpenClo1aLocation_Click(object sender, RoutedEventArgs e)
-    {
-        var bat = Clo1aReader.ReaderBat;
-        try
-        {
-            if (!File.Exists(bat)) { ShowError("CLO1A_server_reader.bat was not found next to the Dashboard: " + bat); return; }
-            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{bat}\"") { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            DashLog.Error("Open CLO1A reader bat location", ex);
-            ShowError("Cannot open the folder: " + ex.Message);
-        }
     }
 
     /// <summary>Buksan ang menu ng BMWW_server_reader.bat (Install / Uninstall / Start / Stop / Status / Watch live).</summary>

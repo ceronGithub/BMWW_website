@@ -853,7 +853,7 @@
         <DockPanel LastChildFill="True">
                                             <StackPanel DockPanel.Dock="Bottom">
                                                 <Button x:Name="LayoutBtn" Content="Layout: Classic" ToolTip="Change the dashboard layout" Style="{StaticResource SideButton}" Click="Layout_Click"/>
-                                                <Button x:Name="GamesBtn" Content="Games" Style="{StaticResource SideButton}" Click="Games_Click"/>
+                                                <Button x:Name="GamesBtn" Content="ADVANCE-SETTINGS" Style="{StaticResource SideButton}" Click="Games_Click"/>
                                                 <Button x:Name="SettingsBtn" Content="Settings..." Style="{StaticResource SideButton}" Click="Settings_Click"/>
                                             </StackPanel>
                                             <StackPanel>

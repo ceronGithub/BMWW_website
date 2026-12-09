@@ -56,7 +56,7 @@ public static class ButtonIcons
             case "REMOVE": return "✕";
             case "REMOVE FROM GROUP": return "⊖";
             case "ADD": case "CREATE GROUP": return "✚";
-            case "GAMES": return "♟";
+            case "GAMES": case "ADVANCE-SETTINGS": return "♟";
             case "SETTINGS": return "⚙";
             case "UNINSTALL DASHBOARD": return "✖";
             case "OPEN BAT": return "▶";
