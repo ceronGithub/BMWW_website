@@ -35,6 +35,7 @@ set "SELF=%~f0"
 set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
 if "%~1"=="" goto :menu
 for %%A in (%*) do call :arg "%%~A"
+call :fixshortcut
 
 if "%INSTALL%"=="1" goto :install
 if "%WATCH%"=="1" goto :watch
@@ -161,6 +162,7 @@ rem ------------------------------------------------------------
 :menu
 call :detect
 call :appinfo
+call :fixshortcut
 cls
 echo ==================================================
 echo   BMWW - Update from folder  (%OPEN%)
@@ -249,6 +251,20 @@ exit /b 0
 
 :stopwatch
 powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cmd.exe' -and $_.CommandLine -like '*Update_From_Folder.bat*/watch*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"
+exit /b 0
+
+:fixshortcut
+rem  Ang shortcut sa Desktop ay dapat ang exe mismo (BMWW.exe / BMWW-Dashboard.exe), hindi ang .bat na ito. Inaayos lang ng .bat ang UMIIRAL na shortcut:
+rem  kung ang tinuturo ay ibang file (hal. ang lumang .bat) o may arguments, itinatama sa exe sa folder na ito. Hindi gumagawa ng bago (kung binura ng user, hindi ibinabalik).
+rem  Ang lumang pangalan (TDK-TPC) ay pinapalitan ng BMWW. Hindi tumitigil ang .bat kahit pumalya ito.
+set "FIXEXE=%APP%\%OPEN%"
+if not exist "%FIXEXE%" exit /b 0
+if /i "%OPEN%"=="CLO1A.exe" exit /b 0
+set "FIXNEW=BMWW.lnk"
+set "FIXOLD=TDK-TPC.lnk"
+if /i "%OPEN%"=="BMWW-Dashboard.exe" set "FIXNEW=BMWW Dashboard.lnk"
+if /i "%OPEN%"=="BMWW-Dashboard.exe" set "FIXOLD=TDK-TPC Dashboard.lnk"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$e=$env:FIXEXE; $d=[Environment]::GetFolderPath('Desktop'); $n=Join-Path $d $env:FIXNEW; $o=Join-Path $d $env:FIXOLD; if(-not(Test-Path -LiteralPath $n) -and (Test-Path -LiteralPath $o)){ Move-Item -LiteralPath $o -Destination $n -Force }; if(Test-Path -LiteralPath $n){ $k=(New-Object -ComObject WScript.Shell).CreateShortcut($n); if($k.TargetPath -ne $e -or $k.Arguments){ $k.TargetPath=$e; $k.Arguments=''; $k.WorkingDirectory=Split-Path $e; $k.WindowStyle=1; $k.IconLocation=$e+',0'; $k.Save() } }" >nul 2>&1
 exit /b 0
 
 :arg
