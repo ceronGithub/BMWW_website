@@ -36,6 +36,10 @@ public static class Clo1aPage
         public DateTime Beat;
         public int Interval = 30;
         public string Kinds = "";
+        // galing sa clo1a_status_detector (_status\<PC>.detect.txt): Running / Stopped ng clo1a_sync
+        public string Sync = "";
+        public string Exe = "";
+        public DateTime Detected = DateTime.MinValue;
     }
 
     private sealed class Snapshot
@@ -214,6 +218,7 @@ public static class Clo1aPage
             {
                 foreach (var f in new DirectoryInfo(statusDir).GetFiles("*.txt"))
                 {
+                    if (f.Name.EndsWith(".detect.txt", StringComparison.OrdinalIgnoreCase)) continue;   // status detector: binabasa sa ibaba
                     try
                     {
                         var info = new SenderInfo { Pc = Path.GetFileNameWithoutExtension(f.Name), Beat = f.LastWriteTime };
@@ -223,6 +228,24 @@ public static class Clo1aPage
                             else if (line.StartsWith("Kinds=", StringComparison.Ordinal)) info.Kinds = line.Substring(6);
                         }
                         s.Senders.Add(info);
+                    }
+                    catch { /* ignore */ }
+                }
+
+                // clo1a_status_detector: Running / Stopped ng clo1a_sync ng bawat sender PC
+                foreach (var f in new DirectoryInfo(statusDir).GetFiles("*.detect.txt"))
+                {
+                    try
+                    {
+                        var pc = f.Name.Substring(0, f.Name.Length - ".detect.txt".Length);
+                        var info = s.Senders.FirstOrDefault(x => string.Equals(x.Pc, pc, StringComparison.OrdinalIgnoreCase));
+                        if (info == null) { info = new SenderInfo { Pc = pc, Beat = DateTime.MinValue }; s.Senders.Add(info); }
+                        info.Detected = f.LastWriteTime;
+                        foreach (var line in File.ReadAllLines(f.FullName))
+                        {
+                            if (line.StartsWith("Sync=", StringComparison.Ordinal)) info.Sync = line.Substring(5).Trim();
+                            else if (line.StartsWith("Exe=", StringComparison.Ordinal)) info.Exe = line.Substring(4).Trim();
+                        }
                     }
                     catch { /* ignore */ }
                 }
@@ -357,13 +380,19 @@ public static class Clo1aPage
         // mga sender PC: tumatakbo pa ba ang clo1a_sync
         foreach (var sd in s.Senders.OrderBy(x => x.Pc, StringComparer.OrdinalIgnoreCase))
         {
-            bool alive = (DateTime.Now - sd.Beat).TotalSeconds < Math.Max(90, sd.Interval * 3);
+            // kapag may sariwang ulat ang status detector (wala pang 60 segundo), siya ang sinusunod: Running / Stopped. Kung wala, ang dating heartbeat ng sender.
+            bool detFresh = sd.Sync.Length > 0 && (DateTime.Now - sd.Detected).TotalSeconds < 60;
+            bool alive = detFresh
+                ? string.Equals(sd.Sync, "Running", StringComparison.OrdinalIgnoreCase)
+                : (DateTime.Now - sd.Beat).TotalSeconds < Math.Max(90, sd.Interval * 3);
             var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 0) };
             line.Children.Add(new TextBlock { Text = "\u25CF ", Foreground = alive ? ok : bad });
             line.Children.Add(new TextBlock
             {
-                Text = sd.Pc + "  -  " + (alive ? "running" : "offline") + "  -  last seen " + sd.Beat.ToString("MM-dd HH:mm:ss", CultureInfo.InvariantCulture)
-                       + (sd.Kinds.Length > 0 ? "  -  reading: " + sd.Kinds : "  -  no source path set"),
+                Text = sd.Pc + "  -  " + (alive ? "running" : (detFresh ? "stopped" : "offline"))
+                       + "  -  last seen " + (sd.Beat == DateTime.MinValue ? "-" : sd.Beat.ToString("MM-dd HH:mm:ss", CultureInfo.InvariantCulture))
+                       + (sd.Kinds.Length > 0 ? "  -  reading: " + sd.Kinds : "  -  no source path set")
+                       + (detFresh && sd.Exe.Length > 0 ? "  -  CLO1A.exe " + sd.Exe.ToLowerInvariant() : ""),
                 Foreground = muted
             });
             _senders.Children.Add(line);

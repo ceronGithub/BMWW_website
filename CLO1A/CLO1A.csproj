@@ -23,6 +23,9 @@
     <!-- clo1a_sync: nakalagay katabi ng CLO1A.exe; tuloy-tuloy na binabasa ang mga path (CLO1A_settings.json) at ipinapasa sa Server path -->
     <None Include="clo1a_sync.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="clo1a_sync.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- clo1a_status_detector: nagbabantay kung Running / Stopped ang clo1a_sync; isinusulat sa Saving path at sa Server (_status) para sa Dashboard -->
+    <None Include="clo1a_status_detector.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="clo1a_status_detector.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

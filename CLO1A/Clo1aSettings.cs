@@ -73,7 +73,7 @@ public sealed class Clo1aSettings
     public static string HeartbeatPath => Path.Combine(Folder, "heartbeat.txt");
 
     /// <summary>Mga file na ginagawa / ina-update ni CLO1A sa Saving path (nililipat kapag nagpalit ng path).</summary>
-    public static readonly string[] OwnedFiles = { "CLO1A_settings.json", "sent_state.txt", "sync.log", "update.cfg" };
+    public static readonly string[] OwnedFiles = { "CLO1A_settings.json", "sent_state.txt", "sync.log", "update.cfg", "detector.log", "status.txt" };
 
     /// <summary>Mensahe kung may mali sa Saving path (blangko = okay, gagamitin ang default folder). Sinusubukan ding gumawa ng folder at magsulat ng test file.</summary>
     public static string? SavingPathProblem(string path)

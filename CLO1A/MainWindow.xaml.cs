@@ -272,6 +272,55 @@ public partial class MainWindow : Window
             "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "CLO1A Sync.vbs");
         SyncStatus.Text = "Sync: " + (running ? "running" : "not running") + "   |   Auto-start at login: " + (File.Exists(startup) ? "installed" : "not installed");
         SyncStatus.Foreground = running ? OkBrush : MutedBrush;
+        UpdateDetectorStatus(running);
+    }
+
+    /// <summary>Status ng clo1a_status_detector: tumatakbo ba (detector_heartbeat.txt sa Saving path), at ang huling nakita niyang Sync (status.txt).</summary>
+    private void UpdateDetectorStatus(bool syncRunning)
+    {
+        bool detRunning = false;
+        string sync = "";
+        try
+        {
+            var beat = Path.Combine(Clo1aSettings.Folder, "detector_heartbeat.txt");
+            detRunning = File.Exists(beat) && (DateTime.Now - File.GetLastWriteTime(beat)).TotalSeconds < 30;
+            var st = Path.Combine(Clo1aSettings.Folder, "status.txt");
+            if (detRunning && File.Exists(st))
+                foreach (var line in File.ReadAllLines(st))
+                    if (line.StartsWith("Sync=", StringComparison.Ordinal)) sync = line.Substring(5).Trim();
+        }
+        catch { /* ignore */ }
+
+        var startup = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "CLO1A Status Detector.vbs");
+        DetectorStatus.Text = "Detector: " + (detRunning ? "running" : "not running")
+            + (detRunning && sync.Length > 0 ? "   |   Sync status: " + sync : "")
+            + "   |   Auto-start at login: " + (File.Exists(startup) ? "installed" : "not installed");
+        DetectorStatus.Foreground = detRunning ? (sync.Equals("Stopped", StringComparison.OrdinalIgnoreCase) ? BadBrush : OkBrush) : MutedBrush;
+    }
+
+    private void OpenDetector_Click(object sender, RoutedEventArgs e) => RunDetectorBat("");
+
+    /// <summary>Install BAT: clo1a_status_detector.bat install (start ngayon + sa bawat Windows login, hidden).</summary>
+    private void InstallDetector_Click(object sender, RoutedEventArgs e) => RunDetectorBat("install");
+
+    private void RunDetectorBat(string args)
+    {
+        var dir = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
+        var bat = Path.Combine(dir, "clo1a_status_detector.bat");
+        if (!File.Exists(bat))
+        {
+            MessageBox.Show(this, "clo1a_status_detector.bat was not found next to CLO1A.exe.", "CLO1A", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        try
+        {
+            Process.Start(new ProcessStartInfo(bat, args) { UseShellExecute = true, WorkingDirectory = dir });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "CLO1A", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
     }
 
     private void OpenSync_Click(object sender, RoutedEventArgs e) => RunSyncBat("");

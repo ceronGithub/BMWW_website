@@ -155,6 +155,20 @@
                             </StackPanel>
                         </StackPanel>
                     </Border>
+
+                    <!-- clo1a_status_detector.bat: settings card -->
+                    <Border Style="{StaticResource Card}" Margin="0,12,6,0">
+                        <StackPanel>
+                            <TextBlock Text="📡  Status detector (clo1a_status_detector.bat)" FontWeight="SemiBold" FontSize="14"/>
+                            <TextBlock TextWrapping="Wrap" Foreground="#6B7C90" Margin="0,4,0,10" FontSize="11.5"
+                                       Text="Binabantayan kung Running o Stopped ang clo1a_sync (heartbeat). Isinusulat ang status sa Saving path (status.txt) at sa SERVER (_status), at ito ang lumalabas sa Dashboard CLO1A tab. Open BAT = ang menu (Install / Uninstall / Start / Stop / Status). Install BAT = start ngayon at sa bawat Windows login, hidden."/>
+                            <TextBlock x:Name="DetectorStatus"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                                <Button Content="📄 Open BAT" Margin="0,0,8,0" Click="OpenDetector_Click"/>
+                                <Button Content="⬇ Install BAT" Style="{StaticResource PrimaryButton}" Click="InstallDetector_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
                 </UniformGrid>
             </StackPanel>
         </ScrollViewer>

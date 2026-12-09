@@ -20,6 +20,13 @@ SAVING PATH (bago)
   Hindi nalilipat: ang CLO1A Sync.vbs sa Windows Startup (kailangan doon ng Windows), ang orihinal na update.cfg sa %AppData%\TDK-TPC-Update (shared ng TDK-TPC / Dashboard), at ang _log / _status sa SERVER.
   Kapag hindi maabot ang Saving path (hal. network drive na patay), gagamitin pansamantala ang huling settings na nabasa ng clo1a_sync.
 
+STATUS DETECTOR (clo1a_status_detector.bat + .ps1, katabi ng CLO1A.exe)
+  Install / Uninstall / Start / Stop / Status / Watch live, kapareho ng clo1a_sync.bat. Sa CLO1A.exe: card na "Status detector" (Open BAT / Install BAT).
+  Kada 5 segundo: tinitingnan ang heartbeat.txt ng clo1a_sync sa Saving path. Wala pang 60 segundo ang tanda = Running; kung hindi = Stopped. Tinitingnan din kung bukas ang CLO1A.exe.
+  Isinusulat: <Saving path>\status.txt, detector_heartbeat.txt, detector.log (lahat nasa Saving path) at <Server>\CLO1A\_status\<PC>.detect.txt (kapag nagbago, o kada 15 segundo).
+  Dashboard > CLO1A tab: sa listahan ng sender PC, ang detector na ang nagsasabi ng running / stopped (kapag sariwa ang ulat, wala pang 60 segundo). Kung patay ang detector, ang dating heartbeat ng sender ang gamit (running / offline).
+  Read-only ito sa sources at sa mga naipasang file. Sumusunod din sa Saving path (tuwing cycle).
+
 MGA PATH
   Puwedeng folder o isang file ang bawat path. Kada 2 segundo ini-scan ang lahat ng path na may laman.
   PTR, FS    Folder na naglalaman ng year folders. Kusang kinukuha ang pinakabagong Year\Month folder (ayon sa date modified).
