@@ -36,6 +36,7 @@ public static class Clo1aPage
         public DateTime Beat;
         public int Interval = 30;
         public string Kinds = "";
+        public string Machine = "";     // Machine=<name> ng _status\<PC>.txt (para sa machine card)
         // galing sa clo1a_status_detector (_status\<PC>.detect.txt): Running / Stopped ng clo1a_sync
         public string Sync = "";
         public string Exe = "";
@@ -51,6 +52,7 @@ public static class Clo1aPage
         public string Server = "";
         public List<Row> Rows = new();
         public List<SenderInfo> Senders = new();
+        public List<string> RootMachines = new();   // mga machine folder sa <Server>\CLO1A (hindi kasama ang _log / _status), para sa machine cards
     }
 
     private const string NoMachine = "(no machine in name)";
@@ -62,6 +64,7 @@ public static class Clo1aPage
     private static DashSettings? _settings;
     private static Panel? _host;
     private static TextBlock _status = null!;
+    private static WrapPanel _cards = null!;
     private static WrapPanel _chips = null!;
     private static StackPanel _senders = null!;
     private static DataGrid _grid = null!;
@@ -86,6 +89,10 @@ public static class Clo1aPage
 
         _status = new TextBlock { Margin = new Thickness(2, 0, 0, 10), TextWrapping = TextWrapping.Wrap };
         host.Children.Add(_status);
+
+        // machine cards: isang card kada machine, kapareho ng machine cards ng BMWW
+        _cards = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+        host.Children.Add(_cards);
 
         _chips = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
         host.Children.Add(_chips);
@@ -193,6 +200,14 @@ public static class Clo1aPage
             s.Root = root;
             s.Server = server;
 
+            // lahat ng machine folder (kahit wala pang file sa log), para may card ang bawat existing na machine
+            try
+            {
+                foreach (var d in new DirectoryInfo(root).GetDirectories())
+                    if (!d.Name.StartsWith("_", StringComparison.Ordinal)) s.RootMachines.Add(d.Name);
+            }
+            catch { /* hindi mabasa ngayon: sa susunod na refresh */ }
+
             var logDir = Path.Combine(root, "_log");
             if (Directory.Exists(logDir))
             {
@@ -226,6 +241,7 @@ public static class Clo1aPage
                         {
                             if (line.StartsWith("Interval=", StringComparison.Ordinal) && int.TryParse(line.Substring(9), out var iv)) info.Interval = iv;
                             else if (line.StartsWith("Kinds=", StringComparison.Ordinal)) info.Kinds = line.Substring(6);
+                            else if (line.StartsWith("Machine=", StringComparison.Ordinal)) info.Machine = line.Substring(8).Trim();
                         }
                         s.Senders.Add(info);
                     }
@@ -322,6 +338,102 @@ public static class Clo1aPage
         _status.Foreground = brush;
     }
 
+    /// <summary>
+    /// Isang card kada existing na machine (kapareho ng machine cards ng BMWW: kulay na guhit sa kaliwa, pangalan, status pill, detalye).
+    /// Ang listahan ng machine = mga machine folder sa server + mga machine sa log + mga Machine= ng _status ng sender.
+    /// Status: RUNNING (berde) = may sender na tumatakbo; STOPPED / OFFLINE (pula); NO SENDER (gray) = wala pang status ng sender.
+    /// </summary>
+    private static void BuildMachineCards(Snapshot s, List<Row> all)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var n in s.RootMachines) if (!string.IsNullOrWhiteSpace(n)) names.Add(n.Trim());
+        foreach (var r in all) if (!string.IsNullOrWhiteSpace(r.Machine)) names.Add(r.Machine.Trim());
+        foreach (var sd in s.Senders) if (!string.IsNullOrWhiteSpace(sd.Machine)) names.Add(sd.Machine.Trim());
+
+        foreach (var name in names.OrderBy(n => n, StringComparer.OrdinalIgnoreCase))
+        {
+            var rows = all.Where(r => string.Equals(r.Machine?.Trim(), name, StringComparison.OrdinalIgnoreCase)).ToList();   // pinakabago muna
+            var senders = s.Senders.Where(x => string.Equals(x.Machine, name, StringComparison.OrdinalIgnoreCase))
+                                   .OrderBy(x => x.Pc, StringComparer.OrdinalIgnoreCase).ToList();
+
+            string pill; Brush brush;
+            if (senders.Count == 0) { pill = "NO SENDER"; brush = Res("BarMutedBrush", Brushes.Gray); }
+            else
+            {
+                // parehong rule ng listahan ng sender sa ibaba: sariwang ulat ng status detector ang sinusunod, kung wala ang heartbeat
+                bool Alive(SenderInfo sd) => sd.Sync.Length > 0 && (DateTime.Now - sd.Detected).TotalSeconds < 60
+                    ? string.Equals(sd.Sync, "Running", StringComparison.OrdinalIgnoreCase)
+                    : (DateTime.Now - sd.Beat).TotalSeconds < Math.Max(90, sd.Interval * 3);
+                bool anyFresh = senders.Any(sd => sd.Sync.Length > 0 && (DateTime.Now - sd.Detected).TotalSeconds < 60);
+                if (senders.Any(Alive)) { pill = "RUNNING"; brush = Res("OkBrush", Brushes.SeaGreen); }
+                else { pill = anyFresh ? "STOPPED" : "OFFLINE"; brush = Res("BadBrush", Brushes.Firebrick); }
+            }
+
+            string state = senders.Count == 0
+                ? "No sender status yet"
+                : "Sent by " + string.Join(", ", senders.Select(x => x.Pc));
+
+            string details;
+            if (rows.Count == 0) details = "No file sent yet.";
+            else
+            {
+                var last = rows[0];
+                var when = last.Time.Length >= 16 ? last.Time.Substring(5, 11) : last.Time;       // MM-dd HH:mm
+                var kinds = rows.GroupBy(r => r.Kind, StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+                                .Select(g => g.Key + " " + g.Count().ToString(CultureInfo.InvariantCulture));
+                details = "Last file " + last.RelPath + "\nSent " + when + "  |  " + rows.Count.ToString(CultureInfo.InvariantCulture) + " files\n" + string.Join("  |  ", kinds);
+            }
+            _cards.Children.Add(MachineCard(name, pill, state, details, brush));
+        }
+    }
+
+    /// <summary>Isang card: kapareho ng MachineCards template sa MainWindow.xaml (BMWW), ginawa sa code.</summary>
+    private static Border MachineCard(string name, string pill, string state, string details, Brush brush)
+    {
+        var header = new Grid();
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var title = new StackPanel { Orientation = Orientation.Horizontal };
+        title.Children.Add(new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = brush, VerticalAlignment = VerticalAlignment.Center });
+        title.Children.Add(new TextBlock
+        {
+            Text = name, FontWeight = FontWeights.SemiBold, FontSize = 14, Margin = new Thickness(8, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
+        });
+        header.Children.Add(title);
+
+        var pillBox = new Border
+        {
+            Background = brush, CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(8, 0, 0, 0),
+            Child = new TextBlock { Text = pill, Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 11 }
+        };
+        Grid.SetColumn(pillBox, 1);
+        header.Children.Add(pillBox);
+
+        var body = new StackPanel { Margin = new Thickness(14, 12, 14, 12) };
+        body.Children.Add(header);
+        var label = new TextBlock { Text = state, Margin = new Thickness(18, 2, 0, 0) };
+        if (Application.Current.TryFindResource("FieldLabel") is Style fl) label.Style = fl;
+        body.Children.Add(label);
+        body.Children.Add(new TextBlock
+        {
+            Text = details, Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap, FontSize = 12,
+            Foreground = Res("MutedBrush", Brushes.Gray)
+        });
+
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(5) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.Children.Add(new Border { Background = brush, CornerRadius = new CornerRadius(6, 0, 0, 6) });
+        Grid.SetColumn(body, 1);
+        grid.Children.Add(body);
+
+        var card = new Border { Width = 320, Margin = new Thickness(0, 0, 12, 12), Padding = new Thickness(0), Child = grid };
+        if (Application.Current.TryFindResource("Card") is Style cs) card.Style = cs;
+        return card;
+    }
+
     private static void Apply(Snapshot s)
     {
         var ok = Res("OkBrush", Brushes.SeaGreen);
@@ -330,6 +442,7 @@ public static class Clo1aPage
         var muted = Res("MutedBrush", Brushes.Gray);
         var ink = Res("InkBrush", Brushes.Black);
 
+        _cards.Children.Clear();
         _chips.Children.Clear();
         _senders.Children.Clear();
 
@@ -340,6 +453,7 @@ public static class Clo1aPage
         var all = s.Rows.OrderByDescending(r => r.Time, StringComparer.Ordinal).ToList();
         _grid.ItemsSource = all.Take(MaxRowsShown).ToList();
         Clo1aMaster.Update(s.Root, s.Server, all);
+        BuildMachineCards(s, all);
 
         if (all.Count == 0)
         {
