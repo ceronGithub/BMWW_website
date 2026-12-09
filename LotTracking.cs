@@ -86,6 +86,7 @@ public class LotRow
     public double? Average { get; set; }
     public int? Sliders { get; set; }                  // Slider count ng DATA file (bar type)
     public int AverageTries { get; set; }
+    public DateTime? AverageFileTime { get; set; }      // oras ng data file noong huling subok; nagbago = ulit ang subok ng AVERAGE
     public string DataPath { get; set; } = "";
     public string? TimePath { get; set; }
 
@@ -767,10 +768,20 @@ public static class LotTracker
         return false;
     }
 
-    /// <summary>Mga row na kailangan pang basahin ang average (DONE, may data file, hindi pa umabot sa max na subok).</summary>
+    /// <summary>
+    /// Mga row na kailangan pang basahin ang average (DONE, may data file, hindi pa umabot sa max na subok).
+    /// Kapag nagbago ang data file mula noong huling subok, bumabalik sa 0 ang bilang (dati, 3 palpak habang sinusulat pa = wala nang AVERAGE kailanman).
+    /// </summary>
     public static List<LotRow> NeedAverage(LotState st) =>
         st.Rows.Where(r => r.Status == LotConfig.Done && (r.Average == null || r.Sliders == null || r.SliderLive) && r.DataPath.Length > 0
-                           && File.Exists(r.DataPath) && r.AverageTries < LotConfig.MaxAverageTries).ToList();
+                           && File.Exists(r.DataPath) && CanTryAverage(r)).ToList();
+
+    private static bool CanTryAverage(LotRow r)
+    {
+        var written = File.GetLastWriteTimeUtc(r.DataPath);
+        if (r.AverageFileTime != written) { r.AverageFileTime = written; r.AverageTries = 0; }
+        return r.AverageTries < LotConfig.MaxAverageTries;
+    }
 
     // ---------- save / load ----------
 

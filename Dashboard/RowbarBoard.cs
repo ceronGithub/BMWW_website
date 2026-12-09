@@ -28,7 +28,7 @@ public sealed class RowbarBoardView
         return why;
     }
 
-    public void Render(Panel host, IReadOnlyList<LotRowVm> shown, Action<LotRowVm> onPick)
+    public void Render(Panel host, IReadOnlyList<LotRowVm> shown, IReadOnlyList<LotRowVm> all, Action<LotRowVm> onPick)
     {
         var ordered = shown.OrderByDescending(x => x.StartTime).ToList();
         var ongoing = new List<LotRowVm>(); var done = new List<LotRowVm>(); var attn = new List<LotRowVm>();
@@ -39,20 +39,41 @@ public sealed class RowbarBoardView
             else done.Add(r);
         }
 
-        var sig = string.Join(";", ordered.Select(r => $"{r.Key}:{r.StatusText}:{r.AlarmText}:{r.Tag}:{r.Average}:{r.AverageOut}:{r.Operator}:{r.BarType}:{r.End}:{r.Note}"));
+        var previous = PreviousOf(ordered, all);
+        WaferLimitUi.MarkPerWafer(previous);
+
+        var sig = string.Join(";", ordered.Concat(previous).Select(r => $"{r.Key}:{r.StatusText}:{r.AlarmText}:{r.Tag}:{r.Average}:{r.AverageOut}:{r.Operator}:{r.BarType}:{r.End}:{r.Note}"));
         if (sig == _sig) return;                           // huwag muling iguhit kung walang nagbago (2 s ang refresh)
         _sig = sig;
 
         var grid = new Grid();
-        for (int i = 0; i < 3; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        for (int i = 0; i < 4; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         AddColumn(grid, 0, "ONGOING", "AccentBrush", ongoing, onPick);
         AddColumn(grid, 1, "DONE", "OkBrush", done, onPick);
         AddColumn(grid, 2, "NEEDS ATTENTION", "BadBrush", attn, onPick);
+        AddColumn(grid, 3, "PREVIOUS LOT MEASUREMENT", "BarMutedBrush", previous, onPick, true);
         host.Children.Clear();
         host.Children.Add(grid);
     }
 
-    private static void AddColumn(Grid grid, int col, string title, string brushKey, List<LotRowVm> rows, Action<LotRowVm> onPick)
+    /// <summary>
+    /// PREVIOUS LOT MEASUREMENT: mas naunang rowbar ng parehong wafer (lahat ng machine, walang limit na araw) ng kasalukuyang lot:
+    /// ang mga ONGOING, at sa machine na walang ONGOING, ang pinakahuling lot nito. Kada rowbar ang AVERAGE (hindi pinagsasama).
+    /// </summary>
+    private static List<LotRowVm> PreviousOf(List<LotRowVm> newestFirst, IReadOnlyList<LotRowVm> all)
+    {
+        var current = newestFirst.GroupBy(r => r.Machine, StringComparer.OrdinalIgnoreCase)
+            .SelectMany(g => g.Any(r => r.Status == "ONGOING") ? g.Where(r => r.Status == "ONGOING") : g.Take(1))
+            .Where(r => r.Wafer.Length > 0)
+            .ToList();
+        var keys = new HashSet<string>(current.Select(r => r.Key), StringComparer.OrdinalIgnoreCase);
+        return all
+            .Where(r => !keys.Contains(r.Key) && current.Any(c => c.Wafer.Equals(r.Wafer, StringComparison.OrdinalIgnoreCase) && r.StartTime < c.StartTime))
+            .OrderByDescending(r => r.StartTime)
+            .ToList();
+    }
+
+    private static void AddColumn(Grid grid, int col, string title, string brushKey, List<LotRowVm> rows, Action<LotRowVm> onPick, bool showAverage = false)
     {
         var list = new StackPanel();
         var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2, 0, 0, 8) };
@@ -64,20 +85,23 @@ public sealed class RowbarBoardView
         });
         list.Children.Add(head);
         if (rows.Count == 0) list.Children.Add(new TextBlock { Text = "Nothing here.", Foreground = Res("MutedBrush"), Margin = new Thickness(4, 0, 0, 0) });
-        foreach (var r in rows) list.Children.Add(Card(r, onPick));
+        foreach (var r in rows) list.Children.Add(Card(r, onPick, showAverage));
 
         var cell = new Border { Style = (Style)Application.Current.FindResource("Card"), Padding = new Thickness(10, 10, 10, 6), Margin = new Thickness(col == 0 ? 0 : 8, 0, col == 2 ? 0 : 0, 0), Child = list };
         Grid.SetColumn(cell, col);
         grid.Children.Add(cell);
     }
 
-    private static FrameworkElement Card(LotRowVm r, Action<LotRowVm> onPick)
+    private static FrameworkElement Card(LotRowVm r, Action<LotRowVm> onPick, bool showAverage)
     {
         var sp = new StackPanel();
         var l1 = new StackPanel { Orientation = Orientation.Horizontal };
         l1.Children.Add(new TextBlock { Text = $"{(r.RowbarNo.Length > 0 ? r.RowbarNo + r.Block : "-")}  \u00B7  {(r.Wafer.Length > 0 ? r.Wafer : "-")}", FontWeight = FontWeights.SemiBold });
         sp.Children.Add(l1);
         sp.Children.Add(new TextBlock { Text = $"{r.Machine}  \u00B7  {r.Start}", Foreground = Res("MutedBrush"), FontSize = 11, Margin = new Thickness(0, 2, 0, 4) });
+
+        if (showAverage)
+            sp.Children.Add(new TextBlock { Text = "AVERAGE " + (r.AverageValue.HasValue ? r.Average : "-"), FontSize = 12, Margin = new Thickness(0, 0, 0, 4) });
 
         var badges = new WrapPanel();
         badges.Children.Add(Badge(r.StatusText, r.StatusBrush));

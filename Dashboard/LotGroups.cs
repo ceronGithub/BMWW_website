@@ -393,6 +393,11 @@ public sealed class LotGroupsView
             return body;
         }
         if (chart != null) body.Children.Add(chart);
+        else body.Children.Add(new TextBlock
+        {
+            Text = "No chart: no rowbar here has an AVERAGE yet. The AVERAGE is computed by TDK-TPC on the machine PC after the lot is DONE.",
+            Foreground = (Brush)Application.Current.FindResource("MutedBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 6),
+        });
         body.Children.Add(table);
         return body;
     }
