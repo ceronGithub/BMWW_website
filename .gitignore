@@ -31,3 +31,4 @@ publish/
 /WindowsLogin.cs
 /dashboard_reader.bat
 /dashboard_reader.ps1
+/MachineRowbarStrip.cs
