@@ -16,6 +16,7 @@ namespace Dashboard;
 public sealed class LotShiftView
 {
     private const bool LaneChart = true;                // true = overview + lane kada group (layout 7); false = dating iisang chart ng shift
+    private static readonly bool ViewOnly = true;       // improvement #9: basahan lang ang Per shift (walang MODIFY / BAR TYPE / TAG / operator prompt)
     private const int MaxShown = 30;                     // mabigat ang daan-daang DataGrid; ang mas luma ay makikita sa filter
     private readonly Dictionary<string, bool> _open = new(StringComparer.OrdinalIgnoreCase);     // bukas/sara na pinili ng user
     private static IReadOnlyList<LotRowVm> _allRows = Array.Empty<LotRowVm>();                  // S5-03: lahat ng lot ng lahat ng machine; pinagkukunan ng PREVIOUS ng wafer
@@ -294,7 +295,7 @@ public sealed class LotShiftView
         head.Children.Add(summary);
         var openShift = new Button { Content = "MODIFY", MinWidth = 76, Style = (Style)Application.Current.FindResource("GhostButton"), Height = 26, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(14, 0, 0, 0), ToolTip = "Modify this shift in a window: the Operator, Bar type, Remarks and Tag of every rowbar, with the limits (UCL / CL / LCL) and chart of every wafer and machine" };
         openShift.Click += (_, _) => ShowShiftDialog(g, shifts, owner, onChanged);
-        head.Children.Add(openShift);
+        if (!ViewOnly) head.Children.Add(openShift);
 
         // OPEN FILE LOCATION at EXPORT: katabi ng MODIFY. (Inalis na ang RENAME button.) Isang group = diretso; marami = lalabas ang listahan ng group ng shift
         var tools = new StackPanel { Orientation = Orientation.Horizontal };
@@ -577,7 +578,7 @@ public sealed class LotShiftView
         // Layout 25: bawat group ay may sariling MODIFY panel sa kanan ng table; ang chart ng buong shift ay nasa ilalim.
         var body = new StackPanel();
         foreach (var grp in groupList)
-            body.Children.Add(BuildGroupAccordion(g, grp, shifts, groupsView, owner, onChanged, true));
+            body.Children.Add(BuildGroupAccordion(g, grp, shifts, groupsView, owner, onChanged, !ViewOnly));
         body.Children.Add(chartBlock);
         return body;
     }
@@ -851,7 +852,7 @@ public sealed class LotShiftView
                 GroupExcelPatch.PatchRowAsync(r.SenderDir, r.Barcode, r.Start, v, null, null);
             }));
         else Col("OPERATOR", nameof(LotRowVm.Operator), 120);
-        if (onPick == null && !dialogEdit) grid.Columns.Add(ComboColumn("BAR TYPE", 110, _ => BarTypes, r => r.BarType, (r, v) =>
+        if (!ViewOnly && onPick == null && !dialogEdit) grid.Columns.Add(ComboColumn("BAR TYPE", 110, _ => BarTypes, r => r.BarType, (r, v) =>
         {
             RowEditStore.Update(r.SenderDir, d => d.Row(r.Id).BarType = v);
             r.BarType = v;
@@ -868,14 +869,14 @@ public sealed class LotShiftView
         Col("STATUS", nameof(LotRowVm.StatusText), 170);
         grid.Columns.Add(AlarmColumn());          // S6-04: ALARM (FOR CONTINUE / CONTINUE RUNNING) kapareho ng Rowbar table
         var tagOptions = BaseTags.Concat(g.Rows.Select(r => r.Tag)).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (onPick == null && !dialogEdit) grid.Columns.Add(ComboColumn("TAG", 190, _ => tagOptions, r => r.Tag, (r, v) => SetTagWithConflict(grid, r, v), modify));
+        if (!ViewOnly && onPick == null && !dialogEdit) grid.Columns.Add(ComboColumn("TAG", 190, _ => tagOptions, r => r.Tag, (r, v) => SetTagWithConflict(grid, r, v), modify));
         else Col("TAG", nameof(LotRowVm.Tag), 190);                   // layout 25: read-only sa table; MODIFY panel lang ang nag-eedit
         // S4-16: pagpili ng row = hihingin ang operator ng shift (isang beses lang)
         grid.SelectionChanged += (_, _) =>
         {
             if (grid.SelectedItem is not LotRowVm picked) return;
             onPick?.Invoke(picked, grid);          // layout 25: MODIFY panel sa kanan sinusundan ang napiling row
-            if (modify || picked.IsPrevious) return;        // MODIFY: operator ay mae-edit sa bawat row; S5-03: previous = ibang shift o machine; hindi hihingan ng operator dito
+            if (ViewOnly || modify || picked.IsPrevious) return;        // MODIFY: operator ay mae-edit sa bawat row; S5-03: previous = ibang shift o machine; hindi hihingan ng operator dito
             grid.Dispatcher.BeginInvoke(new Action(() => PromptOperator(grid, g, picked)));
         };
         if (onPick != null)

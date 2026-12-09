@@ -678,7 +678,7 @@
                                 </StackPanel>
                                 <!-- S5-03f: saan nagbabago ng measured rowbar -->
                                 <TextBlock Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                                           Text="This table is read-only. To modify a measured rowbar (Operator, Bar type, Remarks, Tag), go to Lot tracking &gt; Per shift &amp; groups &gt; MODIFY in this Dashboard, or to Lot tracking in BMWW on the machine PC (select the row, then SET OPERATOR / SET BAR TYPE / SET TAG; Barcode and Status are set only in BMWW)."/>
+                                           Text="This table is read-only. To modify a measured rowbar (Operator, Bar type, Remarks, Tag), go to Lot tracking in BMWW on the machine PC (select the row, then SET OPERATOR / SET BAR TYPE / SET TAG; Barcode and Status are set only in BMWW)."/>
                             </StackPanel>
                             <!-- Rowbar board: ONGOING | DONE | NEEDS ATTENTION; click = dialog na may lahat ng detalye (RowbarBoard.cs) -->
                             <ScrollViewer x:Name="RowbarBoardScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -804,7 +804,7 @@
                     <TabItem Header="Tags">
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,8,0,0">
                             <StackPanel Margin="0,0,10,0">
-                                <TextBlock Text="Tags are set in Lot tracking (Per shift &gt; TAG) or in BMWW. This page counts the lots of every machine." Foreground="{StaticResource MutedBrush}" Margin="2,0,0,14" TextWrapping="Wrap"/>
+                                <TextBlock Text="Tags are set in Lot tracking in BMWW. This page counts the lots of every machine." Foreground="{StaticResource MutedBrush}" Margin="2,0,0,14" TextWrapping="Wrap"/>
                                 <WrapPanel x:Name="TagsHost"/>
                             </StackPanel>
                         </ScrollViewer>
