@@ -188,7 +188,7 @@ public partial class SettingsInfoView : UserControl
         new("Monitor (BAT)", "BMWW_monitor.bat", null, 0, null, new[]
             {
                 ("Purpose", "BMWW_monitor.bat opens the TDK-TPC Monitor (project monitoring): the latest status, master, trend and lot monitoring of every machine, read from the Server path. It is read-only."),
-                ("Use", "Double-click BMWW_monitor.bat. There is no Install and no menu; it just opens the Monitor window. TDK-TPC.exe must be in the same folder as the BAT. If it is not, the BAT shows the path where it looked."),
+                ("Use", "Double-click BMWW_monitor.bat and choose [3] Start to open the Monitor window. [1] Install also opens it at every Windows login, [2] Uninstall removes it, [4] Stop closes the Monitor only, and [5] shows the status. TDK-TPC.exe must be in the same folder as the BAT. If it is not, the BAT shows the path where it looked."),
                 ("Good to know", "The Monitor window checks the Server path by itself and updates when something changes, so just leave it open. Make sure the Server path is set in these Settings first."),
             }),
         new("Dashboard Reader (BAT)", "dashboard_reader.bat",
@@ -228,8 +228,8 @@ public partial class SettingsInfoView : UserControl
             {
                 ("Purpose", "Update_From_Folder.bat updates TDK-TPC, the Dashboard and CLO1A without internet. It looks for the Folder name you set inside the Update path you set, and copies only the files that are newer. It never deletes anything in the app folder and does not touch the settings."),
                 ("Settings", "You set the Update path and the Folder name yourself: press Change settings and fill in Update from folder (the same fields are in the Dashboard and CLO1A Settings). They are saved on this PC (%AppData%\\TDK-TPC-Update\\update.cfg), and the BAT always reads them from there. The folder name can use * (for example TDK-TPC_*); the newest match is used. Nothing is searched until you set them."),
-                ("Use", "1. Press Open Update_From_Folder.bat location (below).\n2. Double-click Update_From_Folder.bat: it checks once and asks Y/N when there is something newer.\nUpdate_From_Folder.bat /auto does not ask. Update_From_Folder.bat /watch keeps scanning the folder name in the path every few seconds; when there is a newer file it closes the apps, copies, and opens the app again. Add /dashboard or /clo1a for those apps."),
-                ("Good to know", "Only one watcher can run at a time. To keep it always on, put a shortcut to Update_From_Folder.bat /watch /auto in Windows Startup. The apps are closed while the files are copied, so do not update in the middle of a measurement."),
+                ("Use", "1. Press Open Update_From_Folder.bat location (below).\n2. Double-click Update_From_Folder.bat for the menu: [1] Install, [2] Uninstall, [3] Start, [4] Stop, [5] Status, [6] Check for update now.\nUpdate_From_Folder.bat /auto does not ask. Update_From_Folder.bat /watch keeps scanning the folder name in the path every few seconds; when there is a newer file it closes the apps, copies, and opens the app again. Add /dashboard or /clo1a for those apps."),
+                ("Good to know", "Only one watcher can run at a time. To keep it always on, choose [1] Install in the menu. The apps are closed while the files are copied, so do not update in the middle of a measurement."),
             }),
     };
 

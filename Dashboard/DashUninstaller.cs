@@ -63,6 +63,7 @@ public static class DashUninstaller
         yield return System.IO.Path.Combine(startup, "TDK-TPC Dashboard Server Reader.vbs");
         yield return System.IO.Path.Combine(startup, "TDK-TPC Dashboard CLO1A Reader.vbs");
         yield return System.IO.Path.Combine(startup, "TDK-TPC Dashboard Excel Restyle.vbs");
+        yield return System.IO.Path.Combine(startup, "TDK-TPC Dashboard Update Watcher.vbs");
         yield return DashShortcut.DesktopLink;          // shortcut sa Desktop
     }
 

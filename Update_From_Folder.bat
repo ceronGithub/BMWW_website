@@ -11,6 +11,7 @@ rem    Awtomatikong hinahanap ng .bat ang folder na may pangalang iyon sa loob n
 rem    Kung wala pang naka-set sa Settings, ginagamit ang UPDATE_SOURCE.txt (isang linya: path) bilang fallback.
 rem
 rem  PAANO:
+rem    Double-click (walang argument)    = MENU: Install / Uninstall / Start / Stop / Status / Check now
 rem    Update_From_Folder.bat            = may tanong na Y/N kapag may bago
 rem    Update_From_Folder.bat /auto      = walang tanong; pagkatapos ng check, binubuksan ang app
 rem    Update_From_Folder.bat /watch     = TULOY-TULOY: ini-scan ang folder name sa path kada UpdateScanSeconds;
@@ -30,11 +31,15 @@ set "OPEN=TDK-TPC.exe"
 set "ARGSRC="
 set "INSTALL=0"
 set "XF=Update_App.bat Update_From_Folder.bat UPDATE_SOURCE.txt BMWW_settings.json"
+set "SELF=%~f0"
+set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
+if "%~1"=="" goto :menu
 for %%A in (%*) do call :arg "%%~A"
 
 if "%INSTALL%"=="1" goto :install
 if "%WATCH%"=="1" goto :watch
 
+:check
 call :resolve
 if not defined SRC goto :nosrc
 if not exist "%SRC%\" goto :unreachable
@@ -138,19 +143,114 @@ set "LASTMSG=%~1"
 echo [%date% %time:~0,8%] %~1
 exit /b 0
 
-rem  /install = ilalagay sa Windows Startup ang watcher (hidden, /clo1a /watch): magsisimula agad at sa bawat Windows login.
+rem  /install = ilalagay sa Windows Startup ang watcher (hidden): magsisimula agad at sa bawat Windows login.
 :install
-set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
-set "VBS=%STARTUP%\CLO1A Update Watcher.vbs"
-> "%VBS%" echo CreateObject("WScript.Shell").Run "cmd /c """"%~f0"""" /clo1a /watch", 0, False
-echo Installed. The update watcher will start hidden at every Windows login.
-wscript "%VBS%"
+if not exist "%APP%\%OPEN%" call :detect
+call :appinfo
+set "VBSOUT=%VBS%"
+call :writevbs
+echo Installed. The update watcher for %OPEN% will start hidden at every Windows login.
+call :isrunning
+if not defined RUNNING wscript "%VBS%"
 pause
 exit /b 0
 
 rem ------------------------------------------------------------
+rem  MENU (double-click)
+rem ------------------------------------------------------------
+:menu
+call :detect
+call :appinfo
+cls
+echo ==================================================
+echo   TDK-TPC - Update from folder  (%OPEN%)
+echo ==================================================
+echo   [1] Install   (start now and at every Windows login, hidden)
+echo   [2] Uninstall (stop and remove from startup)
+echo   [3] Start     (hidden, this session only)
+echo   [4] Stop
+echo   [5] Status
+echo   [6] Check for update now
+echo   [7] Exit
+echo.
+choice /c 1234567 /n /m "Choose 1-7: "
+if errorlevel 7 exit /b 0
+if errorlevel 6 goto :check
+if errorlevel 5 goto :status
+if errorlevel 4 goto :stop
+if errorlevel 3 goto :start
+if errorlevel 2 goto :uninstall
+set "VBSOUT=%VBS%"
+call :writevbs
+echo Installed. It will start hidden at every Windows login.
+call :isrunning
+if not defined RUNNING wscript "%VBS%"
+pause
+goto :menu
+
+:uninstall
+if exist "%VBS%" del /q "%VBS%"
+call :stopwatch
+echo Uninstalled and stopped.
+pause
+goto :menu
+
+:start
+call :isrunning
+if defined RUNNING echo The update watcher is already running.
+if not defined RUNNING (
+    set "VBSOUT=%TEMP%\tdk_tpc_watch.vbs"
+    call :writevbs
+    call wscript "%TEMP%\tdk_tpc_watch.vbs"
+    echo Started in the background.
+)
+pause
+goto :menu
+
+:stop
+call :stopwatch
+echo Stopped.
+pause
+goto :menu
+
+:status
+call :isrunning
+if defined RUNNING (echo Status: Running) else (echo Status: Not running)
+if exist "%VBS%" (echo Auto-start at login: installed) else (echo Auto-start at login: not installed)
+pause
+goto :menu
+
+rem ------------------------------------------------------------
 rem  mga subroutine
 rem ------------------------------------------------------------
+:detect
+set "OPEN=TDK-TPC.exe"
+if not exist "%APP%\%OPEN%" if exist "%APP%\TDK-TPC-Dashboard.exe" set "OPEN=TDK-TPC-Dashboard.exe"
+if not exist "%APP%\%OPEN%" if exist "%APP%\CLO1A.exe" set "OPEN=CLO1A.exe"
+exit /b 0
+
+:appinfo
+set "FLAG="
+set "VBS=%STARTUP%\TDK-TPC Update Watcher.vbs"
+if /i "%OPEN%"=="TDK-TPC-Dashboard.exe" set "FLAG=/dashboard"
+if /i "%OPEN%"=="TDK-TPC-Dashboard.exe" set "VBS=%STARTUP%\TDK-TPC Dashboard Update Watcher.vbs"
+if /i "%OPEN%"=="CLO1A.exe" set "FLAG=/clo1a"
+if /i "%OPEN%"=="CLO1A.exe" set "VBS=%STARTUP%\CLO1A Update Watcher.vbs"
+exit /b 0
+
+:writevbs
+> "%VBSOUT%" echo CreateObject("WScript.Shell").Run "cmd /c """"%SELF%"""" %FLAG% /watch", 0, False
+exit /b 0
+
+:isrunning
+set "RUNNING="
+powershell -NoProfile -Command "if (Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cmd.exe' -and $_.CommandLine -like '*Update_From_Folder.bat*/watch*' }) { exit 0 } else { exit 1 }" && set "RUNNING=1"
+exit /b 0
+
+:stopwatch
+powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cmd.exe' -and $_.CommandLine -like '*Update_From_Folder.bat*/watch*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"
+exit /b 0
+
 :arg
 if /i "%~1"=="/auto" (set "AUTO=1" & exit /b 0)
 if /i "%~1"=="/watch" (set "WATCH=1" & exit /b 0)
