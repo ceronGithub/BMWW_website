@@ -397,7 +397,7 @@
                     <!-- Dashboard: Machines, Master &amp; Calibration at Trend ay nasa isang tab (sub-tabs) -->
                     <TabItem Header="Dashboard">
                         <TabControl x:Name="DashboardTabs" Style="{StaticResource PillTabs}">
-                        <TabItem Header="Machines">
+                        <TabItem Header="Dashboard">
                         <!-- Machines: MachinesGrid (dati) + sa ilalim, strip ng lahat ng sinukat na rowbar kada shift (MachineRowbarStrip.cs) -->
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>
