@@ -113,6 +113,10 @@ public class AppSettings
         if (Shifts.DayStart == "07:30" && Shifts.DayEnd == "18:30" && Shifts.NightStart == "19:30" && Shifts.NightEnd == "06:30")
             Shifts = new ShiftTimes();
 
+        // dating default (07:30:02 - 19:30:01 / 19:30:02 - 07:30:01) na hindi binago: gamitin ang bagong default
+        if (Shifts.DayStart == "07:30:02" && Shifts.DayEnd == "19:30:01" && Shifts.NightStart == "19:30:02" && Shifts.NightEnd == "07:30:01")
+            Shifts = new ShiftTimes();
+
         if (!SettingsRules.ValidateShift(Shifts, out _)) Shifts = new ShiftTimes();
     }
 
@@ -205,11 +209,11 @@ public class CleanupSettings
 public class ShiftTimes
 {
     // default: kapareho ng DEFAULT_TIMES sa js/core/shift-times.js ng BMWW_website
-    // Morning 07:30:02 - 19:30:01, Night 19:30:02 - 07:30:01 (walang gap sa pagitan)
-    public string DayStart { get; set; } = "07:30:02";
-    public string DayEnd { get; set; } = "19:30:01";
-    public string NightStart { get; set; } = "19:30:02";
-    public string NightEnd { get; set; } = "07:30:01";
+    // Default: Morning (DS) 06:50 AM - 06:30 PM, Night (NS) 06:50 PM - 06:30 AM (20 minutong pagitan); puwedeng palitan ng user sa Settings
+    public string DayStart { get; set; } = "06:50:00";
+    public string DayEnd { get; set; } = "18:30:00";
+    public string NightStart { get; set; } = "18:50:00";
+    public string NightEnd { get; set; } = "06:30:00";
 }
 
 /// <summary>Resulta ng pag-check ng settings file sa isang Saving Path.</summary>

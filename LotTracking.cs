@@ -615,14 +615,19 @@ public static class LotTracker
     public static bool ApplyShiftOperators(LotState st, IReadOnlyDictionary<string, string> shiftOps, ShiftTimes? shifts)
     {
         bool changed = false;
+        var nowKey = ShiftAssigner.Assign(DateTime.Now, shifts).Key;
+        // ang placeholder ay itinuturing na blangko: napapalitan kapag may totoong pangalan na
+        static bool NoName(string op) => op.Length == 0 || op == "DS-OPERATOR" || op == "NS-OPERATOR";
         foreach (var g in st.Rows.GroupBy(r => r.MachineText + "\n" + ShiftAssigner.Assign(r.Start, shifts).Key).ToList())
         {
-            if (g.All(r => r.Operator.Length > 0)) continue;
+            if (g.All(r => !NoName(r.Operator))) continue;
             var key = g.Key[(g.Key.IndexOf('\n') + 1)..];
             var name = shiftOps.TryGetValue(key, out var o) ? o
-                     : g.Where(r => r.Operator.Length > 0).OrderByDescending(r => r.Start).Select(r => r.Operator).FirstOrDefault() ?? "";
+                     : g.Where(r => !NoName(r.Operator)).OrderByDescending(r => r.Start).Select(r => r.Operator).FirstOrDefault() ?? "";
+            // tapos na ang shift at walang naglagay ng pangalan: DS-OPERATOR / NS-OPERATOR
+            if (name.Length == 0 && key != nowKey) name = key.EndsWith("|Night", StringComparison.Ordinal) ? "NS-OPERATOR" : "DS-OPERATOR";
             if (name.Length == 0) continue;
-            foreach (var r in g.Where(r => r.Operator.Length == 0)) { r.Operator = name; changed = true; }
+            foreach (var r in g.Where(r => NoName(r.Operator) && r.Operator != name)) { r.Operator = name; changed = true; }
         }
         return changed;
     }

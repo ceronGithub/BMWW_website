@@ -17,10 +17,10 @@ namespace Dashboard;
 /// <summary>Shift times na isinulat ng BMWW: [Server path]\settings\shift_times.json</summary>
 public class ShiftTimesJson
 {
-    public string DayStart { get; set; } = "07:30:02";
-    public string DayEnd { get; set; } = "19:30:01";
-    public string NightStart { get; set; } = "19:30:02";
-    public string NightEnd { get; set; } = "07:30:01";
+    public string DayStart { get; set; } = "06:50:00";
+    public string DayEnd { get; set; } = "18:30:00";
+    public string NightStart { get; set; } = "18:50:00";
+    public string NightEnd { get; set; } = "06:30:00";
 }
 
 public static class DashShift
@@ -29,7 +29,7 @@ public static class DashShift
 
     public static string FilePath(string serverPath) => Path.Combine(serverPath.Trim(), "settings", "shift_times.json");
 
-    /// <summary>Basahin ang shift times. found = false kung wala pang file (default ang gagamitin: Morning 07:30:02-19:30:01).</summary>
+    /// <summary>Basahin ang shift times. found = false kung wala pang file (default ang gagamitin: Morning 06:50 AM-06:30 PM).</summary>
     public static ShiftTimesJson Load(string serverPath, out bool found)
     {
         found = false;
@@ -63,10 +63,10 @@ public static class DashShift
     public static (string Name, string DayKey)? ShiftOf(DateTime date, ShiftTimesJson t)
     {
         int second = date.Hour * 3600 + date.Minute * 60 + date.Second;
-        int dayStart = Seconds(t.DayStart, 27002) ?? 27002;
-        int dayEnd = Seconds(t.DayEnd, 70201) ?? 70201;
-        int nightStart = Seconds(t.NightStart, 70202) ?? 70202;
-        int nightEnd = Seconds(t.NightEnd, 27001) ?? 27001;
+        int dayStart = Seconds(t.DayStart, 24600) ?? 24600;
+        int dayEnd = Seconds(t.DayEnd, 66600) ?? 66600;
+        int nightStart = Seconds(t.NightStart, 67800) ?? 67800;
+        int nightEnd = Seconds(t.NightEnd, 23400) ?? 23400;
 
         if (second >= dayStart && second <= dayEnd) return ("Morning", date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         if (second >= nightStart) return ("Night", date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
