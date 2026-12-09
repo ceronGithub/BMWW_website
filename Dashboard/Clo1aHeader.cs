@@ -130,7 +130,7 @@ public partial class MainWindow
         if (manual) { _c1RefreshBtn.IsEnabled = false; SetC1Spin(true); }
         try
         {
-            var server = (_settings.ServerPath ?? "").Trim();
+            var server = Clo1aReader.GetServerPath(_settings.ServerPath);       // CLO1A Settings > Server path; kung blangko, ang Dashboard Settings
             _c1Path.Text = server.Length == 0 ? "No Server path set" : server;
 
             var info = Clo1aReader.Check();
@@ -178,6 +178,9 @@ public partial class MainWindow
             _c1ConnPill.Background = Palette.Get(cBrush);
 
             _c1Last.Text = "Last refresh " + DateTime.Now.ToString("hh:mm:ss tt", Inv);
+
+            RefreshClo1aSettingsStatus(info);       // Settings item ng CLO1A sidebar
+            _ = Clo1aPage.UpdateAsync();            // Dashboard item: machine cards, mga naipasang file, MASTER correlation (may guard)
         }
         catch (Exception ex) { DashLog.Error("CLO1A header refresh", ex); }
         finally

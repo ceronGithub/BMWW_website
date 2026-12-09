@@ -47,6 +47,46 @@ public static class Clo1aReader
     /// <summary>Ang CLO1A_server_reader.bat katabi ng exe (kasama sa build at publish).</summary>
     public static string ReaderBat => Path.Combine(AppContext.BaseDirectory, "CLO1A_server_reader.bat");
 
+    /// <summary>server_path.txt: ang Server path ng CLO1A (parehong file na ginagamit ng CLO1A_server_reader.bat; [7] Change Server path).</summary>
+    public static string ServerPathFile => Path.Combine(ReaderDir, "server_path.txt");
+
+    /// <summary>Server path na itinakda para sa CLO1A (server_path.txt). Blangko kung wala.</summary>
+    public static string GetOwnServerPath()
+    {
+        try
+        {
+            if (File.Exists(ServerPathFile))
+            {
+                var first = File.ReadLines(ServerPathFile).FirstOrDefault() ?? "";
+                return first.Trim().Trim('"');
+            }
+        }
+        catch { /* hindi mabasa: ituring na blangko */ }
+        return "";
+    }
+
+    /// <summary>Ang Server path na gagamitin ng CLO1A: server_path.txt; kung blangko, ang Server path ng Dashboard Settings (parehong rule ng CLO1A_server_reader.ps1).</summary>
+    public static string GetServerPath(string? dashboardFallback)
+    {
+        var own = GetOwnServerPath();
+        return own.Length > 0 ? own : (dashboardFallback ?? "").Trim();
+    }
+
+    /// <summary>I-save ang Server path ng CLO1A (naririnig ito ng reader BAT sa susunod na scan, loob ng 2 segundo). Blangko = burahin, kaya ang Dashboard Settings na ang susundin.</summary>
+    public static void SetServerPath(string? path)
+    {
+        path = (path ?? "").Trim().Trim('"');
+        Directory.CreateDirectory(ReaderDir);
+        if (path.Length == 0)
+        {
+            if (File.Exists(ServerPathFile)) File.Delete(ServerPathFile);
+            return;
+        }
+        var tmp = ServerPathFile + ".tmp";
+        File.WriteAllText(tmp, path);
+        File.Move(tmp, ServerPathFile, true);
+    }
+
     /// <summary>Tinitingnan kung tumatakbo ang reader (heartbeat). Magaan: lokal na file lang.</summary>
     public static Clo1aReaderInfo Check()
     {

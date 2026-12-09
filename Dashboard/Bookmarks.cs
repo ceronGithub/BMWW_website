@@ -105,7 +105,8 @@ public partial class MainWindow
 
         var body = new StackPanel();
         body.Children.Add(head);
-        body.Children.Add(new TextBlock
+        if (name == "CLO1A") BuildClo1aNav(body);          // Dashboard at Settings (Clo1aSidebar.cs)
+        else body.Children.Add(new TextBlock
         {
             Text = "Nothing here yet.", Foreground = Hex("#8FA3BA"), FontSize = 12,
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 0, 0, 0),
@@ -130,8 +131,9 @@ public partial class MainWindow
         var sub = new TextBlock { Text = name + " view", Margin = new Thickness(0, 3, 0, 0) };
         sub.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         head.Children.Add(sub);
-        // CLO1A: header na kapareho ng BMWW (Clo1aHeader.cs); ang iba ay simpleng title lang
-        if (name == "CLO1A") view.Children.Add(BuildClo1aHeader(view)); else view.Children.Add(head);
+        // CLO1A: header na kapareho ng BMWW (Clo1aHeader.cs) + Dashboard / Settings sa ilalim (Clo1aSidebar.cs); ang iba ay simpleng title lang
+        if (name == "CLO1A") return BuildClo1aView(view);
+        view.Children.Add(head);
 
         var empty = new TextBlock
         {

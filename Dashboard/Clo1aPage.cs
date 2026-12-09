@@ -158,7 +158,7 @@ public static class Clo1aPage
         _busy = true;
         try
         {
-            var server = (_settings.ServerPath ?? "").Trim();
+            var server = Clo1aReader.GetServerPath(_settings.ServerPath);       // CLO1A Settings > Server path; kung blangko, ang Dashboard Settings
             var snap = await Task.Run(() => ReadAll(server));
             Apply(snap);
         }
