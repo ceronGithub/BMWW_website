@@ -346,14 +346,8 @@ public static class DashEndorsement
                 kWorst.Sub = "diff " + Num(worst.Diff);
             }
         }
-        var kLots = new EndorsementKpi { Label = "LOTS NOW", Brush = Res("MutedBrush"), Sub = m.Lots == null ? "No data" : "No lots in this shift" };
-        if (card.HasLots)
-        {
-            kLots.Value = card.LotOngoing + " ONGOING";
-            kLots.Brush = Res(card.LotOngoing > 0 ? "WarnBrush" : "InkBrush");
-            kLots.Sub = card.LotDone + " DONE this shift";
-        }
-        card.Kpis = new List<EndorsementKpi> { kMaster, kCal, kWorst, kLots };
+        // improvement_3 #10: inalis ang "LOTS NOW" card; redundant sa LOT MONITORING table sa ibaba (parehong ONGOING / DONE na data)
+        card.Kpis = new List<EndorsementKpi> { kMaster, kCal, kWorst };
         return card;
     }
 }
