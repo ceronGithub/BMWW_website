@@ -22,6 +22,7 @@ set "VBS=%STARTUP%\CLO1A Sync.vbs"
 set "BEAT=%APPDIR%\heartbeat.txt"
 
 if /i "%~1"=="hidden" goto hidden
+if /i "%~1"=="install" (set "ONESHOT=1" & goto install)
 
 :menu
 cls
@@ -54,6 +55,7 @@ if not exist "%PS1%" goto missing
 echo Installed. It will start hidden at every Windows login.
 call :launch
 pause
+if defined ONESHOT exit /b 0
 goto menu
 
 :uninstall

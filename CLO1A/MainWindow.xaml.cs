@@ -41,44 +41,50 @@ public partial class MainWindow : Window
 
     private void BuildRows()
     {
-        // Machine name: hinihingi muna; lahat ng ipapasa ay nasa loob ng <Server>\CLO1A\<Machine name>\
-        PathsHost.Children.Add(new TextBlock { Text = "MACHINE NAME", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 0) });
-        PathsHost.Children.Add(new TextBlock
+        // Machine name: hinihingi muna; lahat ng ipapasa ay nasa loob ng <Server>\\CLO1A\\<Machine name>\\
+        var head = new DockPanel();
+        _machineMark = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontSize = 11.5 };
+        DockPanel.SetDock(_machineMark, Dock.Right);
+        head.Children.Add(_machineMark);
+        head.Children.Add(new TextBlock { Text = "🖥  MACHINE NAME", FontWeight = FontWeights.SemiBold, FontSize = 14 });
+        MachineHost.Children.Add(head);
+        MachineHost.Children.Add(new TextBlock
         {
             Text = "Pangalan ng machine ng PC na ito (hal. AP07). Lahat ng file na ipapasa ay mapupunta sa loob ng folder na ito sa SERVER: <Server>\\CLO1A\\<Machine name>\\<PTR|FS|PROFILE|MASTER|CLO1A>\\<date>.",
-            Foreground = MutedBrush, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 4)
+            Foreground = MutedBrush, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 8)
         });
         _machineBox = new TextBox { Text = _settings.MachineName, Padding = new Thickness(6, 5, 6, 5), MaxLength = 40 };
-        _machineMark = new TextBlock { Width = 130, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), FontSize = 11.5 };
-        var machineRow = new DockPanel();
-        DockPanel.SetDock(_machineMark, Dock.Right);
-        machineRow.Children.Add(_machineMark);
-        machineRow.Children.Add(_machineBox);
         _machineBox.TextChanged += (_, _) => CheckMachine();
-        PathsHost.Children.Add(machineRow);
+        MachineHost.Children.Add(_machineBox);
         CheckMachine();
 
+        // Path cards (2 columns): folder icon + kind, status, hint, path box, Browse
         foreach (var f in Clo1aSettings.Fields)
         {
-            var label = new TextBlock { Text = f.Label, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 0) };
-            var hint = new TextBlock { Text = f.Hint, Foreground = MutedBrush, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 0, 4) };
-            var box = new TextBox { Text = _settings.Get(f.Key), Padding = new Thickness(6, 5, 6, 5) };
-            var browse = new Button { Content = "Browse...", Padding = new Thickness(12, 5, 12, 5), Margin = new Thickness(8, 0, 0, 0), Tag = f.Key };
-            browse.Click += Browse_Click;
-            var mark = new TextBlock { Width = 130, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0), FontSize = 11.5 };
-
-            var row = new DockPanel();
+            var mark = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontSize = 11.5 };
+            var head2 = new DockPanel();
             DockPanel.SetDock(mark, Dock.Right);
+            head2.Children.Add(mark);
+            head2.Children.Add(new TextBlock { Text = "📁  " + f.Label, FontWeight = FontWeights.SemiBold, FontSize = 14 });
+
+            var hint = new TextBlock { Text = f.Hint, Foreground = MutedBrush, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 8) };
+            var box = new TextBox { Text = _settings.Get(f.Key), Padding = new Thickness(6, 5, 6, 5) };
+            var browse = new Button { Content = "📂 Browse", Margin = new Thickness(8, 0, 0, 0), Tag = f.Key };
+            browse.Click += Browse_Click;
+            var row = new DockPanel();
             DockPanel.SetDock(browse, Dock.Right);
-            row.Children.Add(mark);
             row.Children.Add(browse);
             row.Children.Add(box);       // huling child = pumupuno sa natitirang lapad
 
+            var stack = new StackPanel();
+            stack.Children.Add(head2);
+            stack.Children.Add(hint);
+            stack.Children.Add(row);
+            var card = new Border { Style = (Style)FindResource("Card"), Margin = new Thickness(0, 0, 8, 10), Child = stack };
+
             _boxes[f.Key] = box;
             _marks[f.Key] = mark;
-            PathsHost.Children.Add(label);
-            PathsHost.Children.Add(hint);
-            PathsHost.Children.Add(row);
+            PathsHost.Children.Add(card);
         }
     }
 
@@ -201,7 +207,12 @@ public partial class MainWindow : Window
         SyncStatus.Foreground = running ? OkBrush : MutedBrush;
     }
 
-    private void OpenSync_Click(object sender, RoutedEventArgs e)
+    private void OpenSync_Click(object sender, RoutedEventArgs e) => RunSyncBat("");
+
+    /// <summary>Install BAT: clo1a_sync.bat install (start ngayon + sa bawat Windows login, hidden).</summary>
+    private void InstallSync_Click(object sender, RoutedEventArgs e) => RunSyncBat("install");
+
+    private void RunSyncBat(string args)
     {
         var dir = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
         var bat = Path.Combine(dir, "clo1a_sync.bat");
@@ -212,7 +223,7 @@ public partial class MainWindow : Window
         }
         try
         {
-            Process.Start(new ProcessStartInfo(bat) { UseShellExecute = true, WorkingDirectory = dir });
+            Process.Start(new ProcessStartInfo(bat, args) { UseShellExecute = true, WorkingDirectory = dir });
         }
         catch (Exception ex)
         {
@@ -251,4 +262,7 @@ public partial class MainWindow : Window
 
     /// <summary>Tuloy-tuloy na pag-scan ng folder name sa path.</summary>
     private void StartUpdateWatcher_Click(object sender, RoutedEventArgs e) => RunUpdateBat("/clo1a /watch");
+
+    /// <summary>Install BAT: Update_From_Folder.bat /clo1a /install (hidden watcher, start ngayon + sa bawat Windows login).</summary>
+    private void InstallUpdate_Click(object sender, RoutedEventArgs e) => RunUpdateBat("/clo1a /install");
 }

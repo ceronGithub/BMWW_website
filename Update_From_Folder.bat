@@ -28,9 +28,11 @@ set "AUTO=0"
 set "WATCH=0"
 set "OPEN=TDK-TPC.exe"
 set "ARGSRC="
+set "INSTALL=0"
 set "XF=Update_App.bat Update_From_Folder.bat UPDATE_SOURCE.txt Slider_lapping_settings.json"
 for %%A in (%*) do call :arg "%%~A"
 
+if "%INSTALL%"=="1" goto :install
 if "%WATCH%"=="1" goto :watch
 
 call :resolve
@@ -125,12 +127,23 @@ set "LASTMSG=%~1"
 echo [%date% %time:~0,8%] %~1
 exit /b 0
 
+rem  /install = ilalagay sa Windows Startup ang watcher (hidden, /clo1a /watch): magsisimula agad at sa bawat Windows login.
+:install
+set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
+set "VBS=%STARTUP%\CLO1A Update Watcher.vbs"
+> "%VBS%" echo CreateObject("WScript.Shell").Run "cmd /c """"%~f0"""" /clo1a /watch", 0, False
+echo Installed. The update watcher will start hidden at every Windows login.
+wscript "%VBS%"
+pause
+exit /b 0
+
 rem ------------------------------------------------------------
 rem  mga subroutine
 rem ------------------------------------------------------------
 :arg
 if /i "%~1"=="/auto" (set "AUTO=1" & exit /b 0)
 if /i "%~1"=="/watch" (set "WATCH=1" & exit /b 0)
+if /i "%~1"=="/install" (set "INSTALL=1" & exit /b 0)
 if /i "%~1"=="/dashboard" (set "OPEN=TDK-TPC-Dashboard.exe" & exit /b 0)
 if /i "%~1"=="/clo1a" (set "OPEN=CLO1A.exe" & exit /b 0)
 if not defined ARGSRC set "ARGSRC=%~1"

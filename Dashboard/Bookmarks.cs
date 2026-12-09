@@ -130,7 +130,8 @@ public partial class MainWindow
         var sub = new TextBlock { Text = name + " view", Margin = new Thickness(0, 3, 0, 0) };
         sub.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         head.Children.Add(sub);
-        view.Children.Add(head);
+        // CLO1A: header na kapareho ng BMWW (Clo1aHeader.cs); ang iba ay simpleng title lang
+        if (name == "CLO1A") view.Children.Add(BuildClo1aHeader(view)); else view.Children.Add(head);
 
         var empty = new TextBlock
         {
