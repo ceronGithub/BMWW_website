@@ -772,12 +772,33 @@ public static class LotTracker
     /// </summary>
     public static bool AutoTag(LotRow row)
     {
-        if (row.TagManual || row.Status != LotConfig.Done || !row.Sliders.HasValue || row.SliderLive) return false;
+        bool remarked = AutoRemark(row);
+        if (row.TagManual || row.Status != LotConfig.Done || !row.Sliders.HasValue || row.SliderLive) return remarked;
         bool incomplete = row.Sliders.Value < LotConfig.IncompleteBelow;
 
         if (incomplete && row.Tag.Length == 0) { row.Tag = LotConfig.Incomplete; row.TagAuto = true; return true; }
         if (!incomplete && row.TagAuto && row.Tag == LotConfig.Incomplete) { row.Tag = ""; row.TagAuto = false; return true; }
-        return false;
+        return remarked;
+    }
+
+    private const string RemarkDone = "DONE MEASUREMENT";
+    private const string RemarkRemeasure = "RE-MEASURE";
+
+    /// <summary>
+    /// Automatic Remarks: DONE at kulang ang slider (Incomplete) = RE-MEASURE; DONE at kumpleto = DONE MEASUREMENT; hindi pa DONE = blangko.
+    /// Blangko o dating automatic na Remarks lang ang pinapalitan; hindi ginagalaw ang tinype ng user.
+    /// </summary>
+    private static bool AutoRemark(LotRow row)
+    {
+        var current = row.Note ?? "";
+        if (current.Length > 0 && current != RemarkDone && current != RemarkRemeasure) return false;
+
+        string wanted = row.Status != LotConfig.Done ? ""
+            : !row.Sliders.HasValue || row.SliderLive ? current
+            : row.Sliders.Value < LotConfig.IncompleteBelow ? RemarkRemeasure : RemarkDone;
+        if (wanted == current) return false;
+        row.Note = wanted;
+        return true;
     }
 
     /// <summary>

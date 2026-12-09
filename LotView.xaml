@@ -111,6 +111,7 @@
             </Border>
 
             <!-- Rows -->
+            <TextBlock Text="ALL MEASURE ROWBARS" Style="{StaticResource SectionTitle}" Margin="0,18,0,0"/>
             <Border Style="{StaticResource Card}" Padding="0,0,0,6" Margin="0,14,0,0">
                 <DataGrid x:Name="LotGrid" Style="{StaticResource LGrid}" RowStyle="{StaticResource LRow}"
                           ColumnHeaderStyle="{StaticResource LHeader}" CellStyle="{StaticResource LCell}"
@@ -204,7 +205,7 @@
             <TextBlock Style="{StaticResource Caption}" Margin="4,4,0,0" TextWrapping="Wrap"
                        Text="To modify a measured rowbar, do it here (Selected rows below: Barcode, Tag, Operator, Bar type, Status, Remarks) or in the Dashboard under Lot tracking &gt; Per shift &amp; groups (Operator, Bar type, Tag). The Dashboard Rowbar table is read-only. The group Excel files in group_lot_monitoring are updated from these changes."/>
 
-            <!-- Previous measurements: DONE lang (hindi kasama ang ONGOING); sumusunod sa Source at date filter -->
+            <!-- Previous measurements: tapos na (DONE, hindi Incomplete) sa DS ng araw na ito; sumusunod sa Source filter -->
             <TextBlock Text="Previous measurements" Style="{StaticResource SectionTitle}" Margin="0,22,0,4"/>
             <TextBlock x:Name="PrevInfo" Style="{StaticResource Caption}" Margin="0,0,0,10"/>
             <Border Style="{StaticResource Card}" Padding="0,0,0,6">

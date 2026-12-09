@@ -362,16 +362,16 @@ public partial class LotView : UserControl
         foreach (var r in rows)
             if (selected.Contains(r.Id)) LotGrid.SelectedItems.Add(r);
 
-        // Previous measurements: DONE na lang (tapos na), sumusunod sa Source at date filter
+        // Previous measurements: ang talagang na-measure lang (DONE at hindi Incomplete) sa DS ng araw na ito; sumusunod sa Source filter.
+        // Night shift: ang DS ng parehong petsa ng shift (kahit lampas na ng hatinggabi).
+        var dsDay = ShiftAssigner.Assign(DateTime.Now, _settings.Shifts).DayKey;
         var prev = _state.Rows
             .Where(r => source == "All" || r.Source == source)
-            .Where(r => r.Status == LotConfig.Done)
-            .Where(InRange)
+            .Where(r => r.Status == LotConfig.Done && !(r.Sliders < LotConfig.IncompleteBelow))
+            .Where(r => ShiftAssigner.Assign(r.Start, _settings.Shifts).Key == dsDay + "|Morning")
             .OrderByDescending(r => r.End ?? r.Start).ThenBy(r => r.Id).ToList();
         PrevGrid.ItemsSource = prev;
-        PrevInfo.Text = $"{prev.Count} finished measurement(s)" + (dFrom.HasValue || dTo.HasValue
-            ? $"  |  {(dFrom.HasValue ? dFrom.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "...")} to {(dTo.HasValue ? dTo.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) : "...")}"
-            : "");
+        PrevInfo.Text = $"{prev.Count} finished measurement(s)  |  DS {dsDay}";
 
         RenderGroups();
         RenderTags();

@@ -28,7 +28,7 @@ public sealed class RowbarBoardView
         return why;
     }
 
-    public void Render(Panel host, IReadOnlyList<LotRowVm> shown, IReadOnlyList<LotRowVm> all, Action<LotRowVm> onPick)
+    public void Render(Panel host, IReadOnlyList<LotRowVm> shown, IReadOnlyList<LotRowVm> all, ShiftTimesJson shifts, Action<LotRowVm> onPick)
     {
         var ordered = shown.OrderByDescending(x => x.StartTime).ToList();
         var ongoing = new List<LotRowVm>(); var done = new List<LotRowVm>(); var attn = new List<LotRowVm>();
@@ -39,7 +39,12 @@ public sealed class RowbarBoardView
             else done.Add(r);
         }
 
-        var previous = PreviousOf(ordered, all);
+        // PREVIOUS: ang talagang na-measure lang sa DS ng araw na ito (night shift: DS ng parehong petsa ng shift)
+        var dsDay = DashShift.KeyNow(shifts).Split('|')[0];
+        var previous = PreviousOf(ordered, all)
+            .Where(r => r.Status == "DONE" && !r.Tag.Equals("Incomplete", StringComparison.OrdinalIgnoreCase))
+            .Where(r => LotGroupsView.ShiftOf(r.StartTime, shifts) == ("Morning", dsDay))
+            .ToList();
         WaferLimitUi.MarkPerWafer(previous);
 
         var sig = string.Join(";", ordered.Concat(previous).Select(r => $"{r.Key}:{r.StatusText}:{r.AlarmText}:{r.Tag}:{r.Average}:{r.AverageOut}:{r.Operator}:{r.BarType}:{r.End}:{r.Note}"));
@@ -57,7 +62,7 @@ public sealed class RowbarBoardView
     }
 
     /// <summary>
-    /// PREVIOUS LOT MEASUREMENT: mas naunang rowbar ng parehong wafer (lahat ng machine, walang limit na araw) ng kasalukuyang lot:
+    /// PREVIOUS LOT MEASUREMENT: mas naunang rowbar ng parehong wafer (lahat ng machine; sinasala sa DS ngayon sa Render) ng kasalukuyang lot:
     /// ang mga ONGOING, at sa machine na walang ONGOING, ang pinakahuling lot nito. Kada rowbar ang AVERAGE (hindi pinagsasama).
     /// </summary>
     private static List<LotRowVm> PreviousOf(List<LotRowVm> newestFirst, IReadOnlyList<LotRowVm> all)

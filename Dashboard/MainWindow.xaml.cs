@@ -909,7 +909,7 @@ public partial class MainWindow : Window
         LotCountText.Text = $"{shown.Count} of {_allLots.Count} lots  -  updated {DateTime.Now:HH:mm:ss}";
 
         _shownLots = shown;
-        try { _rowbarBoard.Render(RowbarBoardHost, shown, _allLots.ToList(), ShowRowbarDetail); }
+        try { _rowbarBoard.Render(RowbarBoardHost, shown, _allLots.ToList(), _shiftTimes, ShowRowbarDetail); }
         catch (Exception ex) { DashLog.Error("Rowbar board", ex); }        // hindi dapat masira ang Lot tracking dahil dito
         try { _overview.Render(LotOverviewHost, shown, PickLot); }
         catch (Exception ex) { DashLog.Error("Lot overview", ex); }       // hindi dapat masira ang Lot tracking dahil dito
