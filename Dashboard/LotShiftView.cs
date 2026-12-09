@@ -550,8 +550,16 @@ public sealed class LotShiftView
             // layout 7: overview (normalized) at isang lane kada group (wafer + machine) na may sariling limits; kasama ang previous / latest
             var lanes = groupList.Select(grp => new ShiftLaneChart.Lane(grp.LotUnit, grp.Machine,
                 grp.LotUnit == "UNKNOWN" ? new WaferLimit() : WaferLimitStore.Read(grp.SenderDir, grp.LotUnit), grp.Rows)).ToList();
-            var laneChart = ShiftLaneChart.Build(lanes);
-            if (laneChart != null)
+            FrameworkElement? laneChart = null;
+            try { laneChart = ShiftLaneChart.Build(lanes); }
+            catch (Exception ex) { DashLog.Error("Per shift chart", ex); }
+            if (laneChart == null)
+                chartBlock.Children.Add(new TextBlock
+                {
+                    Text = "No chart yet: no rowbar of this shift has an AVERAGE (it appears once a rowbar is DONE and BMWW has read its DATA file).",
+                    Foreground = (Brush)Application.Current.FindResource("MutedBrush"), Margin = new Thickness(2, 0, 0, 4), TextWrapping = TextWrapping.Wrap,
+                });
+            else
             {
                 chartBlock.Children.Add(new TextBlock
                 {

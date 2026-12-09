@@ -422,6 +422,15 @@ public static class DashChartAnimator
             if (ReferenceEquals(c.Clip, clip)) c.Clip = null;
         };
         clip.BeginAnimation(RectangleGeometry.RectProperty, anim);
+
+        // pananggalang: kung hindi natapos ang animation (hal. na-rebuild ang page), huwag iwang naka-clip ang chart (blangko)
+        var safety = new DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds + 2) };
+        safety.Tick += (_, _) =>
+        {
+            safety.Stop();
+            if (ReferenceEquals(c.Clip, clip)) { clip.BeginAnimation(RectangleGeometry.RectProperty, null); c.Clip = null; }
+        };
+        safety.Start();
     }
 
     /// <summary>Replay kada 60 segundo habang nakikita ang page.</summary>
