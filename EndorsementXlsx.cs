@@ -9,7 +9,7 @@ namespace Slider_lapping;
 /// Endorsement bilang Excel (.xlsx), kusang nagagawa pagpasok ng bagong shift (kasabay ng PDF, parehong folder):
 ///   [Saving path o Server path]\endorsement\[petsa]-[shift]\Endorsement_[petsa]-[shift].xlsx
 /// Sheet "Summary": MACHINE NAME | bilog na may kulay | STATUS | Last Master | Last Calibration | Lots.
-/// Isang sheet kada machine: MASTER CORREL + chart, CALIBRATION CORREL + chart (LEVEL = hugis | kulay | text, may legend),
+/// Isang sheet kada machine: MASTER CORREL + chart, CALIBRATION CORREL + chart (LEVEL = hugis | kulay | text, may legend), MASTER COMPARE SLIDERS (vs previous),
 /// MASTER REPEATABILITY + chart, CALIBRATION REPEATABILITY + chart, TREND (isang chart kada parameter), at ang lahat ng LOTS
 /// na na-measure sa shift (hindi pinuputol). Wala nang MASTER TREND dito (S4-18; nasa Trend page pa rin ng app).
 /// Sa Summary: machine status, tapos MASTER & CALIBRATION CORREL, MASTER & CALIBRATION REPEATABILITY (data at chart, kapareho ng sheet ng machine),
@@ -216,6 +216,9 @@ public static class EndorsementXlsx
 
         row = CorrelBlocks(s, ws, row, m, inShift, images);
 
+        // ---- MASTER COMPARE SLIDERS (sheet ng machine lang; wala sa Summary) ----
+        row = CompareSection(ws, row, m, inShift);
+
         // ---- MASTER REPEATABILITY at CALIBRATION REPEATABILITY (S4-18; auto tuwing Lunes, S4-06a) ----
         row = RepeatSection(s, ws, row, "MASTER REPEATABILITY", "Master", m, inShift);
         row = RepeatSection(s, ws, row, "CALIBRATION REPEATABILITY", "Calibration", m, inShift);
@@ -391,6 +394,121 @@ public static class EndorsementXlsx
             ws.Cell(start, 7).Style.Font.FontColor = Gray;
         }
         return Math.Max(row, start + picRows) + 2;
+    }
+
+    /// <summary>
+    /// MASTER COMPARE SLIDERS (previous vs today) ng sheet ng machine. Galing sa sheet na "Compare sliders" ng .xlsx ng
+    /// huling Master at sa [pangalan]-compare.png na katabi nito. Hindi ito inilalagay sa Summary.
+    /// </summary>
+    private static int CompareSection(IXLWorksheet ws, int row, EndorsementMachine m, Func<DateTime?, bool> inShift)
+    {
+        Section(ws, row, "MASTER COMPARE SLIDERS (vs previous)");
+        row++;
+
+        // parehong batayan ng MASTER CORREL: Master lang ng shift na ito
+        bool masterIn = inShift(m.MasterImageTime) || inShift(m.Status?.LastMasterDate);
+        var info = new List<(string Label, string Value)>();
+        var rows = new List<CompareReadingRow>();
+        if (masterIn && m.MasterFile != null) ReadCompare(m.MasterFile, info, rows);
+
+        if (rows.Count == 0)
+        {
+            ws.Cell(row, 1).Value = !masterIn ? "No Master in this shift." : "No Compare sliders in the Master export of this shift.";
+            ws.Cell(row, 1).Style.Font.FontColor = Gray;
+            return row + 2;
+        }
+
+        foreach (var (label, value) in info)
+        {
+            ws.Cell(row, 1).Value = label;
+            ws.Cell(row, 1).Style.Font.Bold = true;
+            ws.Cell(row, 2).Value = value;
+            ws.Range(row, 2, row, 4).Merge();
+            row++;
+        }
+
+        int start = row;
+        var heads = new[] { "Barcode", "Prev Actual", "Prev Master", "Prev Diff", "Today Actual", "Today Master", "Today Diff", "Change", "Trend" };
+        for (int i = 0; i < heads.Length; i++) ws.Cell(row, i + 1).Value = heads[i];
+        Header(ws.Range(row, 1, row, heads.Length));
+        row++;
+        foreach (var r in rows)
+        {
+            ws.Cell(row, 1).Value = r.Barcode;
+            for (int i = 0; i < r.Values.Length; i++) SetNum(ws.Cell(row, i + 2), r.Values[i]);
+            var trend = ws.Cell(row, heads.Length);
+            trend.Value = TrendCell(r.Trend, out var trendColor);
+            trend.Style.Font.FontColor = trendColor;
+            trend.Style.Font.Bold = true;
+            row++;
+        }
+        XlStyle.Table(ws, start, row - 1, 1, heads.Length, "Compare");
+
+        if (rows.Any(r => r.Barcode.EndsWith("*", StringComparison.Ordinal)))
+        {
+            ws.Cell(row, 1).Value = "* The Master changed from the previous record, so the Diff is against its own Master.";
+            ws.Cell(row, 1).Style.Font.FontColor = Gray;
+            row++;
+        }
+
+        // chart sa ILALIM ng table (9 columns ang table, kaya walang lugar sa kanan)
+        row++;
+        var png = Path.Combine(Path.GetDirectoryName(m.MasterFile!) ?? "", Path.GetFileNameWithoutExtension(m.MasterFile!) + "-compare.png");
+        var bytes = File.Exists(png) ? ImageLoader.ReadBytes(png).Data : null;
+        if (bytes != null) return row + Picture(ws, bytes, row, 1, PicWidth) + 1;
+
+        ws.Cell(row, 1).Value = "Chart not available.";
+        ws.Cell(row, 1).Style.Font.FontColor = Gray;
+        return row + 2;
+    }
+
+    private sealed record CompareReadingRow(string Barcode, double?[] Values, string Trend);
+
+    /// <summary>Basahin ang sheet na "Compare sliders" (gawa ng ExportService). Walang sheet o hindi mabasa = walang laman.</summary>
+    private static void ReadCompare(string path, List<(string Label, string Value)> info, List<CompareReadingRow> target)
+    {
+        try
+        {
+            var ms = new MemoryStream();
+            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                fs.CopyTo(ms);
+            ms.Position = 0;
+            using var wb = new XLWorkbook(ms);
+            if (!wb.TryGetWorksheet("Compare sliders", out var ws)) return;
+
+            var wanted = new[] { "Previous record", "Today record", "R Square", "Status", "Worse / Better / Same" };
+            int last = ws.LastRowUsed()?.RowNumber() ?? 0;
+            int header = 0;
+            for (int r = 1; r <= last; r++)
+            {
+                var a = ws.Cell(r, 1).GetString().Trim();
+                if (a == "Barcode" && ws.Cell(r, 2).GetString().Trim() == "Prev Actual") { header = r; break; }
+                if (wanted.Contains(a)) info.Add((a, ws.Cell(r, 2).GetString().Trim()));
+            }
+            if (header == 0) return;
+            for (int r = header + 1; r <= last; r++)
+            {
+                var barcode = ws.Cell(r, 1).GetString().Trim();
+                if (barcode.Length == 0) break;
+                var values = Enumerable.Range(2, 7).Select(c => Number(ws.Cell(r, c))).ToArray();   // Prev Actual .. Change
+                target.Add(new CompareReadingRow(barcode, values, ws.Cell(r, 9).GetString().Trim()));
+            }
+        }
+        catch (Exception ex)
+        {
+            target.Clear();
+            ErrorTrap.Log("Endorsement xlsx compare " + path, ex);
+        }
+    }
+
+    /// <summary>Trend na may hugis at kulay: Worse = pula pataas, Better = berde pababa, iba = abo.</summary>
+    private static string TrendCell(string trend, out XLColor color)
+    {
+        if (trend.Length == 0) { color = Gray; return ""; }
+        if (trend == nameof(SliderTrend.Worse)) { color = Bad; return "\u25B2  " + trend; }
+        if (trend == nameof(SliderTrend.Better)) { color = Ok; return "\u25BC  " + trend; }
+        color = Gray;
+        return "\u25CF  " + trend;
     }
 
     private static int TrendSection(IXLWorksheet ws, int row, string title, List<(string Label, byte[]? Data)> metrics,
