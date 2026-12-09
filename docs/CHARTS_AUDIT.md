@@ -1,4 +1,4 @@
-# CHARTS AUDIT (2026-12-07, slider_lapping)
+# CHARTS AUDIT (2026-12-07, BMWW)
 
 Deep check ng lahat ng chart sa repo (TDK-TPC at Dashboard). Walang binago sa design; ang ginawa lang ay ang dalawang nakalistang GAP sa ibaba.
 HINDI PA NA-BUILD / NA-TEST sa Windows (walang dotnet sa pinagbuuan).

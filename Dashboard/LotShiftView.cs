@@ -264,7 +264,7 @@ public sealed class LotShiftView
         };
         card.MouseLeftButtonUp += (_, _) => { if (groupsView.MarkSeen(grp.Key)) onChanged(); };
         groupsView.RegisterCard(grp.Key, card);
-        try { Slider_lapping.ButtonIcons.Apply(card); } catch { /* icon lang; ligtas laktawan */ }
+        try { BMWW.ButtonIcons.Apply(card); } catch { /* icon lang; ligtas laktawan */ }
         return card;
     }
 
@@ -319,7 +319,7 @@ public sealed class LotShiftView
         }
         tools.Children.Add(ToolBtn("OPEN FILE LOCATION", "Open the folder of the group's Excel file in File Explorer", gp => LotGroupsView.OpenGroupLocation(gp, owner)));
         tools.Children.Add(ToolBtn("EXPORT TO EXCEL", "Export the group (with previous data of the wafer) to an Excel file you choose", gp => GroupExcelExport.Export(gp, owner)));      // S5-03e
-        try { Slider_lapping.ButtonIcons.Apply(tools); } catch { /* icon lang; ligtas laktawan */ }
+        try { BMWW.ButtonIcons.Apply(tools); } catch { /* icon lang; ligtas laktawan */ }
         head.Children.Add(tools);
 
         var bodyHost = new Border();
@@ -740,7 +740,7 @@ public sealed class LotShiftView
         return null;
     }
 
-    /// <summary>S6-04: ALARM column (ayon sa Alarm ng Slider lapping > Settings): pula FOR CONTINUE = may window na naghihintay ng user; berde CONTINUE RUNNING; blangko kapag hindi ONGOING.</summary>
+    /// <summary>S6-04: ALARM column (ayon sa Alarm ng BMWW > Settings): pula FOR CONTINUE = may window na naghihintay ng user; berde CONTINUE RUNNING; blangko kapag hindi ONGOING.</summary>
     private static DataGridTemplateColumn AlarmColumn()
     {
         var text = new FrameworkElementFactory(typeof(TextBlock));

@@ -2,7 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>Validation rules (kapareho ng BMWW_website: trend-limits.js at shift-times.js).</summary>
 public static class SettingsRules

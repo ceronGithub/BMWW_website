@@ -1,5 +1,5 @@
 FULL SPECIFICATION  (v2)
-Slider Lapping Monitoring App - Improvements
+BMWW Monitoring App - Improvements
 Source: improvements.txt + mga sagot ni user
 ================================================================
 
@@ -8,7 +8,7 @@ LEGEND
   [ASSUMED]  = assumption ko; paki-confirm o itama
   [OPEN]     = tanong na kailangan pang sagutin bago i-code
   [v2]       = bago o binago sa bersyong ito (galing sa sagot ni user)
-  [DONE]     = meron na sa repo (branch slider_lapping)
+  [DONE]     = meron na sa repo (branch BMWW)
 
 GENERAL RULES
   - Huwag baguhin ang existing design at code maliban kung kinakailangan.
@@ -23,7 +23,7 @@ GENERAL RULES
 0.1 Paths
   - Saving path = local folder ng machine PC.
   - Server path = shared folder na nababasa ng lahat ng machines at ng
-                  Endorsement tab / slider_lapping monitoring.
+                  Endorsement tab / BMWW monitoring.
   - GOLDEN RULE [DECIDED]: kung anong meron sa saving path, meron din sa
     server path (parehong files at folder structure).
   - Ang 2 machines ay nag-uusap sa server path lang. [DECIDED]
@@ -112,7 +112,7 @@ Acceptance
 3.5 Shift schedule. [DONE]
 3.6 Paths: saving, server, send-to, data sources 1-3 [DONE];
     DATA SOURCE 4 = bago, idagdag. [v2]
-3.7 Slider_lapping project monitoring (Sec 12): sariling settings,
+3.7 BMWW project monitoring (Sec 12): sariling settings,
     server path lang. [DECIDED]
 3.8 Tag list para sa lot tracking (Sec 9.5): editable sa Settings. [ASSUMED]
 
@@ -323,10 +323,10 @@ Rule [DECIDED]: lahat ng data ay galing sa SERVER PATH lang.
 
 
 ================================================================
-12. PROJECT MONITORING WITHIN slider_lapping   (improvements #10)
+12. PROJECT MONITORING WITHIN BMWW   (improvements #10)
 ================================================================
 
-  12.1 Hiwalay na project monitoring sa loob ng slider_lapping.
+  12.1 Hiwalay na project monitoring sa loob ng BMWW.
   12.2 Sariling settings; server path lang. [DECIDED]
   12.3 Bat na tuloy-tuloy na bumabasa ng server path; may modification =
        i-update ang display. [DECIDED]
@@ -368,7 +368,7 @@ Rule [DECIDED]: lahat ng data ay galing sa SERVER PATH lang.
 
   Bago ang Phase 5:
    10. Retention period at exempt folders.
-   11. Laman ng slider_lapping project monitoring.
+   11. Laman ng BMWW project monitoring.
 
   SINAGOT NA [v2]: paths (user ang bahala), filename sample ng DS4,
   status flow (4.1), outside shift (nearest), 5 sa 10 files (data files
@@ -493,7 +493,7 @@ Rule [DECIDED]: lahat ng data ay galing sa SERVER PATH lang.
   Monitor (Sec 12). Bagong: MonitorWindow.xaml/.xaml.cs, slider_monitor.bat; binago ang App.xaml.cs (--monitor).
     - "TDK-TPC.exe --monitor" (o slider_monitor.bat) ay nagbubukas ng hiwalay na window na may parehong laman ng Endorsement
       (Sec 11), galing sa Server path lang, read-only; kusang nag-a-update kapag may nabago sa server.
-    - Sariling settings: %APPDATA%\Slider_lapping\monitor_settings.json (Server path lang; "Server path..." button).
+    - Sariling settings: %APPDATA%\BMWW\monitor_settings.json (Server path lang; "Server path..." button).
     - Sariling single instance (hiwalay sa main app), kaya puwedeng sabay na tumakbo ang main app at ang Monitor.
   [OPEN] Kung iba ang gustong laman ng Monitor kaysa sa Endorsement, sabihin; kung gusto ng auto-start sa Windows login
   gaya ng Sender_Sync, idadagdag.

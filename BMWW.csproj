@@ -1,0 +1,73 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>BMWW</RootNamespace>
+    <AssemblyName>TDK-TPC</AssemblyName>
+    <Product>TDK-TPC</Product>
+    <ApplicationIcon>TDK-TPC.ico</ApplicationIcon>
+    <!-- self-contained: kasama na ang .NET runtime sa EXE, hindi na kailangan mag-install ng .NET sa company PC -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="TDK-TPC.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Dashboard ay hiwalay na project (Dashboard\Dashboard.csproj): huwag isama ang mga file nito sa TDK-TPC -->
+    <Compile Remove="Dashboard\**" />
+    <Page Remove="Dashboard\**" />
+    <ApplicationDefinition Remove="Dashboard\**" />
+    <EmbeddedResource Remove="Dashboard\**" />
+    <None Remove="Dashboard\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Guard: ang mga file na ito ay pag-aari ng Dashboard\ project. Kahit mapunta sa repo root (hal. na-extract ang zip sa ibabaw),
+         hindi sila kokompilahin ng TDK-TPC. -->
+    <Compile Remove="MachineRowbarStrip.cs;Bookmarks.cs;DamaView.xaml.cs;DashEndorsement.cs;DashImages.cs;DashLoader.cs;DashLog.cs;DashModels.cs;DashSettings.cs;DashTheme.cs;EndorsementTab.xaml.cs;GameStart.cs;GamesWindow.xaml.cs;LayoutVariants.cs;MiniGames.cs;ReaderFeed.cs;SettingsWindow.xaml.cs;WindowsLogin.cs" />
+    <Page Remove="DamaView.xaml;EndorsementTab.xaml;GamesWindow.xaml;SettingsWindow.xaml" />
+    <None Remove="dashboard_reader.bat;dashboard_reader.ps1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Sender_Sync.bat: nakalagay katabi ng TDK-TPC.exe (build at publish) -->
+    <None Include="Sender_Sync.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Update_App.bat: isang click na update ng lahat (TDK-TPC at Dashboard) sa PC na iyon -->
+    <None Include="Update_App.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Update_From_Folder.bat: walang internet; kinokopya ang mas bagong file galing sa isang folder (UPDATE_SOURCE.txt) -->
+    <None Include="Update_From_Folder.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- machine_status_detector: binubuksan ang TDK-TPC kapag may bagong file sa Data source 1 / 4 at naka-close ang app -->
+    <None Include="machine_status_detector.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="machine_status_detector.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- slider_monitor.bat: binubuksan ang Monitor (Sec 12) -->
+    <None Include="slider_monitor.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- endorsement_updater.bat: walang window; ina-update ang Endorsement xlsx kapag may nabago -->
+    <None Include="endorsement_updater.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- excel_restyle.bat: ina-update ang mga umiiral nang Excel sa bagong style (restyle-excel) -->
+    <None Include="excel_restyle.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- gumagawa ng .xlsx (may chart sa loob) para sa EXPORT TO EXCEL -->
+    <PackageReference Include="ClosedXML" Version="0.104.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- CLO1A ay hiwalay na project (CLO1A\CLO1A.csproj): huwag isama ang mga file nito sa TDK-TPC -->
+    <Compile Remove="CLO1A\**" />
+    <Page Remove="CLO1A\**" />
+    <ApplicationDefinition Remove="CLO1A\**" />
+    <EmbeddedResource Remove="CLO1A\**" />
+    <None Remove="CLO1A\**" />
+  </ItemGroup>
+
+</Project>

@@ -6,16 +6,16 @@ using System.Linq;
 using System.Text;
 using ClosedXML.Excel;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
-/// Manual na edit sa Excel / CSV = awtomatikong update ng Slider_lapping (at ng Dashboard, na bumabasa ng lot_tracking.json sa server).
+/// Manual na edit sa Excel / CSV = awtomatikong update ng BMWW (at ng Dashboard, na bumabasa ng lot_tracking.json sa server).
 /// Sinusubaybayan ang mga file na isinulat ng app mismo ngayong session: lot_monitoring (.xlsx, .csv), lot_tracking.csv, lot_groups\[wafer] (.xlsx, .csv),
 /// sa Saving path at sa Server path. Kapag nagbago ang file (ibang oras ng sulat kaysa sa naitala ng app), babasahin ito at ihahambing sa
 /// laman na isinulat ng app (baseline ng MISMONG file na iyon), kaya ang mga cell lang na tunay mong binago ang kukunin (hindi mababawi ang
 /// pagbabago ng Dashboard dahil lang lumang kopya ang file). Ang row ay natutukoy sa BARCODE + START + MACHINE.
 /// Binabasa pabalik: OPERATOR, BAR TYPE, REMARKS, TAG, STATUS. Ang START, END, WAFER, BARCODE at MACHINE ay galing sa data file ng machine
-/// kaya inuulit ng scan; hindi sila binabasa pabalik. Gumagana habang nakabukas ang Slider_lapping.
+/// kaya inuulit ng scan; hindi sila binabasa pabalik. Gumagana habang nakabukas ang BMWW.
 /// </summary>
 public static class LotFileSync
 {

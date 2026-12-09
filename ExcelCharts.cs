@@ -5,7 +5,7 @@ using System.Security;
 using System.Text;
 using System.Xml.Linq;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>Isang linya ng chart (value, UCL, CL o LCL) na galing sa isang column ng Data sheet.</summary>
 public class ExcelSeriesSpec

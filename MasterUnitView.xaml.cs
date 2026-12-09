@@ -6,7 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>Isang master slider sa table ng Master Unit tab.</summary>
 public class MasterUnitRow

@@ -6,8 +6,8 @@ namespace Dashboard;
 
 /// <summary>
 /// S5-03d (auto-update): ang Dashboard ay awtomatikong nag-uupdate ng group Excel na UMIIRAL NA (group_lot_monitoring\[key].xlsx) sa bawat pagbabago sa
-/// Lot tracking > Per shift &amp; groups (RENAME, Operator, Bar type, Tag), para hindi na hintayin ang Slider_lapping ng machine (maaaring sarado o ibang PC).
-/// Cell lang ang pinapalitan; hindi gumagawa ng bagong file (ang Slider_lapping ang gumagawa at nagre-rewrite ng buong Excel kapag nailapat na ang edit).
+/// Lot tracking > Per shift &amp; groups (RENAME, Operator, Bar type, Tag), para hindi na hintayin ang BMWW ng machine (maaaring sarado o ibang PC).
+/// Cell lang ang pinapalitan; hindi gumagawa ng bagong file (ang BMWW ang gumagawa at nagre-rewrite ng buong Excel kapag nailapat na ang edit).
 /// AUTO-RETRY: kapag naka-lock ang Excel (nakabukas sa Excel) o hindi maabot ang server, hindi ito sinusukuan: inuulit tuwing 5 segundo (hanggang 10 minuto)
 /// hanggang maisulat; ang sunod na edit sa parehong row / group ay isinasama sa naghihintay (hindi nadodoble). Nasa DashLog ang mga error.
 /// Layout (kapareho ng GroupLotMonitoringExport): row 5 = NAME, row 6 = LAST UPDATED, row 8 = header, data mula row 9;
@@ -108,7 +108,7 @@ public static class GroupExcelPatch
     private static bool RunRename(RenameJob j)
     {
         var path = ShiftFolder.Locate(Path.Combine(j.SenderDir, Folder), j.Key);
-        if (!File.Exists(path)) return true;           // wala pang Excel: ang Slider_lapping ang gagawa (kasama na ang bagong pangalan)
+        if (!File.Exists(path)) return true;           // wala pang Excel: ang BMWW ang gagawa (kasama na ang bagong pangalan)
         bool ok = Mutate(path, ws =>
         {
             if (string.IsNullOrWhiteSpace(j.Name)) { ws.Cell(5, 1).Clear(); ws.Cell(5, 2).Clear(); }
@@ -183,7 +183,7 @@ public static class GroupExcelPatch
             wrote = true;
             return true;
         }
-        catch (FileNotFoundException) { return true; }       // nabura / ni-rewrite na ng Slider_lapping
+        catch (FileNotFoundException) { return true; }       // nabura / ni-rewrite na ng BMWW
         catch (Exception ex)
         {
             try { File.Delete(path + ".dash.tmp"); } catch { /* ignore */ }

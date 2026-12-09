@@ -8,7 +8,7 @@ param([int]$Interval = 15)
 $ErrorActionPreference = 'SilentlyContinue'
 $here    = Split-Path -Parent $MyInvocation.MyCommand.Path
 $exe     = Join-Path $here 'TDK-TPC.exe'
-$appData = Join-Path $env:APPDATA 'Slider_lapping'
+$appData = Join-Path $env:APPDATA 'BMWW'
 $dir     = Join-Path $appData 'StatusDetector'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $stampFile = Join-Path $dir 'stamp.txt'
@@ -25,12 +25,12 @@ function Write-Log([string]$text) {
 }
 
 function Get-Sources {
-    # Slider_lapping_settings.json sits in the Saving path; %APPDATA%\Slider_lapping\location.txt points to it
+    # BMWW_settings.json sits in the Saving path; %APPDATA%\BMWW\location.txt points to it
     $pointer = Join-Path $appData 'location.txt'
     $json = $null
     if (Test-Path -LiteralPath $pointer) {
         $savingPath = (Get-Content -LiteralPath $pointer -Raw).Trim()
-        $f = Join-Path $savingPath 'Slider_lapping_settings.json'
+        $f = Join-Path $savingPath 'BMWW_settings.json'
         if (Test-Path -LiteralPath $f) { $json = Get-Content -LiteralPath $f -Raw | ConvertFrom-Json }
     }
     if ($null -eq $json) { return @() }

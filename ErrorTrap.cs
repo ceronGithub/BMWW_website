@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>Resulta ng ErrorTrap.Run: may Value kung ok, o may Error (friendly na mensahe) kung pumalya.</summary>
 public sealed class TrapResult<T>
@@ -35,9 +35,9 @@ public sealed class TrapResult<T>
 public static class ErrorTrap
 {
     private static readonly string LogDir =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Slider_lapping");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BMWW");
 
-    /// <summary>Full path ng error log (%AppData%\Slider_lapping\error.log).</summary>
+    /// <summary>Full path ng error log (%AppData%\BMWW\error.log).</summary>
     public static string LogFile { get; } = Path.Combine(LogDir, "error.log");
 
     private static readonly object LogLock = new();

@@ -4,7 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>Isang pahina ng Endorsement para sa isang machine (tingnan ang EndorsementPage.xaml). DataContext = EndorsementCard.</summary>
 public partial class EndorsementPage : UserControl

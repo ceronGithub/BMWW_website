@@ -4,7 +4,7 @@ using System.IO;
 using System.Text.Json;
 using System.Windows.Media;
 using System.Text.RegularExpressions;
-using Slider_lapping;
+using BMWW;
 
 namespace Dashboard;
 
@@ -224,7 +224,7 @@ public static class DashEndorsement
         bool latestIn = tl != null;
         const string NotThisShift = "  (not in this shift)";
 
-        // Pangalan ng Trend chart: ang Sender name na naka-set sa Slider_lapping Settings + ang pangalan ng value (Trend limits)
+        // Pangalan ng Trend chart: ang Sender name na naka-set sa BMWW Settings + ang pangalan ng value (Trend limits)
         card.TrendMetrics = Metrics(m, ImgKeys.TrendMetricPrefix, _ => true, string.IsNullOrWhiteSpace(m.Sender) ? "" : m.Sender.Trim() + "  -  ");
         card.MasterTrendMetrics = Metrics(m, ImgKeys.MasterTrendMetricPrefix, _ => true);
         if (card.TrendMetrics.Count > 0)

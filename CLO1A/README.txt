@@ -1,4 +1,4 @@
-CLO1A  (project: CLO1A\CLO1A.csproj, nasa Slider_lapping.sln)
+CLO1A  (project: CLO1A\CLO1A.csproj, nasa BMWW.sln)
 =====================================================================
 ANO ITO
   CLO1A.exe        Machine name + 6 paths: PTR, FS, PROFILE, MASTER, CLO1A, SERVER. Blangko ang source = hindi babasahin.

@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>Resulta ng pag-check / paggawa ng TDK-TPC shortcut sa Desktop.</summary>
 public enum ShortcutState
@@ -34,7 +34,7 @@ public static class DesktopShortcut
 
     private static readonly string MarkerFile = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "Slider_lapping", "desktop_shortcut.txt");
+        "BMWW", "desktop_shortcut.txt");
 
     /// <summary>Hindi nag-ta-throw. Tingnan ang State ng resulta.</summary>
     public static ShortcutResult Ensure(AppSettings settings, bool force) => Run(settings, force, requireComplete: true);

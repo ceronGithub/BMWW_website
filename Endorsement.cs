@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using ClosedXML.Excel;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// Sec 11 - Endorsement tab. Read-only; ang lahat ng data ay galing sa SERVER PATH lang:

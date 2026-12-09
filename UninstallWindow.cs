@@ -4,7 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// S4-26 - dialog ng TDK-TPC UNINSTALLER (gawa sa code, walang XAML). Mga hakbang:

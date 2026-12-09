@@ -2,7 +2,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// Shift times sa Server path, para mabasa ng Dashboard (read-only) at pareho ang shift na ipinapakita sa Endorsement.

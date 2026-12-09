@@ -1,4 +1,4 @@
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>Anong shift ang itinalaga sa isang oras (Sec 8). Outside = true kung wala sa anumang shift window.</summary>
 public record ShiftAssignment(string Name, string DayKey, bool Outside)

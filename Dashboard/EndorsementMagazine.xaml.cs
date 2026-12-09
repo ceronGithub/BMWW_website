@@ -7,7 +7,7 @@ using System.Windows.Media;
 namespace Dashboard;
 
 /// <summary>
-/// Endorsement layout "Magazine" ng Dashboard (tingnan ang EndorsementMagazine.xaml). DataContext = Slider_lapping.EndorsementCard.
+/// Endorsement layout "Magazine" ng Dashboard (tingnan ang EndorsementMagazine.xaml). DataContext = BMWW.EndorsementCard.
 /// Ang mga handler ay kapareho ng sa EndorsementPage (Chart_Click, OpenFile_Click, Scroll_PreviewMouseWheel, MasterTrendScroll_Loaded); iisa ang chart dialog.
 /// </summary>
 public partial class EndorsementMagazine : UserControl
@@ -41,7 +41,7 @@ public partial class EndorsementMagazine : UserControl
     {
         if (sender is not Image { Source: { } source } img) return;
         string title = img.Tag as string ?? "Chart";
-        try { Slider_lapping.EndorsementPage.ShowChartDialog(Window.GetWindow(this), title, source); }
+        try { BMWW.EndorsementPage.ShowChartDialog(Window.GetWindow(this), title, source); }
         catch (Exception ex)
         {
             MessageBox.Show(Window.GetWindow(this), $"Cannot open the chart:\n{ex.Message}", "Dashboard", MessageBoxButton.OK, MessageBoxImage.Warning);

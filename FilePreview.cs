@@ -6,7 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// Preview ng isang file sa Result (basa lang): text, CSV (talaan), larawan.

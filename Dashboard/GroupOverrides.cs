@@ -11,7 +11,7 @@ namespace Dashboard;
 /// Manual na group ng Lot tracking (Create group / Add to group / Remove from group). Ito ang tanging sinusulat ng Dashboard sa server:
 ///   [Sender folder]\lot_tracking\group_overrides.json   { "overrides": { "[row Id]": "[group]" } }   (kada machine; binabasa ng TDK-TPC)
 ///   [Server path]\lot_groups\group_titles.json          { "titles": [ "[group]", ... ] }               (mga ginawang group)
-/// Ang TDK-TPC ang naglalapat ng override sa lot_tracking.json (LotTracker.ApplyGroupOverrides), kaya lumilitaw din ito sa Slider_lapping.
+/// Ang TDK-TPC ang naglalapat ng override sa lot_tracking.json (LotTracker.ApplyGroupOverrides), kaya lumilitaw din ito sa BMWW.
 /// Walang override = awtomatikong group (Wafer).
 /// </summary>
 public static class GroupOverrideStore

@@ -6,7 +6,7 @@ using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// Sec 9 - Lot Tracking (Data source 2 at Data source 3).

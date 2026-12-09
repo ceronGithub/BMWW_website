@@ -572,7 +572,7 @@ index 6f95415..0000000
 -        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dashboard", "dashboard_settings.json");
 -
 -    private static readonly string TdkMonitorFile =
--        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Slider_lapping", "monitor_settings.json");
+-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BMWW", "monitor_settings.json");
 -
 -    private static readonly JsonSerializerOptions Opt = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
 -
@@ -955,7 +955,7 @@ index fa7cb4e..446413c 100644
 +           Walang laro na kusang tumatakbo: kailangan i-click ang START sa bawat laro (pati pagkatapos ng game over). Humihinto ang Snake kapag umalis ang user sa window.
  Log      : %APPDATA%\Dashboard\dashboard.log
  Design   : ginagamit ang ..\Theme.xaml ng TDK-TPC (naka-link, hindi kinopya).
- Run      : dotnet run --project Dashboard\Dashboard.csproj   (o buksan ang Slider_lapping.sln sa Visual Studio, startup project = Dashboard)
+ Run      : dotnet run --project Dashboard\Dashboard.csproj   (o buksan ang BMWW.sln sa Visual Studio, startup project = Dashboard)
 diff --git a/Dashboard/SettingsWindow.xaml b/Dashboard/SettingsWindow.xaml
 index 3ff7809..0e1efcb 100644
 --- a/Dashboard/SettingsWindow.xaml
@@ -1048,7 +1048,7 @@ index ccfaf04..cd20b53 100644
  using System.Windows.Threading;
  
 -namespace Dashboard;
-+namespace Slider_lapping;
++namespace BMWW;
  
 -public enum ToastKind { Info, Ok, Warn, Bad }
 -
@@ -2363,7 +2363,7 @@ index 446413c..0000000
 @@ -1,24 +0,0 @@
 -TDK-TPC Dashboard (read-only)
 -=============================
--Hiwalay na WPF project sa loob ng Slider_lapping.sln. Binabasa lang ang SERVER PATH; walang sinusulat o binabago doon.
+-Hiwalay na WPF project sa loob ng BMWW.sln. Binabasa lang ang SERVER PATH; walang sinusulat o binabago doon.
 -
 -Ipinapakita:
 -  - Machines             : OPERATIONAL / UNDER-MAINT, reason, fail count, huling Master at Calibration
@@ -2384,7 +2384,7 @@ index 446413c..0000000
 -           Walang laro na kusang tumatakbo: kailangan i-click ang START sa bawat laro (pati pagkatapos ng game over). Humihinto ang Snake kapag umalis ang user sa window.
 -Log      : %APPDATA%\Dashboard\dashboard.log
 -Design   : ginagamit ang ..\Theme.xaml ng TDK-TPC (naka-link, hindi kinopya).
--Run      : dotnet run --project Dashboard\Dashboard.csproj   (o buksan ang Slider_lapping.sln sa Visual Studio, startup project = Dashboard)
+-Run      : dotnet run --project Dashboard\Dashboard.csproj   (o buksan ang BMWW.sln sa Visual Studio, startup project = Dashboard)
 diff --git a/SettingsWindow.xaml b/SettingsWindow.xaml
 deleted file mode 100644
 index 0e1efcb..0000000

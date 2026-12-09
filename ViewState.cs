@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// Shift ng oras ngayon bilang key ("yyyy-MM-dd|Morning" o "yyyy-MM-dd|Night"), base sa Shift times sa Settings.

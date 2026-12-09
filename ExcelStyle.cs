@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 
 /// <summary>
-/// Pare-parehong itsura ng LAHAT ng Excel na ginagawa o ina-update ng TDK-TPC (Slider_lapping) at ng Dashboard:
+/// Pare-parehong itsura ng LAHAT ng Excel na ginagawa o ina-update ng TDK-TPC (BMWW) at ng Dashboard:
 ///   - puting background (walang gridlines), text naka-center (pahalang at patayo), wrap text, auto fit
 ///   - lahat ng header ay may kulay (asul, puting bold na text)
 ///   - bawat data ay table format na Table Style Dark 10 (totoong Excel Table)
@@ -228,7 +228,7 @@ internal static class XlStyle
     // ------------------------------------------------------------------ group sheet (SHIFT / LOT UNIT / MACHINE / DATE + lot table)
 
     /// <summary>
-    /// Sheet ng group (Slider_lapping at Dashboard): row 1..top-1 = label (SHIFT, LOT UNIT, MACHINE, DATE, NAME, LAST UPDATED) at value,
+    /// Sheet ng group (BMWW at Dashboard): row 1..top-1 = label (SHIFT, LOT UNIT, MACHINE, DATE, NAME, LAST UPDATED) at value,
     /// header sa row `top`, data hanggang lastRow. May merge ang table kaya Dark 10 look ang ginagamit. Ligtas ulitin (ginagamit din sa update).
     /// </summary>
     public static void GroupSheet(IXLWorksheet ws, int top, int cols, int lastRow)

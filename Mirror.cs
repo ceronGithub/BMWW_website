@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>Resulta ng pagsulat sa saving path at server path.</summary>
 public record MirrorResult(bool SavingOk, bool ServerOk, string? Error)

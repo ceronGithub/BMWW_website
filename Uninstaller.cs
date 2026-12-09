@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>Isang buburaing bagay (folder o file) sa listahan ng uninstaller.</summary>
 public record UninstallItem(string Group, string Path, bool IsDirectory, int Files, long Bytes);
@@ -30,22 +30,22 @@ public class UninstallResult
 /// S4-26 - TDK-TPC UNINSTALLER. Binubura ang LAHAT ng ginawa ng app para sa PC na ito, para hindi na manual ang pagbura
 /// bago i-uninstall ang app:
 ///   Saving path : [Saving]\...\[PC name]\ (lahat ng folder na ang pangalan ay ang PC name, hanggang 3 antas ang lalim)
-///                 at ang [Saving]\Slider_lapping_settings.json
+///                 at ang [Saving]\BMWW_settings.json
 ///   Server path : [Server]\sender\[PC name]\[Sender name]\ (ang sender folder ng PC na ito lang; hindi ginagalaw ang ibang PC / machine)
-///   PC          : %AppData%\Slider_lapping (pointer, settings, BAT data), Startup / Desktop shortcut ng mga BAT at ng app
+///   PC          : %AppData%\BMWW (pointer, settings, BAT data), Startup / Desktop shortcut ng mga BAT at ng app
 ///   BAT         : Sender_Sync, machine_status_detector, endorsement_updater (huminto + inalis sa startup)
 /// HINDI ginagalaw: ang Data sources, ang mga file sa labas ng mga nasa itaas, at [Server]\settings (shared ng lahat ng PC).
 /// DELIKADO: permanent ang pagbura. Kaya may listahan muna at kailangang i-type ang pangalan ng PC (UninstallWindow).
 /// </summary>
 public static class Uninstaller
 {
-    private const string SettingsFileName = "Slider_lapping_settings.json";
+    private const string SettingsFileName = "BMWW_settings.json";
 
     /// <summary>True pagkatapos ng uninstall: wala nang sinusulat ang app (SettingsService.Save) para hindi mabuhay ulit ang mga file.</summary>
     public static bool Finished { get; private set; }
 
     public static string AppDataDir =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Slider_lapping");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BMWW");
 
     private static string Machine => SettingsRules.MachineFolderName;
 

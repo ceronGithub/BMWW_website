@@ -3,7 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// Mouse wheel sa table na may sariling Y scroll (MaxHeight): ang table muna ang gagalaw; kapag nasa taas / baba na siya,

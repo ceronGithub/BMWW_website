@@ -1,7 +1,7 @@
 <UserControl x:Class="Dashboard.EndorsementTab"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:sl="clr-namespace:Slider_lapping"
+             xmlns:sl="clr-namespace:BMWW"
              xmlns:local="clr-namespace:Dashboard">
 
     <!-- Dalawang layout ng pahina ng machine: Magazine (pinili, default) at Classic (ang dati, EndorsementPage). Ang LAYOUT button ang nagpapalit. -->

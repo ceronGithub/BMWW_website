@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 // ---------- Trend (port ng trend-config.js, trend-reader.js, trend-limits.js, trend-overrides.js ng BMWW_website developerOne) ----------
 
@@ -273,11 +273,11 @@ public static class TrendAnalysis
         s.TrendLimits.Values.Any(l => l.Ucl != null || l.Cl != null || l.Lcl != null);
 }
 
-/// <summary>Mga Set ng user (slot key -> record id). Naka-save sa %AppData%\Slider_lapping\trend_overrides.json (kapareho ng bmww.trendOverrides sa website).</summary>
+/// <summary>Mga Set ng user (slot key -> record id). Naka-save sa %AppData%\BMWW\trend_overrides.json (kapareho ng bmww.trendOverrides sa website).</summary>
 public static class TrendOverrides
 {
     private static readonly string FilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Slider_lapping", "trend_overrides.json");
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BMWW", "trend_overrides.json");
 
     public static Dictionary<string, string> Load()
     {

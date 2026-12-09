@@ -5,7 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// Line chart ng isang value ng Trend (native WPF): UCL / CL / LCL, pulang point kapag labas sa limit,

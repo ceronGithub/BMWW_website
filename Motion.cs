@@ -5,7 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>Maliliit na helper para sa smooth animations (fade, slide, stagger).</summary>
 public static class Motion

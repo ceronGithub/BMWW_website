@@ -3,15 +3,15 @@ using System.Text.Json;
 using System.Windows;
 using Microsoft.Win32;
 
-namespace Slider_lapping;
+namespace BMWW;
 
-/// <summary>Sariling settings ng Monitor (Sec 12.2): Server path lang. %APPDATA%\Slider_lapping\monitor_settings.json</summary>
+/// <summary>Sariling settings ng Monitor (Sec 12.2): Server path lang. %APPDATA%\BMWW\monitor_settings.json</summary>
 public class MonitorSettings
 {
     public string ServerPath { get; set; } = "";
 
     private static readonly string FilePath =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Slider_lapping", "monitor_settings.json");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BMWW", "monitor_settings.json");
 
     public static MonitorSettings Load()
     {

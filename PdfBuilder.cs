@@ -2,7 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>Isang larawan (JPEG) na magiging isang pahina ng PDF.</summary>
 public record PdfImage(byte[] Jpeg, int Width, int Height);

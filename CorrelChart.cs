@@ -4,7 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// BK585, AA436: native na Correl chart (Master / Calibration) sa halip na larawan. X = Master, Y = Actual; may data points

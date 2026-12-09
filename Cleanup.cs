@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>Resulta ng isang cleanup.</summary>
 public class CleanupResult

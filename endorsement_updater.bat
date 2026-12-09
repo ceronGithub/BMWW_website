@@ -11,14 +11,14 @@ rem    [Saving path / Server path]\endorsement\[date]-[shift]\Endorsement_[date]
 rem  New shift = a new Excel file (the finished shift is saved one last time).
 rem  It only reads the folders; it writes only into the endorsement folder.
 rem  Needs TDK-TPC.exe in the same folder (or in the publish folder next to this file).
-rem  Log: %APPDATA%\Slider_lapping\endorsement_updater\updater.log
+rem  Log: %APPDATA%\BMWW\endorsement_updater\updater.log
 rem ============================================================
 
 set "EXE="
 for %%P in ("%~dp0TDK-TPC.exe" "%~dp0publish\TDK-TPC.exe" "%~dp0bin\Release\net8.0-windows\win-x64\TDK-TPC.exe" "%~dp0bin\Debug\net8.0-windows\win-x64\TDK-TPC.exe") do (
     if not defined EXE if exist "%%~P" set "EXE=%%~P"
 )
-set "APPDIR=%APPDATA%\Slider_lapping\endorsement_updater"
+set "APPDIR=%APPDATA%\BMWW\endorsement_updater"
 set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
 set "VBS=%STARTUP%\TDK-TPC Endorsement Updater.vbs"
 set "BEAT=%APPDIR%\heartbeat.txt"
@@ -131,6 +131,6 @@ echo   %~dp0
 echo   %~dp0publish\
 echo   %~dp0bin\Release\net8.0-windows\win-x64\
 echo   %~dp0bin\Debug\net8.0-windows\win-x64\
-echo Publish TDK-TPC first (Slider_lapping.bat, option 2), or put this BAT next to TDK-TPC.exe.
+echo Publish TDK-TPC first (BMWW.bat, option 2), or put this BAT next to TDK-TPC.exe.
 pause
 goto menu

@@ -7,7 +7,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>Isang group o tag card sa screen.</summary>
 public class LotCard

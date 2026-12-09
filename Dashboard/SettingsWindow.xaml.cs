@@ -20,7 +20,7 @@ public partial class SettingsWindow : Window
     {
         InitializeComponent();
         MaxHeight = SystemParameters.WorkArea.Height - 20;     // hindi lalampas sa screen; ang laman ay nag-i-scroll
-        Loaded += (_, _) => { try { Slider_lapping.ButtonIcons.Apply(this); } catch { /* icon lang; ligtas laktawan */ } };   // S4-29
+        Loaded += (_, _) => { try { BMWW.ButtonIcons.Apply(this); } catch { /* icon lang; ligtas laktawan */ } };   // S4-29
 
         ServerBox.Text = current.ServerPath;
         var upd = TdkTpc.Update.UpdateSource.Load();
@@ -260,7 +260,7 @@ public partial class SettingsWindow : Window
     private void UpdatePasswordText()
     {
         PasswordText.Text = "Games password: saved in the Server path (locked file)";
-        PasswordBtn.Visibility = Visibility.Collapsed;      // walang palitan dito; ang Slider_lapping Settings lang ang makakapagpalit
+        PasswordBtn.Visibility = Visibility.Collapsed;      // walang palitan dito; ang BMWW Settings lang ang makakapagpalit
     }
 
     /// <summary>Palitan (hinihingi ang kasalukuyan) o gumawa ng password. Nasa Result lang ito; mase-save kapag pinindot ang Save.</summary>

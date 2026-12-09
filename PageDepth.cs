@@ -4,7 +4,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// S4-29 (GOLDEN RULE: modern, 3D / may lalim, buhay) para sa Search Files at Master Unit.

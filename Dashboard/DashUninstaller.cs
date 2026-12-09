@@ -7,7 +7,7 @@ using System.Windows.Media;
 namespace Dashboard;
 
 /// <summary>
-/// S4-26 - TDK-TPC-DASHBOARD UNINSTALLER (kapareho ng Slider_lapping\Uninstaller.cs, pero para sa Dashboard).
+/// S4-26 - TDK-TPC-DASHBOARD UNINSTALLER (kapareho ng BMWW\Uninstaller.cs, pero para sa Dashboard).
 /// Ang Dashboard ay may isinusulat na maliliit na file sa Server path (edit ng user: row_edits.json, group_overrides.json, group_titles.json, names.json,
 /// wafer_limits.json at games_password.lock). Pag-aari ang mga iyon ng lahat ng PC / user at ng TDK-TPC ng machine, kaya HINDI binubura ng uninstaller.
 /// Ang mga Excel na na-export (EXPORT TO EXCEL) ay nasa lugar na pinili ng user, kaya hindi rin ginagalaw.
@@ -16,7 +16,7 @@ namespace Dashboard;
 ///   Startup: "TDK-TPC Dashboard Reader.vbs", "TDK-TPC Dashboard Server Reader.vbs" at "TDK-TPC Dashboard CLO1A Reader.vbs"
 ///   Hinihinto: dashboard_reader at dashboard_server_reader (ang mga BAT)
 /// HINDI ginagalaw: ang Server path (kasama ang shared na settings at Games password), ang Data sources, at ang data ng TDK-TPC
-/// (%AppData%\Slider_lapping; iyon ay ang uninstaller ng TDK-TPC). DELIKADO: permanent; may listahan muna at kailangang i-type ang pangalan ng PC.
+/// (%AppData%\BMWW; iyon ay ang uninstaller ng TDK-TPC). DELIKADO: permanent; may listahan muna at kailangang i-type ang pangalan ng PC.
 /// </summary>
 public static class DashUninstaller
 {

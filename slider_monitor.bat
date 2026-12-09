@@ -23,7 +23,7 @@ echo   %~dp0publish\
 echo   %~dp0bin\Release\net8.0-windows\win-x64\
 echo   %~dp0bin\Debug\net8.0-windows\win-x64\
 echo.
-echo Publish TDK-TPC first (Slider_lapping.bat, option 2), or put this BAT next to TDK-TPC.exe.
+echo Publish TDK-TPC first (BMWW.bat, option 2), or put this BAT next to TDK-TPC.exe.
 pause
 exit /b 1
 

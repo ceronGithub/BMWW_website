@@ -12,7 +12,7 @@ rem  It only reads files. Needs machine_status_detector.ps1 in the same folder.
 rem ============================================================
 
 set "PS1=%~dp0machine_status_detector.ps1"
-set "APPDIR=%APPDATA%\Slider_lapping\StatusDetector"
+set "APPDIR=%APPDATA%\BMWW\StatusDetector"
 set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
 set "VBS=%STARTUP%\TDK-TPC Status Detector.vbs"
 set "BEAT=%APPDIR%\heartbeat.txt"

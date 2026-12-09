@@ -1,6 +1,6 @@
 TDK-TPC Dashboard (read-only)
 =============================
-Hiwalay na WPF project sa loob ng Slider_lapping.sln. Binabasa lang ang SERVER PATH; walang sinusulat o binabago doon.
+Hiwalay na WPF project sa loob ng BMWW.sln. Binabasa lang ang SERVER PATH; walang sinusulat o binabago doon.
 
 Ipinapakita:
   - Machines             : OPERATIONAL / UNDER-MAINT, reason, fail count, huling Master at Calibration
@@ -21,4 +21,4 @@ Games    : may password (Settings > Games > Create/Change password; hash lang an
            Walang laro na kusang tumatakbo: kailangan i-click ang START sa bawat laro (pati pagkatapos ng game over). Humihinto ang Snake kapag umalis ang user sa window.
 Log      : %APPDATA%\Dashboard\dashboard.log
 Design   : ginagamit ang ..\Theme.xaml ng TDK-TPC (naka-link, hindi kinopya).
-Run      : dotnet run --project Dashboard\Dashboard.csproj   (o buksan ang Slider_lapping.sln sa Visual Studio, startup project = Dashboard)
+Run      : dotnet run --project Dashboard\Dashboard.csproj   (o buksan ang BMWW.sln sa Visual Studio, startup project = Dashboard)

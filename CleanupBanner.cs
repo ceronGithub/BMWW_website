@@ -3,7 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// S4-10 (d)(e): manipis na amber na banner na may gumagalaw na text (marquee) at X na pansamantalang nagtatago (babalik kinabukasan

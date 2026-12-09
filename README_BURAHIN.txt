@@ -1,4 +1,4 @@
-MANUAL (GitHub web / phone), branch slider_lapping
+MANUAL (GitHub web / phone), branch BMWW
 
 1) I-upload at palitan (overwrite):
    - MainWindow.xaml.cs            -> root ng repo

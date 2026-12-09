@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// ALARM: hinahanap kung may bukas na window sa PC na ito na ang title ay naglalaman ng alinman sa tinype ng user sa

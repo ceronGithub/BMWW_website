@@ -12,14 +12,14 @@ namespace Dashboard;
 /// <summary>
 /// CLO1A tab > MASTER correlation (read-only). Ang MASTER na file na ipinasa ng clo1a_sync (hal. 12061AP07M1: header + "RES:" na linya, 150 values)
 /// ay iniuugnay sa reference ng CLO1A Master preparation (Targeting\reference.json > Clo1aDeltaH, isang value kada position).
-/// Kapareho ng Master correl ng slider lapping: X = Master (reference), Y = Actual (RES), regression (R2, Slope, Intercept), kulay Green / Yellow / Red kada point,
+/// Kapareho ng Master correl ng BMWW: X = Master (reference), Y = Actual (RES), regression (R2, Slope, Intercept), kulay Green / Yellow / Red kada point,
 /// at status PASS / WARNING / FAIL ayon sa R2 (kaparehong limit ng MasterConfig: PASS &gt;= 0.99, FAIL &lt; 0.97).
 /// Mga value na 0.00 = walang reading (hindi binibilang). Mga value na Max / Min ng header (saturated) at mga spike = Red, hindi kasama sa regression.
 /// Walang sinusulat sa server o sa source; binabasa lang ang file (galing sa lokal na kopya ng clo1a_reader.bat, o direkta sa server kung wala pa roon).
 /// </summary>
 public static class Clo1aMaster
 {
-    // kapareho ng MasterConfig ng slider lapping (PassMin / FailBelow)
+    // kapareho ng MasterConfig ng BMWW (PassMin / FailBelow)
     private const double PassMin = 0.99;
     private const double FailBelow = 0.97;
     // Green: hanggang 2 sigma ng residual; Yellow: hanggang 3 sigma; lampas diyan = spike (Red, hindi kasama sa regression)

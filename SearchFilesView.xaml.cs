@@ -8,7 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>Isang source row (CLO1A / CLO1A1): checkbox, path at status.</summary>
 public class SourceRowVm : CheckedPathVm
@@ -45,7 +45,7 @@ public partial class SearchFilesView : UserControl
     private const int AutoSeconds = 2;
 
     private static readonly string AppDataDir =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Slider_lapping");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BMWW");
     private static readonly string LastDestinationFile = Path.Combine(AppDataDir, "last_destination.txt");
 
     public SearchFilesView()

@@ -4,7 +4,7 @@ using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// S4-06b / S4-07a: animation ng mga chart (Master Correl scatter, Diff vs Master, Repeatability, Trend at Master trend).

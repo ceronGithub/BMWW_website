@@ -7,7 +7,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Shell;
 using System.Windows.Threading;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 public partial class MainWindow : Window
 {

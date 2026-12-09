@@ -3,7 +3,7 @@ using System.Globalization;
 using System.IO;
 using ClosedXML.Excel;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>Resulta ng export: mga file na nagawa at mga error (bawat root ay hiwalay, kaya puwedeng may isang pumalya).</summary>
 public class ExportResult

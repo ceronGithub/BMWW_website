@@ -5,7 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>Isang row ng "Records of the day".</summary>
 public class TrendDayRow

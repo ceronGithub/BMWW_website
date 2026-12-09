@@ -1,7 +1,7 @@
-<UserControl x:Class="Slider_lapping.SearchFilesView"
+<UserControl x:Class="BMWW.SearchFilesView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:Slider_lapping"
+             xmlns:local="clr-namespace:BMWW"
              Background="{StaticResource CanvasBrush}">
 
     <!-- Search Files: port ng Search Files ng BMWW_website (developerOne). Hanap sa CLO1A at CLO1A1 (Data source 2 at 3). -->

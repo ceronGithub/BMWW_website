@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// Isinusulat ang [Saving][Server]\machine_status\ongoing.json para makita ng Dashboard kung ano ang ongoing.

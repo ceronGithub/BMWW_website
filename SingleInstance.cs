@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// Sec 1.5 / 4.3 - isang TDK-TPC lang ang tumatakbo. Kapag may nagbukas ulit (halimbawa ang machine_status_detector.bat

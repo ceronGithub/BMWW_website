@@ -3,7 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// S4-24 (A749): credits sa ilalim ng bawat page ng TDK-TPC at ng Dashboard. Manipis na strip (hindi nakakaharang), may icon ng

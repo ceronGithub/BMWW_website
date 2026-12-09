@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Media;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// Port ng Search Files ng BMWW_website (branch developerOne): js/core/file-scanner.js, file-sender.js, send-log.js.

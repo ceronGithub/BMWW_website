@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 // Ibinukod mula sa EndorsementView.xaml.cs para magamit din ng Dashboard (naka-link sa Dashboard.csproj).
 // Walang ibang kailangan kundi System.Windows.Media. Ang EndorsementPage.xaml ay nagba-bind sa mga property dito.

@@ -1,4 +1,4 @@
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// Constants ng Calibration (port ng calibration-config.js, barcode-checker-config.js at calibration-repeatability-config.js

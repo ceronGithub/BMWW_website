@@ -3,10 +3,10 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
-/// Games password ng Dashboard at ang LOCK password nito. Ang Slider_lapping Settings lang ang makakapag-set ng dalawa.
+/// Games password ng Dashboard at ang LOCK password nito. Ang BMWW Settings lang ang makakapag-set ng dalawa.
 /// File: [Server path]\settings\games_password.lock (V2; ang V1 na lumang file ay tinatanggap at ginagawang V2 sa unang pagsulat).
 ///  - Ang Games password ay naka-encrypt (AES-256-CBC + HMAC-SHA256, key galing sa AppKey) para mabasa ng Dashboard (Dashboard\GamesLock.cs).
 ///  - Ang lock password ay hindi naka-save mismo: LockSalt + LockHash (PBKDF2-SHA256). Kasama ito sa MAC. Ang Dashboard ay hindi ginagamit ito.

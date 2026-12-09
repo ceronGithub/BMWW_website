@@ -7,7 +7,7 @@ namespace Dashboard;
 
 /// <summary>
 /// S4-22 (AB681): TAGS sa sidebar. Pill badge na may kulay at icon kada tag, bilang ng lot na may tag, at bar ng bahagi sa lahat ng lot.
-/// Read-only: ang tag ay itinatakda pa rin sa Lot tracking (Per shift TAG dropdown) o sa Slider_lapping. Ang pinagmulan ay ang mga lot na
+/// Read-only: ang tag ay itinatakda pa rin sa Lot tracking (Per shift TAG dropdown) o sa BMWW. Ang pinagmulan ay ang mga lot na
 /// nasa Dashboard na (walang bagong file, walang sinusulat). Binubuo lang ulit kapag nagbago ang bilang kada tag (hindi nare-reset ang animation kada refresh).
 /// </summary>
 public static class TagsPage

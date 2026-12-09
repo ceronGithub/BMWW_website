@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Foreground="{DynamicResource InkBrush}">
     <!--
-        Endorsement layout "Magazine" (pinili ng user, layout 29) para sa Dashboard lang. DataContext = Slider_lapping.EndorsementCard (kapareho ng EndorsementPage).
+        Endorsement layout "Magazine" (pinili ng user, layout 29) para sa Dashboard lang. DataContext = BMWW.EndorsementCard (kapareho ng EndorsementPage).
         Ayos: band 1 = Master chart (kaliwa, malaki) | header + status circle (kanan);
               band 2 = Trend at Master trend (kaliwa) | KPI (kanan);  band 3 = Lot monitoring (buong lapad).
         Ang Master reading, Repeatability at iba pa ay nasa Classic (toggle na LAYOUT sa itaas ng tab). Walang binago sa EndorsementPage (TDK-TPC, PDF / print).

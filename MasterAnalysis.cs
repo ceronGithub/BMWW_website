@@ -2,7 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.RegularExpressions;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 // ---------- mga resulta ----------
 

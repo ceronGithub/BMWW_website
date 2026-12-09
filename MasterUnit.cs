@@ -4,7 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// Sec 5 - Master unit monitoring (Data source 4).

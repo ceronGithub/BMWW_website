@@ -4,7 +4,7 @@ using System.Net.Sockets;
 using System.Windows;
 using System.Windows.Media;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>Resulta ng pag-check ng isang folder path.</summary>
 public enum PathState

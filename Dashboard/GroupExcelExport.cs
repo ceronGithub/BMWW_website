@@ -9,9 +9,9 @@ namespace Dashboard;
 /// <summary>
 /// S5-03e: EXPORT TO EXCEL sa Lot tracking > Per shift &amp; groups (shift card at group card). Ang Dashboard mismo ang gumagawa ng Excel ng group
 /// mula sa laman ng screen (kasama ang mga edit na Operator / Bar type / Tag at ang PREVIOUS ng wafer mula sa LAHAT ng machine), kaya hindi umaasa
-/// sa Slider_lapping. Kapareho ng layout ng group Excel ng Slider_lapping (GroupLotMonitoringExport): row 1-4 SHIFT / LOT UNIT / MACHINE / DATE,
+/// sa BMWW. Kapareho ng layout ng group Excel ng BMWW (GroupLotMonitoringExport): row 1-4 SHIFT / LOT UNIT / MACHINE / DATE,
 /// row 5 NAME, row 6 LAST UPDATED, header sa row 8, ascending ayon sa START.
-/// Hindi isinusulat sa group_lot_monitoring folder ng server (iyon ay sa Slider_lapping lang, para walang banggaan): ang user ang pipili ng lugar (Save As).
+/// Hindi isinusulat sa group_lot_monitoring folder ng server (iyon ay sa BMWW lang, para walang banggaan): ang user ang pipili ng lugar (Save As).
 /// </summary>
 public static class GroupExcelExport
 {
@@ -118,7 +118,7 @@ public static class GroupExcelExport
         all.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
         all.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
 
-        // kulay ng header, text center + wrap, Dark 10 look (may merge), puting background (kapareho ng Slider_lapping)
+        // kulay ng header, text center + wrap, Dark 10 look (may merge), puting background (kapareho ng BMWW)
         XlStyle.GroupSheet(ws, top, Headers.Length, first + n - 1);
 
         ws.SheetView.FreezeRows(top);

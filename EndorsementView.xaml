@@ -1,7 +1,7 @@
-<UserControl x:Class="Slider_lapping.EndorsementView"
+<UserControl x:Class="BMWW.EndorsementView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:Slider_lapping"
+             xmlns:local="clr-namespace:BMWW"
              Background="{StaticResource CanvasBrush}">
 
     <!-- Endorsement tab (Sec 11): read-only. Lahat ng data ay galing sa Server path.

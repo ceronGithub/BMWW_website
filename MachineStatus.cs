@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// Sec 4 - Status ng machine. Laman ng [folder]\machine_status.json sa saving at server (binabasa ng Endorsement tab).

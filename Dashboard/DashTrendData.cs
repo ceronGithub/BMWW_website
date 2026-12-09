@@ -16,7 +16,7 @@ public class DashTrendPoint
     public bool IsSet { get; set; }                     // Set by user
     public double?[] Values { get; set; } = new double?[DashTrendReader.MetricCount];
 
-    /// <summary>"MM/dd Day" o "MM/dd Night" (kapareho ng Slider_lapping).</summary>
+    /// <summary>"MM/dd Day" o "MM/dd Night" (kapareho ng BMWW).</summary>
     public string Label => (Day.Length >= 10 ? Day.Substring(5).Replace('-', '/') : Day) + " " + Shift;
 }
 

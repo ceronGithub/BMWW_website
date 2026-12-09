@@ -2,7 +2,7 @@ using System.IO;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// Pagbasa ng larawan: ang bytes ay binabasa sa background (kinokopya sa memory, hindi nakakandado ang file),

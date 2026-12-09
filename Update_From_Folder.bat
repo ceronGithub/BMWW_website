@@ -29,7 +29,7 @@ set "WATCH=0"
 set "OPEN=TDK-TPC.exe"
 set "ARGSRC="
 set "INSTALL=0"
-set "XF=Update_App.bat Update_From_Folder.bat UPDATE_SOURCE.txt Slider_lapping_settings.json"
+set "XF=Update_App.bat Update_From_Folder.bat UPDATE_SOURCE.txt BMWW_settings.json"
 for %%A in (%*) do call :arg "%%~A"
 
 if "%INSTALL%"=="1" goto :install

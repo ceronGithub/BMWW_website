@@ -7,7 +7,7 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>Isang na-render na pahina ng report (isang machine): larawan para sa print at JPEG para sa PDF.</summary>
 public sealed class ReportPage

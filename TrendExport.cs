@@ -5,7 +5,7 @@ using System.IO.Compression;
 using System.Xml.Linq;
 using ClosedXML.Excel;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// Export ng Trend. Ginagawa sa Saving path AT sa Server path (kung nakalagay ang dalawa):

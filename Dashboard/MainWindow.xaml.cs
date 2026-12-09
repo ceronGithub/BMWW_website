@@ -26,7 +26,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private readonly DispatcherTimer _badgeTimer = new() { Interval = TimeSpan.FromSeconds(12) };     // gaano katagal makikita ang "Data updated" badge
 
-    private readonly Slider_lapping.CleanupBanner _cleanupBanner = new();
+    private readonly BMWW.CleanupBanner _cleanupBanner = new();
     private bool _ready;
     private bool _loading;
     private string _lastSignature = "";
@@ -77,7 +77,7 @@ public partial class MainWindow : Window
 
         Loaded += async (_, _) =>
         {
-            try { Slider_lapping.ButtonIcons.Apply(this); Slider_lapping.PageDepth.Apply(this); }   // S4-29: icon, lalim, fade-in
+            try { BMWW.ButtonIcons.Apply(this); BMWW.PageDepth.Apply(this); }   // S4-29: icon, lalim, fade-in
             catch (Exception ex) { DashLog.Error("Button icons", ex); }
             _ready = true;
             // Per shift: itala ang huling kilos ng user para hindi mabura ang ine-edit kapag nag-auto refresh
@@ -249,7 +249,7 @@ public partial class MainWindow : Window
         try
         {
             if (row != null)
-                correl = Slider_lapping.CorrelChart.Build($"{row.Machine}  -  {row.Kind} Correl", row.Readings.Select(x => (x.Barcode, x.Actual, x.Master, x.Level)), row.RSquare, row.Slope, row.Intercept);
+                correl = BMWW.CorrelChart.Build($"{row.Machine}  -  {row.Kind} Correl", row.Readings.Select(x => (x.Barcode, x.Actual, x.Master, x.Level)), row.RSquare, row.Slope, row.Intercept);
         }
         catch (Exception ex) { DashLog.Error("Correl chart", ex); }
         CorrelHost.Content = correl;
@@ -344,7 +344,7 @@ public partial class MainWindow : Window
             {
                 var c = m.CleanupNext;
                 if (c == null || !c.Enabled || c.NextRun == null || c.NextRun.Value >= best) continue;
-                var t = Slider_lapping.CleanupBanner.TextFor(c.NextRun.Value, now, c.SavingDays, c.ServerDays, c.LotDays, m.Pc + " / " + m.Sender);
+                var t = BMWW.CleanupBanner.TextFor(c.NextRun.Value, now, c.SavingDays, c.ServerDays, c.LotDays, m.Pc + " / " + m.Sender);
                 if (t == null) continue;
                 best = c.NextRun.Value;
                 text = t;
@@ -418,7 +418,7 @@ public partial class MainWindow : Window
     {
         // S4-25: sinasabi ng reader (status.json GamesLock) kung may games_password.lock sa server; wala = LOCKED ang Games
         GamesBtn.ToolTip = reader.State == ServerReaderState.Running && reader.Status?.GamesLock == "NOT_SET"
-            ? "Games is LOCKED: no Games password has been set (Slider_lapping > Settings > Dashboard Games password)."
+            ? "Games is LOCKED: no Games password has been set (BMWW > Settings > Dashboard Games password)."
             : null;
         if (reader.Signature == _readerSig) return;
         bool first = _readerSig == "";
@@ -732,7 +732,7 @@ public partial class MainWindow : Window
     private void Chart_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         if (sender is not Image { Source: { } source } img) return;
-        try { Slider_lapping.EndorsementPage.ShowChartDialog(this, img.Tag as string ?? "Chart", source); }
+        try { BMWW.EndorsementPage.ShowChartDialog(this, img.Tag as string ?? "Chart", source); }
         catch (Exception ex)
         {
             DashLog.Error("Trend chart enlarge", ex);

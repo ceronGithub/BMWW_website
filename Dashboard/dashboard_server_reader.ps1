@@ -19,7 +19,7 @@ $cacheDir     = Join-Path $appData 'ServerCache'
 New-Item -ItemType Directory -Force -Path $readerDir | Out-Null
 New-Item -ItemType Directory -Force -Path $cacheDir  | Out-Null
 $settingsFile = Join-Path $appData 'dashboard_settings.json'
-$tdkMonitor   = Join-Path $env:APPDATA 'Slider_lapping\monitor_settings.json'
+$tdkMonitor   = Join-Path $env:APPDATA 'BMWW\monitor_settings.json'
 $beatFile     = Join-Path $readerDir 'heartbeat.txt'
 $statusFile   = Join-Path $readerDir 'status.json'
 $logFile      = Join-Path $readerDir 'reader.log'

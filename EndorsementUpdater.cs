@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// "--endorsement-updater": walang window. Tuloy-tuloy na binabantayan ang Saving path, Server path at Data source 1, 2, 3.
@@ -9,7 +9,7 @@ namespace Slider_lapping;
 /// (EndorsementXlsx, parehong code ng app). Bagong shift = bagong file; ang katatapos na shift ay sine-save pa ng huling beses.
 /// Binabasa lang ang mga folder. Ang nasusulatan lang ay ang endorsement\ folder (hindi ito binabantayan, para walang paulit-ulit).
 /// Ang laman ng xlsx ay galing sa Server path (EndorsementLoader), kaya lumalabas ang bagong data kapag naiproseso at nasa Server path na.
-/// Log: %APPDATA%\Slider_lapping\endorsement_updater\updater.log, heartbeat.txt. Pinapatakbo ng endorsement_updater.bat.
+/// Log: %APPDATA%\BMWW\endorsement_updater\updater.log, heartbeat.txt. Pinapatakbo ng endorsement_updater.bat.
 /// </summary>
 public static class EndorsementUpdater
 {
@@ -24,7 +24,7 @@ public static class EndorsementUpdater
     private const long MaxLogBytes = 512 * 1024;
 
     private static readonly string Dir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Slider_lapping", "endorsement_updater");
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BMWW", "endorsement_updater");
     private static readonly string LogFile = Path.Combine(Dir, "updater.log");
     private static readonly string BeatFile = Path.Combine(Dir, "heartbeat.txt");
 

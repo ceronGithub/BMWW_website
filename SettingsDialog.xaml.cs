@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Input;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// Ang popup para mag-change ng settings. Dito lang puwedeng mag-edit; ang Settings page ay read-only.

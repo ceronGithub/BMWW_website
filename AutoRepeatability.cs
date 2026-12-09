@@ -2,7 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>Resulta ng auto Master / Calibration Repeatability ng isang shift (para sa progress bar, babala kapag FAIL at log).</summary>
 public class AutoRepeatOutcome

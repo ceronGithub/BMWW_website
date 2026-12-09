@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Windows;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 public partial class App : Application
 {
@@ -21,7 +21,7 @@ public partial class App : Application
             var roots = new List<string>();
             if (!string.IsNullOrWhiteSpace(s.SavingPath)) roots.Add(s.SavingPath);
             if (!string.IsNullOrWhiteSpace(s.ServerPath)) roots.Add(System.IO.Path.Combine(s.ServerPath, "sender"));
-            var log = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Slider_lapping", "excel_restyle", "restyle.log");
+            var log = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BMWW", "excel_restyle", "restyle.log");
             XlRestyle.Run(roots, false, log);
         }
         catch (Exception ex) { ErrorTrap.Log("Excel restyle", ex); }
@@ -31,7 +31,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         // "--restyle-excel" = walang window; ina-update ang mga umiiral nang Excel sa Saving path at Server path para pareho ng bagong style
-        // (excel_restyle.bat). Lumalabas pagkatapos. Log: %APPDATA%\Slider_lapping\excel_restyle\restyle.log
+        // (excel_restyle.bat). Lumalabas pagkatapos. Log: %APPDATA%\BMWW\excel_restyle\restyle.log
         if (e.Args.Any(a => string.Equals(a, "--restyle-excel", StringComparison.OrdinalIgnoreCase)))
         {
             _restyleMutex = new Mutex(true, @"Local\TDK-TPC.ExcelRestyle", out bool createdRestyle);

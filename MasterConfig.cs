@@ -1,4 +1,4 @@
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// Constants ng Master (port ng CONFIG.MASTER, compareConfig at barcodeCheckerConfig ng BMWW_website developerOne).

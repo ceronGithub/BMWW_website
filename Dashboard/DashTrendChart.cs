@@ -10,7 +10,7 @@ using System.Windows.Threading;
 namespace Dashboard;
 
 /// <summary>
-/// S4-11: native chart ng Dashboard > Trend at Master trend (kapareho ng Slider_lapping > Trend).
+/// S4-11: native chart ng Dashboard > Trend at Master trend (kapareho ng BMWW > Trend).
 /// Bawat parameter = isang card (rounded 12) na buong lapad, nakasalansan pababa: header (icon + pamagat, pula kapag may out of limit),
 /// Zoom [-] 100% [+] [100%] na pill buttons, chart (asul na linya, pulang UCL / LCL, berdeng CL, lilang Cantilever change, pulang point kapag labas),
 /// at legend sa ibaba. Gumuguhit ang linya mula kaliwa pakanan (replay kada 60 segundo habang bukas ang page). Ctrl + gulong = zoom.

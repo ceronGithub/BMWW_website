@@ -3,7 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// S4-09 / S4-29 (GOLDEN RULE: may icons, smooth animation) - lalagyan ng icon ang mga button na teksto lang ang laman, at ang icon ay

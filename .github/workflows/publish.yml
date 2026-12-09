@@ -3,7 +3,7 @@ name: Publish self-contained EXE
 on:
   workflow_dispatch:
   push:
-    branches: [ slider_lapping ]
+    branches: [ BMWW ]
 
 permissions:
   contents: write
@@ -21,7 +21,7 @@ jobs:
       # TDK-TPC at Dashboard: parehong self-contained single-file exe, iisang publish folder at iisang zip.
       # Walang magkaparehong pangalan ng file (TDK-TPC.exe / TDK-TPC-Dashboard.exe, magkaiba ang .bat).
       - name: Publish TDK-TPC
-        run: dotnet publish Slider_lapping.csproj -c Release -o publish
+        run: dotnet publish BMWW.csproj -c Release -o publish
 
       - name: Publish Dashboard
         run: dotnet publish Dashboard/Dashboard.csproj -c Release -o publish

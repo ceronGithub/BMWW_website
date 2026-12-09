@@ -1,5 +1,5 @@
 BMWW website - Dashboard: PUTI ang lahat ng font sa content
-Branch: slider_lapping
+Branch: BMWW
 PAANO ILAGAY: kopyahin ang LAMAN ng folder sa ibabaw ng repo (parehong hierarchy). Palitan ang 2 file:
   Dashboard\DashPalette.xaml  (InkBrush = #FFFFFF, MutedBrush = #D5DCE6)
   Dashboard\DashTheme.cs      (parehong kulay sa Dark Console at Lot tracking, para hindi ibalik ng DashTheme.Apply)

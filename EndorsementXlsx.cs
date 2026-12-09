@@ -3,7 +3,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// Endorsement bilang Excel (.xlsx), kusang nagagawa pagpasok ng bagong shift (kasabay ng PDF, parehong folder):

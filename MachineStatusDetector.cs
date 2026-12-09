@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>Ano ang nadetect sa isang scan (para sa auto-focus at auto correl ng MainWindow).</summary>
 public class DetectorEvent

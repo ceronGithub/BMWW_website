@@ -1,7 +1,7 @@
-<Window x:Class="Slider_lapping.MainWindow"
+<Window x:Class="BMWW.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:local="clr-namespace:Slider_lapping"
+        xmlns:local="clr-namespace:BMWW"
         Title="TDK-TPC" Icon="TDK-TPC.ico" Width="1200" Height="680" MinWidth="1200" MinHeight="560"
         WindowState="Maximized" WindowStartupLocation="CenterScreen" Style="{StaticResource AppWindow}"
         Loaded="Window_Loaded">
@@ -74,7 +74,7 @@
 
                 <StackPanel Margin="24,26,16,22">
                     <TextBlock Text="TDK-TPC" FontSize="22" FontWeight="SemiBold" Foreground="White"/>
-                    <TextBlock Text="Slider lapping" FontSize="11" Foreground="{StaticResource BarMutedBrush}" Margin="0,2,0,0"/>
+                    <TextBlock Text="BMWW" FontSize="11" Foreground="{StaticResource BarMutedBrush}" Margin="0,2,0,0"/>
                 </StackPanel>
 
                 <Border Grid.Row="1" Height="1" Background="#2E3944" Margin="16,0,16,12"/>

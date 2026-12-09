@@ -71,7 +71,7 @@ public partial class EndorsementTab : UserControl
             return;
         }
 
-        var keep = (MachineTabs.SelectedItem as Slider_lapping.EndorsementCard)?.Key;
+        var keep = (MachineTabs.SelectedItem as BMWW.EndorsementCard)?.Key;
         var cards = snap.Machines.Select(m => DashEndorsement.Build(m, shifts, key)).ToList();
         _count = cards.Count;
         EmptyNote.Visibility = Visibility.Collapsed;

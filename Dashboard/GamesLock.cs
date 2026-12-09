@@ -10,16 +10,16 @@ namespace Dashboard;
 ///   [Server path]\settings\games_password.lock
 /// Ang laman ng file ay naka-encrypt (AES-256-CBC + HMAC-SHA256) gamit ang lock password, kaya hindi ito mababasa o mapapalitan ng kamay.
 /// Kapag palitan ng ibang file na hindi gawa gamit ang lock password, hindi ito tatanggapin (hindi mabubuksan ang Games).
-/// Ang Slider_lapping (TDK-TPC) Settings lang ang makakapag-set ng Games password at ng lock password (kailangan ang lock password).
+/// Ang BMWW (TDK-TPC) Settings lang ang makakapag-set ng Games password at ng lock password (kailangan ang lock password).
 /// Ang Dashboard ay bumabasa lang: wala itong lock password; ang AppKey ay panloob na susi lang para mabasa ang file (hindi ang lock password).
-/// V2 ng file: may LockSalt / LockHash (hash ng lock password; para sa Slider_lapping lang) na kasama sa MAC.
-/// Kapag WALA pang lock file, LOCKED ang Games (S4-25): hindi na ito gumagawa ng default na file. Ang Slider_lapping Settings > Dashboard Games password ang gumagawa nito.
+/// V2 ng file: may LockSalt / LockHash (hash ng lock password; para sa BMWW lang) na kasama sa MAC.
+/// Kapag WALA pang lock file, LOCKED ang Games (S4-25): hindi na ito gumagawa ng default na file. Ang BMWW Settings > Dashboard Games password ang gumagawa nito.
 /// Paalala: nasa code ang lock password, kaya proteksyon ito laban sa kusang pagpalit / pagbasa, hindi laban sa taong may access sa source code.
 /// </summary>
 public static class GamesLock
 {
     public const string DefaultPassword = "CeronMatthewCalsena@123456789";
-    private const string AppKey = "M@y121997";       // panloob na susi ng file (hindi ang lock password; pareho sa Slider_lapping\GamesLockFile.AppKey)
+    private const string AppKey = "M@y121997";       // panloob na susi ng file (hindi ang lock password; pareho sa BMWW\GamesLockFile.AppKey)
 
     public const string Folder = "settings";
     public const string FileName = "games_password.lock";
@@ -30,7 +30,7 @@ public static class GamesLock
         string.IsNullOrWhiteSpace(serverPath) ? null : Path.Combine(serverPath.Trim(), Folder, FileName);
 
     public const string NotSetMessage =
-        "Games is LOCKED: no Games password has been set yet. Set it in Slider_lapping > Settings > Dashboard Games password " +
+        "Games is LOCKED: no Games password has been set yet. Set it in BMWW > Settings > Dashboard Games password " +
         "(use \"Reset Games password to default\" for the default password), then try again.";
 
     /// <summary>True kung may lock file na sa Server path. False = LOCKED ang Games. Walang ibinabato (hindi maabot = false).</summary>
@@ -62,7 +62,7 @@ public static class GamesLock
             }
             if (!TryRead(path, out stored))
             {
-                error = "The Games password lock file is not valid (it was not made by Slider_lapping Settings). Games stays locked until the lock file is replaced.";
+                error = "The Games password lock file is not valid (it was not made by BMWW Settings). Games stays locked until the lock file is replaced.";
                 return false;
             }
         }
@@ -99,7 +99,7 @@ public static class GamesLock
         public string Data { get; set; } = "";
         public string Mac { get; set; } = "";
         public string LockSalt { get; set; } = "";     // V2: salt ng lock password hash
-        public string LockHash { get; set; } = "";     // V2: PBKDF2 hash ng lock password (ang Slider_lapping lang ang gumagamit)
+        public string LockHash { get; set; } = "";     // V2: PBKDF2 hash ng lock password (ang BMWW lang ang gumagamit)
     }
 
     private static readonly JsonSerializerOptions Opt = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };

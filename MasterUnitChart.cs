@@ -4,7 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// S4-10b: line chart ng Master Unit. Isang master slider (barcode) kada chart: X = bawat compute (petsa at oras),

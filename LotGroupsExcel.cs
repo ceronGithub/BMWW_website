@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using ClosedXML.Excel;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// Excel ng lot group (kasama ng CSV): [Saving path]\lot_groups\[wafer]\[PC]\[wafer].xlsx at

@@ -4,7 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// Ang Settings page: ipinapakita lang ang kasalukuyang settings (hindi puwedeng i-edit dito).
@@ -35,7 +35,7 @@ public partial class SettingsInfoView : UserControl
     private readonly System.Windows.Threading.DispatcherTimer _syncTimer;
 
     private static readonly string SyncDir = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Slider_lapping", "SenderSync");
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BMWW", "SenderSync");
 
     private void SyncRefresh_Click(object sender, RoutedEventArgs e) { RefreshSyncStatus(); RefreshBatStatuses(); }
 
@@ -47,7 +47,7 @@ public partial class SettingsInfoView : UserControl
 
     /// <summary>
     /// Tinitingnan kung talagang tumatakbo ang Sender_Sync.bat. Ang BAT ay nag-a-update ng heartbeat.txt
-    /// sa %AppData%\Slider_lapping\SenderSync tuwing check; kapag sariwa pa ang file, tumatakbo ito.
+    /// sa %AppData%\BMWW\SenderSync tuwing check; kapag sariwa pa ang file, tumatakbo ito.
     /// </summary>
     private void RefreshSyncStatus()
     {
@@ -176,14 +176,14 @@ public partial class SettingsInfoView : UserControl
     private static readonly BatGuide[] BatGuides =
     {
         new("Machine Status Detector (BAT)", "machine_status_detector.bat",
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Slider_lapping", "StatusDetector"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BMWW", "StatusDetector"),
             60, "TDK-TPC Status Detector.vbs", new[]
             {
                 ("Purpose", "machine_status_detector.bat watches Data source 1 to 4 (set in these Settings) and checks them every 15 seconds. When a new or changed CSV appears while TDK-TPC is closed, it opens TDK-TPC by itself. If TDK-TPC is already open, TDK-TPC brings itself to the front, updates the machine status and runs the auto correl. It only reads files; it never writes or deletes anything in the data sources."),
                 ("Install", "1. Press Open machine_status_detector.bat location (below).\n2. Double-click machine_status_detector.bat and choose [1] Install.\nIt starts now, hidden in the background, and adds itself to Windows Startup so it starts at every login. machine_status_detector.ps1 must stay in the same folder as the BAT."),
                 ("Start", "To start it by hand for this session only, choose [3] Start. To stop it, choose [4] Stop. To watch it work in the BAT window, choose [6] Watch live. Only one detector can run at a time."),
                 ("Uninstall", "Double-click machine_status_detector.bat and choose [2] Uninstall. It stops the detector and removes it from Windows Startup. Nothing in the data sources is deleted."),
-                ("Good to know", "The detector reads the Data sources from the settings file in your Saving path, so after you change them here it uses the new paths on its next check. Choose [5] Status in the BAT to see if it is running and the last log lines. The log is in %AppData%\\Slider_lapping\\StatusDetector\\detector.log."),
+                ("Good to know", "The detector reads the Data sources from the settings file in your Saving path, so after you change them here it uses the new paths on its next check. Choose [5] Status in the BAT to see if it is running and the last log lines. The log is in %AppData%\\BMWW\\StatusDetector\\detector.log."),
             }),
         new("Monitor (BAT)", "slider_monitor.bat", null, 0, null, new[]
             {
@@ -216,7 +216,7 @@ public partial class SettingsInfoView : UserControl
                 ("Purpose", "excel_restyle.bat updates the Excel files that already exist (created before the new style) so they look like the new ones: white background, colored headers, centered wrapped text, auto fit and Table Style Dark 10. Tables with merged cells get the Dark 10 look, because Excel does not allow merged cells inside a real table."),
                 ("Files", "It looks in the Saving path and in [Server path]\\sender: group_lot_monitoring\\*.xlsx, lot_monitoring.xlsx, and the Correlation and Repeatability exports. It does not touch Endorsement_*.xlsx (the Endorsement Auto Updater rebuilds the current shift) or the trend files (rebuilt on the next Run Trend / Update Master Trend), and never a file that has a chart."),
                 ("Use", "1. Press Open excel_restyle.bat location (below).\n2. Double-click excel_restyle.bat and choose [1] Restyle now to update the old files once, or [2] Install to run it hidden at every Windows login.\nEach file is marked when it is done, so running it again only touches the files that are not updated yet."),
-                ("Good to know", "A file that is open in Excel is skipped and tried again the next time. Choose [4] Show log in the BAT to see what was updated. The log is in %AppData%\\Slider_lapping\\excel_restyle\\restyle.log. TDK-TPC.exe must be in the same folder as the BAT."),
+                ("Good to know", "A file that is open in Excel is skipped and tried again the next time. Choose [4] Show log in the BAT to see what was updated. The log is in %AppData%\\BMWW\\excel_restyle\\restyle.log. TDK-TPC.exe must be in the same folder as the BAT."),
             }),
         new("Dashboard Excel Restyle (BAT)", "dashboard_excel_restyle.bat", null, 0, null, new[]
             {

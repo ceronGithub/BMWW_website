@@ -15,14 +15,14 @@ rem  Each file is marked once it is done, so running this again only touches the
 rem  A file that is open in Excel is skipped and tried again the next time. Files that contain a chart are never touched.
 rem  Install = run it once at every Windows login (hidden), so old files are always brought to the new look.
 rem  Needs TDK-TPC.exe in the same folder (or in the publish folder next to this file).
-rem  Log: %APPDATA%\Slider_lapping\excel_restyle\restyle.log
+rem  Log: %APPDATA%\BMWW\excel_restyle\restyle.log
 rem ============================================================
 
 set "EXE="
 for %%P in ("%~dp0TDK-TPC.exe" "%~dp0publish\TDK-TPC.exe" "%~dp0bin\Release\net8.0-windows\win-x64\TDK-TPC.exe" "%~dp0bin\Debug\net8.0-windows\win-x64\TDK-TPC.exe") do (
     if not defined EXE if exist "%%~P" set "EXE=%%~P"
 )
-set "APPDIR=%APPDATA%\Slider_lapping\excel_restyle"
+set "APPDIR=%APPDATA%\BMWW\excel_restyle"
 set "LOG=%APPDIR%\restyle.log"
 set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
 set "VBS=%STARTUP%\TDK-TPC Excel Restyle.vbs"

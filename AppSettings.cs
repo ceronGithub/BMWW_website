@@ -1,7 +1,7 @@
 using System.IO;
 using System.Text.Json;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 public class AppSettings
 {
@@ -224,16 +224,16 @@ public enum SettingsCheck
 }
 
 /// <summary>
-/// Ang settings file ay naka-save sa loob ng Saving Path:  [SavingPath]\Slider_lapping_settings.json
+/// Ang settings file ay naka-save sa loob ng Saving Path:  [SavingPath]\BMWW_settings.json
 /// Para malaman ng app kung nasaan ang Saving Path pag bukas, may maliit na pointer file
-/// sa %AppData%\Slider_lapping\location.txt na ang laman lang ay ang Saving Path.
+/// sa %AppData%\BMWW\location.txt na ang laman lang ay ang Saving Path.
 /// </summary>
 public static class SettingsService
 {
-    private const string SettingsFileName = "Slider_lapping_settings.json";
+    private const string SettingsFileName = "BMWW_settings.json";
 
     private static readonly string AppDataDir =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Slider_lapping");
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BMWW");
     private static readonly string PointerFile = Path.Combine(AppDataDir, "location.txt");
     private static readonly string LegacyFile = Path.Combine(AppDataDir, "settings.json"); // lumang location
 

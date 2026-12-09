@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 // ---------- mga resulta ----------
 

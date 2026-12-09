@@ -3,7 +3,7 @@ using System.IO;
 using System.Text;
 using ClosedXML.Excel;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>
 /// T14 - Lot Monitoring bilang sariling subfolder (hiwalay sa lot_tracking, na binabasa ng Dashboard at Endorsement; hindi ginagalaw):

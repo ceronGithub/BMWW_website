@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Windows.Controls;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 /// <summary>Isang linya ng label at value na pang-display lang (read-only).</summary>
 public class InfoRowVm

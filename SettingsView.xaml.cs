@@ -7,7 +7,7 @@ using System.Windows.Media;
 using Microsoft.Win32;
 using TdkTpc.Update;
 
-namespace Slider_lapping;
+namespace BMWW;
 
 public class PathItem : CheckedPathVm
 {
@@ -334,7 +334,7 @@ public partial class SettingsView : UserControl
 
             case SettingsCheck.NotFound:
                 ShowCheck("No settings file in this Saving path yet. Fill in the other folders, " +
-                          "then Save to create Slider_lapping_settings.json.", "WarnBrush");
+                          "then Save to create BMWW_settings.json.", "WarnBrush");
                 break;
 
             case SettingsCheck.Unreadable:
