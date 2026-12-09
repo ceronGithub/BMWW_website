@@ -72,9 +72,20 @@ echo Update done.
 goto :launch
 
 :launch
-if "%AUTO%"=="1" if exist "%APP%\%OPEN%" start "" "%APP%\%OPEN%"
+rem  /max: ang app ay Maximized ang design; ang START ay walang sariling window state, kaya kapag naka-minimize (shortcut) o hidden (watcher) ang .bat,
+rem  namamana ng app at nagbubukas ito sa taskbar na hindi nakikita. Ang /max ang nagpapatiyak na lalabas ito.
+if "%AUTO%"=="1" if exist "%APP%\%OPEN%" start "" /max "%APP%\%OPEN%"
+if "%AUTO%"=="1" if not exist "%APP%\%OPEN%" call :missing
 if "%AUTO%"=="0" if "%CNT%"=="0" timeout /t 3 /nobreak >nul
-if "%AUTO%"=="0" if not "%CNT%"=="0" if exist "%APP%\%OPEN%" start "" "%APP%\%OPEN%"
+if "%AUTO%"=="0" if not "%CNT%"=="0" if exist "%APP%\%OPEN%" start "" /max "%APP%\%OPEN%"
+exit /b 0
+
+:missing
+rem  tahimik ang /auto (naka-minimize ang window), kaya message box ang paraan para makita ng user kung bakit hindi nagbukas
+set "MSGVBS=%TEMP%\tdk_tpc_missing.vbs"
+> "%MSGVBS%" echo MsgBox "%OPEN% was not found in:" ^& vbCrLf ^& "%APP%" ^& vbCrLf ^& vbCrLf ^& "Re-copy the app files to this folder.", 48, "TDK-TPC"
+start "" /wait wscript "%MSGVBS%"
+del /q "%MSGVBS%" >nul 2>&1
 exit /b 0
 
 rem ------------------------------------------------------------
@@ -114,7 +125,7 @@ if errorlevel 8 (
     goto :wsleep
 )
 call :wlog "Update done. Starting %OPEN% ..."
-if exist "%APP%\%OPEN%" start "" "%APP%\%OPEN%"
+if exist "%APP%\%OPEN%" start "" /max "%APP%\%OPEN%"
 set "LASTMSG="
 
 :wsleep
