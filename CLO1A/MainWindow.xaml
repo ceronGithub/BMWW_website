@@ -81,6 +81,11 @@
                     <StackPanel x:Name="MachineHost"/>
                 </Border>
 
+                <!-- SAVING PATH: dito sine-save at ina-update ni CLO1A ang lahat ng settings at file niya; ang user ang nagse-set -->
+                <Border Style="{StaticResource Card}" Margin="0,10,0,0">
+                    <StackPanel x:Name="SavingHost"/>
+                </Border>
+
                 <!-- PATH FILES -->
                 <Grid Margin="0,18,0,8">
                     <Grid.ColumnDefinitions>

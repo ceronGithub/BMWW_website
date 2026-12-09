@@ -11,6 +11,15 @@ SETUP (kada PC na magpapasa)
   2. Open sync menu > [1] Install. Magsisimula ito agad (hidden) at sa bawat Windows login.
   3. Uninstall: ang parehong menu > [2].
 
+SAVING PATH (bago)
+  Sa CLO1A.exe, may card na SAVING PATH. Ang USER ang nagse-set. Dito sine-save at ina-update ni CLO1A ang LAHAT ng sarili niyang file:
+    CLO1A_settings.json (Machine name + lahat ng path), sent_state.txt, sync.log, heartbeat.txt, at kopya ng update.cfg (Update path / Folder name / Scan).
+  Blangko = default na %APPDATA%\CLO1A. Kapag nagpalit at nag-Save: kokopyahin ang mga file sa bagong folder (hindi ino-overwrite ang nandoon na, hindi binubura ang luma),
+  at ang clo1a_sync.bat / clo1a_sync.ps1 ay kusang susunod sa bagong folder (tuwing 2 segundo, walang restart).
+  Ang maliit na pointer file lang na saving_path.txt ang laging nasa %APPDATA%\CLO1A (para malaman kung nasaan ang Saving path).
+  Hindi nalilipat: ang CLO1A Sync.vbs sa Windows Startup (kailangan doon ng Windows), ang orihinal na update.cfg sa %AppData%\TDK-TPC-Update (shared ng TDK-TPC / Dashboard), at ang _log / _status sa SERVER.
+  Kapag hindi maabot ang Saving path (hal. network drive na patay), gagamitin pansamantala ang huling settings na nabasa ng clo1a_sync.
+
 MGA PATH
   Puwedeng folder o isang file ang bawat path. Kada 2 segundo ini-scan ang lahat ng path na may laman.
   PTR, FS    Folder na naglalaman ng year folders. Kusang kinukuha ang pinakabagong Year\Month folder (ayon sa date modified).

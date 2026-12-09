@@ -8,6 +8,7 @@
 #   A blank path is skipped. Sources are only read: this script never changes or deletes them.
 # A path can be a folder (all its files) or a single file.
 # Scan: every 2 seconds (fixed).
+# Saving path (set by the user in CLO1A.exe): settings, sent state, sync.log and heartbeat.txt are saved and updated there (default %APPDATA%\CLO1A).
 # Machine name (asked in CLO1A.exe, required): all sent files are inside that subfolder.
 # Sent files go to   <Server>\CLO1A\<MachineName>\<KIND>\<yyyy-MM-dd>\...   (date = the file's date modified; subfolders of the CLO1A path are kept under the date)
 # What was sent (with Machine and Sender PC) is logged in   <Server>\CLO1A\_log\<PC>.csv   (the Dashboard CLO1A tab reads it).
@@ -16,13 +17,38 @@
 param([int]$DefaultInterval = 2)
 
 $ErrorActionPreference = 'SilentlyContinue'
-$appData      = Join-Path $env:APPDATA 'CLO1A'
-New-Item -ItemType Directory -Force -Path $appData | Out-Null
-$settingsFile = Join-Path $appData 'CLO1A_settings.json'
-$stateFile    = Join-Path $appData 'sent_state.txt'
-$logFile      = Join-Path $appData 'sync.log'
-$beatFile     = Join-Path $appData 'heartbeat.txt'
 $pc           = $env:COMPUTERNAME
+
+# Saving path: where CLO1A keeps ALL its files (CLO1A_settings.json, sent_state.txt, sync.log, heartbeat.txt).
+# The user sets it in CLO1A.exe. Only the small pointer file saving_path.txt always stays in %APPDATA%\CLO1A.
+# Blank / missing / not usable = the default folder %APPDATA%\CLO1A. It is checked again every cycle, so a change is followed without a restart.
+$defaultDir = Join-Path $env:APPDATA 'CLO1A'
+New-Item -ItemType Directory -Force -Path $defaultDir | Out-Null
+$locator = Join-Path $defaultDir 'saving_path.txt'
+
+function Get-SavingDir {
+    $dir = $defaultDir
+    try {
+        if (Test-Path -LiteralPath $locator) {
+            $line = (Get-Content -LiteralPath $locator -Encoding UTF8 | Where-Object { $_.Trim() -ne '' } | Select-Object -First 1)
+            if ($line) {
+                $cand = $line.Trim().Trim('"')
+                New-Item -ItemType Directory -Force -Path $cand -ErrorAction Stop | Out-Null
+                if (Test-Path -LiteralPath $cand) { $dir = $cand }
+            }
+        }
+    } catch { $dir = $defaultDir }
+    return $dir
+}
+
+function Set-Paths {
+    $script:appData      = Get-SavingDir
+    $script:settingsFile = Join-Path $script:appData 'CLO1A_settings.json'
+    $script:stateFile    = Join-Path $script:appData 'sent_state.txt'
+    $script:logFile      = Join-Path $script:appData 'sync.log'
+    $script:beatFile     = Join-Path $script:appData 'heartbeat.txt'
+}
+Set-Paths
 
 # only one sync at a time
 $mutex = New-Object System.Threading.Mutex($false, 'Local\CLO1A.Sync')
@@ -53,14 +79,18 @@ $Kinds = @(
 
 # ---------- what was already sent (kind|full path -> size|ticks), and "first run done" markers (#kind|path) ----------
 $state = @{}
-if (Test-Path -LiteralPath $stateFile) {
-    foreach ($line in (Get-Content -LiteralPath $stateFile -Encoding UTF8)) {
-        if ([string]::IsNullOrEmpty($line)) { continue }
-        if ($line.StartsWith('#')) { $state[$line] = '1'; continue }
-        $p = $line -split "`t"
-        if ($p.Count -ge 3) { $state[$p[0]] = $p[1] + '|' + $p[2] }
+function Load-State {
+    $script:state = @{}
+    if (Test-Path -LiteralPath $stateFile) {
+        foreach ($line in (Get-Content -LiteralPath $stateFile -Encoding UTF8)) {
+            if ([string]::IsNullOrEmpty($line)) { continue }
+            if ($line.StartsWith('#')) { $script:state[$line] = '1'; continue }
+            $p = $line -split "`t"
+            if ($p.Count -ge 3) { $script:state[$p[0]] = $p[1] + '|' + $p[2] }
+        }
     }
 }
+Load-State
 
 function Save-State {
     $out = New-Object System.Collections.Generic.List[string]
@@ -155,11 +185,22 @@ function Add-Manifest([string]$kind, [string]$machine, [System.IO.FileInfo]$f, [
     }
 }
 
-Write-Log "Started. Checking every $DefaultInterval seconds."
+Write-Log "Started. Checking every $DefaultInterval seconds. Saving path: $appData"
+$cfg = $null
 while ($true) {
-    $cfg = $null
+    # follow the Saving path if the user changed it in CLO1A.exe (the files were copied there by CLO1A.exe)
+    $prevDir = $appData
+    Set-Paths
+    if ($appData -ne $prevDir) {
+        Write-Log ("Saving path changed: " + $prevDir + " -> " + $appData)
+        if (Test-Path -LiteralPath $stateFile) { Load-State } else { Save-State }
+    }
+    # keep the last good settings if the file cannot be read for a moment (for example a network Saving path that is briefly down)
     if (Test-Path -LiteralPath $settingsFile) {
-        try { $cfg = Get-Content -LiteralPath $settingsFile -Raw -Encoding UTF8 | ConvertFrom-Json } catch { $cfg = $null }
+        try {
+            $newCfg = Get-Content -LiteralPath $settingsFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($newCfg) { $cfg = $newCfg }
+        } catch { }
     }
     $interval = $DefaultInterval
     Set-Content -LiteralPath $beatFile -Value (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')

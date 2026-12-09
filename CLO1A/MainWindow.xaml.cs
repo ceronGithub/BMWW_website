@@ -24,6 +24,8 @@ public partial class MainWindow : Window
     private bool _checking;
     private TextBox _machineBox = null!;
     private TextBlock _machineMark = null!;
+    private TextBox _savingBox = null!;
+    private TextBlock _savingMark = null!;
 
     public MainWindow()
     {
@@ -57,6 +59,32 @@ public partial class MainWindow : Window
         _machineBox.TextChanged += (_, _) => CheckMachine();
         MachineHost.Children.Add(_machineBox);
         CheckMachine();
+
+        // Saving path: ang user ang nagse-set. Dito sine-save at ina-update ni CLO1A ang LAHAT (settings, sent state, log, heartbeat).
+        var shead = new DockPanel();
+        _savingMark = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontSize = 11.5 };
+        DockPanel.SetDock(_savingMark, Dock.Right);
+        shead.Children.Add(_savingMark);
+        shead.Children.Add(new TextBlock { Text = "💾  SAVING PATH", FontWeight = FontWeights.SemiBold, FontSize = 14 });
+        SavingHost.Children.Add(shead);
+        SavingHost.Children.Add(new TextBlock
+        {
+            Text = "Dito sine-save at ina-update ni CLO1A ang lahat ng settings at file niya: CLO1A_settings.json (Machine name at lahat ng path), sent_state.txt, sync.log at heartbeat.txt. Ikaw ang nagse-set ng path na ito. Blangko = default (" + Clo1aSettings.DefaultFolder + "). Kapag nagpalit ka at nag-Save, kokopyahin ang mga file sa bagong folder at susundan ito ng clo1a_sync.bat.",
+            Foreground = MutedBrush, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 8)
+        });
+        _savingBox = new TextBox { Text = Clo1aSettings.SavingPathSetting, Padding = new Thickness(6, 5, 6, 5) };
+        var savingBrowse = new Button { Content = "📂 Browse", Margin = new Thickness(8, 0, 0, 0) };
+        savingBrowse.Click += BrowseSaving_Click;
+        var srow = new DockPanel();
+        DockPanel.SetDock(savingBrowse, Dock.Right);
+        srow.Children.Add(savingBrowse);
+        srow.Children.Add(_savingBox);
+        SavingHost.Children.Add(srow);
+        SavingHost.Children.Add(new TextBlock
+        {
+            Text = "Ang maliit na pointer file lang (saving_path.txt) ang laging nasa " + Clo1aSettings.DefaultFolder + ", para malaman ng CLO1A at ng BAT kung nasaan ang Saving path.",
+            Foreground = MutedBrush, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0)
+        });
 
         // Path cards (2 columns): folder icon + kind, status, hint, path box, Browse
         foreach (var f in Clo1aSettings.Fields)
@@ -97,6 +125,14 @@ public partial class MainWindow : Window
         if (dlg.ShowDialog(this) == true) _boxes[key].Text = dlg.FolderName;
     }
 
+    private void BrowseSaving_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Select the Saving path folder", Multiselect = false };
+        var current = _savingBox.Text.Trim().Trim('"');
+        if (current.Length > 0) dlg.InitialDirectory = current;
+        if (dlg.ShowDialog(this) == true) _savingBox.Text = dlg.FolderName;
+    }
+
     private string ValueOf(string key) => _boxes[key].Text.Trim().Trim('"');
 
     private static readonly char[] BadNameChars = "\\/:*?\"<>|".ToCharArray();
@@ -127,6 +163,13 @@ public partial class MainWindow : Window
             _machineBox.Focus();
             return;
         }
+        var savingProblem = Clo1aSettings.SavingPathProblem(_savingBox.Text);
+        if (savingProblem != null)
+        {
+            MessageBox.Show(this, savingProblem, "CLO1A", MessageBoxButton.OK, MessageBoxImage.Warning);
+            _savingBox.Focus();
+            return;
+        }
         var updProblem = TdkTpc.Update.UpdateSource.Problem(UpdatePathBox.Text, UpdateFolderBox.Text, UpdateScanBox.Text, out var updScan);
         if (updProblem != null)
         {
@@ -140,15 +183,31 @@ public partial class MainWindow : Window
         foreach (var f in Clo1aSettings.Fields) _settings.Set(f.Key, ValueOf(f.Key));
         try
         {
+            Clo1aSettings.ChangeSavingPath(_savingBox.Text);   // kopya ng mga file + pointer; pagkatapos nito, ang Folder ay ang bagong Saving path
             _settings.Save();
+            MirrorUpdateCfg();
         }
         catch (Exception ex)
         {
             MessageBox.Show(this, ex.Message, "CLO1A", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        SavedText.Text = "Saved. clo1a_sync will pick it up within " + _settings.IntervalSeconds + " seconds.";
+        SavedText.Text = "Saved in " + Clo1aSettings.Folder + ". clo1a_sync will pick it up within " + _settings.IntervalSeconds + " seconds.";
         await CheckAsync();
+    }
+
+    /// <summary>
+    /// Kopya ng update.cfg (Update path / Folder name / Scan) sa Saving path, para kumpleto ang lahat ng settings sa iisang folder.
+    /// Ang orihinal ay nananatili sa %AppData%\TDK-TPC-Update (shared ito ng TDK-TPC, Dashboard at Update_From_Folder.bat), kaya hindi ginagalaw.
+    /// </summary>
+    private static void MirrorUpdateCfg()
+    {
+        try
+        {
+            if (File.Exists(TdkTpc.Update.UpdateSource.FilePath))
+                File.Copy(TdkTpc.Update.UpdateSource.FilePath, Path.Combine(Clo1aSettings.Folder, "update.cfg"), true);
+        }
+        catch { /* kopya lang ito: huwag harangin ang Save */ }
     }
 
     private async void Check_Click(object sender, RoutedEventArgs e) => await CheckAsync();
@@ -159,6 +218,14 @@ public partial class MainWindow : Window
         _checking = true;
         try
         {
+            var sp = _savingBox.Text.Trim().Trim('"');
+            if (sp.Length == 0) Mark(_savingMark, "default folder", MutedBrush);
+            else
+            {
+                Mark(_savingMark, "checking...", MutedBrush);
+                var sok = await ExistsAsync(sp);
+                Mark(_savingMark, sok ? "found" : "not found (will be created on Save)", sok ? OkBrush : BadBrush);
+            }
             foreach (var f in Clo1aSettings.Fields)
             {
                 var mark = _marks[f.Key];

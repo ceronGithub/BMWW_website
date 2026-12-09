@@ -17,6 +17,8 @@ rem ============================================================
 
 set "PS1=%~dp0clo1a_sync.ps1"
 set "APPDIR=%APPDATA%\CLO1A"
+rem  Saving path: kung may itinakda ang user sa CLO1A.exe, nasa saving_path.txt (laging nasa %APPDATA%\CLO1A). Dito ang heartbeat.txt at sync.log.
+if exist "%APPDIR%\saving_path.txt" for /f "usebackq delims=" %%L in ("%APPDIR%\saving_path.txt") do if not "%%L"=="" set "APPDIR=%%~L"
 set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
 set "VBS=%STARTUP%\CLO1A Sync.vbs"
 set "BEAT=%APPDIR%\heartbeat.txt"
