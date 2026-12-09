@@ -15,7 +15,7 @@ namespace Dashboard;
 /// </summary>
 public partial class MainWindow
 {
-    private StackPanel _c1DashHost = null!, _c1SettingsHost = null!;
+    private StackPanel _c1DashHost = null!, _c1SettingsHost = null!, _c1AboutHost = null!;
     private TextBox _c1SpBox = null!;
     private TextBlock _c1SpMsg = null!, _c1BatText = null!;
     private System.Windows.Shapes.Ellipse _c1BatDot = null!;
@@ -37,14 +37,17 @@ public partial class MainWindow
             return rb;
         }
         body.Children.Add(Item("Dashboard", "dash", true));
+        body.Children.Add(Item("About machine/s", "about", false));          // improvement_3 #16: MASTER correlation (at iba pa kapag may data)
         body.Children.Add(Item("Settings", "settings", false));
     }
 
     private void Clo1aNav_Checked(object sender, RoutedEventArgs e)
     {
-        if (_c1DashHost == null || _c1SettingsHost == null || sender is not RadioButton rb) return;     // nabubuo pa ang view
-        bool settings = (rb.Tag as string) == "settings";
-        _c1DashHost.Visibility = settings ? Visibility.Collapsed : Visibility.Visible;
+        if (_c1DashHost == null || _c1SettingsHost == null || _c1AboutHost == null || sender is not RadioButton rb) return;     // nabubuo pa ang view
+        var page = rb.Tag as string;
+        bool settings = page == "settings", about = page == "about";
+        _c1DashHost.Visibility = settings || about ? Visibility.Collapsed : Visibility.Visible;
+        _c1AboutHost.Visibility = about ? Visibility.Visible : Visibility.Collapsed;
         _c1SettingsHost.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
         if (settings) { RefreshClo1aSettingsStatus(Clo1aReader.Check()); ShowClo1aPathMsg(); }
         else _ = Clo1aPage.UpdateAsync();
@@ -64,9 +67,12 @@ public partial class MainWindow
         _c1DashHost.SetResourceReference(TextElement.ForegroundProperty, "InkBrush");
         _c1SettingsHost = new StackPanel { Margin = new Thickness(0, 0, 10, 0), Visibility = Visibility.Collapsed };
         _c1SettingsHost.SetResourceReference(TextElement.ForegroundProperty, "InkBrush");
+        _c1AboutHost = new StackPanel { Margin = new Thickness(0, 0, 10, 0), Visibility = Visibility.Collapsed };
+        _c1AboutHost.SetResourceReference(TextElement.ForegroundProperty, "InkBrush");
 
         var stack = new Grid();
         stack.Children.Add(_c1DashHost);
+        stack.Children.Add(_c1AboutHost);
         stack.Children.Add(_c1SettingsHost);
         var scroll = new ScrollViewer
         {
@@ -78,7 +84,8 @@ public partial class MainWindow
         Grid.SetRow(scroll, 1);
         view.Children.Add(scroll);
 
-        Clo1aPage.Init(_c1DashHost, _settings);         // Dashboard item
+        BuildClo1aAbout(_c1AboutHost);                  // About machine/s: pamagat (nasa itaas ng MASTER correlation)
+        Clo1aPage.Init(_c1DashHost, _settings, _c1AboutHost);         // Dashboard item (at MASTER correlation sa About machine/s)
         BuildClo1aSettings(_c1SettingsHost);            // Settings item
         return view;
     }
@@ -107,41 +114,62 @@ public partial class MainWindow
         return b;
     }
 
+    private void BuildClo1aAbout(Panel host)
+    {
+        host.Children.Add(new TextBlock { Text = "About machine/s", FontSize = 18, FontWeight = FontWeights.Bold });
+        host.Children.Add(C1Muted("Information about the CLO1A machines (Master). Trend charts will be added here when CLO1A sends trend data.", new Thickness(0, 3, 0, 0)));
+    }
+
+    /// <summary>Card (kapareho ng mga card ng BMWW Settings): pamagat + laman.</summary>
+    private Border C1Card(string title, StackPanel content)
+    {
+        var inner = new StackPanel();
+        inner.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
+        inner.Children.Add(content);
+        var card = new Border { Padding = new Thickness(18, 14, 18, 16), Margin = new Thickness(0, 16, 0, 0), MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Left, Child = inner };
+        if (Application.Current.TryFindResource("Card") is Style st) card.Style = st;
+        return card;
+    }
+
     private void BuildClo1aSettings(Panel host)
     {
         host.Children.Clear();
         host.Children.Add(new TextBlock { Text = "Settings", FontSize = 18, FontWeight = FontWeights.Bold });
         host.Children.Add(C1Muted("Settings for the CLO1A view only. They do not change the BMWW dashboard.", new Thickness(0, 3, 0, 0)));
 
-        // ---- Server path ----
-        host.Children.Add(C1SectionTitle("Server path", 20));
-        host.Children.Add(C1Muted("The folder that contains the CLO1A folder (the same Server path that CLO1A.exe sends to). The CLO1A view and CLO1A_server_reader.bat both use it. Leave it blank to use the Server path of the Dashboard Settings.", new Thickness(0, 0, 0, 8)));
+        // ---- Server path (card) ----
+        var spCard = new StackPanel();
+        spCard.Children.Add(C1Muted("The folder that contains the CLO1A folder (the same Server path that CLO1A.exe sends to). The CLO1A view and CLO1A_server_reader.bat both use it. Leave it blank to use the Server path of the Dashboard Settings.", new Thickness(0, 0, 0, 8)));
 
         _c1SpBox = new TextBox { Width = 460, Text = Clo1aReader.GetOwnServerPath(), VerticalContentAlignment = VerticalAlignment.Center, Padding = new Thickness(6, 4, 6, 4) };
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         row.Children.Add(_c1SpBox);
         row.Children.Add(C1Button("Browse...", Clo1aBrowse_Click, 8));
         row.Children.Add(C1Button("Save", Clo1aSavePath_Click, 8));
-        host.Children.Add(row);
+        spCard.Children.Add(row);
 
         _c1SpMsg = new TextBlock { TextWrapping = TextWrapping.Wrap, MaxWidth = 640, Margin = new Thickness(0, 8, 0, 0), FontSize = 12 };
-        host.Children.Add(_c1SpMsg);
+        spCard.Children.Add(_c1SpMsg);
         ShowClo1aPathMsg();
 
-        // ---- CLO1A reader (BAT) ----
-        host.Children.Add(C1SectionTitle("CLO1A reader (BAT)", 24));
+        host.Children.Add(C1Card("Server path", spCard));
+
+        // ---- CLO1A reader (BAT) (card) ----
+        var batCard = new StackPanel();
         _c1BatDot = new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, VerticalAlignment = VerticalAlignment.Center, Fill = C1Res("BarMutedBrush") };
         _c1BatText = new TextBlock { FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, MaxWidth = 560, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         var status = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
         status.Children.Add(_c1BatDot);
         status.Children.Add(_c1BatText);
-        host.Children.Add(status);
-        host.Children.Add(C1Muted("CLO1A_server_reader.bat scans the CLO1A folder on the Server path every 2 seconds and keeps a local copy of the CLO1A send log and sender status, so the CLO1A view never waits for the network. Open BAT shows the menu: Install / Uninstall / Start / Stop / Status / Watch live / Change Server path.", new Thickness(0, 0, 0, 10)));
+        batCard.Children.Add(status);
+        batCard.Children.Add(C1Muted("CLO1A_server_reader.bat scans the CLO1A folder on the Server path every 2 seconds and keeps a local copy of the CLO1A send log and sender status, so the CLO1A view never waits for the network. Open BAT shows the menu: Install / Uninstall / Start / Stop / Status / Watch live / Change Server path.", new Thickness(0, 0, 0, 10)));
 
         var bat = new StackPanel { Orientation = Orientation.Horizontal };
         bat.Children.Add(C1Button("Open BAT", (_, _) => OpenClo1aReaderBat(), 0));
         bat.Children.Add(C1Button("Open BAT location", Clo1aBatLocation_Click, 8));
-        host.Children.Add(bat);
+        batCard.Children.Add(bat);
+
+        host.Children.Add(C1Card("CLO1A reader (BAT)", batCard));
 
         RefreshClo1aSettingsStatus(Clo1aReader.Check());
     }
@@ -185,6 +213,7 @@ public partial class MainWindow
             Clo1aReader.SetServerPath(path);
             Toast(path.Length == 0 ? "CLO1A Server path cleared. Using the Dashboard Settings path." : "CLO1A Server path saved.", ToastKind.Ok);
             ShowClo1aPathMsg();
+            if (path.Length > 0) NotifyShortcut(true, path);       // improvement_3 #16: kapag na-setup na ang path, kusang gumagawa ng shortcut ng app sa Desktop
             await RefreshClo1aAsync(true);
         }
         catch (Exception ex)

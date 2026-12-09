@@ -73,7 +73,7 @@ public static class Clo1aPage
     private static Brush Res(string key, Brush fallback) => Application.Current.TryFindResource(key) as Brush ?? fallback;
 
     /// <summary>Buuin ang laman ng tab (isang beses). Tinatawag sa constructor ng MainWindow.</summary>
-    public static void Init(Panel host, DashSettings settings)
+    public static void Init(Panel host, DashSettings settings, Panel? aboutHost = null)
     {
         _settings = settings;
         _host = host;
@@ -103,8 +103,8 @@ public static class Clo1aPage
         _grid = BuildGrid();
         host.Children.Add(_grid);
 
-        // MASTER correlation (Clo1aMaster.cs): nasa ilalim ng listahan ng mga naipasang file
-        Clo1aMaster.Init(host);
+        // MASTER correlation (Clo1aMaster.cs): nasa About machine/s page ng CLO1A
+        Clo1aMaster.Init(aboutHost ?? host);          // improvement_3 #16: nasa ABOUT MACHINE/S ng CLO1A (aboutHost); kung wala, sa ilalim ng Dashboard gaya ng dati
 
         // kapag binuksan ang tab, mag-refresh agad (hindi na hihintayin ang susunod na refresh ng Dashboard)
         host.IsVisibleChanged += (_, e) => { if (e.NewValue is true) _ = UpdateAsync(); };

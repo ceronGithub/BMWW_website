@@ -93,9 +93,9 @@ public partial class MainWindow : Window
     // Dashboard shortcut sa Desktop.
     // afterSetup = true: kakasave lang ng Settings -> laging may message (nagawa / existing na / hindi nagawa).
     // afterSetup = false: pagbukas ng Dashboard -> tahimik, mag-message lang kapag bagong nagawa.
-    private void NotifyShortcut(bool afterSetup)
+    private void NotifyShortcut(bool afterSetup, string? altServerPath = null)
     {
-        var r = DashShortcut.Ensure(_settings, afterSetup);
+        var r = DashShortcut.Ensure(_settings, afterSetup, altServerPath);
         string? text = r.State switch
         {
             DashShortcutState.Created => "The BMWW Dashboard shortcut was created on your Desktop.",

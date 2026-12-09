@@ -25,11 +25,11 @@ public static class DashShortcut
     public static string DesktopLink => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), ShortcutName);
 
     /// <summary>Hindi nag-ta-throw. Tingnan ang State ng resulta.</summary>
-    public static DashShortcutResult Ensure(DashSettings settings, bool force)
+    public static DashShortcutResult Ensure(DashSettings settings, bool force, string? altServerPath = null)
     {
         try
         {
-            if (string.IsNullOrWhiteSpace(settings.ServerPath)) return new(DashShortcutState.NotReady);
+            if (string.IsNullOrWhiteSpace(settings.ServerPath) && string.IsNullOrWhiteSpace(altServerPath)) return new(DashShortcutState.NotReady);      // altServerPath = Server path ng CLO1A Settings
 
             // exe lang ng Dashboard; hindi kasama kapag "dotnet run" (dotnet.exe ang process)
             var exe = Environment.ProcessPath;
