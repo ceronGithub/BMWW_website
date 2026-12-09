@@ -173,13 +173,25 @@ if exist "%CFG%" for /f "usebackq tokens=1* delims==" %%A in ("%CFG%") do (
 )
 if not defined SRC if exist "%APP%\UPDATE_SOURCE.txt" set /p SRC=<"%APP%\UPDATE_SOURCE.txt"
 if defined ARGSRC (set "SRC=%ARGSRC%" & set "NAME=")
-if defined SRC set "SRC=%SRC:"=%"
-if defined NAME set "NAME=%NAME:"=%"
-if defined SRC if "%SRC:~-1%"=="\" set "SRC=%SRC:~0,-1%"
-if defined NAME if "%NAME:~-1%"=="\" set "NAME=%NAME:~0,-1%"
+if defined SRC call :cleansrc
+if defined NAME call :cleanname
 set "SCANN=30"
 if defined CFGSCAN set /a SCANN=%CFGSCAN% 2>nul
 if %SCANN% LSS 5 set "SCANN=30"
+exit /b 0
+
+rem  Tanggalin ang quote at huling "\" ng SRC at NAME. Hiwalay na subroutine para hindi kailanman basahin ng cmd ang mga linyang ito kapag
+rem  walang laman ang variable: sumisira iyon sa syntax at humihinto ang buong .bat (kahit may "if defined"), kaya hindi bumubukas ang app.
+:cleansrc
+set "SRC=%SRC:"=%"
+if not defined SRC exit /b 0
+if "%SRC:~-1%"=="\" set "SRC=%SRC:~0,-1%"
+exit /b 0
+
+:cleanname
+set "NAME=%NAME:"=%"
+if not defined NAME exit /b 0
+if "%NAME:~-1%"=="\" set "NAME=%NAME:~0,-1%"
 exit /b 0
 
 :findsrc
