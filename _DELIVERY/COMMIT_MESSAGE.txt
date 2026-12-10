@@ -1,0 +1,4 @@
+feat(endorsement): combine day shift lots into night shift endorsement
+
+- add EndorsementLotScope; night endorsement includes lots that started in the same day's morning shift
+- apply to BMWW screen/pdf, BMWW excel and Dashboard endorsement

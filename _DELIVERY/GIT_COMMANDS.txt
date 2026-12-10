@@ -1,0 +1,5 @@
+cd <path ng repo>
+git checkout slider_lapping
+git add EndorsementLotScope.cs EndorsementXlsx.cs EndorsementView.xaml.cs Dashboard/DashEndorsement.cs
+git commit -m "feat(endorsement): combine day shift lots into night shift endorsement" -m "- add EndorsementLotScope; night endorsement includes lots that started in the same day's morning shift" -m "- apply to BMWW screen/pdf, BMWW excel and Dashboard endorsement"
+git push origin slider_lapping
