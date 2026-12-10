@@ -10,7 +10,7 @@ namespace Dashboard;
 /// <summary>
 /// CLO1A bookmark: sidebar (Dashboard, Settings) at ang laman ng CLO1A view sa ilalim ng header.
 ///   Dashboard = Clo1aPage (machine cards, mga naipasang file, MASTER correlation).
-///   Settings  = Server path ng CLO1A at ang CLO1A_server_reader.bat (status, Open BAT, Open BAT location).
+///   Settings  = Server path ng CLO1A, ang CLO1A_server_reader.bat (status, Open BAT, Open BAT location), at ang Shift (Clo1aShiftSettings.cs).
 /// Ang Server path ng CLO1A ay nasa %APPDATA%\Dashboard\CLO1AReader\server_path.txt (parehong file ng reader BAT).
 /// Kapag blangko, ang Server path ng Dashboard Settings ang ginagamit. Hindi ginagalaw ang BMWW at ang ibang bookmark.
 /// </summary>
@@ -184,6 +184,8 @@ public partial class MainWindow
         batCard.Children.Add(bat);
 
         host.Children.Add(C1Card("CLO1A reader (BAT)", batCard));
+
+        BuildClo1aShiftCard(host);          // CM-5: Shift (kopya ng Settings > Shift ng BMWW); nasa Clo1aShiftSettings.cs
 
         RefreshClo1aSettingsStatus(Clo1aReader.Check());
     }

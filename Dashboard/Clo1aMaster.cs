@@ -306,7 +306,7 @@ public static class Clo1aMaster
             _info.Foreground = Res("WarnBrush", "#F59E0B");
             _info.Text += "     " + saved.Error;
         }
-        else _info.Text += (saved.Written ? "     Excel saved: " : "     Excel: ") + saved.Path;
+        else _info.Text += (saved.Written ? (saved.Created ? "     Excel CREATED: " : "     Excel UPDATED: ") : "     Excel (already up to date): ") + saved.Path;     // CM-4
     }
 
     private static Clo1aCorrelExcel.Data BuildData(Result r, Clo1aPage.Row row, Ref reference) => new()

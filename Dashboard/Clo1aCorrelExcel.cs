@@ -60,7 +60,7 @@ public static class Clo1aCorrelExcel
     /// Mas lumang MASTER kaysa sa nakatago na ng machine ay hindi isinusulat (hal. tinitingnan lang ng user ang lumang file).
     /// Hindi nagtatapon ng exception: nasa Error ang problema (hal. bukas ang file sa Excel).
     /// </summary>
-    public static (string Path, bool Written, string Error) Save(string savingPath, Data d)
+    public static (string Path, bool Written, string Error, bool Created) Save(string savingPath, Data d)
     {
         string target = "";
         try
@@ -74,9 +74,9 @@ public static class Clo1aCorrelExcel
             var stored = LoadData(sidecar);
             if (stored != null)
             {
-                if (d.MasterWriteUtc < stored.MasterWriteUtc) return (target, false, "");
+                if (d.MasterWriteUtc < stored.MasterWriteUtc) return (target, false, "", false);
                 bool same = stored.FileBarcode == d.FileBarcode && stored.MasterWriteUtc == d.MasterWriteUtc && stored.StandardWriteUtc >= d.StandardWriteUtc;
-                if (same && File.Exists(target)) return (target, false, "");
+                if (same && File.Exists(target)) return (target, false, "", false);
             }
 
             // lahat ng machine ngayong araw; ang kasalukuyan ay galing sa memory
@@ -91,6 +91,7 @@ public static class Clo1aCorrelExcel
             all.Add(d);
             all = all.OrderBy(x => SheetOf(x), StringComparer.OrdinalIgnoreCase).ToList();
 
+            bool created = !File.Exists(target);            // CM-4: wala pang Excel ngayong araw = CREATED; meron na = UPDATED
             Directory.CreateDirectory(dir);
             // dapat nagtatapos sa .xlsx ang temp: tinatanggihan ng ClosedXML (SaveAs) ang ibang extension
             var temp = Path.Combine(dir, today + "_master_correlation." + Guid.NewGuid().ToString("N").Substring(0, 6) + ".tmp.xlsx");
@@ -107,18 +108,79 @@ public static class Clo1aCorrelExcel
             var tmpJson = sidecar + ".tmp";
             File.WriteAllText(tmpJson, JsonSerializer.Serialize(d, JsonOpts), Utf8);
             File.Move(tmpJson, sidecar, true);
-            return (target, true, "");
+            QueueSuccess(target, SheetOf(d), created, stored == null);
+            return (target, true, "", created);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             DashLog.Error("CLO1A correlation Excel", ex);
-            return (target, false, "Cannot save the correlation Excel (is it open in Excel?): " + ex.Message);
+            RaiseError("Correlation Excel is open in Excel or not reachable. Close it; it will be updated automatically.");
+            return (target, false, "Cannot save the correlation Excel (is it open in Excel?): " + ex.Message, false);
         }
         catch (Exception ex)
         {
             DashLog.Error("CLO1A correlation Excel", ex);
-            return (target, false, "Cannot create the correlation Excel: " + ex.Message);
+            RaiseError("Correlation Excel could not be created. See the Dashboard log.");
+            return (target, false, "Cannot create the correlation Excel: " + ex.Message, false);
         }
+    }
+
+    // ---------- CM-4: abiso (toast sa Dashboard) kung NAGAWA (CREATED) o NA-UPDATE (UPDATED) ang Excel ----------
+
+    /// <summary>Abiso sa user: (message, level). level = "ok" | "warn". Maaaring tawagin sa background thread; ang MainWindow ang nagpapakita (toast).</summary>
+    public static event Action<string, string>? Notice;
+
+    private static readonly object NoticeGate = new();
+    private static readonly List<(string Sheet, string Note)> NoticeItems = new();
+    private static bool _noticeCreated;
+    private static string _noticeFile = "", _lastError = "";
+    private static System.Threading.Timer? _noticeTimer;
+
+    private static void Raise(string level, string message)
+    {
+        try { Notice?.Invoke(message, level); } catch { /* UI lang; hindi dapat makasira sa pagsulat ng Excel */ }
+    }
+
+    /// <summary>
+    /// Iniipon ng 0.8 segundo ang mga machine na sabay na na-save (isang toast lang, hindi nag-uunahan):
+    /// "CREATED" kung nagawa ang file sa batch na ito, kung hindi ay "UPDATED" (may idinagdag na sheet o in-refresh ang sheet ng machine).
+    /// </summary>
+    private static void QueueSuccess(string target, string sheet, bool created, bool sheetAdded)
+    {
+        lock (NoticeGate)
+        {
+            _lastError = "";
+            _noticeFile = Path.GetFileName(target);
+            _noticeCreated |= created;
+            NoticeItems.Add((sheet, sheetAdded ? "added" : "refreshed"));
+            _noticeTimer?.Dispose();
+            _noticeTimer = new System.Threading.Timer(_ => FlushNotice(), null, 800, System.Threading.Timeout.Infinite);
+        }
+    }
+
+    private static void FlushNotice()
+    {
+        string msg;
+        lock (NoticeGate)
+        {
+            if (NoticeItems.Count == 0) return;
+            var sheets = string.Join(", ", NoticeItems.Select(i => _noticeCreated ? i.Sheet : i.Sheet + " " + i.Note));
+            msg = "Correlation Excel " + (_noticeCreated ? "CREATED" : "UPDATED") + ": " + _noticeFile + "  -  sheet " + sheets;
+            NoticeItems.Clear();
+            _noticeCreated = false;
+        }
+        Raise("ok", msg);
+    }
+
+    /// <summary>Isang beses lang ipinapakita ang parehong problema (umuulit ang auto-save kada refresh) hanggang magtagumpay.</summary>
+    private static void RaiseError(string text)
+    {
+        lock (NoticeGate)
+        {
+            if (_lastError == text) return;
+            _lastError = text;
+        }
+        Raise("warn", text);
     }
 
     private static readonly JsonSerializerOptions JsonOpts = new() { IncludeFields = true };
@@ -145,17 +207,25 @@ public static class Clo1aCorrelExcel
     private static void FillSheet(IXLWorksheet ws, Data d)
     {
 
+        // CM-4: format ayon sa XlStyle (puting background, naka-center, colored header, merged cell naka-wrap)
+        var title = ws.Range(1, 1, 1, 4);
+        title.Merge();
         ws.Cell(1, 1).Value = "CLO1A MASTER CORRELATION - " + d.Machine;
-        ws.Cell(1, 1).Style.Font.Bold = true;
+        XlStyle.Header(title);
         ws.Cell(1, 1).Style.Font.FontSize = 14;
+        ws.Row(1).Height = 28;
 
         void Row(int r, string label, XLCellValue value, string? format = null)
         {
             ws.Cell(r, 1).Value = label;
-            ws.Cell(r, 1).Style.Font.Bold = true;
+            XlStyle.Header(ws.Range(r, 1, r, 1));
+            var box = ws.Range(r, 2, r, 4);             // ang value ay naka-merge sa B:D para hindi maputol ang mahabang text
+            box.Merge();
             ws.Cell(r, 2).Value = value;
-            ws.Cell(r, 2).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
             if (format != null) ws.Cell(r, 2).Style.NumberFormat.Format = format;
+            XlStyle.CenterWrap(box);
+            box.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            box.Style.Border.OutsideBorderColor = XLColor.FromHtml("#8EA2BD");
         }
         Row(2, "Machine", d.Machine);
         Row(3, "Master file", d.FileBarcode);
@@ -167,6 +237,12 @@ public static class Clo1aCorrelExcel
         Row(9, "Sigma", d.Sigma, "0.00");
         Row(10, "Status", d.Status);
         Row(11, "Points", $"{d.Used} used, {d.Saturated} saturated, {d.Spikes} spike, {d.Missing} no reading ({d.Points.Count} listed)");
+        ws.Cell(12, 6).Value = "Chart data (auto-generated)";          // CM-4: paliwanag sa F:H, para hindi mapagkamalang kasama sa table
+        var note = ws.Range(12, 6, 12, 8);
+        note.Merge();
+        note.Style.Font.Italic = true;
+        note.Style.Font.FontColor = XLColor.FromHtml("#5A6572");
+        XlStyle.CenterWrap(note);
         var statusColor = d.Status == "PASS" ? "1B7F3A" : d.Status == "FAIL" ? "C62828" : "B26A00";
         ws.Cell(10, 2).Style.Font.Bold = true;
         ws.Cell(10, 2).Style.Font.FontColor = XLColor.FromHtml("#" + statusColor);
@@ -202,16 +278,26 @@ public static class Clo1aCorrelExcel
         ws.Range(FirstDataRow, 4, last, 4).Style.NumberFormat.Format = "0.00";
         ws.Range(FirstDataRow, 6, last, 7).Style.NumberFormat.Format = "0.###";
         ws.Range(FirstDataRow, 6, last, 8).Style.Font.FontColor = XLColor.FromHtml("#8A94A0");
+        XlStyle.CenterWrap(ws.Range(HeaderRow, 6, last, 8));
 
-        ws.Column(1).Width = 24;
-        ws.Column(2).Width = 16;
-        ws.Column(3).Width = 17;
-        ws.Column(4).Width = 13;
+        // CM-4: Table Style Dark 10 (totoong Excel Table) sa Barcode | Actual | Standard | Difference; center at colored header
+        XlStyle.Table(ws, HeaderRow, last, 1, 4, "Correl");
+
+        // auto fit ng mga column ng table (may minimum na lapad para hindi sumikip)
+        int[] minWidth = { 24, 16, 17, 13 };
+        for (int c = 1; c <= 4; c++)
+        {
+            var col = ws.Column(c);
+            col.AdjustToContents(HeaderRow, last);
+            col.Width = Math.Max(minWidth[c - 1], Math.Min(XlStyle.MaxColWidth, col.Width + 2));
+        }
         ws.Column(5).Width = 3;
         ws.Column(6).Width = 12;
         ws.Column(7).Width = 15;
         ws.Column(8).Width = 16;
-        ws.SheetView.FreezeRows(HeaderRow);
+        // walang freeze: dati naka-freeze ang unang 13 row (title + buod) kaya naputol ang unang chart; ang header ng Excel Table ay
+        // lumalabas naman sa taas habang nag-i-scroll.
+        XlStyle.Finish(ws);                                   // puting background (walang gridlines) at taas ng merged cell
     }
 
     private static string Barcode(Data d, Clo1aMaster.Pt p) => d.FileBarcode + "-" + (p.Pos + 1).ToString("000", Inv);

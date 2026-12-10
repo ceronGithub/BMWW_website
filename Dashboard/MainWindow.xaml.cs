@@ -53,6 +53,9 @@ public partial class MainWindow : Window
         // S5-03h: abiso kapag na-update (o hindi ma-update) ang group Excel
         GroupExcelPatch.Notice += (msg, level) => Dispatcher.BeginInvoke(new Action(() =>
             Toast(msg, level == "ok" ? ToastKind.Ok : level == "bad" ? ToastKind.Bad : ToastKind.Warn)));
+        // CM-4: abiso kapag nagawa (CREATED) o na-update (UPDATED) ang CLO1A correlation Excel ng araw (CLO1A > About machine/s)
+        Clo1aCorrelExcel.Notice += (msg, level) => Dispatcher.BeginInvoke(new Action(() =>
+            Toast(msg, level == "ok" ? ToastKind.Ok : ToastKind.Warn)));
         GridWheel.Register();                       // wheel sa loob ng DataGrid: kapag dulo na ang grid, ang page ang gagalaw
         PreviewKeyDown += MainWindow_PreviewKeyDown;
 
