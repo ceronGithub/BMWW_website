@@ -844,8 +844,10 @@ public static class EndorsementXlsx
 
     // ---------- tulong ----------
 
+    // LOTS MEASURED (per sheet) at COMBINE LOT MEASUREMENT: ang lot ay kasama lang sa shift kung saan ito NAGSIMULA (START).
+    // Dati: lahat ng ONGOING + DONE ayon sa END, kaya pumapasok ang DS lot sa NS report at ang NS lot sa DS report.
     private static List<LotRow> LotsOf(EndorsementMachine m, Func<DateTime?, bool> inShift) =>
-        m.Lots == null ? new List<LotRow>() : m.Lots.Rows.Where(r => r.Status == LotConfig.Ongoing || inShift(r.End ?? r.Start)).ToList();
+        m.Lots == null ? new List<LotRow>() : m.Lots.Rows.Where(r => inShift(r.Start)).ToList();
 
     private static byte[]? Bytes(IReadOnlyDictionary<string, (byte[]? Data, string Error)> images, string? path)
     {
