@@ -53,7 +53,15 @@ public static class Clo1aMaster
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     private static Panel? _host;
-    private static ComboBox _combo = null!;
+    private static ComboBox _combo = null!;                // record picker (lalabas lang kapag higit sa isa ang MASTER sa napiling petsa)
+    private static DatePicker _date = null!;
+    private static ComboBox _shift = null!;
+    private static StackPanel _pickPanel = null!;
+    private static TextBlock _pickNote = null!;
+    private static List<Clo1aPage.Row> _all = new();        // lahat ng MASTER row (pinakabago muna), hindi lang ang unang MaxChoices
+    private static string _excelPath = "";                // ang Excel na nagawa / na-update (OPEN FILE / OPEN FOLDER)
+    private static string _shiftFilter = "All";             // shift na pinili sa MASTER CORREL (para sa Compare vs previous)
+    private static bool _manual;                            // true = ang user ang pumili ng petsa (MASTER CORREL); hindi na susunod sa pinakabago
     private static StackPanel _bar = null!;
     private static TextBlock _info = null!;
     private static WrapPanel _chips = null!;
@@ -76,19 +84,46 @@ public static class Clo1aMaster
     public static void Init(Panel host)
     {
         _host = host;
+        // Kapareho ng Master Correl ng BMWW: Date + Shift, tapos MASTER CORREL; kapag higit sa isang record sa araw, pipili ang user (USE THIS RECORD).
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
-        _combo = new ComboBox { MinWidth = 440, Margin = new Thickness(0, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center };
-        _combo.SelectionChanged += (_, _) =>
-        {
-            if (_filling) return;
-            if (_combo.SelectedItem is ComboBoxItem { Tag: Clo1aPage.Row row }) _ = ShowAsync(row);
-        };
-        bar.Children.Add(_combo);
+        var muted = Res("MutedBrush", "#8B98A8");
+        bar.Children.Add(new TextBlock { Text = "Date", Foreground = muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
+        _date = new DatePicker { Width = 150, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 18, 0), SelectedDate = DateTime.Today, DisplayDateEnd = DateTime.Today };
+        _date.SelectedDateChanged += (_, _) => HidePicker();
+        bar.Children.Add(_date);
+        bar.Children.Add(new TextBlock { Text = "Shift", Foreground = muted, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
+        _shift = new ComboBox { Width = 120, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 18, 0) };
+        _shift.Items.Add(new ComboBoxItem { Content = "All shifts", Tag = "All" });
+        _shift.Items.Add(new ComboBoxItem { Content = "Morning", Tag = "Morning" });
+        _shift.Items.Add(new ComboBoxItem { Content = "Night", Tag = "Night" });
+        _shift.SelectedIndex = 0;
+        _shift.SelectionChanged += (_, _) => HidePicker();
+        bar.Children.Add(_shift);
+        var go = Btn("MASTER CORREL", (_, _) => CorrelClick());
+        if (Application.Current?.TryFindResource("PrimaryButton") is Style ps) go.Style = ps;
+        go.MinWidth = 140;
+        bar.Children.Add(go);
         bar.Children.Add(Btn("OPEN FILE", (_, _) => OpenPath(false)));
         bar.Children.Add(Btn("OPEN FOLDER", (_, _) => OpenPath(true)));
         bar.Visibility = Visibility.Collapsed;               // lalabas lang kapag may MASTER file
         _bar = bar;
         host.Children.Add(bar);
+
+        _pickNote = new TextBlock { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold };
+        _combo = new ComboBox { MinWidth = 440, Margin = new Thickness(0, 8, 12, 0), VerticalContentAlignment = VerticalAlignment.Center };
+        var use = Btn("USE THIS RECORD", (_, _) =>
+        {
+            if (_combo.SelectedItem is ComboBoxItem { Tag: Clo1aPage.Row row }) { _manual = true; _ = ShowAsync(row); }
+        });
+        if (Application.Current?.TryFindResource("PrimaryButton") is Style ps2) use.Style = ps2;
+        use.Margin = new Thickness(0, 8, 0, 0);
+        var pickRow = new StackPanel { Orientation = Orientation.Horizontal };
+        pickRow.Children.Add(_combo);
+        pickRow.Children.Add(use);
+        _pickPanel = new StackPanel { Margin = new Thickness(0, 0, 0, 8), Visibility = Visibility.Collapsed };
+        _pickPanel.Children.Add(_pickNote);
+        _pickPanel.Children.Add(pickRow);
+        host.Children.Add(_pickPanel);
 
         _info = new TextBlock { Margin = new Thickness(2, 0, 0, 8), TextWrapping = TextWrapping.Wrap };
         host.Children.Add(_info);
@@ -148,28 +183,14 @@ public static class Clo1aMaster
         _root = root ?? "";
         _server = server ?? "";
 
-        var masters = rows.Where(r => string.Equals(r.Kind, "MASTER", StringComparison.OrdinalIgnoreCase))
-                          .OrderByDescending(r => r.Time, StringComparer.Ordinal)
-                          .Take(MaxChoices).ToList();
-        _ = AutoSaveAsync(masters, _root, _server);          // CM-3f / CM-7: awtomatiko, kapag may bagong MASTER file lang (kahit iba ang napili sa dropdown)
+        _all = rows.Where(r => string.Equals(r.Kind, "MASTER", StringComparison.OrdinalIgnoreCase))
+                   .OrderByDescending(r => r.Time, StringComparer.Ordinal).ToList();
+        var masters = _all.Take(MaxChoices).ToList();
+        _ = AutoSaveAsync(masters, _root, _server);          // CM-3f / CM-7: awtomatiko, kapag may bagong MASTER file lang (kahit iba ang napili)
 
         var sig = StandardKey() + "#" + string.Join("|", masters.Select(m => m.Machine + "/" + m.RelPath + "/" + m.Time));
         if (sig == _lastSig && _lastOk) return;
         _lastSig = sig;
-
-        // kung nasa pinakabago ang pili (o wala pang pili), sumunod sa pinakabago; kung iba ang pinili ng user, doon pa rin
-        bool follow = _combo.SelectedIndex <= 0;
-        string? keep = (_combo.SelectedItem as ComboBoxItem)?.Tag is Clo1aPage.Row cur ? Key(cur) : null;
-        _filling = true;
-        try
-        {
-            _combo.Items.Clear();
-            foreach (var m in masters)
-                _combo.Items.Add(new ComboBoxItem { Content = Label(m), Tag = m });
-            int idx = follow || keep == null ? 0 : masters.FindIndex(m => Key(m) == keep);
-            _combo.SelectedIndex = masters.Count == 0 ? -1 : Math.Max(idx, 0);
-        }
-        finally { _filling = false; }
 
         if (masters.Count == 0)
         {
@@ -181,10 +202,86 @@ public static class Clo1aMaster
             _info.Foreground = Res("MutedBrush", "#8B98A8");
             _info.Text = "";
             _bar.Visibility = Visibility.Collapsed;
+            HidePicker();
             return;
         }
         _bar.Visibility = Visibility.Visible;
-        if (_combo.SelectedItem is ComboBoxItem { Tag: Clo1aPage.Row row }) _ = ShowAsync(row, false);      // CM-7: display lang; ang auto ay sa AutoSaveAsync (bagong file lang)
+        _date.DisplayDateEnd = DateTime.Today;
+        if (_manual) return;                                  // ang user ang pumili ng petsa / record: huwag nang sundan ang pinakabago
+
+        // wala pang manual na pili: ipakita ang pinakabago (at ilagay ang petsa niya sa Date)
+        var st = Clo1aShift.Load();
+        if (DateTime.TryParseExact(DayShiftOf(masters[0], st).Day, "yyyy-MM-dd", Inv, DateTimeStyles.None, out var d)) _date.SelectedDate = d;
+        _ = ShowAsync(masters[0], false);                     // CM-7: display lang; ang auto ay sa AutoSaveAsync (bagong file lang)
+    }
+
+    // ---------- Date + Shift (kapareho ng Master Correl ng BMWW) ----------
+
+    private static void HidePicker()
+    {
+        if (_pickPanel == null) return;
+        _pickPanel.Visibility = Visibility.Collapsed;
+        _filling = true;
+        try { _combo.Items.Clear(); } finally { _filling = false; }
+    }
+
+    /// <summary>Petsa (yyyy-MM-dd) at shift ng row, gamit ang parehong tuntunin ng Excel (oras ng file kung maabot; kung hindi, oras ng pagpasa) at ang Shift sa CLO1A Settings.</summary>
+    private static (string Day, string Shift) DayShiftOf(Clo1aPage.Row r, ShiftTimesJson st)
+    {
+        DateTime when;
+        var path = Resolve(r, _root, _server);
+        if (path != null && SafeWriteUtc(path) > DateTime.MinValue.AddDays(2)) when = SafeWriteUtc(path).ToLocalTime();
+        else if (!DateTime.TryParse(r.Time, Inv, DateTimeStyles.None, out when)) when = DateTime.Now;
+        var key = DashShift.KeyAt(when, st).Split('|');
+        return key.Length == 2 && key[0].Length > 0 ? (key[0], key[1]) : (when.ToString("yyyy-MM-dd", Inv), "Morning");
+    }
+
+    /// <summary>MASTER CORREL: hanapin ang MASTER file ng napiling petsa (at shift). Isa = i-correlate agad; higit sa isa = pipili ang user; wala = sabihin.</summary>
+    private static void CorrelClick()
+    {
+        HidePicker();
+        if (_date.SelectedDate is not DateTime date)
+        {
+            _info.Foreground = Res("WarnBrush", "#F59E0B");
+            _info.Text = "Choose a valid date.";
+            return;
+        }
+        _manual = true;
+        string shift = (_shift.SelectedItem as ComboBoxItem)?.Tag as string ?? "All";
+        _shiftFilter = shift;
+        string day = date.ToString("yyyy-MM-dd", Inv);
+        var st = Clo1aShift.Load();
+        var hits = _all.Select(r => (Row: r, K: DayShiftOf(r, st)))
+                       .Where(x => x.K.Day == day && (shift == "All" || x.K.Shift == shift))
+                       .OrderByDescending(x => x.Row.Time, StringComparer.Ordinal)
+                       .Select(x => x.Row).ToList();
+
+        if (hits.Count == 0)
+        {
+            _seq++;                                           // may binabasa pang nauna: huwag nang ipakita
+            _currentPath = "";
+            _excelPath = "";
+            _lastOk = false;
+            _chips.Children.Clear();
+            _chartHost.Child = null;
+            _grid.ItemsSource = null;
+            _info.Foreground = Res("WarnBrush", "#F59E0B");
+            _info.Text = "No MASTER record found on " + day + (shift == "All" ? "" : " (" + shift + " shift)") + ".";
+            return;
+        }
+        if (hits.Count == 1) { _ = ShowAsync(hits[0]); return; }
+
+        _filling = true;
+        try
+        {
+            foreach (var m in hits) _combo.Items.Add(new ComboBoxItem { Content = Label(m), Tag = m });
+            _combo.SelectedIndex = 0;                         // ang pinakabago ang nakapili
+        }
+        finally { _filling = false; }
+        _pickNote.Text = hits.Count + " MASTER records found on " + day + (shift == "All" ? "" : " (" + shift + " shift)") + ". Choose one; the latest is selected.";
+        _pickPanel.Visibility = Visibility.Visible;
+        _info.Foreground = Res("MutedBrush", "#8B98A8");
+        _info.Text = "";
     }
 
     private static string Key(Clo1aPage.Row r) => r.Machine + "/" + r.RelPath;
@@ -276,6 +373,21 @@ public static class Clo1aMaster
             var result = await Task.Run(() => Analyze(row, root, server, reference));
             if (token != _seq) return;                       // may mas bago nang pinili
             Render(result);
+            _excelPath = "";
+            if (result.HasFit && reference.IsStandard)
+            {
+                // OPEN FILE / OPEN FOLDER: ang Excel ng petsa at shift ng MASTER na ito, kung nagawa na
+                try
+                {
+                    var sv = Clo1aSaving.Load();
+                    if (sv.Length > 0)
+                    {
+                        var tp = Clo1aCorrelExcel.TargetPath(sv, BuildData(result, row, reference));
+                        if (File.Exists(tp)) _excelPath = tp;
+                    }
+                }
+                catch (Exception ex) { DashLog.Error("CLO1A master excel path", ex); }
+            }
             if (save && result.HasFit) await SaveExcelAsync(result, row, reference, token);
         }
         catch (Exception ex)
@@ -301,14 +413,91 @@ public static class Clo1aMaster
             return;
         }
         var data = BuildData(r, row, reference);
-        var saved = await Task.Run(() => Clo1aCorrelExcel.Save(saving, data));
+        var all = _all.ToList();
+        string shiftFilter = _shiftFilter;
+        // Compare vs previous (sariling sheet sa parehong Excel) at force = laging i-update ang Excel kada pindot ng MASTER CORREL
+        var saved = await Task.Run(() =>
+        {
+            data.Compare = BuildCompare(r, row, reference, shiftFilter, all, _root, _server);
+            return Clo1aCorrelExcel.Save(saving, data, true);
+        });
         if (token != _seq) return;                           // may mas bago nang pinili
+        if (saved.Path.Length > 0 && (saved.Error.Length == 0 || File.Exists(saved.Path))) _excelPath = saved.Path;
         if (saved.Error.Length > 0)
         {
             _info.Foreground = Res("WarnBrush", "#F59E0B");
             _info.Text += "     " + saved.Error;
         }
         else _info.Text += (saved.Written ? (saved.Created ? "     Excel CREATED: " : "     Excel UPDATED: ") : "     Excel (already up to date): ") + saved.Path;     // CM-4
+        if (saved.Error.Length == 0 && data.Compare != null)
+        {
+            var cd = data.Compare;
+            _info.Text += cd.HasPrevious
+                ? "     Compare vs previous (" + cd.PrevFileBarcode + "): " + cd.Rows.Count(x => x.Trend == "Worse") + " worse, " + cd.Rows.Count(x => x.Trend == "Better") + " better, " + cd.Rows.Count(x => x.Trend == "Same") + " same (sheet \"compare\")"
+                : "     Compare vs previous: " + cd.Note;
+        }
+    }
+
+    // ---------- Compare vs previous (kapareho ng BMWW: ang kasalukuyang MASTER laban sa naunang MASTER ng parehong machine, hanggang 7 araw pabalik) ----------
+
+    private const int CompareLookbackDays = 7;
+
+    private static int Rank(string level) => level == "Red" ? 2 : level == "Yellow" ? 1 : level == "Green" ? 0 : -1;
+
+    /// <summary>
+    /// Hanapin ang pinakabagong MASTER ng parehong machine BAGO ang kasalukuyan (kung may piniling shift, parehong shift lang) at ihambing kada SLIDER NO.
+    /// Difference = Actual - Standard; Change = kasalukuyang difference - dating difference. Trend: unahin ang Level (Green &lt; Yellow &lt; Red); kung pareho, ang pagbabago ng
+    /// |residual| na 0.5 sigma pataas = Worse / Better, kung hindi = Same; walang dating reading = Unknown. Hindi nagtatapon ng exception.
+    /// </summary>
+    private static Clo1aCorrelExcel.CompareData BuildCompare(Result cur, Clo1aPage.Row row, Ref reference, string shiftFilter, List<Clo1aPage.Row> all, string root, string server)
+    {
+        var cd = new Clo1aCorrelExcel.CompareData();
+        try
+        {
+            var st = Clo1aShift.Load();
+            bool haveCur = DateTime.TryParse(row.Time, Inv, DateTimeStyles.None, out var curTime);
+            var cands = all.Where(r => string.Equals(r.Machine, row.Machine, StringComparison.OrdinalIgnoreCase)
+                                       && string.CompareOrdinal(r.Time, row.Time) < 0
+                                       && !(haveCur && DateTime.TryParse(r.Time, Inv, DateTimeStyles.None, out var t) && (curTime - t).TotalDays > CompareLookbackDays))
+                           .OrderByDescending(r => r.Time, StringComparer.Ordinal).Take(15).ToList();
+            foreach (var c in cands)
+            {
+                if (shiftFilter != "All" && DayShiftOf(c, st).Shift != shiftFilter) continue;
+                var prev = Analyze(c, root, server, reference);
+                if (!prev.HasFit) continue;
+
+                cd.HasPrevious = true;
+                cd.PrevFileBarcode = Path.GetFileNameWithoutExtension(prev.FileName);
+                cd.PrevDate = prev.Date;
+                cd.PrevStatus = prev.Status;
+                cd.PrevR2 = prev.R2;
+                var pm = prev.Points.ToDictionary(p => p.Pos);
+                foreach (var p in cur.Points)
+                {
+                    var row2 = new Clo1aCorrelExcel.CompareRow { Pos = p.Pos, CurActual = p.Actual, Standard = p.Master, CurDiff = p.Actual - p.Master, CurLevel = p.Level };
+                    if (pm.TryGetValue(p.Pos, out var q))
+                    {
+                        row2.PrevActual = q.Actual;
+                        row2.PrevDiff = q.Actual - q.Master;
+                        row2.PrevLevel = q.Level;
+                        row2.Change = row2.CurDiff - row2.PrevDiff;
+                        int rc = Rank(p.Level), rp = Rank(q.Level);
+                        double dr = Math.Abs(p.Resid) - Math.Abs(q.Resid), unit = cur.Sigma > 0 ? 0.5 * cur.Sigma : 0;
+                        row2.Trend = rc > rp ? "Worse" : rc < rp ? "Better" : unit > 0 && dr >= unit ? "Worse" : unit > 0 && dr <= -unit ? "Better" : "Same";
+                    }
+                    else row2.Trend = "Unknown";
+                    cd.Rows.Add(row2);
+                }
+                return cd;
+            }
+            cd.Note = "No earlier MASTER record" + (shiftFilter == "All" ? "" : " in the " + shiftFilter + " shift") + " was found for this machine in the last " + CompareLookbackDays + " days.";
+        }
+        catch (Exception ex)
+        {
+            DashLog.Error("CLO1A compare vs previous", ex);
+            cd = new Clo1aCorrelExcel.CompareData { Note = "Compare vs previous could not be computed: " + ex.Message };
+        }
+        return cd;
     }
 
     private static Clo1aCorrelExcel.Data BuildData(Result r, Clo1aPage.Row row, Ref reference) => new()
@@ -368,6 +557,7 @@ public static class Clo1aMaster
         if (!reference.IsStandard) return;                    // DELTA_H fallback: hindi sine-save; maghihintay ang pending
 
         _autoBusy = true;
+        var snapshot = _all.ToList();                         // UI thread, bago ang unang await
         try
         {
             foreach (var item in _pending.OrderBy(p => p.Value.Row.Time, StringComparer.Ordinal).ToList())
@@ -378,7 +568,7 @@ public static class Clo1aMaster
                 if (!retry && result.HasFit)
                 {
                     var data = BuildData(result, m, reference);
-                    var saved = await Task.Run(() => Clo1aCorrelExcel.Save(saving, data));
+                    var saved = await Task.Run(() => { data.Compare = BuildCompare(result, m, reference, "All", snapshot, root, server); return Clo1aCorrelExcel.Save(saving, data); });
                     if (saved.Error.Length > 0) { DashLog.Info("CLO1A auto correlation", m.MachineShow + " " + m.FileName + ": " + saved.Error); retry = true; }   // ulitin
                     else if (saved.Written) DashLog.Info("CLO1A auto correlation", m.MachineShow + " " + m.FileName + " -> " + saved.Path);
                 }
@@ -668,13 +858,14 @@ public static class Clo1aMaster
     {
         try
         {
-            if (_currentPath.Length == 0 || !File.Exists(_currentPath))
+            // ang bubuksan ay ang Excel na nagawa / na-update ng MASTER CORREL (hindi ang MASTER txt)
+            if (_excelPath.Length == 0 || !File.Exists(_excelPath))
             {
-                MessageBox.Show("The file is not available yet.", "CLO1A", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("The correlation Excel has not been created yet. Press MASTER CORREL first.", "CLO1A", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
-            if (folder) Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + _currentPath + "\"") { UseShellExecute = true });
-            else Process.Start(new ProcessStartInfo(_currentPath) { UseShellExecute = true });
+            if (folder) Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + _excelPath + "\"") { UseShellExecute = true });
+            else Process.Start(new ProcessStartInfo(_excelPath) { UseShellExecute = true });
         }
         catch (Exception ex)
         {

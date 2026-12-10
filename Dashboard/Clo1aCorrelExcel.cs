@@ -52,6 +52,24 @@ public static class Clo1aCorrelExcel
         public DateTime FolderDate;                 // petsa ng date folder
         public DateTime MasterWriteUtc, StandardWriteUtc;
         public List<Clo1aMaster.Pt> Points = new();
+        public CompareData? Compare;                // Compare vs previous (sariling sheet); null = hindi pa nakukuwenta
+    }
+
+    /// <summary>Compare vs previous ng isang machine: ang kasalukuyang MASTER laban sa naunang MASTER ng parehong machine (kada SLIDER NO).</summary>
+    public sealed class CompareData
+    {
+        public bool HasPrevious;
+        public string Note = "";                    // hal. walang naunang record
+        public string PrevFileBarcode = "", PrevDate = "", PrevStatus = "";
+        public double PrevR2;
+        public List<CompareRow> Rows = new();
+    }
+
+    public sealed class CompareRow
+    {
+        public int Pos;                             // 0-based; Barcode = [file]-[Pos + 1, 3 digit]
+        public double? PrevActual, CurActual, Standard, PrevDiff, CurDiff, Change;
+        public string PrevLevel = "", CurLevel = "", Trend = "";     // Trend: Worse | Better | Same | Unknown
     }
 
     /// <summary>
@@ -63,7 +81,7 @@ public static class Clo1aCorrelExcel
     /// Mas lumang MASTER kaysa sa nakatago na ng machine ay hindi isinusulat (hal. tinitingnan lang ng user ang lumang file).
     /// Hindi nagtatapon ng exception: nasa Error ang problema (hal. bukas ang file sa Excel).
     /// </summary>
-    public static (string Path, bool Written, string Error, bool Created) Save(string savingPath, Data d)
+    public static (string Path, bool Written, string Error, bool Created) Save(string savingPath, Data d, bool force = false)
     {
         string target = "";
         try
@@ -76,7 +94,7 @@ public static class Clo1aCorrelExcel
             var sidecar = Path.Combine(dataDir, SheetOf(d) + ".json");
 
             var stored = LoadData(sidecar);
-            if (stored != null)
+            if (stored != null && !force)                              // force = pinindot ng user ang MASTER CORREL: laging i-update ang Excel
             {
                 if (d.MasterWriteUtc < stored.MasterWriteUtc) return (target, false, "", false);
                 bool same = stored.FileBarcode == d.FileBarcode && stored.MasterWriteUtc == d.MasterWriteUtc && stored.StandardWriteUtc >= d.StandardWriteUtc;
@@ -127,6 +145,13 @@ public static class Clo1aCorrelExcel
             RaiseError("Correlation Excel could not be created. See the Dashboard log.");
             return (target, false, "Cannot create the correlation Excel: " + ex.Message, false);
         }
+    }
+
+    /// <summary>Daan ng Excel para sa MASTER na ito (hindi sinusulat; para sa OPEN FILE / OPEN FOLDER).</summary>
+    public static string TargetPath(string savingPath, Data d)
+    {
+        var (day, shift) = DayAndShift(d);
+        return Path.Combine(savingPath, FolderName, day, day + "_" + shift + "_master_correlation.xlsx");
     }
 
     // ---------- CM-6: petsa at shift ng MASTER file ----------
@@ -220,6 +245,8 @@ public static class Clo1aCorrelExcel
     {
         using var wb = new XLWorkbook();
         foreach (var d in all) FillSheet(wb.AddWorksheet(SheetOf(d)), d);
+        foreach (var d in all)                                  // Compare vs previous: hiwalay na sheet, nasa dulo (hindi nagagalaw ang mga sheet ng machine at ang chart nila)
+            if (d.Compare != null) FillCompareSheet(wb.AddWorksheet(CompareSheetOf(d)), d);
         wb.SaveAs(path);
     }
 
@@ -317,6 +344,95 @@ public static class Clo1aCorrelExcel
         // walang freeze: dati naka-freeze ang unang 13 row (title + buod) kaya naputol ang unang chart; ang header ng Excel Table ay
         // lumalabas naman sa taas habang nag-i-scroll.
         XlStyle.Finish(ws);                                   // puting background (walang gridlines) at taas ng merged cell
+    }
+
+    private static string CompareSheetOf(Data d)
+    {
+        var b = SheetOf(d);
+        return (b.Length > 22 ? b.Substring(0, 22) : b) + " compare";
+    }
+
+    private static void FillCompareSheet(IXLWorksheet ws, Data d)
+    {
+        var c = d.Compare!;
+        var title = ws.Range(1, 1, 1, 9);
+        title.Merge();
+        ws.Cell(1, 1).Value = "CLO1A COMPARE VS PREVIOUS - " + d.Machine;
+        XlStyle.Header(title);
+        ws.Cell(1, 1).Style.Font.FontSize = 14;
+        ws.Row(1).Height = 28;
+
+        void Row(int r, string label, XLCellValue value, string? format = null)
+        {
+            ws.Cell(r, 1).Value = label;
+            XlStyle.Header(ws.Range(r, 1, r, 1));
+            var box = ws.Range(r, 2, r, 5);
+            box.Merge();
+            ws.Cell(r, 2).Value = value;
+            if (format != null) ws.Cell(r, 2).Style.NumberFormat.Format = format;
+            XlStyle.CenterWrap(box);
+            box.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+            box.Style.Border.OutsideBorderColor = XLColor.FromHtml("#8EA2BD");
+        }
+        Row(2, "Machine", d.Machine);
+        Row(3, "Current master", d.FileBarcode + (d.MasterFileDate.Length > 0 ? "   " + d.MasterFileDate : ""));
+        if (!c.HasPrevious)
+        {
+            Row(4, "Previous master", c.Note.Length > 0 ? c.Note : "No earlier MASTER record was found for this machine.");
+            XlStyle.Finish(ws);
+            return;
+        }
+        Row(4, "Previous master", c.PrevFileBarcode + (c.PrevDate.Length > 0 ? "   " + c.PrevDate : ""));
+        Row(5, "R2 (previous > current)", c.PrevR2.ToString("0.0000", Inv) + "  >  " + d.R2.ToString("0.0000", Inv) + "   (change " + (d.R2 - c.PrevR2).ToString("+0.0000;-0.0000;0.0000", Inv) + ")");
+        Row(6, "Status (previous > current)", (c.PrevStatus.Length > 0 ? c.PrevStatus : "-") + "  >  " + d.Status);
+        int worse = c.Rows.Count(r => r.Trend == "Worse"), better = c.Rows.Count(r => r.Trend == "Better");
+        int same = c.Rows.Count(r => r.Trend == "Same"), unk = c.Rows.Count(r => r.Trend == "Unknown");
+        Row(7, "Sliders", $"{worse} worse, {better} better, {same} same, {unk} no previous reading ({c.Rows.Count} compared)");
+        var bigger = c.Rows.Where(r => r.Change.HasValue && r.Change.Value > 0).OrderByDescending(r => r.Change!.Value).FirstOrDefault();
+        Row(8, "Biggest increase", bigger == null ? "None" : d.FileBarcode + "-" + (bigger.Pos + 1).ToString("000", Inv) + "  (+" + bigger.Change!.Value.ToString("0.00", Inv) + ")");
+        Row(9, "How to read", "Difference = Actual - Standard. Change = current difference - previous difference. Trend: level (Green < Yellow < Red) first, then a change of 0.5 sigma or more.");
+
+        const int hr = 11;
+        string[] heads = { "Barcode", "Previous actual", "Current actual", "Standard reading", "Previous difference", "Current difference", "Change", "Level (previous > current)", "Trend" };
+        for (int i = 0; i < heads.Length; i++)
+        {
+            var cell = ws.Cell(hr, i + 1);
+            cell.Value = heads[i];
+            cell.Style.Font.Bold = true;
+            cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#1F3A5F");
+            cell.Style.Font.FontColor = XLColor.White;
+            cell.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+            cell.Style.Alignment.WrapText = true;
+        }
+        int row = hr + 1;
+        foreach (var r in c.Rows)
+        {
+            ws.Cell(row, 1).Value = d.FileBarcode + "-" + (r.Pos + 1).ToString("000", Inv);
+            if (r.PrevActual.HasValue) ws.Cell(row, 2).Value = r.PrevActual.Value;
+            if (r.CurActual.HasValue) ws.Cell(row, 3).Value = r.CurActual.Value;
+            if (r.Standard.HasValue) ws.Cell(row, 4).Value = r.Standard.Value;
+            if (r.PrevDiff.HasValue) ws.Cell(row, 5).Value = r.PrevDiff.Value;
+            if (r.CurDiff.HasValue) ws.Cell(row, 6).Value = r.CurDiff.Value;
+            if (r.Change.HasValue) ws.Cell(row, 7).Value = r.Change.Value;
+            ws.Cell(row, 8).Value = (r.PrevLevel.Length > 0 ? r.PrevLevel : "-") + "  >  " + (r.CurLevel.Length > 0 ? r.CurLevel : "-");
+            ws.Cell(row, 9).Value = r.Trend;
+            var fill = r.Trend == "Worse" ? "#FDE2E2" : r.Trend == "Better" ? "#E7F6EC" : r.Trend == "Same" ? "#F1F3F6" : "#FFFFFF";
+            ws.Cell(row, 9).Style.Fill.BackgroundColor = XLColor.FromHtml(fill);
+            row++;
+        }
+        int last = Math.Max(row - 1, hr + 1);
+        ws.Range(hr + 1, 2, last, 4).Style.NumberFormat.Format = "0.###";
+        ws.Range(hr + 1, 5, last, 7).Style.NumberFormat.Format = "0.00";
+        XlStyle.CenterWrap(ws.Range(hr, 1, last, 9));
+        var tbl = ws.Range(hr, 1, last, 9);
+        tbl.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        tbl.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+        tbl.Style.Border.OutsideBorderColor = XLColor.FromHtml("#8EA2BD");
+        tbl.Style.Border.InsideBorderColor = XLColor.FromHtml("#C9D2DE");
+        int[] w = { 24, 16, 16, 17, 19, 19, 12, 26, 12 };
+        for (int i = 0; i < w.Length; i++) ws.Column(i + 1).Width = w[i];
+        ws.SheetView.FreezeRows(hr);
+        XlStyle.Finish(ws);
     }
 
     private static string Barcode(Data d, Clo1aMaster.Pt p) => d.FileBarcode + "-" + (p.Pos + 1).ToString("000", Inv);
