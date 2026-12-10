@@ -1,7 +1,7 @@
 <UserControl x:Class="Dashboard.EndorsementTab"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:sl="clr-namespace:Slider_lapping">
+             xmlns:sl="clr-namespace:BMWW">
 
     <!-- Endorsement ng Dashboard (A-lite). Read-only: binabasa lang ang Server path.
          Parehong pahina ng TDK-TPC (EndorsementPage.xaml, naka-link). PRINT at EMAIL ay gumagamit ng pinakabagong PDF

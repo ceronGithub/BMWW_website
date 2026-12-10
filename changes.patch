@@ -1,0 +1,390 @@
+From 01bfd837d20c769beb8db514dea292b73e583377 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 00:30:20 +0000
+Subject: [PATCH 1/2] Fix CS0103: add System.Windows.Documents using in
+ Clo1aSidebar
+
+---
+ Dashboard/Clo1aSidebar.cs | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/Dashboard/Clo1aSidebar.cs b/Dashboard/Clo1aSidebar.cs
+index 00e8a59..f25882e 100644
+--- a/Dashboard/Clo1aSidebar.cs
++++ b/Dashboard/Clo1aSidebar.cs
+@@ -2,6 +2,7 @@ using System.Diagnostics;
+ using System.IO;
+ using System.Windows;
+ using System.Windows.Controls;
++using System.Windows.Documents;
+ using System.Windows.Media;
+ 
+ namespace Dashboard;
+-- 
+2.43.0
+
+
+From dce43e89f02ec130c99a032fe03a2dd5cbec4114 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Thu, 10 Dec 2026 00:36:55 +0000
+Subject: [PATCH 2/2] Rename Slider_lapping to BMWW (sln, csproj, BATs,
+ namespace refs)
+
+---
+ DashEndorsement.cs     |  2 +-
+ DashImages.cs          |  4 +-
+ DashSettings.cs        |  2 +-
+ EndorsementTab.xaml    |  2 +-
+ EndorsementTab.xaml.cs |  2 +-
+ Slider_lapping.bat     | 42 ------------------
+ Slider_lapping.csproj  | 73 --------------------------------
+ Slider_lapping.sln     | 37 ----------------
+ slider_monitor.bat     | 96 ------------------------------------------
+ 9 files changed, 6 insertions(+), 254 deletions(-)
+ delete mode 100644 Slider_lapping.bat
+ delete mode 100644 Slider_lapping.csproj
+ delete mode 100644 Slider_lapping.sln
+ delete mode 100644 slider_monitor.bat
+
+diff --git a/DashEndorsement.cs b/DashEndorsement.cs
+index c386956..088a410 100644
+--- a/DashEndorsement.cs
++++ b/DashEndorsement.cs
+@@ -4,7 +4,7 @@ using System.IO;
+ using System.Text.Json;
+ using System.Windows.Media;
+ using System.Text.RegularExpressions;
+-using Slider_lapping;
++using BMWW;
+ 
+ namespace Dashboard;
+ 
+diff --git a/DashImages.cs b/DashImages.cs
+index 780c5a5..a7534ce 100644
+--- a/DashImages.cs
++++ b/DashImages.cs
+@@ -47,8 +47,8 @@ public class MachineImagesVm
+     public ImageItemVm MasterTrend { get; set; } = new() { Caption = ImgKeys.MasterTrend };
+ 
+     // Kapareho ng Endorsement: isang png kada parameter; kapag wala pa ang mga iyon, ang pinagsamang png sa itaas.
+-    public List<Slider_lapping.EndorsementMetricImage> TrendMetrics { get; set; } = new();
+-    public List<Slider_lapping.EndorsementMetricImage> MasterTrendMetrics { get; set; } = new();
++    public List<BMWW.EndorsementMetricImage> TrendMetrics { get; set; } = new();
++    public List<BMWW.EndorsementMetricImage> MasterTrendMetrics { get; set; } = new();
+     public string TrendMetricsCaption { get; set; } = "";
+     public string MasterTrendMetricsCaption { get; set; } = "";
+     public bool HasTrendMetrics => TrendMetrics.Count > 0;
+diff --git a/DashSettings.cs b/DashSettings.cs
+index b0beacc..cc5e4dc 100644
+--- a/DashSettings.cs
++++ b/DashSettings.cs
+@@ -78,7 +78,7 @@ public class DashSettings
+         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dashboard", "dashboard_settings.json");
+ 
+     private static readonly string TdkMonitorFile =
+-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Slider_lapping", "monitor_settings.json");
++        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "BMWW", "monitor_settings.json");
+ 
+     private static readonly JsonSerializerOptions Opt = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
+ 
+diff --git a/EndorsementTab.xaml b/EndorsementTab.xaml
+index f2dd810..d121cfb 100644
+--- a/EndorsementTab.xaml
++++ b/EndorsementTab.xaml
+@@ -1,7 +1,7 @@
+ <UserControl x:Class="Dashboard.EndorsementTab"
+              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+-             xmlns:sl="clr-namespace:Slider_lapping">
++             xmlns:sl="clr-namespace:BMWW">
+ 
+     <!-- Endorsement ng Dashboard (A-lite). Read-only: binabasa lang ang Server path.
+          Parehong pahina ng TDK-TPC (EndorsementPage.xaml, naka-link). PRINT at EMAIL ay gumagamit ng pinakabagong PDF
+diff --git a/EndorsementTab.xaml.cs b/EndorsementTab.xaml.cs
+index bfb6371..f7a05be 100644
+--- a/EndorsementTab.xaml.cs
++++ b/EndorsementTab.xaml.cs
+@@ -55,7 +55,7 @@ public partial class EndorsementTab : UserControl
+             return;
+         }
+ 
+-        var keep = (MachineTabs.SelectedItem as Slider_lapping.EndorsementCard)?.Key;
++        var keep = (MachineTabs.SelectedItem as BMWW.EndorsementCard)?.Key;
+         var cards = snap.Machines.Select(m => DashEndorsement.Build(m, shifts, key)).ToList();
+         _count = cards.Count;
+         EmptyNote.Visibility = Visibility.Collapsed;
+diff --git a/Slider_lapping.bat b/Slider_lapping.bat
+deleted file mode 100644
+index 389ade3..0000000
+--- a/Slider_lapping.bat
++++ /dev/null
+@@ -1,42 +0,0 @@
+-@echo off
+-setlocal
+-title Slider_lapping
+-cd /d "%~dp0"
+-
+-where dotnet >nul 2>nul
+-if errorlevel 1 (
+-    echo [ERROR] .NET SDK 8 ay hindi naka-install.
+-    echo I-download: https://dotnet.microsoft.com/download/dotnet/8.0
+-    pause
+-    exit /b 1
+-)
+-
+-echo ==============================
+-echo   Slider_lapping
+-echo ==============================
+-echo  [1] Build and Run
+-echo  [2] Publish (single EXE + .NET runtime included, sa .\publish)
+-echo  [3] Exit
+-echo.
+-choice /c 123 /n /m "Piliin (1/2/3): "
+-
+-if errorlevel 3 exit /b 0
+-if errorlevel 2 goto publish
+-if errorlevel 1 goto run
+-
+-:run
+-dotnet run -c Release
+-if errorlevel 1 pause
+-exit /b 0
+-
+-:publish
+-dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o ".\publish"
+-if errorlevel 1 (
+-    echo [ERROR] Pumalpak ang publish.
+-    pause
+-    exit /b 1
+-)
+-echo.
+-echo Tapos na: %~dp0publish\BMWW.exe
+-pause
+-exit /b 0
+diff --git a/Slider_lapping.csproj b/Slider_lapping.csproj
+deleted file mode 100644
+index acb8251..0000000
+--- a/Slider_lapping.csproj
++++ /dev/null
+@@ -1,73 +0,0 @@
+-<Project Sdk="Microsoft.NET.Sdk">
+-
+-  <PropertyGroup>
+-    <OutputType>WinExe</OutputType>
+-    <TargetFramework>net8.0-windows</TargetFramework>
+-    <UseWPF>true</UseWPF>
+-    <Nullable>enable</Nullable>
+-    <ImplicitUsings>enable</ImplicitUsings>
+-    <RootNamespace>Slider_lapping</RootNamespace>
+-    <AssemblyName>BMWW</AssemblyName>
+-    <Product>BMWW</Product>
+-    <ApplicationIcon>BMWW.ico</ApplicationIcon>
+-    <!-- self-contained: kasama na ang .NET runtime sa EXE, hindi na kailangan mag-install ng .NET sa company PC -->
+-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+-    <SelfContained>true</SelfContained>
+-    <PublishSingleFile>true</PublishSingleFile>
+-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+-  </PropertyGroup>
+-
+-  <ItemGroup>
+-    <Resource Include="BMWW.ico" />
+-  </ItemGroup>
+-
+-  <ItemGroup>
+-    <!-- Dashboard ay hiwalay na project (Dashboard\Dashboard.csproj): huwag isama ang mga file nito sa BMWW -->
+-    <Compile Remove="Dashboard\**" />
+-    <Page Remove="Dashboard\**" />
+-    <ApplicationDefinition Remove="Dashboard\**" />
+-    <EmbeddedResource Remove="Dashboard\**" />
+-    <None Remove="Dashboard\**" />
+-  </ItemGroup>
+-
+-  <ItemGroup>
+-    <!-- Guard: ang mga file na ito ay pag-aari ng Dashboard\ project. Kahit mapunta sa repo root (hal. na-extract ang zip sa ibabaw),
+-         hindi sila kokompilahin ng BMWW. -->
+-    <Compile Remove="MachineRowbarStrip.cs;Bookmarks.cs;DamaView.xaml.cs;DashEndorsement.cs;DashImages.cs;DashLoader.cs;DashLog.cs;DashModels.cs;DashSettings.cs;DashTheme.cs;EndorsementTab.xaml.cs;GameStart.cs;GamesWindow.xaml.cs;LayoutVariants.cs;MiniGames.cs;ReaderFeed.cs;SettingsWindow.xaml.cs;WindowsLogin.cs" />
+-    <Page Remove="DamaView.xaml;EndorsementTab.xaml;GamesWindow.xaml;SettingsWindow.xaml" />
+-    <None Remove="dashboard_reader.bat;dashboard_reader.ps1" />
+-  </ItemGroup>
+-
+-  <ItemGroup>
+-    <!-- Sender_Sync.bat: nakalagay katabi ng BMWW.exe (build at publish) -->
+-    <None Include="Sender_Sync.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+-    <!-- Update_App.bat: isang click na update ng lahat (BMWW at Dashboard) sa PC na iyon -->
+-    <None Include="Update_App.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+-    <!-- Update_From_Folder.bat: walang internet; kinokopya ang mas bagong file galing sa isang folder (UPDATE_SOURCE.txt) -->
+-    <None Include="Update_From_Folder.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+-    <!-- machine_status_detector: binubuksan ang BMWW kapag may bagong file sa Data source 1 / 4 at naka-close ang app -->
+-    <None Include="machine_status_detector.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+-    <None Include="machine_status_detector.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+-    <!-- slider_monitor.bat: binubuksan ang Monitor (Sec 12) -->
+-    <None Include="slider_monitor.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+-    <!-- endorsement_updater.bat: walang window; ina-update ang Endorsement xlsx kapag may nabago -->
+-    <None Include="endorsement_updater.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+-    <!-- excel_restyle.bat: ina-update ang mga umiiral nang Excel sa bagong style (restyle-excel) -->
+-    <None Include="excel_restyle.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+-  </ItemGroup>
+-
+-  <ItemGroup>
+-    <!-- gumagawa ng .xlsx (may chart sa loob) para sa EXPORT TO EXCEL -->
+-    <PackageReference Include="ClosedXML" Version="0.104.2" />
+-  </ItemGroup>
+-
+-  <ItemGroup>
+-    <!-- CLO1A ay hiwalay na project (CLO1A\CLO1A.csproj): huwag isama ang mga file nito sa BMWW -->
+-    <Compile Remove="CLO1A\**" />
+-    <Page Remove="CLO1A\**" />
+-    <ApplicationDefinition Remove="CLO1A\**" />
+-    <EmbeddedResource Remove="CLO1A\**" />
+-    <None Remove="CLO1A\**" />
+-  </ItemGroup>
+-
+-</Project>
+diff --git a/Slider_lapping.sln b/Slider_lapping.sln
+deleted file mode 100644
+index 6b7c3e6..0000000
+--- a/Slider_lapping.sln
++++ /dev/null
+@@ -1,37 +0,0 @@
+-﻿
+-Microsoft Visual Studio Solution File, Format Version 12.00
+-# Visual Studio Version 17
+-VisualStudioVersion = 17.14.37216.2 d17.14
+-MinimumVisualStudioVersion = 10.0.40219.1
+-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Slider_lapping", "Slider_lapping.csproj", "{79ADDAD9-B690-A441-4591-1EE7FE23C588}"
+-EndProject
+-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Dashboard", "Dashboard\Dashboard.csproj", "{5B2C7E41-9D3A-4F68-A1E7-3C84D2F6B905}"
+-EndProject
+-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CLO1A", "CLO1A\CLO1A.csproj", "{1FF3F4B3-6979-4CCE-8CAA-FB1443A2829F}"
+-EndProject
+-Global
+-	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+-		Debug|Any CPU = Debug|Any CPU
+-		Release|Any CPU = Release|Any CPU
+-	EndGlobalSection
+-	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+-		{79ADDAD9-B690-A441-4591-1EE7FE23C588}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+-		{79ADDAD9-B690-A441-4591-1EE7FE23C588}.Debug|Any CPU.Build.0 = Debug|Any CPU
+-		{79ADDAD9-B690-A441-4591-1EE7FE23C588}.Release|Any CPU.ActiveCfg = Release|Any CPU
+-		{79ADDAD9-B690-A441-4591-1EE7FE23C588}.Release|Any CPU.Build.0 = Release|Any CPU
+-		{5B2C7E41-9D3A-4F68-A1E7-3C84D2F6B905}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+-		{5B2C7E41-9D3A-4F68-A1E7-3C84D2F6B905}.Debug|Any CPU.Build.0 = Debug|Any CPU
+-		{5B2C7E41-9D3A-4F68-A1E7-3C84D2F6B905}.Release|Any CPU.ActiveCfg = Release|Any CPU
+-		{5B2C7E41-9D3A-4F68-A1E7-3C84D2F6B905}.Release|Any CPU.Build.0 = Release|Any CPU
+-		{1FF3F4B3-6979-4CCE-8CAA-FB1443A2829F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+-		{1FF3F4B3-6979-4CCE-8CAA-FB1443A2829F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+-		{1FF3F4B3-6979-4CCE-8CAA-FB1443A2829F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+-		{1FF3F4B3-6979-4CCE-8CAA-FB1443A2829F}.Release|Any CPU.Build.0 = Release|Any CPU
+-	EndGlobalSection
+-	GlobalSection(SolutionProperties) = preSolution
+-		HideSolutionNode = FALSE
+-	EndGlobalSection
+-	GlobalSection(ExtensibilityGlobals) = postSolution
+-		SolutionGuid = {4802B9D0-4301-43EA-8F2D-8B21D4336058}
+-	EndGlobalSection
+-EndGlobal
+diff --git a/slider_monitor.bat b/slider_monitor.bat
+deleted file mode 100644
+index 6a1374d..0000000
+--- a/slider_monitor.bat
++++ /dev/null
+@@ -1,96 +0,0 @@
+-@echo off
+-setlocal EnableExtensions
+-title BMWW - Monitor
+-cd /d "%~dp0"
+-
+-rem ============================================================
+-rem  slider_monitor.bat
+-rem  Opens the BMWW Monitor (project monitoring): the latest status, master, trend and
+-rem  lot monitoring of every machine, read from the Server path. Read-only.
+-rem  The window checks the Server path by itself and updates when something changes,
+-rem  so just leave it open. Double-click = menu; argument "start" = open the Monitor right away.
+-rem  Needs BMWW.exe in the same folder (or in the publish folder next to this file).
+-rem ============================================================
+-
+-set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
+-set "VBS=%STARTUP%\BMWW Monitor.vbs"
+-set "EXE="
+-for %%P in ("%~dp0BMWW.exe" "%~dp0publish\BMWW.exe" "%~dp0bin\Release\net8.0-windows\win-x64\BMWW.exe" "%~dp0bin\Debug\net8.0-windows\win-x64\BMWW.exe") do (
+-    if not defined EXE if exist "%%~P" set "EXE=%%~P"
+-)
+-if /i "%~1"=="start" (
+-    if not defined EXE goto :missing
+-    call :launch
+-    exit /b 0
+-)
+-
+-:menu
+-cls
+-echo ==================================================
+-echo   BMWW - Monitor
+-echo ==================================================
+-echo   [1] Install   (open now and at every Windows login)
+-echo   [2] Uninstall (close and remove from startup)
+-echo   [3] Start     (open the Monitor)
+-echo   [4] Stop      (close the Monitor only)
+-echo   [5] Status
+-echo   [6] Exit
+-echo.
+-choice /c 123456 /n /m "Choose 1-6: "
+-if errorlevel 6 exit /b 0
+-if errorlevel 5 goto :status
+-if errorlevel 4 goto :stop
+-if errorlevel 3 goto :start
+-if errorlevel 2 goto :uninstall
+-
+-if not defined EXE goto :missing
+-> "%VBS%" echo CreateObject("WScript.Shell").Run """%EXE%"" --monitor", 1, False
+-echo Installed. The Monitor will open at every Windows login.
+-call :launch
+-pause
+-goto :menu
+-
+-:uninstall
+-if exist "%VBS%" del /q "%VBS%"
+-call :kill
+-echo Uninstalled and closed.
+-pause
+-goto :menu
+-
+-:start
+-if not defined EXE goto :missing
+-call :launch
+-echo Monitor opened.
+-pause
+-goto :menu
+-
+-:stop
+-call :kill
+-echo Stopped.
+-pause
+-goto :menu
+-
+-:status
+-powershell -NoProfile -Command "if (Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'BMWW.exe' -and $_.CommandLine -like '*--monitor*' }) { 'Status: Running' } else { 'Status: Not running' }"
+-if exist "%VBS%" (echo Auto-start at login: installed) else (echo Auto-start at login: not installed)
+-pause
+-goto :menu
+-
+-:launch
+-start "" "%EXE%" --monitor
+-exit /b 0
+-
+-:kill
+-powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'BMWW.exe' -and $_.CommandLine -like '*--monitor*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"
+-exit /b 0
+-
+-:missing
+-echo BMWW.exe was not found. The BAT looked in:
+-echo   %~dp0
+-echo   %~dp0publish\
+-echo   %~dp0bin\Release\net8.0-windows\win-x64\
+-echo   %~dp0bin\Debug\net8.0-windows\win-x64\
+-echo.
+-echo Publish BMWW first (BMWW.bat, option 2), or put this BAT next to BMWW.exe.
+-pause
+-exit /b 1
+-- 
+2.43.0
+

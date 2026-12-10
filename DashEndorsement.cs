@@ -4,7 +4,7 @@ using System.IO;
 using System.Text.Json;
 using System.Windows.Media;
 using System.Text.RegularExpressions;
-using Slider_lapping;
+using BMWW;
 
 namespace Dashboard;
 
