@@ -16,13 +16,24 @@ public partial class SettingsWindow : Window
     /// <summary>Bagong settings kapag Save ang pinindot (kopya; hindi ginagalaw ang orihinal).</summary>
     public DashSettings Result { get; private set; }
 
-    public SettingsWindow(DashSettings current)
+    private readonly bool _clo1a;
+
+    /// <param name="clo1a">true = binuksan mula sa CLO1A bookmark: parehong window, CLO1A Server path at CLO1A reader.</param>
+    public SettingsWindow(DashSettings current, bool clo1a = false)
     {
+        _clo1a = clo1a;
         InitializeComponent();
         MaxHeight = SystemParameters.WorkArea.Height - 20;     // hindi lalampas sa screen; ang laman ay nag-i-scroll
         Loaded += (_, _) => { try { BMWW.ButtonIcons.Apply(this); } catch { /* icon lang; ligtas laktawan */ } };   // S4-29
 
-        ServerBox.Text = current.ServerPath;
+        ServerBox.Text = clo1a ? Clo1aReader.GetOwnServerPath() : current.ServerPath;
+        if (clo1a)
+        {
+            Title = "CLO1A Settings";
+            ServerReaderBox.Visibility = Visibility.Collapsed;
+            Clo1aReaderBox.Visibility = Visibility.Visible;
+        }
+        (SavingBox.Text, ReceiverBox.Text) = DashSaving.Load();
         var upd = TdkTpc.Update.UpdateSource.Load();
         UpdatePathBox.Text = upd.Path;
         UpdateFolderBox.Text = upd.Folder;
@@ -42,8 +53,9 @@ public partial class SettingsWindow : Window
         // Status ng BMWW_server_reader.bat: lokal na file lang ang tinitingnan (magaan), kada 2 segundo habang bukas ang window
         RefreshReaderStatus();
         RefreshUpdateStatus();
+        RefreshClo1aStatus();
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-        timer.Tick += (_, _) => { RefreshReaderStatus(); RefreshUpdateStatus(); };
+        timer.Tick += (_, _) => { RefreshReaderStatus(); RefreshUpdateStatus(); RefreshClo1aStatus(); };
         timer.Start();
         Closed += (_, _) => timer.Stop();
     }
@@ -283,18 +295,79 @@ public partial class SettingsWindow : Window
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;
 
+    private void RefreshClo1aStatus()
+    {
+        if (!_clo1a) return;
+        try
+        {
+            var state = Clo1aReader.Check().State;
+            var (brush, text) = state switch
+            {
+                Clo1aReaderState.Running => ("OkBrush", "Running."),
+                Clo1aReaderState.NotRunning => ("BadBrush", "Installed but NOT running. Press Open BAT and choose [3] Start."),
+                _ => ("BadBrush", "NOT installed. Press Open BAT and choose [1] Install."),
+            };
+            Clo1aDot.Fill = (System.Windows.Media.Brush)FindResource(brush);
+            Clo1aStatusText.Text = text;
+        }
+        catch (Exception ex) { DashLog.Error("CLO1A reader status (settings)", ex); }
+    }
+
+    private void OpenClo1aBat_Click(object sender, RoutedEventArgs e) => StartClo1a(new ProcessStartInfo(Clo1aReader.ReaderBat));
+
+    private void OpenClo1aBatLocation_Click(object sender, RoutedEventArgs e) =>
+        StartClo1a(new ProcessStartInfo("explorer.exe", $"/select,\"{Clo1aReader.ReaderBat}\""));
+
+    private void StartClo1a(ProcessStartInfo info)
+    {
+        try
+        {
+            if (!File.Exists(Clo1aReader.ReaderBat)) { ShowError("CLO1A_server_reader.bat was not found next to the Dashboard."); return; }
+            info.UseShellExecute = true;
+            info.WorkingDirectory = AppContext.BaseDirectory;
+            Process.Start(info);
+        }
+        catch (Exception ex) { DashLog.Error("Open CLO1A reader bat (settings)", ex); ShowError("Cannot open it: " + ex.Message); }
+    }
+
+    private void BrowseSaving_Click(object sender, RoutedEventArgs e) => Browse(SavingBox, "Choose the Saving path");
+    private void BrowseReceiver_Click(object sender, RoutedEventArgs e) => Browse(ReceiverBox, "Choose the Receiver path");
+
+    private void OpenReceiverBat_Click(object sender, RoutedEventArgs e)
+    {
+        var bat = Path.Combine(AppContext.BaseDirectory, "dashboard_receiver_reader.bat");
+        try
+        {
+            if (!File.Exists(bat)) { ShowError("dashboard_receiver_reader.bat was not found next to the Dashboard: " + bat); return; }
+            Process.Start(new ProcessStartInfo(bat) { UseShellExecute = true, WorkingDirectory = AppContext.BaseDirectory });
+        }
+        catch (Exception ex) { DashLog.Error("Open receiver reader bat", ex); ShowError("Cannot open the BAT: " + ex.Message); }
+    }
+
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         var server = ServerBox.Text.Trim();
 
         if (!CheckFolder(server, "Server path")) return;
+        var saving = SavingBox.Text.Trim();
+        var receiver = ReceiverBox.Text.Trim();
+        if (!CheckFolder(saving, "Saving path") || !CheckFolder(receiver, "Receiver path")) return;
+        if (saving.Length > 0 && string.Equals(saving.TrimEnd('\\'), receiver.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+        { ShowError("Saving path and Receiver path must be different folders."); return; }
+        try { DashSaving.Save(saving, receiver); }
+        catch (Exception ex) { ShowError("Cannot save the paths: " + ex.Message); return; }
 
         var updProblem = TdkTpc.Update.UpdateSource.Problem(UpdatePathBox.Text, UpdateFolderBox.Text, UpdateScanBox.Text, out var updScan);
         if (updProblem != null) { ShowError(updProblem); return; }
         try { TdkTpc.Update.UpdateSource.Save(UpdatePathBox.Text, UpdateFolderBox.Text, updScan); }
         catch (Exception ex) { ShowError("Cannot save the update path: " + ex.Message); return; }
 
-        Result.ServerPath = server;
+        if (_clo1a)
+        {
+            try { Clo1aReader.SetServerPath(server); }
+            catch (Exception ex) { ShowError("Cannot save the CLO1A Server path: " + ex.Message); return; }
+        }
+        else Result.ServerPath = server;
         Result.ShowGames = ShowGamesBox.IsChecked == true;
         DialogResult = true;
     }

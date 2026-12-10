@@ -156,6 +156,7 @@ public static class TargetingStore
             var tmp = p + ".tmp";
             File.WriteAllText(tmp, JsonSerializer.Serialize(d, Opt));
             File.Move(tmp, p, true);
+            DashSaving.Copy(p);
             return true;
         }
         catch (Exception ex) { DashLog.Error("Targeting save", ex); return false; }

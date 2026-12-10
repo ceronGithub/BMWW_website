@@ -154,6 +154,7 @@ public static class RowEditStore
         var temp = path + ".tmp";
         File.WriteAllText(temp, body, new UTF8Encoding(false));
         File.Move(temp, path, true);
+        DashSaving.Copy(path);
     }
 }
 

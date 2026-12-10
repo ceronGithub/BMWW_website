@@ -73,26 +73,17 @@ public static class Clo1aPage
     private static Brush Res(string key, Brush fallback) => Application.Current.TryFindResource(key) as Brush ?? fallback;
 
     /// <summary>Buuin ang laman ng tab (isang beses). Tinatawag sa constructor ng MainWindow.</summary>
-    public static void Init(Panel host, DashSettings settings, Panel? aboutHost = null)
+    public static void Init(Panel host, DashSettings settings, Panel? aboutHost = null, Panel? cardsHost = null)
     {
         _settings = settings;
         _host = host;
         host.Children.Clear();
 
-        host.Children.Add(new TextBlock
-        {
-            Text = "Files sent by clo1a_sync (CLO1A.exe paths) to <Server path>\\CLO1A\\<machine>\\<kind>\\<date>.  MACHINE = the machine name set in CLO1A.exe (e.g. AP07);  SENT BY = the PC that sent it.",
-            Foreground = Res("MutedBrush", Brushes.Gray),
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(2, 0, 0, 12)
-        });
-
         _status = new TextBlock { Margin = new Thickness(2, 0, 0, 10), TextWrapping = TextWrapping.Wrap };
-        host.Children.Add(_status);
 
         // machine cards: isang card kada machine, kapareho ng machine cards ng BMWW
         _cards = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
-        host.Children.Add(_cards);
+        (cardsHost ?? host).Children.Add(_cards);       // nasa itaas ng lahat ng CLO1A page
 
         _chips = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
         host.Children.Add(_chips);
@@ -387,6 +378,10 @@ public static class Clo1aPage
         }
     }
 
+    /// <summary>May card pa rin kahit wala pang machine, para laging kita ang lugar nito.</summary>
+    private static void EmptyCard(string details) =>
+        _cards.Children.Add(MachineCard("CLO1A machine", "NO SENDER", "No sender status yet", details, Res("BarMutedBrush", Brushes.Gray)));
+
     /// <summary>Isang card: kapareho ng MachineCards template sa MainWindow.xaml (BMWW), ginawa sa code.</summary>
     private static Border MachineCard(string name, string pill, string state, string details, Brush brush)
     {
@@ -446,14 +441,15 @@ public static class Clo1aPage
         _chips.Children.Clear();
         _senders.Children.Clear();
 
-        if (!s.Configured) { _grid.ItemsSource = null; SetStatus("Set the Server path in Settings first.", warn); return; }
-        if (!s.Reachable) { _grid.ItemsSource = null; SetStatus("Server path is not reachable.", bad); return; }
-        if (!s.HasRoot) { _grid.ItemsSource = null; SetStatus("No CLO1A data yet. Start clo1a_sync on a sender PC (CLO1A.exe > Open sync menu).", muted); return; }
+        if (!s.Configured) { _grid.ItemsSource = null; SetStatus("Set the Server path in Settings first.", warn); EmptyCard("Set the Server path in Settings first."); return; }
+        if (!s.Reachable) { _grid.ItemsSource = null; SetStatus("Server path is not reachable.", bad); EmptyCard("Server path is not reachable."); return; }
+        if (!s.HasRoot) { _grid.ItemsSource = null; SetStatus("No CLO1A data yet. Start clo1a_sync on a sender PC (CLO1A.exe > Open sync menu).", muted); EmptyCard("No CLO1A data yet. Start clo1a_sync on a sender PC (CLO1A.exe > Open sync menu)."); return; }
 
         var all = s.Rows.OrderByDescending(r => r.Time, StringComparer.Ordinal).ToList();
         _grid.ItemsSource = all.Take(MaxRowsShown).ToList();
         Clo1aMaster.Update(s.Root, s.Server, all);
         BuildMachineCards(s, all);
+        if (_cards.Children.Count == 0) EmptyCard("No CLO1A machine yet.");
 
         if (all.Count == 0)
         {

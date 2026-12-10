@@ -12,6 +12,14 @@ namespace BMWW;
 /// </summary>
 public partial class SettingsInfoView : UserControl
 {
+    /// <summary>Icon rail (layout 6): isang page lang ang nakikita.</summary>
+    private void Rail_Checked(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.RadioButton { Parent: System.Windows.Controls.Panel rail }) return;
+        foreach (var b in rail.Children.OfType<System.Windows.Controls.RadioButton>())
+            if (b.Tag is UIElement page) page.Visibility = b.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     public event EventHandler? ChangeRequested;
 
     public SettingsInfoView()

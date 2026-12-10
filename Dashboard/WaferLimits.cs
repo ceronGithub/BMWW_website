@@ -71,6 +71,7 @@ public static class WaferLimitStore
             var tmp = path + ".tmp";
             File.WriteAllText(tmp, JsonSerializer.Serialize(map, new JsonSerializerOptions { WriteIndented = true }), new System.Text.UTF8Encoding(false));
             File.Move(tmp, path, true);
+            DashSaving.Copy(path);
             Cache.Remove(path);
             return null;
         }

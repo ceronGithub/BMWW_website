@@ -60,6 +60,7 @@ public static class DashUninstaller
     {
         var startup = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
         yield return System.IO.Path.Combine(startup, "BMWW Dashboard Reader.vbs");
+        yield return System.IO.Path.Combine(startup, "BMWW Dashboard Receiver Reader.vbs");
         yield return System.IO.Path.Combine(startup, "BMWW Dashboard Server Reader.vbs");
         yield return System.IO.Path.Combine(startup, "BMWW Dashboard CLO1A Reader.vbs");
         yield return System.IO.Path.Combine(startup, "BMWW Dashboard Excel Restyle.vbs");

@@ -53,6 +53,7 @@ public static class Clo1aMaster
 
     private static Panel? _host;
     private static ComboBox _combo = null!;
+    private static StackPanel _bar = null!;
     private static TextBlock _info = null!;
     private static WrapPanel _chips = null!;
     private static Border _chartHost = null!;
@@ -72,24 +73,6 @@ public static class Clo1aMaster
     public static void Init(Panel host)
     {
         _host = host;
-        var muted = Res("MutedBrush", "#8B98A8");
-
-        host.Children.Add(new TextBlock
-        {
-            Text = "MASTER correlation",
-            FontSize = 16,
-            FontWeight = FontWeights.SemiBold,
-            Margin = new Thickness(2, 22, 0, 4)
-        });
-        host.Children.Add(new TextBlock
-        {
-            Text = "MASTER file sent by clo1a_sync (RES values) correlated with the CLO1A Master preparation (DELTA_H, one value per position).  X = Master (DELTA_H),  Y = Actual (RES).  "
-                   + "0.00 = no reading (not counted).  Readings at the file's Max / Min (saturated) and spikes are Red and are left out of the regression.",
-            Foreground = muted,
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(2, 0, 0, 10)
-        });
-
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
         _combo = new ComboBox { MinWidth = 440, Margin = new Thickness(0, 0, 8, 0), VerticalContentAlignment = VerticalAlignment.Center };
         _combo.SelectionChanged += (_, _) =>
@@ -100,9 +83,11 @@ public static class Clo1aMaster
         bar.Children.Add(_combo);
         bar.Children.Add(Btn("OPEN FILE", (_, _) => OpenPath(false)));
         bar.Children.Add(Btn("OPEN FOLDER", (_, _) => OpenPath(true)));
+        bar.Visibility = Visibility.Collapsed;               // lalabas lang kapag may MASTER file
+        _bar = bar;
         host.Children.Add(bar);
 
-        _info = new TextBlock { Margin = new Thickness(2, 0, 0, 8), TextWrapping = TextWrapping.Wrap, Text = "No MASTER file has been sent yet." };
+        _info = new TextBlock { Margin = new Thickness(2, 0, 0, 8), TextWrapping = TextWrapping.Wrap };
         host.Children.Add(_info);
 
         _chips = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
@@ -189,9 +174,11 @@ public static class Clo1aMaster
             _chartHost.Child = null;
             _grid.ItemsSource = null;
             _info.Foreground = Res("MutedBrush", "#8B98A8");
-            _info.Text = "No MASTER file has been sent yet. Set the MASTER path in CLO1A.exe and start clo1a_sync.";
+            _info.Text = "";
+            _bar.Visibility = Visibility.Collapsed;
             return;
         }
+        _bar.Visibility = Visibility.Visible;
         if (_combo.SelectedItem is ComboBoxItem { Tag: Clo1aPage.Row row }) _ = ShowAsync(row);
     }
 

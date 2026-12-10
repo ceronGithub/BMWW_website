@@ -45,6 +45,22 @@ public class TrendRowVm : INotifyPropertyChanged
 
 public partial class SettingsView : UserControl
 {
+    /// <summary>Icon rail (layout 6): isang page lang ang nakikita.</summary>
+    private void Rail_Checked(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.RadioButton { Parent: System.Windows.Controls.Panel rail }) return;
+        foreach (var b in rail.Children.OfType<System.Windows.Controls.RadioButton>())
+            if (b.Tag is UIElement page) page.Visibility = b.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Lumipat muna sa page ng field bago mag-scroll (para kita ang may mali).</summary>
+    private void Reveal(FrameworkElement el)
+    {
+        (PageOthers.IsAncestorOf(el) ? RailOthers : RailPaths).IsChecked = true;
+        UpdateLayout();
+        el.BringIntoView();
+    }
+
     private List<PathItem> _items = new();
     private List<TrendRowVm> _trendRows = new();
     private string _lastChecked = "";     // huling Saving path na na-check (para hindi paulit-ulit)
@@ -112,7 +128,7 @@ public partial class SettingsView : UserControl
         {
             int i = _items.FindIndex(x => x.IsHighlighted);
             if (i is >= 0 and < 3 && LocationList.ItemContainerGenerator.ContainerFromIndex(i) is FrameworkElement row)
-                row.BringIntoView();
+                Reveal(row);
         }));
     }
 
@@ -220,11 +236,11 @@ public partial class SettingsView : UserControl
             const string notNumber = ": numero lang ang puwede (hal. 0.5 o -2).";
 
             if (!SettingsRules.TryParseLimit(row.Ucl, out var ucl))
-            { row.UclBad = true; TrendList.BringIntoView(); return Fail(owner, row.Label + " UCL" + notNumber); }
+            { row.UclBad = true; Reveal(TrendList); return Fail(owner, row.Label + " UCL" + notNumber); }
             if (!SettingsRules.TryParseLimit(row.Cl, out var cl))
-            { row.ClBad = true; TrendList.BringIntoView(); return Fail(owner, row.Label + " CL" + notNumber); }
+            { row.ClBad = true; Reveal(TrendList); return Fail(owner, row.Label + " CL" + notNumber); }
             if (!SettingsRules.TryParseLimit(row.Lcl, out var lcl))
-            { row.LclBad = true; TrendList.BringIntoView(); return Fail(owner, row.Label + " LCL" + notNumber); }
+            { row.LclBad = true; Reveal(TrendList); return Fail(owner, row.Label + " LCL" + notNumber); }
 
             parsed[row.Key] = new TrendLimit { Ucl = ucl, Cl = cl, Lcl = lcl };
         }
@@ -238,7 +254,7 @@ public partial class SettingsView : UserControl
         }
         if (firstOrderError != null)
         {
-            TrendList.BringIntoView();
+            Reveal(TrendList);
             return Fail(owner, firstOrderError);
         }
 
@@ -272,7 +288,7 @@ public partial class SettingsView : UserControl
         var badBrush = (Brush)FindResource("BadBrush");
         foreach (var i in bad) frames[i].BorderBrush = badBrush;
 
-        boxes[bad[0]].BringIntoView();
+        Reveal(boxes[bad[0]]);
         boxes[bad[0]].Focus();
         return Fail(owner, error);
     }
@@ -524,7 +540,7 @@ public partial class SettingsView : UserControl
 
         if (error != null)
         {
-            bad!.BringIntoView();
+            Reveal(bad!);
             bad.Focus();
             MessageBox.Show(owner, error, "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
             return false;
@@ -568,7 +584,7 @@ public partial class SettingsView : UserControl
         if (!SettingsRules.ValidateSenderName(senderName, out var senderError))
         {
             SenderNameFrame.BorderBrush = (Brush)FindResource("BadBrush");
-            SenderNameBox.BringIntoView();
+            Reveal(SenderNameBox);
             SenderNameBox.Focus();
             MessageBox.Show(owner, senderError, "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;

@@ -98,6 +98,7 @@ public static class GroupOverrideStore
         var temp = path + ".tmp";
         File.WriteAllText(temp, body, new UTF8Encoding(false));
         File.Move(temp, path, true);
+        DashSaving.Copy(path);
     }
 
     /// <summary>Invalid na pangalan ng group (para ligtas sa file name ng CSV: ang group = subfolder).</summary>

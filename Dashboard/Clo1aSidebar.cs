@@ -42,11 +42,26 @@ public partial class MainWindow
         body.Children.Add(Item("Settings", "settings", false));
     }
 
+    private RadioButton? _c1LastNav;
+
     private void Clo1aNav_Checked(object sender, RoutedEventArgs e)
     {
         if (_c1DashHost == null || _c1SettingsHost == null || _c1AboutHost == null || sender is not RadioButton rb) return;     // nabubuo pa ang view
         var page = rb.Tag as string;
-        bool settings = page == "settings", about = page == "about";
+        if (page == "settings")
+        {
+            // parehong Settings window ng BMWW Dashboard; ang page sa likod (at machine card) ay hindi nagbabago
+            Dispatcher.BeginInvoke(() =>
+            {
+                ShowSettings(clo1a: true);
+                rb.IsChecked = false;
+                if (_c1LastNav != null) _c1LastNav.IsChecked = true;
+            });
+            if (_railOpen) _ = SetRail(false);
+            return;
+        }
+        _c1LastNav = rb;
+        bool settings = false, about = page == "about";
         _c1DashHost.Visibility = settings || about ? Visibility.Collapsed : Visibility.Visible;
         _c1AboutHost.Visibility = about ? Visibility.Visible : Visibility.Collapsed;
         _c1SettingsHost.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
@@ -75,18 +90,22 @@ public partial class MainWindow
         stack.Children.Add(_c1DashHost);
         stack.Children.Add(_c1AboutHost);
         stack.Children.Add(_c1SettingsHost);
+        var cards = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };          // machine card/s: kita sa lahat ng page
+        cards.SetResourceReference(TextElement.ForegroundProperty, "InkBrush");
+        var page = new StackPanel();
+        page.Children.Add(cards);
+        page.Children.Add(stack);
         var scroll = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Margin = new Thickness(40, 14, 18, 24),
-            Content = stack,
+            Content = page,
         };
         Grid.SetRow(scroll, 1);
         view.Children.Add(scroll);
 
-        BuildClo1aAbout(_c1AboutHost);                  // About machine/s: pamagat (nasa itaas ng MASTER correlation)
-        Clo1aPage.Init(_c1DashHost, _settings, _c1AboutHost);         // Dashboard item (at MASTER correlation sa About machine/s)
+        Clo1aPage.Init(_c1DashHost, _settings, _c1AboutHost, cards);         // Dashboard item (at MASTER correlation sa About machine/s)
         BuildClo1aSettings(_c1SettingsHost);            // Settings item
         return view;
     }
@@ -113,12 +132,6 @@ public partial class MainWindow
         if (Application.Current.TryFindResource("GhostButton") is Style s) b.Style = s;
         b.Click += click;
         return b;
-    }
-
-    private void BuildClo1aAbout(Panel host)
-    {
-        host.Children.Add(new TextBlock { Text = "About machine/s", FontSize = 18, FontWeight = FontWeights.Bold });
-        host.Children.Add(C1Muted("Information about the CLO1A machines (Master). Trend charts will be added here when CLO1A sends trend data.", new Thickness(0, 3, 0, 0)));
     }
 
     /// <summary>Card (kapareho ng mga card ng BMWW Settings): pamagat + laman.</summary>

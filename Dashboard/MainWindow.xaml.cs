@@ -209,9 +209,12 @@ public partial class MainWindow : Window
         await RefreshAsync(true);
     }
 
-    private async void Settings_Click(object sender, RoutedEventArgs e)
+    private void Settings_Click(object sender, RoutedEventArgs e) => ShowSettings(clo1a: false);
+
+    /// <summary>Iisang Settings window para sa BMWW at CLO1A.</summary>
+    private async void ShowSettings(bool clo1a)
     {
-        var dlg = new SettingsWindow(_settings) { Owner = this };
+        var dlg = new SettingsWindow(_settings, clo1a) { Owner = this };
         if (dlg.ShowDialog() != true) return;
 
         var r = dlg.Result;
@@ -225,8 +228,11 @@ public partial class MainWindow : Window
         else Toast("Could not save the settings. See the log.", ToastKind.Bad);
 
         UpdatePathText();
-        NotifyShortcut(afterSetup: true);          // kakatapos lang mag-setup ng Server path -> shortcut sa Desktop
+        var own = clo1a ? Clo1aReader.GetOwnServerPath() : "";
+        if (own.Length > 0) NotifyShortcut(true, own);
+        else NotifyShortcut(afterSetup: true);     // kakatapos lang mag-setup ng Server path -> shortcut sa Desktop
         await RefreshAsync(true);
+        if (clo1a) await RefreshClo1aAsync(true);
     }
 
     private void AutoRefresh_Click(object sender, RoutedEventArgs e)
@@ -270,6 +276,7 @@ public partial class MainWindow : Window
         if (_loading) return;
 
         var server = (_settings.ServerPath ?? "").Trim();
+        _ = DashSaving.SyncAsync(server);
         _loading = true;
         if (manual) { RefreshBtn.IsEnabled = false; SetRefreshSpin(true); }
         try

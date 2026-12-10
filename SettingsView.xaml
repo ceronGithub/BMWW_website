@@ -87,9 +87,16 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Grid>
+<Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+<StackPanel Margin="10,22,0,0">
+<RadioButton x:Name="RailPaths" Style="{StaticResource RailIcon}" Content="&#x1F4C1;" ToolTip="Paths" Tag="{Binding ElementName=PagePaths}" Checked="Rail_Checked" IsChecked="True"/>
+<RadioButton x:Name="RailOthers" Style="{StaticResource RailIcon}" Content="&#x2630;" ToolTip="Others" Tag="{Binding ElementName=PageOthers}" Checked="Rail_Checked" IsChecked="False"/>
+</StackPanel>
+<ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="28,22,28,16">
-                <TextBlock x:Name="IntroText"
+                <StackPanel x:Name="PagePaths" Visibility="Visible">
+<TextBlock x:Name="IntroText"
                            Text="Choose the 6 folders BMWW uses and enter the Sender name. All are required. Start with Saving path: if settings were saved there before, they load automatically."
                            FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,14"/>
 
@@ -139,7 +146,9 @@
                     <ItemsControl x:Name="SourceList" ItemTemplate="{StaticResource PathRow}"/>
                 </Border>
 
-                <!-- Trend limits -->
+                </StackPanel>
+<StackPanel x:Name="PageOthers" Visibility="Collapsed">
+<!-- Trend limits -->
                 <TextBlock Text="Trend limits" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
                 <TextBlock Text="UCL, CL and LCL of each Trend value. One set for all cantilevers. Leave blank what you do not need."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
@@ -393,8 +402,10 @@
                 <TextBlock Text="About" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
                 <TextBlock Text="SOFTWARE DEV. CALSE&#xD1;A, CERON MATTHEW P." FontWeight="SemiBold"/>
                 <TextBlock Text="CO-CREATOR : BMWW TEAM" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0"/>
+</StackPanel>
             </StackPanel>
         </ScrollViewer>
+</Grid>
 
         <Border Grid.Row="1" Background="{StaticResource PanelBrush}"
                 BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,1,0,0" Padding="28,14">

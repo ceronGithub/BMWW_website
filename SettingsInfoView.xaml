@@ -46,7 +46,14 @@
         </Style>
     </UserControl.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <Grid>
+<Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+<StackPanel Margin="10,22,0,0">
+<RadioButton x:Name="RailPaths" Style="{StaticResource RailIcon}" Content="&#x1F4C1;" ToolTip="Paths" Tag="{Binding ElementName=PagePaths}" Checked="Rail_Checked" IsChecked="True"/>
+<RadioButton x:Name="RailBat" Style="{StaticResource RailIcon}" Content="&#x2699;" ToolTip="BAT files" Tag="{Binding ElementName=PageBat}" Checked="Rail_Checked" IsChecked="False"/>
+<RadioButton x:Name="RailOthers" Style="{StaticResource RailIcon}" Content="&#x2630;" ToolTip="Others" Tag="{Binding ElementName=PageOthers}" Checked="Rail_Checked" IsChecked="False"/>
+</StackPanel>
+<ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="28,22,28,16">
             <Grid Margin="0,0,0,22">
                 <Grid.ColumnDefinitions>
@@ -71,7 +78,8 @@
                 </StackPanel>
             </Grid>
 
-            <TextBlock Text="Server and output" Style="{StaticResource SectionTitle}"/>
+            <StackPanel x:Name="PagePaths" Visibility="Visible">
+<TextBlock Text="Server and output" Style="{StaticResource SectionTitle}"/>
             <Border Style="{StaticResource Card}">
                 <ItemsControl x:Name="LocationList" ItemTemplate="{StaticResource PathInfoRow}"/>
             </Border>
@@ -81,9 +89,13 @@
                 <ItemsControl x:Name="SourceList" ItemTemplate="{StaticResource PathInfoRow}"/>
             </Border>
 
-            <local:TrendShiftView x:Name="TrendShift" Margin="0,24,0,0"/>
+            </StackPanel>
+<StackPanel x:Name="PageOthers" Visibility="Collapsed">
+<local:TrendShiftView x:Name="TrendShift" Margin="0,24,0,0"/>
 
-            <TextBlock Text="Sender Sync (BAT)" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+            </StackPanel>
+<StackPanel x:Name="PageBat" Visibility="Collapsed">
+<TextBlock Text="Sender Sync (BAT)" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,13">
@@ -170,6 +182,8 @@
 
             <!-- Ang apat pang BAT (machine status detector, monitor, dashboard reader, BMWW): ginagawa sa code, pareho ng Sender Sync -->
             <StackPanel x:Name="BatSections"/>
+</StackPanel>
         </StackPanel>
     </ScrollViewer>
+</Grid>
 </UserControl>

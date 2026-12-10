@@ -140,6 +140,7 @@ public sealed class LotGroupsView
             var tmp = path + ".tmp";
             File.WriteAllText(tmp, JsonSerializer.Serialize(names, new JsonSerializerOptions { WriteIndented = true }), new System.Text.UTF8Encoding(false));
             File.Move(tmp, path, true);
+            DashSaving.Copy(path);
             NameCache.Remove(path);
             GroupExcelPatch.RenameAsync(senderDir, key, name);      // S5-03d: i-update agad ang NAME sa umiiral na group Excel
             return null;

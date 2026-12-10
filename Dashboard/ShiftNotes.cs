@@ -64,6 +64,7 @@ public static class ShiftNoteStore
             var temp = path + ".tmp";
             File.WriteAllText(temp, JsonSerializer.Serialize(all, Opt));
             File.Move(temp, path, true);
+            DashSaving.Copy(path);
             return "";
         }
         catch (Exception ex)

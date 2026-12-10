@@ -33,7 +33,7 @@ public static class GroupExcelExport
                 AddExtension = true,
                 OverwritePrompt = true,
                 FileName = g.Key + ".xlsx",
-                InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                InitialDirectory = Directory.Exists(DashSaving.Load().Saving) ? DashSaving.Load().Saving : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
             };
             if (dlg.ShowDialog(owner) != true) return;
 
@@ -41,6 +41,7 @@ public static class GroupExcelExport
             var tmp = dlg.FileName + ".tmp";
             File.WriteAllBytes(tmp, bytes);
             File.Move(tmp, dlg.FileName, true);
+            DashSaving.Copy(dlg.FileName);
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"/select,\"{dlg.FileName}\"") { UseShellExecute = true });
         }
         catch (Exception ex)

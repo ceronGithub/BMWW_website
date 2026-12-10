@@ -180,6 +180,7 @@ public static class GroupExcelPatch
             var tmp = path + ".dash.tmp";
             wb.SaveAs(tmp);
             File.Move(tmp, path, true);
+            DashSaving.Copy(path);
             wrote = true;
             return true;
         }
