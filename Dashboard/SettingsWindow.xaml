@@ -136,12 +136,35 @@
                 <Button Grid.Column="1" Content="Browse..." Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="BrowseServer_Click"/>
             </Grid>
 
+            <!-- BMWW Saving path: nakatago kapag CLO1A Settings (may sariling Saving path ang CLO1A) -->
+            <StackPanel x:Name="BmwwSavingBox">
             <TextBlock Text="Saving path" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
             <TextBlock Text="A copy of everything the Dashboard saves goes here, in subfolders: settings, endorsement, lot_tracking, excel, targeting, logs. Received files go to received." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="Browse..." Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="BrowseSaving_Click"/>
                 <TextBox x:Name="SavingBox"/>
             </DockPanel>
+            </StackPanel>
+
+            <!-- CM-1: Saving path ng CLO1A (hiwalay sa BMWW) at CM-2: Master standard uploader; nakikita lang sa CLO1A Settings -->
+            <StackPanel x:Name="Clo1aSavingBox" Visibility="Collapsed">
+                <TextBlock Text="Saving path (CLO1A)" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
+                <TextBlock Text="The Saving path of CLO1A only (separate from the BMWW Dashboard Saving path). The master standard is saved in [Saving path]\master_standard." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Browse..." Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="BrowseClo1aSaving_Click"/>
+                    <TextBox x:Name="Clo1aSavingPathBox"/>
+                </DockPanel>
+            </StackPanel>
+            <StackPanel x:Name="Clo1aMasterStdBox" Visibility="Collapsed">
+                <TextBlock Text="Master standard (CLO1A)" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
+                <TextBlock Text="Upload the CLO1A master standard Excel (SLIDER NO and ELG-RESISTANCE). It is copied right away to [Saving path]\master_standard (no need to press Save). The newest upload is the active one; older copies stay in the folder."
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                    <Button x:Name="UploadMasterStdBtn" Content="Upload master standard..." Style="{StaticResource GhostButton}" Click="UploadMasterStd_Click"/>
+                    <Button Content="Open folder" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="OpenMasterStdFolder_Click"/>
+                </StackPanel>
+                <TextBlock x:Name="MasterStdStatus" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="540" Margin="0,8,0,0"/>
+            </StackPanel>
 
             <TextBlock Text="Receiver path" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
             <TextBlock Text="Folder where sent files arrive. The receiver reader copies them to [Saving path]\received." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>

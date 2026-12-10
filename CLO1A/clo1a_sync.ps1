@@ -265,7 +265,7 @@ while ($true) {
                 if (((Get-Date) - $f.LastWriteTime).TotalSeconds -lt 5) { continue }          # still being written: next cycle
                 $rel = $f.Name
                 if ($k.Recurse -and -not (Test-Path -LiteralPath $base -PathType Leaf)) { $rel = $f.FullName.Substring($folder.TrimEnd('\').Length).TrimStart('\') }
-                $rel = $f.LastWriteTime.ToString('yyyy-MM-dd') + '\' + $rel        # <Server>\CLO1A\<KIND>\<date>\...
+                $rel = $f.LastWriteTime.ToString('yyyy-MM-dd') + '\' + $rel        # <Server>\CLO1A\<MachineName>\<KIND>\<date>\...
                 if (Send-One $machineName $k.Name $f $rel $serverRoot) {
                     $machine = $machineName                                          # MACHINE column = the machine name set in CLO1A.exe
                     $state[$key] = $sig

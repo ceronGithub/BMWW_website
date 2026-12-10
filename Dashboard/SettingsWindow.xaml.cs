@@ -32,6 +32,10 @@ public partial class SettingsWindow : Window
             Title = "CLO1A Settings";
             ServerReaderBox.Visibility = Visibility.Collapsed;
             Clo1aReaderBox.Visibility = Visibility.Visible;
+            BmwwSavingBox.Visibility = Visibility.Collapsed;            // CM-1: may sariling Saving path ang CLO1A
+            Clo1aSavingBox.Visibility = Visibility.Visible;
+            Clo1aMasterStdBox.Visibility = Visibility.Visible;          // CM-2: master standard uploader
+            Clo1aSavingPathBox.Text = Clo1aSaving.Load();
         }
         (SavingBox.Text, ReceiverBox.Text) = DashSaving.Load();
         var upd = TdkTpc.Update.UpdateSource.Load();
@@ -49,6 +53,7 @@ public partial class SettingsWindow : Window
             GamesPasswordHash = current.GamesPasswordHash,
         };
         UpdatePasswordText();
+        if (clo1a) _ = RefreshMasterStdAsync();
 
         // Status ng BMWW_server_reader.bat: lokal na file lang ang tinitingnan (magaan), kada 2 segundo habang bukas ang window
         RefreshReaderStatus();
@@ -331,6 +336,100 @@ public partial class SettingsWindow : Window
     }
 
     private void BrowseSaving_Click(object sender, RoutedEventArgs e) => Browse(SavingBox, "Choose the Saving path");
+
+    private void BrowseClo1aSaving_Click(object sender, RoutedEventArgs e) => Browse(Clo1aSavingPathBox, "Choose the CLO1A Saving path");
+
+    // ---------- CM-2: CLO1A Master standard (uploader) ----------
+
+    /// <summary>Kunin ang CLO1A Saving path sa box at i-save agad (para sumunod ang setting sa pinagsulatan ng file). Kapag blangko o hindi umiiral ang folder: may mensahe at false.</summary>
+    private bool TryUseClo1aSavingPath(out string saving)
+    {
+        saving = Clo1aSavingPathBox.Text.Trim().Trim('"');
+        if (saving.Length == 0 || !Path.IsPathRooted(saving) || !Directory.Exists(saving))
+        {
+            ShowError("Set the CLO1A Saving path first (a full path to an existing folder, for example D:\\CLO1A_data), then upload the master standard.");
+            return false;
+        }
+        try { Clo1aSaving.Save(saving); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            DashLog.Error("Save CLO1A saving path", ex);
+            ShowError("Cannot save the CLO1A Saving path: " + ex.Message);
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>Upload button: pumili ng .xlsx, sinusuri (background), kinokopya sa [CLO1A Saving path]\master_standard. Auto-save: hindi kailangan ang Save button.</summary>
+    private async void UploadMasterStd_Click(object sender, RoutedEventArgs e)
+    {
+        ErrorText.Visibility = Visibility.Collapsed;
+        if (!TryUseClo1aSavingPath(out var saving)) return;
+        var dlg = new OpenFileDialog
+        {
+            Title = "Choose the CLO1A master standard (Excel)",
+            Filter = "Excel workbook (*.xlsx)|*.xlsx",
+            CheckFileExists = true,
+        };
+        if (dlg.ShowDialog(this) != true) return;
+
+        var file = dlg.FileName;
+        UploadMasterStdBtn.IsEnabled = false;
+        MasterStdStatus.Foreground = Palette.Get("MutedBrush");
+        MasterStdStatus.Text = "Checking and saving...";
+        try
+        {
+            var result = await Task.Run(() => Clo1aMasterStandard.Upload(saving, file));
+            if (result.Error.Length > 0) ShowError(result.Error);
+            await RefreshMasterStdAsync();
+        }
+        catch (Exception ex)
+        {
+            DashLog.Error("Upload master standard", ex);
+            ShowError("Cannot upload the master standard: " + ex.Message);
+        }
+        finally { UploadMasterStdBtn.IsEnabled = true; }
+    }
+
+    /// <summary>Ipakita ang ACTIVE na master standard (o kung bakit wala).</summary>
+    private async Task RefreshMasterStdAsync()
+    {
+        if (!_clo1a) return;
+        var saving = Clo1aSaving.Load();
+        if (saving.Length == 0 || !Directory.Exists(saving))
+        {
+            MasterStdStatus.Foreground = Palette.Get("WarnBrush");
+            MasterStdStatus.Text = "The CLO1A Saving path is not set yet.";
+            return;
+        }
+        var result = await Task.Run(() => Clo1aMasterStandard.LoadActive(saving));
+        if (result.Info == null && result.Error.Length == 0)
+        {
+            MasterStdStatus.Foreground = Palette.Get("WarnBrush");
+            MasterStdStatus.Text = "No master standard uploaded yet.";
+        }
+        else if (result.Info == null)
+        {
+            MasterStdStatus.Foreground = Palette.Get("BadBrush");
+            MasterStdStatus.Text = "The active master standard cannot be used: " + result.Error;
+        }
+        else
+        {
+            var info = result.Info;
+            MasterStdStatus.Foreground = Palette.Get("OkBrush");
+            MasterStdStatus.Text = $"Active: {Path.GetFileName(info.FilePath)}\n"
+                + $"Slider type {(info.SliderType.Length > 0 ? info.SliderType : "-")}  |  {info.Points.Count} points ({info.ValidCount} with a value, {info.OverRangeCount} over-range)  |  saved {info.SavedAt.ToString("yyyy-MM-dd hh:mm tt", CultureInfo.InvariantCulture)}";
+        }
+    }
+
+    private void OpenMasterStdFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var saving = Clo1aSaving.Load();
+        var dir = Path.Combine(saving, Clo1aMasterStandard.FolderName);
+        if (saving.Length == 0 || !Directory.Exists(dir)) { ShowError("The master_standard folder does not exist yet. Upload a master standard first."); return; }
+        try { Process.Start(new ProcessStartInfo(dir) { UseShellExecute = true }); }
+        catch (Exception ex) { DashLog.Error("Open master_standard folder", ex); ShowError("Cannot open the folder: " + ex.Message); }
+    }
     private void BrowseReceiver_Click(object sender, RoutedEventArgs e) => Browse(ReceiverBox, "Choose the Receiver path");
 
     private void OpenReceiverBat_Click(object sender, RoutedEventArgs e)
@@ -352,6 +451,7 @@ public partial class SettingsWindow : Window
         var saving = SavingBox.Text.Trim();
         var receiver = ReceiverBox.Text.Trim();
         if (!CheckFolder(saving, "Saving path") || !CheckFolder(receiver, "Receiver path")) return;
+        if (_clo1a && !CheckFolder(Clo1aSavingPathBox.Text.Trim().Trim('"'), "CLO1A Saving path")) return;
         if (saving.Length > 0 && string.Equals(saving.TrimEnd('\\'), receiver.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
         { ShowError("Saving path and Receiver path must be different folders."); return; }
         try { DashSaving.Save(saving, receiver); }
@@ -366,6 +466,8 @@ public partial class SettingsWindow : Window
         {
             try { Clo1aReader.SetServerPath(server); }
             catch (Exception ex) { ShowError("Cannot save the CLO1A Server path: " + ex.Message); return; }
+            try { Clo1aSaving.Save(Clo1aSavingPathBox.Text.Trim().Trim('"')); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ShowError("Cannot save the CLO1A Saving path: " + ex.Message); return; }
         }
         else Result.ServerPath = server;
         Result.ShowGames = ShowGamesBox.IsChecked == true;
