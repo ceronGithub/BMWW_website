@@ -252,6 +252,14 @@
                                Visibility="{Binding ImageFallbackVisible, Converter={StaticResource B2V}}"/>
                         <TextBlock Text="No data" Foreground="{StaticResource MutedBrush}"
                                    Visibility="{Binding NoMasterImage, Converter={StaticResource B2V}}"/>
+                        <!-- Sheet 3 #8: Calibration correl chart (data points) -->
+                        <StackPanel Margin="0,14,0,0" Visibility="{Binding HasCalibrationChartNative, Converter={StaticResource B2V}}">
+                            <Grid Margin="0,0,0,2">
+                                <TextBlock Text="CALIBRATION CHART" Style="{StaticResource CardLabel}" Margin="0"/>
+                                <TextBlock Text="{Binding CalibrationRecord}" Style="{StaticResource Caption}" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <ContentControl Content="{Binding CalibrationChartNative, Mode=OneWay}" MaxHeight="{Binding MasterChartMaxHeight}" HorizontalAlignment="Center"/>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
             </StackPanel>

@@ -66,6 +66,18 @@ public class EndorsementCard
         }
     }
     public bool HasMasterChartNative => MasterChartNative != null;
+    /// <summary>Sheet 3 #8: Calibration correl chart (may data points, hindi larawan). Lines galing sa Calibration xlsx ng Dashboard; wala = hindi lalabas.</summary>
+    public List<MasterLine> CalibrationLines { get; set; } = new();
+    public string CalibrationRecord { get; set; } = "";
+    public System.Windows.FrameworkElement? CalibrationChartNative
+    {
+        get
+        {
+            try { return CorrelChart.Build("Calibration Correl", CalibrationLines.Select(l => (l.Barcode, l.ActualText, l.MasterText, l.Level)), "", "", ""); }
+            catch { return null; }
+        }
+    }
+    public bool HasCalibrationChartNative => CalibrationChartNative != null;
     public bool ImageFallbackVisible => HasMasterImage && !HasMasterChartNative;
     public bool NoMasterImage => MasterImage == null && !HasMasterImageNote && !HasMasterChartNative;
     /// <summary>Actual chart (may data points) ng Trend (latest run) at Master trend ng machine na ito; galing sa Dashboard (xlsx). Bagong element kada basa (hindi puwedeng may dalawang parent). Null = png ang fallback.</summary>

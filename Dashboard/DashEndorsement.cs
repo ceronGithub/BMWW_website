@@ -216,6 +216,18 @@ public static class DashEndorsement
             }
         }
 
+        // Sheet 3 #8: Calibration correl chart (data points) - ang pinakabagong Calibration; bihira ang Calibration kaya hindi limitado sa shift na ito
+        if (m.Calibration != null && m.Calibration.Rows.Count > 0)
+        {
+            foreach (var r in m.Calibration.Rows)
+                card.CalibrationLines.Add(new MasterLine
+                {
+                    Barcode = r.Barcode, ActualText = Num(r.Actual), MasterText = Num(r.Master), DiffText = Num(r.Diff), Level = (r.Level ?? "").Trim()
+                });
+            var rec = string.IsNullOrWhiteSpace(m.Calibration.Record) ? "" : "Record: " + m.Calibration.Record;
+            card.CalibrationRecord = rec + (InShift(m.Calibration.FileTime) ? "" : (rec.Length > 0 ? "  " : "") + "(not in this shift)");
+        }
+
         // trend: master_trend.png (laging kasama), trend_latest.png (ng shift na ito lang), isang png kada parameter
         var mt = m.Images.FirstOrDefault(i => i.Caption == ImgKeys.MasterTrend);
         var tl = m.Images.FirstOrDefault(i => i.Caption == ImgKeys.LatestTrend);

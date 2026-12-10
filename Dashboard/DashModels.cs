@@ -100,6 +100,8 @@ public class DashResult
     public string TrendIntercept { get; set; } = "";
     public string TrendR2 { get; set; } = "";
     public List<DashReading> Rows { get; set; } = new();
+    /// <summary>True kapag hindi nabasa ang xlsx (naka-lock / kasusulat pa lang); hindi ito dapat ma-cache.</summary>
+    public bool ReadFailed { get; set; }
 }
 
 public class DashMachine

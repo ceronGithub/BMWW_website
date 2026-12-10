@@ -161,6 +161,13 @@ public class DashLoader
         };
         foreach (var (caption, file) in imageFiles)
             if (file != null && file.Exists) m.Images.Add(DashImageLoader.Read(caption, file.FullName));
+        // Sheet 3 #7: kapag hindi nabasa ang Master / Calibration xlsx (naka-lock habang sinusulat), huwag itong i-cache bilang "walang laman":
+        // ibang signature para mabasa ulit sa susunod, at ibang signature rin ang kapag nabasa na para mag-update ang screen.
+        if (m.Master?.ReadFailed == true || m.Calibration?.ReadFailed == true)
+        {
+            m.SlowSignature = slow + "|retry";
+            m.Signature = fast + m.SlowSignature;
+        }
         _cache[senderDir] = m;
         return m;
     }
@@ -267,6 +274,7 @@ public class DashLoader
         catch (Exception ex)
         {
             r.Rows.Clear();
+            r.ReadFailed = true;
             DashLog.Error("Read xlsx " + file.FullName, ex);
         }
         return r;
