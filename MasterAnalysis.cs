@@ -837,7 +837,8 @@ public static class MasterAnalysis
                 {
                     FileName = item.Name, FilePath = item.Path, Row = r, Date = d.Value,
                     Shift = optShift?.Name, ShiftDay = optShift?.DayKey,
-                    RSquared = optReg?.RSquared, Status = optReg == null ? "" : ClassifyLatest(optReg.RSquared)
+                    // Sheet3 #4: parehong batayan ng status ng record (R2 + Trend limits), para hindi PASS sa listahan pero FAIL kapag binuksan
+                    RSquared = optReg?.RSquared, Status = optReg == null ? "" : ClassifyWithTrend(optReg.RSquared, TrendAnalysis.ReadValues(rows, r))
                 });
             }
         }

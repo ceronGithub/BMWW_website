@@ -201,7 +201,10 @@ public static class DashEndorsement
         if (masterDateIn) master.Add($"Last Master: {m.Status!.LastMasterStatus} on {Time(m.Status.LastMasterDate)}");
         if (masterIn && m.StandardReading.HasValue) master.Add("Master unit standard reading: " + m.StandardReading.Value.ToString("0.0000", Inv));
         card.MasterText = master.Count > 0 ? string.Join("   |   ", master) : "No Master yet in this shift.";
-        if (masterIn)
+        // Sheet3 #8: dati, walang MASTER CHART ("No data") kapag ang Master ay wala sa shift na ito. Ngayon (screen ng Dashboard lang),
+        // ipinapakita ang pinakabagong Master correl (data points) na may "(not in this shift)", kapareho ng Calibration chart.
+        bool masterLatest = !masterIn && m.Master != null && m.Master.Rows.Count > 0;
+        if (masterIn || masterLatest)
         {
             if (m.Master != null)
             {
@@ -219,6 +222,7 @@ public static class DashEndorsement
                     });
                 }
                 card.MasterRecord = string.IsNullOrWhiteSpace(m.Master.Record) ? "" : "Record: " + m.Master.Record;
+                if (masterLatest) card.MasterRecord += (card.MasterRecord.Length > 0 ? "  " : "") + "(not in this shift)";
                 if (m.Master.FilePath.Length > 0)
                 {
                     card.MasterFile = m.Master.FilePath;

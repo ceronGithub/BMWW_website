@@ -1,6 +1,7 @@
-feat(clo1a): auto correlate new MASTER even when the Dashboard is closed, 3 charts on screen (Sheet3 #6)
+fix(dashboard): Master & Calibration follow date/shift subfolders, Endorsement master chart and scroll (Sheet3 #7 #8 #4)
 
-- background watcher BMWW-Dashboard.exe --clo1a-autocorrel + CLO1A_auto_correlate.bat (install/uninstall/start/stop/status/log)
-- shared core (Clo1aMaster.RunAutoCore) for window and watcher: one done-list file and one mutex, no duplicates
-- Dashboard restarts the watcher if installed but not running; status card in CLO1A Settings
-- About machine/s: Correlation, Cycle curve overlay and Deviation charts; manual MASTER CORREL kept
+- server reader: newest Master / Calibration xlsx + png from Correlation\[kind]\[date]\[DS|NS] (was top level only, cache stuck at 12/09)
+- Endorsement: latest Master correl chart (data points) shown with "(not in this shift)" when none in this shift
+- Endorsement: keep scroll position on refresh during ongoing measurement (no jump to top)
+- BMWW Master: record list status uses R2 + Trend limits (same as the opened record)
+- repo: remove stray nested BMWW_website/ folder (duplicate classes broke BMWW build)

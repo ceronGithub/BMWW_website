@@ -130,20 +130,41 @@ function Sync-Folder([string]$srcDir, [string]$dstDir, [string[]]$filters, [scri
 }
 
 # the newest xlsx and the newest png of a Master / Calibration folder (same rule as the Dashboard: no -compare.png, no ~$ temp files)
+# Sheet3 #7: mula 2026-12-09, sine-save ng BMWW ang Master / Calibration sa subfolder (Correlation\Master\[yyyy-MM-dd]\[DS|NS]\...),
+# at ang Dashboard ay naghahanap sa lahat ng subfolder. Dati, top level lang ang hinahanap dito, kaya naiwan ang cache sa huling
+# flat na file at hindi na nag-update ang About machine/s > Master & Calibration. Ngayon: top level + ang 2 pinakabagong [yyyy-MM-dd]
+# folder (para magaan sa network kahit marami nang araw), at kinokopya sa parehong relative path sa cache.
+function Get-CorrelCandidates([string]$srcDir, [string]$filter) {
+    $list = @(Get-ChildItem -LiteralPath $srcDir -Filter $filter -File)
+    $days = @(Get-ChildItem -LiteralPath $srcDir -Directory | Where-Object { $_.Name -match '^\d{4}-\d{2}-\d{2}$' } | Sort-Object Name -Descending | Select-Object -First 2)
+    foreach ($d in $days) { $list += @(Get-ChildItem -LiteralPath $d.FullName -Filter $filter -File -Recurse) }
+    return $list
+}
 function Sync-Newest([string]$srcDir, [string]$dstDir) {
     $n = 0
-    $keepNames = @{}
+    $keepRel = @{}
     if (Test-Path -LiteralPath $srcDir) {
-        $x = Get-ChildItem -LiteralPath $srcDir -Filter *.xlsx -File | Where-Object { $_.Name -notlike '~$*' } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
-        $p = Get-ChildItem -LiteralPath $srcDir -Filter *.png  -File | Where-Object { $_.Name -notlike '*-compare.png' } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+        $srcRoot = (Get-Item -LiteralPath $srcDir).FullName.TrimEnd('\') + '\'
+        $x = Get-CorrelCandidates $srcDir '*.xlsx' | Where-Object { $_.Name -notlike '~$*' } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+        $p = Get-CorrelCandidates $srcDir '*.png'  | Where-Object { $_.Name -notlike '*-compare.png' } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
         foreach ($f in @($x, $p)) {
-            if ($f) { $keepNames[$f.Name.ToLowerInvariant()] = $true; $n += Sync-File $f.FullName (Join-Path $dstDir $f.Name) }
+            if ($f) {
+                $rel = $f.FullName.Substring($srcRoot.Length)
+                $keepRel[$rel.ToLowerInvariant()] = $true
+                $n += Sync-File $f.FullName (Join-Path $dstDir $rel)
+            }
         }
     }
     if ((Test-Path -LiteralPath $srcDir) -and (Test-Path -LiteralPath $dstDir)) {
-        foreach ($c in @(Get-ChildItem -LiteralPath $dstDir -File)) {
+        $dstRoot = (Get-Item -LiteralPath $dstDir).FullName.TrimEnd('\') + '\'
+        foreach ($c in @(Get-ChildItem -LiteralPath $dstDir -File -Recurse)) {
             if ($c.Name -like '~*') { continue }
-            if (($c.Extension -ieq '.xlsx' -or $c.Extension -ieq '.png') -and -not $keepNames.ContainsKey($c.Name.ToLowerInvariant())) { Remove-Item -LiteralPath $c.FullName -Force }
+            $rel = $c.FullName.Substring($dstRoot.Length).ToLowerInvariant()
+            if (($c.Extension -ieq '.xlsx' -or $c.Extension -ieq '.png') -and -not $keepRel.ContainsKey($rel)) { Remove-Item -LiteralPath $c.FullName -Force }
+        }
+        # mga walang laman na subfolder na naiwan sa cache (pinakamalalim muna)
+        foreach ($d in @(Get-ChildItem -LiteralPath $dstDir -Directory -Recurse | Sort-Object { $_.FullName.Length } -Descending)) {
+            if (-not (Get-ChildItem -LiteralPath $d.FullName -Force | Select-Object -First 1)) { Remove-Item -LiteralPath $d.FullName -Force }
         }
     }
     return $n

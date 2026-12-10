@@ -25,6 +25,27 @@ public partial class EndorsementTab : UserControl
         InitializeComponent();
         ApplyLayout();
         UpdateButtons();
+
+        // Sheet3 #8: huwag bumalik sa TOP kapag na-rebuild ang pahina (ongoing measurement = paulit-ulit na rebuild).
+        PageScroll.ScrollChanged += PageScroll_ScrollChanged;
+        MachineTabs.RequestBringIntoView += (_, e) => { if (Restoring) e.Handled = true; };      // ang pag-select ng tab ay hindi na mag-i-scroll sa itaas
+        PageScroll.PreviewMouseWheel += (_, _) => _restoreTo = -1;                               // ang user ang nag-scroll: tigil na ang pagbabalik
+        PageScroll.PreviewMouseLeftButtonDown += (_, _) => _restoreTo = -1;
+        PageScroll.PreviewKeyDown += (_, _) => _restoreTo = -1;
+    }
+
+    // Sheet3 #8: scroll position na ibabalik pagkatapos ng rebuild. Hinihintay na lumaki ulit ang pahina (charts / tables)
+    // bago ibalik, hanggang 3 segundo; humihinto kapag ang user mismo ang nag-scroll.
+    private double _restoreTo = -1;
+    private DateTime _restoreUntil;
+    private bool Restoring => _restoreTo >= 0 && DateTime.UtcNow <= _restoreUntil;
+
+    private void PageScroll_ScrollChanged(object sender, ScrollChangedEventArgs e)
+    {
+        if (!ReferenceEquals(e.OriginalSource, PageScroll) || _restoreTo < 0) return;     // galing sa scroll sa loob ng card: hindi ito
+        if (!Restoring) { _restoreTo = -1; return; }
+        if (Math.Abs(PageScroll.VerticalOffset - _restoreTo) > 0.5 && PageScroll.ScrollableHeight > 0)
+            PageScroll.ScrollToVerticalOffset(Math.Min(_restoreTo, PageScroll.ScrollableHeight));
     }
 
     private void Layout_Click(object sender, RoutedEventArgs e)
@@ -79,12 +100,18 @@ public partial class EndorsementTab : UserControl
         MachineTabs.Visibility = Visibility.Visible;
         // Kapag may ongoing measurement, paulit-ulit na nagbabago ang server at nare-rebuild ang pahina: dati bumabalik sa TOP.
         // Tandaan ang scroll position at ibalik pagkatapos ma-layout ang bagong pahina.
-        double scrollKeep = PageScroll.VerticalOffset;
-        MachineTabs.ItemsSource = cards;
+        double scrollKeep = Restoring ? _restoreTo : PageScroll.VerticalOffset;      // sunod-sunod na rebuild: ang orihinal na posisyon pa rin
         var idx = keep == null ? 0 : cards.FindIndex(c => c.Key == keep);
-        MachineTabs.SelectedIndex = idx < 0 ? 0 : idx;
         if (scrollKeep > 0 && idx >= 0)
-            Dispatcher.BeginInvoke(new Action(() => PageScroll.ScrollToVerticalOffset(scrollKeep)), DispatcherPriority.Loaded);
+        {
+            _restoreTo = scrollKeep;
+            _restoreUntil = DateTime.UtcNow.AddSeconds(3);
+        }
+        else _restoreTo = -1;
+        MachineTabs.ItemsSource = cards;
+        MachineTabs.SelectedIndex = idx < 0 ? 0 : idx;
+        if (_restoreTo >= 0)
+            Dispatcher.BeginInvoke(new Action(() => { if (Restoring) PageScroll.ScrollToVerticalOffset(Math.Min(_restoreTo, PageScroll.ScrollableHeight)); }), DispatcherPriority.Loaded);
     }
 
     private void Empty(string text)

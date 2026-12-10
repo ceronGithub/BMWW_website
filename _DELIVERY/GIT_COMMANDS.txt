@@ -1,5 +1,6 @@
 cd <path ng repo>
 git checkout slider_lapping
-git add Dashboard/Clo1aMaster.cs Dashboard/Clo1aPage.cs Dashboard/Clo1aAutoWatcher.cs Dashboard/App.xaml.cs Dashboard/SettingsWindow.xaml Dashboard/SettingsWindow.xaml.cs Dashboard/CLO1A_auto_correlate.bat Dashboard/Dashboard.csproj TASKS.md _DELIVERY
-git commit -m "feat(clo1a): auto correlate new MASTER even when the Dashboard is closed, 3 charts on screen (Sheet3 #6)" -m "- background watcher BMWW-Dashboard.exe --clo1a-autocorrel + CLO1A_auto_correlate.bat (install/uninstall/start/stop/status/log)" -m "- shared core for window and watcher: one done-list file and one mutex, no duplicates; Dashboard restarts the watcher if installed but not running; status card in CLO1A Settings" -m "- About machine/s: Correlation, Cycle curve overlay and Deviation charts; manual MASTER CORREL kept"
+git rm -r BMWW_website
+git add Dashboard/BMWW_server_reader.ps1 Dashboard/DashEndorsement.cs Dashboard/EndorsementTab.xaml.cs MasterAnalysis.cs TASKS.md _DELIVERY
+git commit -m "fix(dashboard): Master & Calibration follow date/shift subfolders, Endorsement master chart and scroll (Sheet3 #7 #8 #4)" -m "- server reader: newest Master / Calibration from Correlation\[kind]\[date]\[DS|NS] (was top level only)" -m "- Endorsement: latest Master correl chart with (not in this shift); keep scroll position on refresh" -m "- BMWW Master: record list status uses R2 + Trend limits" -m "- repo: remove stray nested BMWW_website/ folder"
 git push origin slider_lapping
