@@ -564,10 +564,12 @@ public partial class EndorsementView : UserControl
         }
         if (m.TrendFile != null) { card.TrendFile = m.TrendFile; card.TrendFileName = Path.GetFileName(m.TrendFile) + "   (updated " + Time(File.GetLastWriteTime(m.TrendFile)) + ")"; }
 
-        // 11.4 lots: ONGOING na lahat, at ang DONE na natapos sa shift na ito
+        // 11.4 lots: ONGOING na lahat, ang DONE na natapos sa shift na ito, at sa NS: ang lot na nagsimula sa DS ng parehong araw
         var lotRows = m.Lots == null
             ? new List<LotRow>()
-            : m.Lots.Rows.Where(r => r.Status == LotConfig.Ongoing || InShift(r.End ?? r.Start)).ToList();
+            : m.Lots.Rows.Where(r => r.Status == LotConfig.Ongoing || InShift(r.End ?? r.Start)
+                || EndorsementLotScope.IsCombinedDayLot(r.Start, shifts, shiftKey)).ToList();
+        bool combinedDayLots = lotRows.Any(r => EndorsementLotScope.IsCombinedDayLot(r.Start, shifts, shiftKey));
         if (m.Lots == null)
         {
             card.LotText = "No data";
@@ -586,6 +588,7 @@ public partial class EndorsementView : UserControl
             card.LotTags = string.Join(",  ", lotRows.Where(r => !string.IsNullOrEmpty(r.Tag)).GroupBy(r => r.Tag)
                 .Select(g => $"{g.Key}: {g.Count()}"));
             var summary = $"ONGOING {card.LotOngoing}   |   DONE {card.LotDone}   |   WITHOUT BARCODE {card.LotUnknown}";
+            if (combinedDayLots) summary += "   |   includes Morning (DS) lots";
             card.LotSummary = card.HasLotTags ? summary + "   |   Tags - " + card.LotTags : summary;
             int maxLines = showActions ? int.MaxValue : 10;      // screen: lahat ng lot (may scroll); report: 10 lang para kasya sa pahina
             var ordered = lotRows.OrderByDescending(r => r.Status == LotConfig.Ongoing).ThenByDescending(r => r.Start).ToList();

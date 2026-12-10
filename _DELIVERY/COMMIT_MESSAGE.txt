@@ -1,4 +1,5 @@
-feat(endorsement): combine day shift lots into night shift endorsement
+fix(repo): move misplaced endorsement files out of nested BMWW_website folder
 
-- add EndorsementLotScope; night endorsement includes lots that started in the same day's morning shift
-- apply to BMWW screen/pdf, BMWW excel and Dashboard endorsement
+- EndorsementLotScope.cs, EndorsementXlsx.cs, EndorsementView.xaml.cs, Dashboard/DashEndorsement.cs moved to the correct paths
+- keep Calibration correl lines (2d28eb6) in Dashboard/DashEndorsement.cs
+- remove nested BMWW_website/ folder (duplicate classes broke BMWW.csproj build)

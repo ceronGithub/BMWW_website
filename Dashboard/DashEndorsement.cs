@@ -89,6 +89,22 @@ public static class DashShift
 
     public static string KeyNow(ShiftTimesJson t) => KeyAt(DateTime.Now, t);
 
+    /// <summary>"2026-12-10|Night" -> "2026-12-10|Morning". Blangko kung hindi Night ang key.</summary>
+    public static string DayShiftKeyOf(string shiftKey)
+    {
+        const string night = "|Night";
+        if (string.IsNullOrEmpty(shiftKey) || !shiftKey.EndsWith(night, StringComparison.Ordinal)) return "";
+        return shiftKey.Substring(0, shiftKey.Length - night.Length) + "|Morning";
+    }
+
+    /// <summary>NS endorsement: True kung ang lot ay nagsimula sa DS ng parehong araw (kapareho ng EndorsementLotScope ng BMWW).</summary>
+    public static bool IsCombinedDayLot(DateTime? lotStart, ShiftTimesJson t, string shiftKey)
+    {
+        var dayKey = DayShiftKeyOf(shiftKey);
+        if (dayKey.Length == 0 || !lotStart.HasValue || lotStart.Value.Year <= 1) return false;
+        return KeyAt(lotStart.Value, t) == dayKey;
+    }
+
     /// <summary>"2026-12-03|Morning" -> "Morning shift  |  2026-12-03".</summary>
     public static string Label(string key)
     {
@@ -294,10 +310,12 @@ public static class DashEndorsement
         card.TrendText = (mt == null && !latestIn && m.MasterTrendFile.Length == 0) ? "No data" : "";
         if (card.HasTrendMetrics || card.HasMasterTrendMetrics) card.TrendText = "";
 
-        // lots: ONGOING na lahat, at ang DONE na natapos sa shift na ito
+        // lots: ONGOING na lahat, ang DONE na natapos sa shift na ito, at sa NS: ang lot na nagsimula sa DS ng parehong araw
         var lotRows = m.Lots == null
             ? new List<LotRowJson>()
-            : m.Lots.Rows.Where(r => r.Status == "ONGOING" || InShift(r.End ?? r.Start)).ToList();
+            : m.Lots.Rows.Where(r => r.Status == "ONGOING" || InShift(r.End ?? r.Start)
+                || DashShift.IsCombinedDayLot(r.Start, shifts, shiftKey)).ToList();
+        bool combinedDayLots = lotRows.Any(r => DashShift.IsCombinedDayLot(r.Start, shifts, shiftKey));
         if (m.Lots == null)
         {
             card.LotText = "No data";
@@ -315,8 +333,9 @@ public static class DashEndorsement
             card.LotUnknown = lotRows.Count(r => r.Unknown);
             card.LotTags = string.Join(",  ", lotRows.Where(r => !string.IsNullOrEmpty(r.Tag)).GroupBy(r => r.Tag).Select(g => $"{g.Key}: {g.Count()}"));
             var summary = $"ONGOING {card.LotOngoing}   |   DONE {card.LotDone}   |   WITHOUT BARCODE {card.LotUnknown}";
+            if (combinedDayLots) summary += "   |   includes Morning (DS) lots";
             card.LotSummary = card.HasLotTags ? summary + "   |   Tags - " + card.LotTags : summary;
-            const int maxLines = 10;
+            int maxLines = combinedDayLots ? int.MaxValue : 10;     // combined (NS + DS): lahat ng lot, may scroll sa screen
             var ordered = lotRows.OrderByDescending(r => r.Status == "ONGOING").ThenByDescending(r => r.Start).ToList();
             card.LotLines = ordered.Take(maxLines).Select(r => new LotLine
             {

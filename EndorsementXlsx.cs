@@ -78,6 +78,8 @@ public static class EndorsementXlsx
     {
         var shifts = s.Shifts ?? new ShiftTimes();
         bool InShift(DateTime? t) => t.HasValue && ShiftClock.KeyAt(t.Value, shifts) == shiftKey;
+        // NS endorsement: kasama ang lot na nagsimula sa DS ng parehong araw (EndorsementLotScope)
+        bool InLotScope(DateTime? t) => InShift(t) || EndorsementLotScope.IsCombinedDayLot(t, shifts, shiftKey);
         var shiftLabel = ShiftLabel(shiftKey);
 
         using var wb = new XLWorkbook();
@@ -93,7 +95,7 @@ public static class EndorsementXlsx
             var stateColor = ColorOf(state);
             var masterIn = InShift(m.Status?.LastMasterDate);
             var calIn = InShift(m.Status?.LastCalibrationDate);
-            var lots = LotsOf(m, InShift);
+            var lots = LotsOf(m, InLotScope);
             allLots.AddRange(lots.Select(r => (m, r)));
             details.Add((m, state, stateColor));
 
@@ -844,8 +846,8 @@ public static class EndorsementXlsx
 
     // ---------- tulong ----------
 
-    // LOTS MEASURED (per sheet) at COMBINE LOT MEASUREMENT: ang lot ay kasama lang sa shift kung saan ito NAGSIMULA (START).
-    // Dati: lahat ng ONGOING + DONE ayon sa END, kaya pumapasok ang DS lot sa NS report at ang NS lot sa DS report.
+    // LOTS MEASURED (per sheet) at COMBINE LOT MEASUREMENT: ang lot ay kasama sa shift kung saan ito NAGSIMULA (START).
+    // Dagdag (2026-12-10): sa NS report, kasama rin ang lot na nagsimula sa DS ng parehong araw. DS report: DS lot lang.
     private static List<LotRow> LotsOf(EndorsementMachine m, Func<DateTime?, bool> inShift) =>
         m.Lots == null ? new List<LotRow>() : m.Lots.Rows.Where(r => inShift(r.Start)).ToList();
 

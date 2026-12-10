@@ -1,5 +1,6 @@
 cd <path ng repo>
 git checkout slider_lapping
-git add EndorsementLotScope.cs EndorsementXlsx.cs EndorsementView.xaml.cs Dashboard/DashEndorsement.cs
-git commit -m "feat(endorsement): combine day shift lots into night shift endorsement" -m "- add EndorsementLotScope; night endorsement includes lots that started in the same day's morning shift" -m "- apply to BMWW screen/pdf, BMWW excel and Dashboard endorsement"
+git rm -r BMWW_website
+git add EndorsementLotScope.cs EndorsementXlsx.cs EndorsementView.xaml.cs Dashboard/DashEndorsement.cs TASKS.md _DELIVERY
+git commit -m "fix(repo): move misplaced endorsement files out of nested BMWW_website folder" -m "- move EndorsementLotScope, EndorsementXlsx, EndorsementView, Dashboard/DashEndorsement to correct paths (night endorsement includes same-day DS lots)" -m "- keep Calibration correl lines (2d28eb6); remove nested BMWW_website/ that broke the BMWW build"
 git push origin slider_lapping
