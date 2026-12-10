@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Threading;
 
 namespace Dashboard;
 
@@ -76,9 +77,14 @@ public partial class EndorsementTab : UserControl
         _count = cards.Count;
         EmptyNote.Visibility = Visibility.Collapsed;
         MachineTabs.Visibility = Visibility.Visible;
+        // Kapag may ongoing measurement, paulit-ulit na nagbabago ang server at nare-rebuild ang pahina: dati bumabalik sa TOP.
+        // Tandaan ang scroll position at ibalik pagkatapos ma-layout ang bagong pahina.
+        double scrollKeep = PageScroll.VerticalOffset;
         MachineTabs.ItemsSource = cards;
         var idx = keep == null ? 0 : cards.FindIndex(c => c.Key == keep);
         MachineTabs.SelectedIndex = idx < 0 ? 0 : idx;
+        if (scrollKeep > 0 && idx >= 0)
+            Dispatcher.BeginInvoke(new Action(() => PageScroll.ScrollToVerticalOffset(scrollKeep)), DispatcherPriority.Loaded);
     }
 
     private void Empty(string text)
