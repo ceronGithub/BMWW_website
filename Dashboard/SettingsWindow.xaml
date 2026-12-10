@@ -75,6 +75,14 @@
                 <Button Content="Open BAT location" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="OpenRestyleLocation_Click"/>
             </StackPanel>
 
+            <TextBlock Text="Check Average (BAT)" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
+            <TextBlock Text="Check_Average.bat finds out why the AVERAGE of a lot is blank, which is why the Per shift chart can say 'No chart yet' (the chart only draws rowbars that have an AVERAGE). The AVERAGE is the cells L18, L19 and L20 of the lot DATA file. It checks first (read only) and, only after you answer Y, fixes what can be fixed: a lot whose DATA file already has numbers gets its AVERAGE read again (lot_tracking.json is backed up first and BMWW must be closed). A lot with no DATA file or no numbers cannot be fixed, because an AVERAGE is never made up. The DATA files are on the machine PC, so run it there: press Open BAT location to copy Check_Average.bat and Check_Average.ps1 (together) to the machine PC, double-click the BAT and paste the Saving path of BMWW. The result is written to the Check_Average_result folder next to the BAT (report.txt, up to 3 sample CSV and the backup)."
+                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"/>
+            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                <Button Content="Open BAT" Style="{StaticResource GhostButton}" Click="OpenCheckAverageBat_Click"/>
+                <Button Content="Open BAT location" Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="OpenCheckAverageLocation_Click"/>
+            </StackPanel>
+
             <TextBlock Text="Update from folder (BAT)" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
             <StackPanel Orientation="Horizontal">
                 <Ellipse x:Name="UpdateDot" Width="10" Height="10" VerticalAlignment="Center"/>

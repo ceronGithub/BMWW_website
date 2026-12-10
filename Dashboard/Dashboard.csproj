@@ -68,6 +68,9 @@
   <ItemGroup>
     <!-- Update_From_Folder.bat: iisang file (naka-link, hindi kinopya) - walang internet; naghahanap ng folder name sa path at tuloy-tuloy na nagsa-scan -->
     <None Include="..\Update_From_Folder.bat" Link="Update_From_Folder.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Check_Average.bat / .ps1: iisang file (naka-link, hindi kinopya) - read-only; hinahanap kung bakit blangko ang AVERAGE (kaya walang chart) -->
+    <None Include="..\Check_Average.bat" Link="Check_Average.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\Check_Average.ps1" Link="Check_Average.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

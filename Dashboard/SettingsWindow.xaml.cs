@@ -184,6 +184,40 @@ public partial class SettingsWindow : Window
         }
     }
 
+    private static string CheckAverageBat => Path.Combine(AppContext.BaseDirectory, "Check_Average.bat");
+
+    /// <summary>Buksan ang Check_Average.bat (read-only: hinahanap kung bakit blangko ang AVERAGE).</summary>
+    private void OpenCheckAverageBat_Click(object sender, RoutedEventArgs e)
+    {
+        var bat = CheckAverageBat;
+        try
+        {
+            if (!File.Exists(bat)) { ShowError("Check_Average.bat was not found next to the Dashboard: " + bat); return; }
+            Process.Start(new ProcessStartInfo(bat) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(bat)! });
+        }
+        catch (Exception ex)
+        {
+            DashLog.Error("Open check average bat (settings)", ex);
+            ShowError("Cannot open the Check Average BAT: " + ex.Message);
+        }
+    }
+
+    /// <summary>Ipakita ang BAT sa File Explorer (para makopya, kasama ang Check_Average.ps1, sa machine PC).</summary>
+    private void OpenCheckAverageLocation_Click(object sender, RoutedEventArgs e)
+    {
+        var bat = CheckAverageBat;
+        try
+        {
+            if (!File.Exists(bat)) { ShowError("Check_Average.bat was not found next to the Dashboard: " + bat); return; }
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{bat}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            DashLog.Error("Open check average bat location", ex);
+            ShowError("Cannot open the folder: " + ex.Message);
+        }
+    }
+
     private static string UpdateBat => Path.Combine(AppContext.BaseDirectory, "Update_From_Folder.bat");
 
     private void RunUpdateBat(string args, string what)
