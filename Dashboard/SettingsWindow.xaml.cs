@@ -36,6 +36,8 @@ public partial class SettingsWindow : Window
             Clo1aSavingBox.Visibility = Visibility.Visible;
             Clo1aMasterStdBox.Visibility = Visibility.Visible;          // CM-2: master standard uploader
             Clo1aSavingPathBox.Text = Clo1aSaving.Load();
+            Clo1aShiftBox.Visibility = Visibility.Visible;              // CM-5: Shift ng CLO1A
+            FillClo1aShiftBoxes(Clo1aShift.Load());
         }
         (SavingBox.Text, ReceiverBox.Text) = DashSaving.Load();
         var upd = TdkTpc.Update.UpdateSource.Load();
@@ -452,6 +454,21 @@ public partial class SettingsWindow : Window
         var receiver = ReceiverBox.Text.Trim();
         if (!CheckFolder(saving, "Saving path") || !CheckFolder(receiver, "Receiver path")) return;
         if (_clo1a && !CheckFolder(Clo1aSavingPathBox.Text.Trim().Trim('"'), "CLO1A Saving path")) return;
+        ShiftTimesJson? clo1aShifts = null;
+        if (_clo1a)
+        {
+            // CM-5: suriin ang Shift ng CLO1A bago mag-save ng kahit ano (pulang frame sa maling box)
+            ClearClo1aShiftErrors();
+            var texts = Clo1aShiftBoxes().Select(b => b.Text).ToArray();
+            if (!Clo1aShift.Check(texts, out var okShifts, out var bad, out var shiftError))
+            {
+                var frames = Clo1aShiftFrames();
+                foreach (var i in bad) frames[i].BorderBrush = Palette.Get("BadBrush");
+                ShowError(shiftError);
+                return;
+            }
+            clo1aShifts = okShifts;
+        }
         if (saving.Length > 0 && string.Equals(saving.TrimEnd('\\'), receiver.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
         { ShowError("Saving path and Receiver path must be different folders."); return; }
         try { DashSaving.Save(saving, receiver); }
@@ -468,10 +485,42 @@ public partial class SettingsWindow : Window
             catch (Exception ex) { ShowError("Cannot save the CLO1A Server path: " + ex.Message); return; }
             try { Clo1aSaving.Save(Clo1aSavingPathBox.Text.Trim().Trim('"')); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ShowError("Cannot save the CLO1A Saving path: " + ex.Message); return; }
+            try { if (clo1aShifts != null) Clo1aShift.Save(clo1aShifts); }
+            catch (Exception ex) { DashLog.Error("CLO1A settings save shift", ex); ShowError("Cannot save the CLO1A shift times: " + ex.Message); return; }
         }
         else Result.ServerPath = server;
         Result.ShowGames = ShowGamesBox.IsChecked == true;
         DialogResult = true;
+    }
+
+    // ---------- CM-5: Shift ng CLO1A (kopya ng Settings > Shift ng BMWW; Clo1aShift.cs ang imbakan at validation) ----------
+
+    private System.Windows.Controls.TextBox[] Clo1aShiftBoxes() => new[] { Clo1aDayStartBox, Clo1aDayEndBox, Clo1aNightStartBox, Clo1aNightEndBox };
+    private System.Windows.Controls.Border[] Clo1aShiftFrames() => new[] { Clo1aDayStartFrame, Clo1aDayEndFrame, Clo1aNightStartFrame, Clo1aNightEndFrame };
+
+    private void FillClo1aShiftBoxes(ShiftTimesJson t)
+    {
+        string[] values = { t.DayStart, t.DayEnd, t.NightStart, t.NightEnd };
+        var boxes = Clo1aShiftBoxes();
+        for (int i = 0; i < 4; i++) boxes[i].Text = Clo1aShift.FormatClock12(values[i]);
+    }
+
+    private void ClearClo1aShiftErrors()
+    {
+        foreach (var frame in Clo1aShiftFrames()) frame.BorderBrush = System.Windows.Media.Brushes.Transparent;
+    }
+
+    private void Clo1aShiftBox_TextChanged(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        if (!IsLoaded) return;      // habang nilalagay pa ng constructor ang mga oras
+        ClearClo1aShiftErrors();    // pag tinype ulit, mawawala ang pulang frame
+    }
+
+    /// <summary>Ang default na oras lang ang inilalagay sa mga box (kapareho ng BMWW); mag-Save para magamit.</summary>
+    private void Clo1aShiftReset_Click(object sender, RoutedEventArgs e)
+    {
+        FillClo1aShiftBoxes(new ShiftTimesJson());
+        ClearClo1aShiftErrors();
     }
 
     /// <summary>Blangko = okay (hindi pa naka-set). Kapag may laman, dapat buong path at nahahanap na folder.</summary>

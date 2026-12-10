@@ -151,7 +151,7 @@ public static class Clo1aMaster
         var masters = rows.Where(r => string.Equals(r.Kind, "MASTER", StringComparison.OrdinalIgnoreCase))
                           .OrderByDescending(r => r.Time, StringComparer.Ordinal)
                           .Take(MaxChoices).ToList();
-        _ = AutoSaveAsync(masters, _root, _server);          // CM-3f: awtomatiko, kahit iba ang napili sa dropdown
+        _ = AutoSaveAsync(masters, _root, _server);          // CM-3f / CM-7: awtomatiko, kapag may bagong MASTER file lang (kahit iba ang napili sa dropdown)
 
         var sig = StandardKey() + "#" + string.Join("|", masters.Select(m => m.Machine + "/" + m.RelPath + "/" + m.Time));
         if (sig == _lastSig && _lastOk) return;
@@ -184,7 +184,7 @@ public static class Clo1aMaster
             return;
         }
         _bar.Visibility = Visibility.Visible;
-        if (_combo.SelectedItem is ComboBoxItem { Tag: Clo1aPage.Row row }) _ = ShowAsync(row);
+        if (_combo.SelectedItem is ComboBoxItem { Tag: Clo1aPage.Row row }) _ = ShowAsync(row, false);      // CM-7: display lang; ang auto ay sa AutoSaveAsync (bagong file lang)
     }
 
     private static string Key(Clo1aPage.Row r) => r.Machine + "/" + r.RelPath;
@@ -263,7 +263,8 @@ public static class Clo1aMaster
         return r;
     }
 
-    private static async Task ShowAsync(Clo1aPage.Row row)
+    /// <param name="save">true = manual (ang user ang pumili sa dropdown): i-save sa Excel. false = ipinapakita lang ang pinakabago (walang save; ang auto ay sa AutoSaveAsync).</param>
+    private static async Task ShowAsync(Clo1aPage.Row row, bool save = true)
     {
         int token = ++_seq;
         _info.Foreground = Res("MutedBrush", "#8B98A8");
@@ -275,7 +276,7 @@ public static class Clo1aMaster
             var result = await Task.Run(() => Analyze(row, root, server, reference));
             if (token != _seq) return;                       // may mas bago nang pinili
             Render(result);
-            if (result.HasFit) await SaveExcelAsync(result, row, reference, token);
+            if (save && result.HasFit) await SaveExcelAsync(result, row, reference, token);
         }
         catch (Exception ex)
         {
@@ -286,7 +287,8 @@ public static class Clo1aMaster
     }
 
     /// <summary>
-    /// CM-3d: awtomatikong i-save ang correlation sa Excel ng araw na ito: [Saving path]\correlation\[petsa]\[petsa]_master_correlation.xlsx (isang sheet kada machine).
+    /// CM-3d / CM-6: i-save ang correlation sa Excel ng araw at shift ng MASTER file: [Saving path]\correlation\[petsa]\[petsa]_[DS|NS]_master_correlation.xlsx (isang sheet kada machine).
+    /// Ito ang dinadaanan ng manual (pagpili sa dropdown); ang auto ay sa AutoSaveAsync. Parehong Clo1aCorrelExcel.Save: may Excel na para sa petsa at shift = i-update, wala pa = gawin.
     /// Sa master standard lang (hindi sa built-in DELTA_H, dahil iba ang ibig sabihin ng "standard reading" doon).
     /// </summary>
     private static async Task SaveExcelAsync(Result r, Clo1aPage.Row row, Ref reference, int token)
@@ -324,49 +326,65 @@ public static class Clo1aMaster
         Points = r.Points
     };
 
-    // ---------- CM-3f: AWTOMATIKONG correlate + gawa ng Excel (hindi nakadepende sa napili sa dropdown o sa bukas na tab) ----------
+    // ---------- CM-3f / CM-7: AWTOMATIKONG correlate, KADA MAY NA-DETECT LANG NA BAGONG MASTER FILE sa server ----------
 
-    private static readonly Dictionary<string, string> _autoDone = new();
-    private static bool _autoBusy;
+    private static readonly HashSet<string> _seen = new(StringComparer.Ordinal);       // mga MASTER na nakita na: baseline pagkabukas, o tapos nang na-correlate
+    private static readonly Dictionary<string, (Clo1aPage.Row Row, int Tries)> _pending = new(StringComparer.Ordinal);   // bago pero hindi pa tapos (hal. wala pa ang file sa lokal na kopya)
+    private static bool _baselined, _autoBusy;
+    private const int MaxTries = 150;                                                  // mga 5 minuto sa 2-segundong refresh, saka susuko
+
+    /// <summary>Pagkakakilanlan ng isang naipasang MASTER: machine / daan ng file / oras ng pagpasa (kapag ipinasa ulit ang parehong pangalan, bago ulit).</summary>
+    private static string NewKey(Clo1aPage.Row r) => Key(r) + "|" + r.Time;
 
     /// <summary>
-    /// Sa bawat refresh ng Dashboard: ang PINAKABAGONG MASTER ng bawat machine ay awtomatikong kinukulaan (correlate) at isinusulat sa Excel ng araw,
-    /// kahit iba ang napili ng user sa dropdown o nasa ibang tab. Isang beses lang kada MASTER file (at kada bersyon ng master standard);
-    /// kapag wala pa ang file sa server / lokal na kopya, susubukan ulit sa susunod na refresh.
+    /// CM-7: tinatawag sa bawat refresh ng Dashboard, pero gumagana lang kapag may BAGONG MASTER file na lumabas sa server mula nang buksan ang Dashboard.
+    /// Ang mga file na nandoon na pagkabukas ay tinatandaan lang (hindi ikinukulaan). Hindi na rin nagti-trigger ang pagpalit ng master standard
+    /// o ang pagbukas ng Dashboard; para sa lumang file, gamitin ang manual (piliin sa dropdown). Ang bawat bagong file ay ikinukulaan (isa-isa, pinakaluma muna)
+    /// at isinusulat sa Excel ng petsa at shift nito (Clo1aCorrelExcel.Save: may Excel na = i-update, wala pa = gawin).
+    /// Kapag wala pa ang file sa lokal na kopya, o nakabukas ang Excel, uulitin sa susunod na refresh (hanggang MaxTries).
     /// </summary>
     private static async Task AutoSaveAsync(List<Clo1aPage.Row> masters, string root, string server)
     {
-        if (_autoBusy || masters.Count == 0) return;
+        if (!_baselined)
+        {
+            foreach (var m in masters) _seen.Add(NewKey(m));
+            _baselined = true;
+            return;
+        }
+
+        // alisin sa pending ang wala na sa listahan; idagdag ang bago
+        var current = new HashSet<string>(masters.Select(NewKey), StringComparer.Ordinal);
+        foreach (var gone in _pending.Keys.Where(x => !current.Contains(x)).ToList()) _pending.Remove(gone);
+        foreach (var m in masters)
+        {
+            var k = NewKey(m);
+            if (!_seen.Contains(k) && !_pending.ContainsKey(k)) _pending[k] = (m, 0);
+        }
+        if (_pending.Count == 0 || _autoBusy) return;
+
         var saving = Clo1aSaving.Load();
         if (saving.Length == 0) return;
         var reference = Reference();                          // sa UI thread (embedded resource)
-        if (!reference.IsStandard) return;                    // DELTA_H fallback: hindi sine-save
-
-        var todo = new List<Clo1aPage.Row>();
-        foreach (var g in masters.GroupBy(m => m.Machine ?? ""))
-        {
-            var newest = g.OrderByDescending(x => x.Time, StringComparer.Ordinal).First();
-            var key = Key(newest) + "|" + newest.Time + "|" + reference.Key;
-            if (!_autoDone.TryGetValue(g.Key, out var done) || done != key) todo.Add(newest);
-        }
-        if (todo.Count == 0) return;
+        if (!reference.IsStandard) return;                    // DELTA_H fallback: hindi sine-save; maghihintay ang pending
 
         _autoBusy = true;
         try
         {
-            foreach (var m in todo)
+            foreach (var item in _pending.OrderBy(p => p.Value.Row.Time, StringComparer.Ordinal).ToList())
             {
+                var m = item.Value.Row;
                 var result = await Task.Run(() => Analyze(m, root, server, reference));
-                if (result.Path.Length == 0) continue;        // wala pa ang file: ulitin sa susunod
-                var key = Key(m) + "|" + m.Time + "|" + reference.Key;
-                if (result.HasFit)
+                bool retry = result.Path.Length == 0;         // wala pa ang file: ulitin sa susunod
+                if (!retry && result.HasFit)
                 {
                     var data = BuildData(result, m, reference);
                     var saved = await Task.Run(() => Clo1aCorrelExcel.Save(saving, data));
-                    if (saved.Error.Length > 0) { DashLog.Info("CLO1A auto correlation", m.MachineShow + " " + m.FileName + ": " + saved.Error); continue; }   // ulitin
-                    if (saved.Written) DashLog.Info("CLO1A auto correlation", m.MachineShow + " " + m.FileName + " -> " + saved.Path);
+                    if (saved.Error.Length > 0) { DashLog.Info("CLO1A auto correlation", m.MachineShow + " " + m.FileName + ": " + saved.Error); retry = true; }   // ulitin
+                    else if (saved.Written) DashLog.Info("CLO1A auto correlation", m.MachineShow + " " + m.FileName + " -> " + saved.Path);
                 }
-                _autoDone[m.Machine ?? ""] = key;
+                if (retry && item.Value.Tries + 1 < MaxTries) { _pending[item.Key] = (m, item.Value.Tries + 1); continue; }
+                _pending.Remove(item.Key);
+                _seen.Add(item.Key);
             }
         }
         catch (Exception ex) { DashLog.Error("CLO1A auto correlation", ex); }

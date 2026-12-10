@@ -166,6 +166,42 @@
                 <TextBlock x:Name="MasterStdStatus" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="540" Margin="0,8,0,0"/>
             </StackPanel>
 
+            <!-- CM-5: Shift ng CLO1A (kopya ng Settings > Shift ng BMWW); nakikita lang sa CLO1A Settings. Sine-save ng Save button sa ibaba. -->
+            <StackPanel x:Name="Clo1aShiftBox" Visibility="Collapsed">
+                <TextBlock Text="Shift (CLO1A)" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
+                <TextBlock Text="Shift times (hh:mm:ss AM/PM, for example 07:30:02 AM) for the CLO1A view. The start times are used everywhere; the end times are for Master Repeatability only. Keep them the same as the Shift in the BMWW Settings. Press Save to use them."
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="Day (Morning): start" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Border x:Name="Clo1aDayStartFrame" Grid.Column="1" BorderThickness="2" BorderBrush="Transparent">
+                        <TextBox x:Name="Clo1aDayStartBox" Width="130" MaxLength="11" VerticalContentAlignment="Center" Padding="6,4,6,4" TextChanged="Clo1aShiftBox_TextChanged"/>
+                    </Border>
+                </Grid>
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="Day (Morning): end (Master only)" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Border x:Name="Clo1aDayEndFrame" Grid.Column="1" BorderThickness="2" BorderBrush="Transparent">
+                        <TextBox x:Name="Clo1aDayEndBox" Width="130" MaxLength="11" VerticalContentAlignment="Center" Padding="6,4,6,4" TextChanged="Clo1aShiftBox_TextChanged"/>
+                    </Border>
+                </Grid>
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="Night: start" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Border x:Name="Clo1aNightStartFrame" Grid.Column="1" BorderThickness="2" BorderBrush="Transparent">
+                        <TextBox x:Name="Clo1aNightStartBox" Width="130" MaxLength="11" VerticalContentAlignment="Center" Padding="6,4,6,4" TextChanged="Clo1aShiftBox_TextChanged"/>
+                    </Border>
+                </Grid>
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="230"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="Night: end (Master only)" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <Border x:Name="Clo1aNightEndFrame" Grid.Column="1" BorderThickness="2" BorderBrush="Transparent">
+                        <TextBox x:Name="Clo1aNightEndBox" Width="130" MaxLength="11" VerticalContentAlignment="Center" Padding="6,4,6,4" TextChanged="Clo1aShiftBox_TextChanged"/>
+                    </Border>
+                </Grid>
+                <Button Content="Reset to default" Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Click="Clo1aShiftReset_Click"/>
+            </StackPanel>
+
             <TextBlock Text="Receiver path" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
             <TextBlock Text="Folder where sent files arrive. The receiver reader copies them to [Saving path]\received." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
             <DockPanel>

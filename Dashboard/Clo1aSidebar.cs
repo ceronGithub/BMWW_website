@@ -185,8 +185,6 @@ public partial class MainWindow
 
         host.Children.Add(C1Card("CLO1A reader (BAT)", batCard));
 
-        BuildClo1aShiftCard(host);          // CM-5: Shift (kopya ng Settings > Shift ng BMWW); nasa Clo1aShiftSettings.cs
-
         RefreshClo1aSettingsStatus(Clo1aReader.Check());
     }
 

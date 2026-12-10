@@ -1,8 +1,9 @@
 // FILE:    Dashboard\Clo1aCorrelExcel.cs
-// PURPOSE: Sine-save ang resulta ng CLO1A MASTER correlation bilang Excel sa [Saving path]\correlation\[yyyy-MM-dd]\[yyyy-MM-dd]_master_correlation.xlsx
-//          (isang file kada araw, isang sheet kada machine: Barcode | Actual reading | Standard reading | Difference, buod ng R2, at tatlong tunay na Excel chart: Correlation, Cycle curve overlay, Deviation).
-// DEPENDS: ClosedXML, Clo1aMaster.Pt, DashLog
-// VERSION: v2 | 2026-12-10 | CM-3d: isang file kada araw (datetoday_master_correlation), isang sheet kada machine
+// PURPOSE: Sine-save ang resulta ng CLO1A MASTER correlation bilang Excel sa [Saving path]\correlation\[yyyy-MM-dd]\[yyyy-MM-dd]_[DS|NS]_master_correlation.xlsx
+//          (isang file kada araw AT shift, isang sheet kada machine: Barcode | Actual reading | Standard reading | Difference, buod ng R2, at tatlong tunay na Excel chart: Correlation, Cycle curve overlay, Deviation).
+// DEPENDS: ClosedXML, Clo1aMaster.Pt, Clo1aShift, DashShift (DashEndorsement.cs), ShiftFolder, DashLog
+// VERSION: v3 | 2026-12-10 | CM-6: date_shift_master_correlation; ang petsa at shift ay galing sa MASTER file (Clo1aShift), pareho para sa auto at manual
+//          v2 | 2026-12-10 | CM-3d: isang file kada araw (datetoday_master_correlation), isang sheet kada machine
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
@@ -15,7 +16,7 @@ using ClosedXML.Excel;
 namespace Dashboard;
 
 /// <summary>
-/// Excel ng araw (isang file kada araw, isang sheet kada machine; ang pangalan ng sheet ay ang machine). Bawat sheet: buod (R2, Slope, Intercept, Sigma, Status) sa taas, table sa ibaba
+/// Excel ng araw at shift (isang file kada araw at shift, isang sheet kada machine; ang pangalan ng sheet ay ang machine). Bawat sheet: buod (R2, Slope, Intercept, Sigma, Status) sa taas, table sa ibaba
 /// (A Barcode, B Actual reading, C Standard reading, D Difference = Actual - Standard; E hanggang G ay data lang ng chart),
 /// at sa kanan ang tatlong chart: (1) Correlation: scatter Standard vs Actual na may trendline, R2 at equation (ang trendline ay sa mga point na
 /// ginamit lang sa regression, kaya tugma ang R2 sa Dashboard); (2) Cycle curve overlay: curve ng Actual at ng Standard kada SLIDER NO, magkapatong; (3) Deviation (Difference) kada slider.
@@ -54,8 +55,10 @@ public static class Clo1aCorrelExcel
     }
 
     /// <summary>
-    /// I-save ang Excel ng araw na ito: [Saving path]\correlation\[yyyy-MM-dd]\[yyyy-MM-dd]_master_correlation.xlsx, isang sheet kada machine.
-    /// Ang huling correl ng bawat machine ay itinatago sa correlation\[petsa]\_data\[machine].json; mula roon binubuo ulit ang buong workbook
+    /// I-save ang Excel ng araw at shift ng MASTER file: [Saving path]\correlation\[yyyy-MM-dd]\[yyyy-MM-dd]_[DS|NS]_master_correlation.xlsx, isang sheet kada machine.
+    /// CM-6: ang pangalan ng file ang nagsasabi kung alin ang i-uupdate (auto man o manual): kung may Excel na para sa petsa at shift na iyon, ina-update;
+    /// kung wala pa, ginagawa. Ang petsa at shift ay galing sa oras ng MASTER file (Clo1aShift; ang Night pagkatapos ng hatinggabi ay sa petsa ng araw na nagsimula), hindi sa oras ngayon.
+    /// Ang huling correl ng bawat machine ay itinatago sa correlation\[petsa]\_data\[DS|NS]\[machine].json; mula roon binubuo ulit ang buong workbook
     /// (hindi binubuksan ang lumang xlsx, dahil nawawala ang chart kapag ni-load ng ClosedXML).
     /// Mas lumang MASTER kaysa sa nakatago na ng machine ay hindi isinusulat (hal. tinitingnan lang ng user ang lumang file).
     /// Hindi nagtatapon ng exception: nasa Error ang problema (hal. bukas ang file sa Excel).
@@ -65,10 +68,11 @@ public static class Clo1aCorrelExcel
         string target = "";
         try
         {
-            var today = DateTime.Today.ToString("yyyy-MM-dd", Inv);
-            var dir = Path.Combine(savingPath, FolderName, today);
-            target = Path.Combine(dir, today + "_master_correlation.xlsx");
-            var dataDir = Path.Combine(dir, DataFolder);
+            var (day, shift) = DayAndShift(d);                         // CM-6: petsa at shift ng MASTER file
+            var stamp = day + "_" + shift;                             // hal. 2026-12-10_DS
+            var dir = Path.Combine(savingPath, FolderName, day);
+            target = Path.Combine(dir, stamp + "_master_correlation.xlsx");
+            var dataDir = Path.Combine(dir, DataFolder, shift);        // hiwalay na tago kada shift, para hindi maghalo ang DS at NS
             var sidecar = Path.Combine(dataDir, SheetOf(d) + ".json");
 
             var stored = LoadData(sidecar);
@@ -94,7 +98,7 @@ public static class Clo1aCorrelExcel
             bool created = !File.Exists(target);            // CM-4: wala pang Excel ngayong araw = CREATED; meron na = UPDATED
             Directory.CreateDirectory(dir);
             // dapat nagtatapos sa .xlsx ang temp: tinatanggihan ng ClosedXML (SaveAs) ang ibang extension
-            var temp = Path.Combine(dir, today + "_master_correlation." + Guid.NewGuid().ToString("N").Substring(0, 6) + ".tmp.xlsx");
+            var temp = Path.Combine(dir, stamp + "_master_correlation." + Guid.NewGuid().ToString("N").Substring(0, 6) + ".tmp.xlsx");
             try
             {
                 BuildWorkbook(temp, all);
@@ -123,6 +127,21 @@ public static class Clo1aCorrelExcel
             RaiseError("Correlation Excel could not be created. See the Dashboard log.");
             return (target, false, "Cannot create the correlation Excel: " + ex.Message, false);
         }
+    }
+
+    // ---------- CM-6: petsa at shift ng MASTER file ----------
+
+    /// <summary>
+    /// Petsa (yyyy-MM-dd) at shift (DS | NS) ng MASTER file, ayon sa Shift sa CLO1A Settings (Clo1aShift) at sa oras ng pagbabago ng file
+    /// (pinapanatili ng CLO1A reader ang orihinal na oras kapag kinokopya). Kapareho ng BMWW: ang Night pagkatapos ng hatinggabi ay sa petsa ng araw na nagsimula ang shift,
+    /// at sa gap sa pagitan ng dalawang shift, ang huling natapos na shift (DashShift.KeyAt).
+    /// </summary>
+    private static (string Day, string Shift) DayAndShift(Data d)
+    {
+        var when = d.MasterWriteUtc > DateTime.MinValue.AddDays(2) ? d.MasterWriteUtc.ToLocalTime() : DateTime.Now;
+        var key = DashShift.KeyAt(when, Clo1aShift.Load()).Split('|');       // "yyyy-MM-dd|Morning" / "yyyy-MM-dd|Night"
+        if (key.Length == 2 && key[0].Length > 0) return (key[0], ShiftFolder.Abbrev(key[1]));
+        return (when.ToString("yyyy-MM-dd", Inv), "DS");                      // hindi dapat mangyari; ligtas na default
     }
 
     // ---------- CM-4: abiso (toast sa Dashboard) kung NAGAWA (CREATED) o NA-UPDATE (UPDATED) ang Excel ----------

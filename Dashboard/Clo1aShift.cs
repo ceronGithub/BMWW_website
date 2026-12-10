@@ -1,7 +1,8 @@
 // FILE:    Dashboard\Clo1aShift.cs
 // PURPOSE: Shift times ng CLO1A Dashboard (Settings > Shift): imbakan, pag-parse ng hh:mm:ss AM/PM, at validation.
 // DEPENDS: DashLog, DashUninstaller, ShiftTimesJson (DashEndorsement.cs)
-// VERSION: v1 | 2026-12-10 | bago (CM-5: Shift sa CLO1A Settings, kinopya mula sa BMWW Settings > Shift)
+// VERSION: v2 | 2026-12-10 | CM-5b: ang Shift card ay nasa SettingsWindow (CLO1A mode), hindi na sa _c1SettingsHost (hindi iyon ipinapakita)
+//          v1 | 2026-12-10 | bago (CM-5: Shift sa CLO1A Settings, kinopya mula sa BMWW Settings > Shift)
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
