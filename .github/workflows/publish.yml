@@ -3,7 +3,7 @@ name: Publish self-contained EXE
 on:
   workflow_dispatch:
   push:
-    branches: [ BMWW ]
+    branches: [ BMWW, slider_lapping ]
 
 permissions:
   contents: write
