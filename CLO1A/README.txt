@@ -13,7 +13,10 @@ SETUP (kada PC na magpapasa)
 
 SAVING PATH (bago)
   Sa CLO1A.exe, may card na SAVING PATH. Ang USER ang nagse-set. Dito sine-save at ina-update ni CLO1A ang LAHAT ng sarili niyang file:
-    CLO1A_settings.json (Machine name + lahat ng path), sent_state.txt, sync.log, heartbeat.txt, at kopya ng update.cfg (Update path / Folder name / Scan).
+    settings\CLO1A_settings.json (Machine name + lahat ng path) at settings\update.cfg (kopya ng Update path / Folder name / Scan), sent_state.txt, sync.log, heartbeat.txt.
+  SETTINGS SUBFOLDER: lahat ng settings ay nasa [Saving path]\settings. Kapag wala pa ang subfolder, gagawin ito sa unang Save (kasama ang CLO1A_settings.json).
+    CHECKER: kapag nagpalit ng Saving path sa CLO1A.exe, titingnan kung may settings na doon. Meron = ilo-load ang mga value sa form (itatanong muna kung may tinype ka na); wala pa = gagawin sa Save; sira ang file = papalitan ng Save.
+    Kapag meron na, ia-update lang ang file (hindi nawawala ang mga key na hindi kilala ng bersyon). Ang lumang CLO1A_settings.json na direkta sa Saving path ay binabasa pa rin hangga't wala pa ang bago, at inililipat sa settings subfolder sa susunod na Save.
   Blangko = default na %APPDATA%\CLO1A. Kapag nagpalit at nag-Save: kokopyahin ang mga file sa bagong folder (hindi ino-overwrite ang nandoon na, hindi binubura ang luma),
   at ang clo1a_sync.bat / clo1a_sync.ps1 ay kusang susunod sa bagong folder (tuwing 2 segundo, walang restart).
   Ang maliit na pointer file lang na saving_path.txt ang laging nasa %APPDATA%\CLO1A (para malaman kung nasaan ang Saving path).

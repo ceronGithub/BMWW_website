@@ -19,7 +19,7 @@ param([int]$DefaultInterval = 2)
 $ErrorActionPreference = 'SilentlyContinue'
 $pc           = $env:COMPUTERNAME
 
-# Saving path: where CLO1A keeps ALL its files (CLO1A_settings.json, sent_state.txt, sync.log, heartbeat.txt).
+# Saving path: where CLO1A keeps ALL its files (settings\CLO1A_settings.json, sent_state.txt, sync.log, heartbeat.txt).
 # The user sets it in CLO1A.exe. Only the small pointer file saving_path.txt always stays in %APPDATA%\CLO1A.
 # Blank / missing / not usable = the default folder %APPDATA%\CLO1A. It is checked again every cycle, so a change is followed without a restart.
 $defaultDir = Join-Path $env:APPDATA 'CLO1A'
@@ -43,7 +43,11 @@ function Get-SavingDir {
 
 function Set-Paths {
     $script:appData      = Get-SavingDir
-    $script:settingsFile = Join-Path $script:appData 'CLO1A_settings.json'
+    # settings are in the 'settings' subfolder of the Saving path
+    $script:settingsFile = Join-Path (Join-Path $script:appData 'settings') 'CLO1A_settings.json'
+    # old place (before the settings subfolder existed): use it only until CLO1A.exe saves the settings into the subfolder
+    $legacySettings = Join-Path $script:appData 'CLO1A_settings.json'
+    if (-not (Test-Path -LiteralPath $script:settingsFile) -and (Test-Path -LiteralPath $legacySettings)) { $script:settingsFile = $legacySettings }
     $script:stateFile    = Join-Path $script:appData 'sent_state.txt'
     $script:logFile      = Join-Path $script:appData 'sync.log'
     $script:beatFile     = Join-Path $script:appData 'heartbeat.txt'

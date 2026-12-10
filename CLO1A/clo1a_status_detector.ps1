@@ -34,7 +34,11 @@ function Get-SavingDir {
 
 function Set-Paths {
     $script:appData      = Get-SavingDir
-    $script:settingsFile = Join-Path $script:appData 'CLO1A_settings.json'
+    # settings are in the 'settings' subfolder of the Saving path
+    $script:settingsFile = Join-Path (Join-Path $script:appData 'settings') 'CLO1A_settings.json'
+    # old place (before the settings subfolder existed): use it only until CLO1A.exe saves the settings into the subfolder
+    $legacySettings = Join-Path $script:appData 'CLO1A_settings.json'
+    if (-not (Test-Path -LiteralPath $script:settingsFile) -and (Test-Path -LiteralPath $legacySettings)) { $script:settingsFile = $legacySettings }
     $script:syncBeat     = Join-Path $script:appData 'heartbeat.txt'            # written by clo1a_sync.ps1
     $script:detBeat      = Join-Path $script:appData 'detector_heartbeat.txt'   # written by this script
     $script:logFile      = Join-Path $script:appData 'detector.log'

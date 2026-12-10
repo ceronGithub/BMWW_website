@@ -22,6 +22,8 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, TextBlock> _marks = new();
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(5) };
     private bool _checking;
+    private readonly DispatcherTimer _settingsCheckTimer = new() { Interval = TimeSpan.FromMilliseconds(800) };   // hintay muna na matapos mag-type sa Saving path
+    private string _lastSettingsChecked = "";
     private TextBox _machineBox = null!;
     private TextBlock _machineMark = null!;
     private TextBox _savingBox = null!;
@@ -31,6 +33,9 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         BuildRows();
+        _lastSettingsChecked = SavingKey();      // ang settings ng kasalukuyang Saving path ay na-load na ng Clo1aSettings.Load()
+        _settingsCheckTimer.Tick += async (_, _) => { _settingsCheckTimer.Stop(); await CheckSavingSettingsAsync(); };
+        _savingBox.TextChanged += (_, _) => { _settingsCheckTimer.Stop(); _settingsCheckTimer.Start(); };
         var upd = TdkTpc.Update.UpdateSource.Load();
         UpdatePathBox.Text = upd.Path;
         UpdateFolderBox.Text = upd.Folder;
@@ -69,7 +74,7 @@ public partial class MainWindow : Window
         SavingHost.Children.Add(shead);
         SavingHost.Children.Add(new TextBlock
         {
-            Text = "Dito sine-save at ina-update ni CLO1A ang lahat ng settings at file niya: CLO1A_settings.json (Machine name at lahat ng path), sent_state.txt, sync.log at heartbeat.txt. Ikaw ang nagse-set ng path na ito. Blangko = default (" + Clo1aSettings.DefaultFolder + "). Kapag nagpalit ka at nag-Save, kokopyahin ang mga file sa bagong folder at susundan ito ng clo1a_sync.bat.",
+            Text = "Dito sine-save at ina-update ni CLO1A ang lahat ng settings at file niya. Ang settings (CLO1A_settings.json: Machine name at lahat ng path, at update.cfg) ay nasa subfolder na " + Clo1aSettings.SettingsSubfolder + " (gagawin sa unang Save kung wala pa; kung meron na, ia-update lang); sent_state.txt, sync.log at heartbeat.txt ay nasa mismong Saving path. Ikaw ang nagse-set ng path na ito. Blangko = default (" + Clo1aSettings.DefaultFolder + "). Kapag nagpalit ka at nag-Save, kokopyahin ang mga file sa bagong folder at susundan ito ng clo1a_sync.bat.",
             Foreground = MutedBrush, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 8)
         });
         _savingBox = new TextBox { Text = Clo1aSettings.SavingPathSetting, Padding = new Thickness(6, 5, 6, 5) };
@@ -192,7 +197,8 @@ public partial class MainWindow : Window
             MessageBox.Show(this, ex.Message, "CLO1A", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        SavedText.Text = "Saved in " + Clo1aSettings.Folder + ". clo1a_sync will pick it up within " + _settings.IntervalSeconds + " seconds.";
+        _lastSettingsChecked = SavingKey();
+        SavedText.Text = "Saved in " + Clo1aSettings.SettingsFolder + ". clo1a_sync will pick it up within " + _settings.IntervalSeconds + " seconds.";
         await CheckAsync();
     }
 
@@ -205,9 +211,75 @@ public partial class MainWindow : Window
         try
         {
             if (File.Exists(TdkTpc.Update.UpdateSource.FilePath))
-                File.Copy(TdkTpc.Update.UpdateSource.FilePath, Path.Combine(Clo1aSettings.Folder, "update.cfg"), true);
+            {
+                Directory.CreateDirectory(Clo1aSettings.SettingsFolder);
+                File.Copy(TdkTpc.Update.UpdateSource.FilePath, Clo1aSettings.UpdateCfgPath, true);
+                var legacy = Path.Combine(Clo1aSettings.Folder, Clo1aSettings.UpdateCfgName);     // lumang kopya (bago ang settings subfolder)
+                if (File.Exists(legacy)) File.Delete(legacy);
+            }
         }
         catch { /* kopya lang ito: huwag harangin ang Save */ }
+    }
+
+    private string SavingKey()
+    {
+        var d = _savingBox.Text.Trim().Trim('"');
+        return d.Length == 0 ? Clo1aSettings.DefaultFolder : d;
+    }
+
+    /// <summary>
+    /// Checker (kapareho ng BMWW): kapag binago ang Saving path, tingnan kung may settings na doon.
+    /// May settings = i-load sa form. Wala pa = gagawin sa unang Save ang settings subfolder at ang file.
+    /// </summary>
+    private async Task CheckSavingSettingsAsync()
+    {
+        var key = SavingKey();
+        if (string.Equals(key, _lastSettingsChecked, StringComparison.OrdinalIgnoreCase)) return;
+        _lastSettingsChecked = key;
+
+        var res = await Task.Run(() =>
+        {
+            var r = Clo1aSettings.CheckAt(key, out var f, out var e);
+            return (Result: r, Found: f, Error: e);
+        });
+        if (!string.Equals(key, SavingKey(), StringComparison.OrdinalIgnoreCase)) return;     // nagbago ulit habang nagche-check
+
+        switch (res.Result)
+        {
+            case Clo1aSettingsCheck.Found:
+                await ApplyFoundSettingsAsync(res.Found!);
+                break;
+            case Clo1aSettingsCheck.NotFound:
+                SavedText.Text = "No settings in this Saving path yet. Fill in the fields, then Save to create the \"" + Clo1aSettings.SettingsSubfolder + "\" folder and " + Clo1aSettings.SettingsFileName + ".";
+                break;
+            case Clo1aSettingsCheck.Unreadable:
+                SavedText.Text = "A settings file exists in this Saving path but could not be read (" + res.Error + "). Saving will replace it.";
+                break;
+        }
+    }
+
+    private async Task ApplyFoundSettingsAsync(Clo1aSettings found)
+    {
+        // kung may tinype na ang user at iba ito sa nakita, tanungin muna bago palitan
+        bool differs = _machineBox.Text.Trim() != (found.MachineName ?? "").Trim()
+                       || Clo1aSettings.Fields.Any(f => ValueOf(f.Key) != (found.Get(f.Key) ?? "").Trim());
+        bool hasTyped = _machineBox.Text.Trim().Length > 0 || Clo1aSettings.Fields.Any(f => ValueOf(f.Key).Length > 0);
+        if (differs && hasTyped)
+        {
+            var r = MessageBox.Show(this,
+                "May naka-save nang settings sa Saving path na ito.\n\nGamitin ba ito? (Papalitan nito ang mga nasa form ngayon.)",
+                "CLO1A", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (r != MessageBoxResult.Yes)
+            {
+                SavedText.Text = "Existing settings ignored. Saving will overwrite them.";
+                return;
+            }
+        }
+
+        _machineBox.Text = found.MachineName ?? "";
+        foreach (var f in Clo1aSettings.Fields) _boxes[f.Key].Text = found.Get(f.Key) ?? "";
+        SavedText.Text = "Existing settings found in this Saving path and loaded. Press Save to use them on this PC.";
+        await CheckAsync();
     }
 
     private async void Check_Click(object sender, RoutedEventArgs e) => await CheckAsync();
