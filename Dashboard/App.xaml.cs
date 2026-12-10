@@ -20,8 +20,47 @@ public partial class App : Application
         finally { Environment.Exit(0); }
     }
 
+    /// <summary>
+    /// Sheet3 #6: "--clo1a-autocorrel" = background watcher ng CLO1A (CLO1A_auto_correlate.bat). Walang window; tumatakbo kahit sarado ang Dashboard.
+    /// Kada 15 segundo: binabasa ang CLO1A send log sa Server path (o ang lokal na kopya ng CLO1A_server_reader) at ang bawat BAGONG MASTER file
+    /// ay kinokorelate at isinusulat sa correlation Excel (Clo1aMaster.RunAutoOnce; kapareho ng auto ng Dashboard window, iisang listahan at lock).
+    /// Heartbeat: %APPDATA%\Dashboard\Clo1aAutoCorrel\heartbeat.txt. Log: dashboard.log ("CLO1A auto correlation").
+    /// </summary>
+    private static void RunClo1aAutoCorrel()
+    {
+        var dir = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dashboard", "Clo1aAutoCorrel");
+        var beat = System.IO.Path.Combine(dir, "heartbeat.txt");
+        DashLog.Info("CLO1A auto correlation", "Watcher started.");
+        while (true)
+        {
+            try
+            {
+                System.IO.Directory.CreateDirectory(dir);
+                System.IO.File.WriteAllText(beat, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+                var server = Clo1aReader.GetServerPath(DashSettings.Load().ServerPath);
+                if (server.Length > 0)
+                {
+                    var (root, rows) = Clo1aPage.ReadForAuto(server);
+                    if (root.Length > 0) Clo1aMaster.RunAutoOnce(root, server, rows);
+                }
+            }
+            catch (Exception ex) { DashLog.Error("CLO1A auto correlation (watcher)", ex); }
+            System.Threading.Thread.Sleep(15000);
+        }
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
+        if (e.Args.Any(a => string.Equals(a, Clo1aAutoWatcher.Arg, StringComparison.OrdinalIgnoreCase)))
+        {
+            _restyleMutex = new System.Threading.Mutex(true, @"Local\BMWW-Dashboard.Clo1aAutoCorrelWatcher", out bool created);
+            if (!created) { Environment.Exit(0); return; }     // may tumatakbo nang watcher
+            StartupUri = null;                      // huwag buksan ang MainWindow
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            new System.Threading.Thread(RunClo1aAutoCorrel) { IsBackground = false, Name = "Clo1aAutoCorrel" }.Start();
+            return;
+        }
+
         // "--restyle-excel" = walang window; ina-update ang mga umiiral nang group Excel sa Server path (dashboard_excel_restyle.bat). Lumalabas pagkatapos.
         // Log: %APPDATA%\Dashboard\excel_restyle\restyle.log
         if (e.Args.Any(a => string.Equals(a, "--restyle-excel", StringComparison.OrdinalIgnoreCase)))
@@ -47,6 +86,7 @@ public partial class App : Application
             args.SetObserved();
             DashLog.Error("Background task", args.Exception);
         };
+        Clo1aAutoWatcher.EnsureRunning();     // Sheet3 #6: naka-install pero patay (hal. pagkatapos ng update) = simulan ulit
         DashTheme.Apply();
         DarkTitleBar.Register();     // madilim din ang title bar ng bawat window
         base.OnStartup(e);

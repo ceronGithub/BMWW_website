@@ -517,68 +517,140 @@ public static class Clo1aMaster
 
     // ---------- CM-3f / CM-7: AWTOMATIKONG correlate, KADA MAY NA-DETECT LANG NA BAGONG MASTER FILE sa server ----------
 
-    private static readonly HashSet<string> _seen = new(StringComparer.Ordinal);       // mga MASTER na nakita na: baseline pagkabukas, o tapos nang na-correlate
+    private static readonly HashSet<string> _seen = new(StringComparer.Ordinal);       // mga MASTER na tapos nang na-correlate (o lumang file noong unang takbo); kopya ng AutoStateFile
     private static readonly Dictionary<string, (Clo1aPage.Row Row, int Tries)> _pending = new(StringComparer.Ordinal);   // bago pero hindi pa tapos (hal. wala pa ang file sa lokal na kopya)
-    private static bool _baselined, _autoBusy;
-    private const int MaxTries = 150;                                                  // mga 5 minuto sa 2-segundong refresh, saka susuko
+    private static bool _autoBusy;
+    private const int MaxTries = 150;                                                  // ilang ulit susubukan ang isang file bago sumuko
+    private const int MaxStateKeys = 2000;
+    // iisang lock para sa Dashboard window AT sa background watcher (BMWW-Dashboard.exe --clo1a-autocorrel): hindi sabay na nagsusulat sa Excel
+    private const string AutoMutexName = @"Local\BMWW-Dashboard.Clo1aAutoCorrel";
+
+    /// <summary>
+    /// Sheet3 #6 (2026-12-11): listahan ng MASTER na na-correlate na. Pinaghahatian ng Dashboard window at ng background watcher,
+    /// kaya walang nauulit at walang nalalaktawan kahit sarado ang Dashboard.
+    /// </summary>
+    private static string AutoStateFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dashboard", "clo1a_auto_correlated.txt");
+
+    /// <summary>Basahin ulit ang AutoStateFile (baka may naisulat ang ibang proseso). False = wala pa ang file (unang takbo).</summary>
+    private static bool LoadAutoState()
+    {
+        try
+        {
+            if (!File.Exists(AutoStateFile)) return false;
+            foreach (var line in File.ReadLines(AutoStateFile))
+                if (line.Trim().Length > 0) _seen.Add(line.Trim());
+            return true;
+        }
+        catch (Exception ex) { DashLog.Error("CLO1A auto correlation state (read)", ex); return true; }   // hindi mabasa: huwag ituring na unang takbo (iwas na ulitin ang lahat)
+    }
+
+    private static void SaveAutoState()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(AutoStateFile)!);
+            var keys = _seen.OrderByDescending(k => k.Substring(k.LastIndexOf('|') + 1), StringComparer.Ordinal).Take(MaxStateKeys).ToList();
+            var temp = AutoStateFile + ".tmp";
+            File.WriteAllLines(temp, keys);
+            File.Move(temp, AutoStateFile, true);
+        }
+        catch (Exception ex) { DashLog.Error("CLO1A auto correlation state (write)", ex); }
+    }
 
     /// <summary>Pagkakakilanlan ng isang naipasang MASTER: machine / daan ng file / oras ng pagpasa (kapag ipinasa ulit ang parehong pangalan, bago ulit).</summary>
     private static string NewKey(Clo1aPage.Row r) => Key(r) + "|" + r.Time;
 
     /// <summary>
-    /// CM-7: tinatawag sa bawat refresh ng Dashboard, pero gumagana lang kapag may BAGONG MASTER file na lumabas sa server mula nang buksan ang Dashboard.
-    /// Ang mga file na nandoon na pagkabukas ay tinatandaan lang (hindi ikinukulaan). Hindi na rin nagti-trigger ang pagpalit ng master standard
-    /// o ang pagbukas ng Dashboard; para sa lumang file, gamitin ang manual (piliin sa dropdown). Ang bawat bagong file ay ikinukulaan (isa-isa, pinakaluma muna)
-    /// at isinusulat sa Excel ng petsa at shift nito (Clo1aCorrelExcel.Save: may Excel na = i-update, wala pa = gawin).
-    /// Kapag wala pa ang file sa lokal na kopya, o nakabukas ang Excel, uulitin sa susunod na refresh (hanggang MaxTries).
+    /// Dashboard window: tinatawag sa bawat refresh ng CLO1A (kahit hindi nakabukas ang CLO1A page; Clo1aHeader background timer).
+    /// Ang mismong trabaho ay nasa RunAutoCore (kapareho ng background watcher).
     /// </summary>
     private static async Task AutoSaveAsync(List<Clo1aPage.Row> masters, string root, string server)
     {
-        if (!_baselined)
-        {
-            foreach (var m in masters) _seen.Add(NewKey(m));
-            _baselined = true;
-            return;
-        }
-
-        // alisin sa pending ang wala na sa listahan; idagdag ang bago
-        var current = new HashSet<string>(masters.Select(NewKey), StringComparer.Ordinal);
-        foreach (var gone in _pending.Keys.Where(x => !current.Contains(x)).ToList()) _pending.Remove(gone);
-        foreach (var m in masters)
-        {
-            var k = NewKey(m);
-            if (!_seen.Contains(k) && !_pending.ContainsKey(k)) _pending[k] = (m, 0);
-        }
-        if (_pending.Count == 0 || _autoBusy) return;
-
+        if (masters.Count == 0 || _autoBusy) return;
         var saving = Clo1aSaving.Load();
         if (saving.Length == 0) return;
         var reference = Reference();                          // sa UI thread (embedded resource)
-        if (!reference.IsStandard) return;                    // DELTA_H fallback: hindi sine-save; maghihintay ang pending
-
+        if (!reference.IsStandard) return;                    // DELTA_H fallback: hindi sine-save; maghihintay
         _autoBusy = true;
         var snapshot = _all.ToList();                         // UI thread, bago ang unang await
+        try { await Task.Run(() => RunAutoCore(masters, snapshot, root, server, saving, reference)); }
+        catch (Exception ex) { DashLog.Error("CLO1A auto correlation", ex); }
+        finally { _autoBusy = false; }
+    }
+
+    /// <summary>
+    /// Background watcher (BMWW-Dashboard.exe --clo1a-autocorrel, CLO1A_auto_correlate.bat): isang ikot. Walang window; tumatakbo kahit sarado ang Dashboard.
+    /// Ibinabalik ang bilang ng MASTER na na-correlate at naisulat sa Excel.
+    /// </summary>
+    public static int RunAutoOnce(string root, string server, IEnumerable<Clo1aPage.Row> rows)
+    {
+        var all = rows.Where(r => string.Equals(r.Kind, "MASTER", StringComparison.OrdinalIgnoreCase))
+                      .OrderByDescending(r => r.Time, StringComparer.Ordinal).ToList();
+        var masters = all.Take(MaxChoices).ToList();
+        if (masters.Count == 0) return 0;
+        var saving = Clo1aSaving.Load();
+        if (saving.Length == 0) return 0;
+        var reference = Reference();
+        if (!reference.IsStandard) return 0;
+        return RunAutoCore(masters, all, root, server, saving, reference);
+    }
+
+    /// <summary>
+    /// AUTO CORRELATE: ang bawat MASTER na wala pa sa AutoStateFile ay ikinukulaan (isa-isa, pinakaluma muna) at isinusulat sa Excel ng petsa at shift nito
+    /// (Clo1aCorrelExcel.Save: may Excel na = i-update, wala pa = gawin; 3 chart: Correlation, Cycle curve overlay, Deviation). Kasama ang dumating habang sarado ang Dashboard.
+    /// Unang takbo pa lang (walang AutoStateFile): ang PINAKABAGONG MASTER kada machine lang (gaya ng CM-3f); ang mas luma ay tinatandaan lang.
+    /// Kapag wala pa ang file, o nakabukas ang Excel, uulitin sa susunod na ikot (hanggang MaxTries). Kapag may ibang proseso na gumagawa nito, laktaw muna.
+    /// </summary>
+    private static int RunAutoCore(List<Clo1aPage.Row> masters, List<Clo1aPage.Row> all, string root, string server, string saving, Ref reference)
+    {
+        using var mutex = new System.Threading.Mutex(false, AutoMutexName);
+        bool got;
+        try { got = mutex.WaitOne(0); }
+        catch (System.Threading.AbandonedMutexException) { got = true; }
+        if (!got) return 0;
+
+        int written = 0;
         try
         {
+            if (!LoadAutoState())
+            {
+                var latest = new HashSet<string>(masters.GroupBy(m => m.Machine ?? "", StringComparer.OrdinalIgnoreCase)
+                                                        .Select(g => NewKey(g.OrderByDescending(r => r.Time, StringComparer.Ordinal).First())), StringComparer.Ordinal);
+                foreach (var m in masters) if (!latest.Contains(NewKey(m))) _seen.Add(NewKey(m));
+                SaveAutoState();
+            }
+
+            // alisin sa pending ang wala na sa listahan; idagdag ang bago
+            var current = new HashSet<string>(masters.Select(NewKey), StringComparer.Ordinal);
+            foreach (var gone in _pending.Keys.Where(x => !current.Contains(x) || _seen.Contains(x)).ToList()) _pending.Remove(gone);
+            foreach (var m in masters)
+            {
+                var k = NewKey(m);
+                if (!_seen.Contains(k) && !_pending.ContainsKey(k)) _pending[k] = (m, 0);
+            }
+
             foreach (var item in _pending.OrderBy(p => p.Value.Row.Time, StringComparer.Ordinal).ToList())
             {
                 var m = item.Value.Row;
-                var result = await Task.Run(() => Analyze(m, root, server, reference));
+                var result = Analyze(m, root, server, reference);
                 bool retry = result.Path.Length == 0;         // wala pa ang file: ulitin sa susunod
                 if (!retry && result.HasFit)
                 {
                     var data = BuildData(result, m, reference);
-                    var saved = await Task.Run(() => { data.Compare = BuildCompare(result, m, reference, "All", snapshot, root, server); return Clo1aCorrelExcel.Save(saving, data); });
+                    data.Compare = BuildCompare(result, m, reference, "All", all, root, server);
+                    var saved = Clo1aCorrelExcel.Save(saving, data);
                     if (saved.Error.Length > 0) { DashLog.Info("CLO1A auto correlation", m.MachineShow + " " + m.FileName + ": " + saved.Error); retry = true; }   // ulitin
-                    else if (saved.Written) DashLog.Info("CLO1A auto correlation", m.MachineShow + " " + m.FileName + " -> " + saved.Path);
+                    else if (saved.Written) { written++; DashLog.Info("CLO1A auto correlation", m.MachineShow + " " + m.FileName + " -> " + saved.Path); }
                 }
                 if (retry && item.Value.Tries + 1 < MaxTries) { _pending[item.Key] = (m, item.Value.Tries + 1); continue; }
                 _pending.Remove(item.Key);
                 _seen.Add(item.Key);
+                SaveAutoState();
             }
         }
         catch (Exception ex) { DashLog.Error("CLO1A auto correlation", ex); }
-        finally { _autoBusy = false; }
+        finally { try { mutex.ReleaseMutex(); } catch { /* hindi hawak */ } }
+        return written;
     }
 
     /// <summary>Petsa ng date folder ng file (yyyy-MM-dd sa RelPath); kung wala, ang date modified ng file.</summary>
@@ -753,7 +825,16 @@ public static class Clo1aMaster
         AddChip("Spikes", r.Spikes.ToString(Inv), r.Spikes > 0 ? Res("BadBrush", "#E5484D") : null);
         AddChip("No reading", r.Missing.ToString(Inv), null);
 
-        _chartHost.Child = BuildChart(r.Machine + "  -  " + r.FileName + "  Correl", r);
+        // Sheet3 #6: 3 chart (kapareho ng correlation Excel): Correlation (R2), Cycle curve overlay, Deviation; isa-isa pababa
+        var charts = new StackPanel();
+        foreach (var ch in new[]
+                 {
+                     BuildChart(r.Machine + "  -  " + r.FileName + "  Correl", r),
+                     BuildCycleChart(r.Machine + "  -  " + r.FileName + "  Cycle curve overlay", r),
+                     BuildDeviationChart(r.Machine + "  -  " + r.FileName + "  Deviation (Actual - Standard)", r)
+                 })
+            if (ch != null) { ch.Margin = new Thickness(0, 0, 0, 14); charts.Children.Add(ch); }
+        _chartHost.Child = charts.Children.Count > 0 ? charts : null;
         _grid.ItemsSource = r.Points;
     }
 
@@ -849,6 +930,117 @@ public static class Clo1aMaster
         string eq = $"R\u00B2 = {r.R2.ToString("0.####", Inv)}    Slope = {r.Slope.ToString("0.##", Inv)}    Intercept = {r.Intercept.ToString("0.##", Inv)}";
         Put(c, Text(eq, 12, ink), PadL, PadT - 24);
 
+        return new Viewbox { Stretch = Stretch.Uniform, Child = c };
+    }
+
+    // ---------- Sheet3 #6: Cycle curve overlay at Deviation (kapareho ng chart 2 at 3 ng correlation Excel) ----------
+
+    /// <summary>Axis, grid at pamagat na pareho sa dalawang chart; X = SLIDER NO (Pos + 1).</summary>
+    private static Canvas Frame(string title, string xTitle, string yTitle, double xmin, double xmax, double ymin, double ymax,
+                                out Func<double, double> X, out Func<double, double> Y)
+    {
+        var ink = Res("InkBrush", "#E6EDF3");
+        var muted = Res("MutedBrush", "#8B98A8");
+        var rule = Res("RuleBrush", "#243040");
+        double pw = W - PadL - PadR, ph = H - PadT - PadB;
+        double x0 = xmin, x1 = xmax, y0 = ymin, y1 = ymax;
+        X = v => PadL + (v - x0) / (x1 - x0) * pw;
+        Y = v => PadT + ph - (v - y0) / (y1 - y0) * ph;
+
+        var c = new Canvas { Width = W, Height = H, Background = Brushes.Transparent, SnapsToDevicePixels = true };
+        Put(c, Text(title, 16, ink, true), PadL, 12);
+        Put(c, Text(xTitle, 13, muted), PadL + pw / 2 - xTitle.Length * 3.2, H - 26);
+        var yl = Text(yTitle, 13, muted);
+        yl.LayoutTransform = new RotateTransform(-90);
+        Put(c, yl, 12, PadT + ph / 2 - yTitle.Length * 3.2);
+
+        const int ticks = 5;
+        for (int i = 0; i <= ticks; i++)
+        {
+            double vy = y0 + (y1 - y0) * i / ticks, vx = x0 + (x1 - x0) * i / ticks;
+            string sy = vy.ToString(Math.Abs(y1 - y0) < 10 ? "0.##" : "0", Inv), sx = vx.ToString("0", Inv);
+            c.Children.Add(new Line { X1 = PadL, X2 = PadL + pw, Y1 = Y(vy), Y2 = Y(vy), Stroke = rule, StrokeThickness = 1, IsHitTestVisible = false });
+            Put(c, Text(sy, 11, muted), PadL - 8 - sy.Length * 6.5, Y(vy) - 8);
+            Put(c, Text(sx, 11, muted), X(vx) - sx.Length * 3, PadT + ph + 8);
+        }
+        c.Children.Add(new Rectangle { Width = pw, Height = ph, Stroke = rule, StrokeThickness = 1, Fill = Brushes.Transparent, IsHitTestVisible = false, Margin = new Thickness(PadL, PadT, 0, 0) });
+        return c;
+    }
+
+    private static void Legend(Canvas c, double x, (string Label, Brush Color, bool Dashed)[] items)
+    {
+        foreach (var (label, color, dashed) in items)
+        {
+            c.Children.Add(new Line { X1 = x, X2 = x + 20, Y1 = PadT - 16, Y2 = PadT - 16, Stroke = color, StrokeThickness = 2.2, StrokeDashArray = dashed ? new DoubleCollection { 4, 2 } : null, IsHitTestVisible = false });
+            Put(c, Text(label, 12, Res("InkBrush", "#E6EDF3")), x + 26, PadT - 25);
+            x += 40 + label.Length * 7;
+        }
+    }
+
+    /// <summary>Cycle curve overlay: Standard (putol-putol) at Actual (asul, may point) kada SLIDER NO, magkapatong; pula = hindi kasama sa regression.</summary>
+    private static FrameworkElement? BuildCycleChart(string title, Result r)
+    {
+        var pts = r.Points.OrderBy(p => p.Pos).ToList();
+        if (pts.Count < 2) return null;
+        var std = Res("InkBrush", "#E6EDF3");
+        var act = Res("AccentBrush", "#3B82F6");
+        var bad = Res("BadBrush", "#E5484D");
+
+        double xmin = pts.Min(p => p.Pos + 1), xmax = pts.Max(p => p.Pos + 1);
+        double ymin = Math.Min(pts.Min(p => p.Actual), pts.Min(p => p.Master)), ymax = Math.Max(pts.Max(p => p.Actual), pts.Max(p => p.Master));
+        double px = Math.Max((xmax - xmin) * 0.03, 1), py = Math.Max((ymax - ymin) * 0.06, 0.0001);
+        var c = Frame(title, "Slider no", "Reading (ELG-RESISTANCE)", xmin - px, xmax + px, ymin - py, ymax + py, out var X, out var Y);
+
+        var stdLine = new Polyline { Stroke = std, StrokeThickness = 1.6, StrokeDashArray = new DoubleCollection { 5, 3 }, IsHitTestVisible = false };
+        var actLine = new Polyline { Stroke = act, StrokeThickness = 1.8, IsHitTestVisible = false };
+        foreach (var p in pts)
+        {
+            stdLine.Points.Add(new Point(X(p.Pos + 1), Y(p.Master)));
+            actLine.Points.Add(new Point(X(p.Pos + 1), Y(p.Actual)));
+        }
+        c.Children.Add(stdLine);
+        c.Children.Add(actLine);
+        foreach (var p in pts)
+        {
+            bool excluded = p.Level == "Red";
+            var dot = new Ellipse { Width = excluded ? 9 : 6, Height = excluded ? 9 : 6, Fill = excluded ? bad : act };
+            dot.ToolTip = $"Slider no {p.Pos + 1}\nStandard {p.Master:0.###}\nActual {p.Actual:0.##}{(p.Note.Length > 0 ? "\n" + p.Note : "")}";
+            Put(c, dot, X(p.Pos + 1) - dot.Width / 2, Y(p.Actual) - dot.Height / 2);
+        }
+        Legend(c, PadL, new[] { ("Standard", std, true), ("Actual", act, false), ("Excluded (saturated / spike)", bad, false) });
+        return new Viewbox { Stretch = Stretch.Uniform, Child = c };
+    }
+
+    /// <summary>Deviation (Actual - Standard) kada SLIDER NO: bar na may kulay ng Level (Green / Yellow / Red) at guhit sa 0.</summary>
+    private static FrameworkElement? BuildDeviationChart(string title, Result r)
+    {
+        var pts = r.Points.OrderBy(p => p.Pos).ToList();
+        if (pts.Count < 2) return null;
+        var ok = Res("OkBrush", "#2EA043");
+        var warn = Res("WarnBrush", "#F59E0B");
+        var bad = Res("BadBrush", "#E5484D");
+        var muted = Res("MutedBrush", "#8B98A8");
+
+        var dev = pts.Select(p => p.Actual - p.Master).ToList();
+        double xmin = pts.Min(p => p.Pos + 1), xmax = pts.Max(p => p.Pos + 1);
+        double ymin = Math.Min(0, dev.Min()), ymax = Math.Max(0, dev.Max());
+        double py = Math.Max((ymax - ymin) * 0.08, 0.0001);
+        var c = Frame(title, "Slider no", "Deviation (Actual - Standard)", xmin - 1, xmax + 1, ymin - py, ymax + py, out var X, out var Y);
+
+        double pw = W - PadL - PadR;
+        double bw = Math.Max(1.5, Math.Min(10, pw / Math.Max(1, xmax - xmin + 2) * 0.7));
+        double zero = Y(0);
+        for (int i = 0; i < pts.Count; i++)
+        {
+            var p = pts[i];
+            double y = Y(dev[i]);
+            Brush fill = p.Level == "Red" ? bad : p.Level == "Yellow" ? warn : ok;
+            var bar = new Rectangle { Width = bw, Height = Math.Max(1, Math.Abs(y - zero)), Fill = fill };
+            bar.ToolTip = $"Slider no {p.Pos + 1}\nDeviation {dev[i]:0.##}\nStandard {p.Master:0.###}\nActual {p.Actual:0.##}\n{p.Level}{(p.Note.Length > 0 ? " - " + p.Note : "")}";
+            Put(c, bar, X(p.Pos + 1) - bw / 2, Math.Min(y, zero));
+        }
+        c.Children.Add(new Line { X1 = PadL, X2 = PadL + pw, Y1 = zero, Y2 = zero, Stroke = muted, StrokeThickness = 1.4, IsHitTestVisible = false });
+        Legend(c, PadL, new[] { ("Green", ok, false), ("Yellow", warn, false), ("Red (excluded)", bad, false) });
         return new Viewbox { Stretch = Stretch.Uniform, Child = c };
     }
 

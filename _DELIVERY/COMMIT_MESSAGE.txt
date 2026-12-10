@@ -1,5 +1,6 @@
-fix(repo): move misplaced endorsement files out of nested BMWW_website folder
+feat(clo1a): auto correlate new MASTER even when the Dashboard is closed, 3 charts on screen (Sheet3 #6)
 
-- EndorsementLotScope.cs, EndorsementXlsx.cs, EndorsementView.xaml.cs, Dashboard/DashEndorsement.cs moved to the correct paths
-- keep Calibration correl lines (2d28eb6) in Dashboard/DashEndorsement.cs
-- remove nested BMWW_website/ folder (duplicate classes broke BMWW.csproj build)
+- background watcher BMWW-Dashboard.exe --clo1a-autocorrel + CLO1A_auto_correlate.bat (install/uninstall/start/stop/status/log)
+- shared core (Clo1aMaster.RunAutoCore) for window and watcher: one done-list file and one mutex, no duplicates
+- Dashboard restarts the watcher if installed but not running; status card in CLO1A Settings
+- About machine/s: Correlation, Cycle curve overlay and Deviation charts; manual MASTER CORREL kept

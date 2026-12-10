@@ -1,6 +1,5 @@
 cd <path ng repo>
 git checkout slider_lapping
-git rm -r BMWW_website
-git add EndorsementLotScope.cs EndorsementXlsx.cs EndorsementView.xaml.cs Dashboard/DashEndorsement.cs TASKS.md _DELIVERY
-git commit -m "fix(repo): move misplaced endorsement files out of nested BMWW_website folder" -m "- move EndorsementLotScope, EndorsementXlsx, EndorsementView, Dashboard/DashEndorsement to correct paths (night endorsement includes same-day DS lots)" -m "- keep Calibration correl lines (2d28eb6); remove nested BMWW_website/ that broke the BMWW build"
+git add Dashboard/Clo1aMaster.cs Dashboard/Clo1aPage.cs Dashboard/Clo1aAutoWatcher.cs Dashboard/App.xaml.cs Dashboard/SettingsWindow.xaml Dashboard/SettingsWindow.xaml.cs Dashboard/CLO1A_auto_correlate.bat Dashboard/Dashboard.csproj TASKS.md _DELIVERY
+git commit -m "feat(clo1a): auto correlate new MASTER even when the Dashboard is closed, 3 charts on screen (Sheet3 #6)" -m "- background watcher BMWW-Dashboard.exe --clo1a-autocorrel + CLO1A_auto_correlate.bat (install/uninstall/start/stop/status/log)" -m "- shared core for window and watcher: one done-list file and one mutex, no duplicates; Dashboard restarts the watcher if installed but not running; status card in CLO1A Settings" -m "- About machine/s: Correlation, Cycle curve overlay and Deviation charts; manual MASTER CORREL kept"
 git push origin slider_lapping

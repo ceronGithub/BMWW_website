@@ -21,6 +21,8 @@ public partial class MainWindow
     private Button _c1RefreshBtn = null!;
     private CheckBox _c1Auto = null!;
     private readonly DispatcherTimer _c1Timer = new() { Interval = TimeSpan.FromSeconds(2) };
+    // Sheet3 #6: habang HINDI nakikita ang CLO1A (hal. nasa BMWW), binabasa pa rin ang CLO1A kada 30 segundo para ma-auto correlate ang bagong MASTER
+    private readonly DispatcherTimer _c1BgTimer = new() { Interval = TimeSpan.FromSeconds(30) };
     private bool _c1Busy;
 
     private static Brush C1Res(string key) => (Brush)Application.Current.FindResource(key);
@@ -115,6 +117,8 @@ public partial class MainWindow
 
         // gumagana lang habang nakikita ang CLO1A bookmark
         _c1Timer.Tick += (_, _) => { if (_c1Auto.IsChecked == true) _ = RefreshClo1aAsync(false); };
+        _c1BgTimer.Tick += (_, _) => { if (!view.IsVisible) _ = Clo1aPage.UpdateAsync(); };
+        _c1BgTimer.Start();
         view.IsVisibleChanged += (_, e) =>
         {
             if (e.NewValue is true) { _c1Timer.Start(); _ = RefreshClo1aAsync(false); }

@@ -165,6 +165,16 @@ public static class Clo1aPage
 
     // ---------- read (background thread) ----------
 
+    /// <summary>Sheet3 #6: para sa background watcher (walang window): ang CLO1A folder na binasa at ang mga naipasang file (send log).</summary>
+    public static (string Root, List<Row> Rows) ReadForAuto(string server)
+    {
+        lock (Cache)
+        {
+            var s = ReadAll(server);
+            return (s.HasRoot ? s.Root : "", s.Rows);
+        }
+    }
+
     private static Snapshot ReadAll(string server)
     {
         var s = new Snapshot();

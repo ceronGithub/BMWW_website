@@ -316,8 +316,35 @@ public partial class SettingsWindow : Window
             };
             Clo1aDot.Fill = (System.Windows.Media.Brush)FindResource(brush);
             Clo1aStatusText.Text = text;
+
+            // Sheet3 #6: background watcher ng CLO1A auto correlate
+            var (aBrush, aText) = Clo1aAutoWatcher.Check() switch
+            {
+                Clo1aAutoState.Running => ("OkBrush", "Running. New MASTER files are correlated even when the Dashboard is closed."),
+                Clo1aAutoState.NotRunning => ("BadBrush", "Installed but NOT running. Press Open BAT and choose [3] Start."),
+                _ => ("WarnBrush", "NOT installed: auto correlate only runs while the Dashboard is open. Press Open BAT and choose [1] Install."),
+            };
+            Clo1aAutoDot.Fill = (System.Windows.Media.Brush)FindResource(aBrush);
+            Clo1aAutoText.Text = aText;
         }
         catch (Exception ex) { DashLog.Error("CLO1A reader status (settings)", ex); }
+    }
+
+    private void OpenClo1aAutoBat_Click(object sender, RoutedEventArgs e) => StartClo1aAuto(new ProcessStartInfo(Clo1aAutoWatcher.Bat));
+
+    private void OpenClo1aAutoBatLocation_Click(object sender, RoutedEventArgs e) =>
+        StartClo1aAuto(new ProcessStartInfo("explorer.exe", $"/select,\"{Clo1aAutoWatcher.Bat}\""));
+
+    private void StartClo1aAuto(ProcessStartInfo info)
+    {
+        try
+        {
+            if (!File.Exists(Clo1aAutoWatcher.Bat)) { ShowError("CLO1A_auto_correlate.bat was not found next to the Dashboard."); return; }
+            info.UseShellExecute = true;
+            info.WorkingDirectory = AppContext.BaseDirectory;
+            Process.Start(info);
+        }
+        catch (Exception ex) { DashLog.Error("Open CLO1A auto correlate bat (settings)", ex); ShowError("Cannot open it: " + ex.Message); }
     }
 
     private void OpenClo1aBat_Click(object sender, RoutedEventArgs e) => StartClo1a(new ProcessStartInfo(Clo1aReader.ReaderBat));
