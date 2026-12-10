@@ -11,7 +11,8 @@ namespace Dashboard;
 
 /// <summary>
 /// CLO1A tab > MASTER correlation (read-only). Ang MASTER na file na ipinasa ng clo1a_sync (hal. 12061AP07M1: header + "RES:" na linya, 150 values)
-/// ay iniuugnay sa reference ng CLO1A Master preparation (Targeting\reference.json > Clo1aDeltaH, isang value kada position).
+/// ay AUTOMATIC na iniuugnay (sumusunod sa pinakabagong MASTER ng server) sa master standard na naka-upload sa [Saving path]\master_standard (SLIDER NO n = position n; ELG-RESISTANCE).
+/// Kung wala pang na-upload na master standard, ang dating reference ng Master preparation (Targeting\reference.json > Clo1aDeltaH) ang gamit, may label.
 /// Kapareho ng Master correl ng BMWW: X = Master (reference), Y = Actual (RES), regression (R2, Slope, Intercept), kulay Green / Yellow / Red kada point,
 /// at status PASS / WARNING / FAIL ayon sa R2 (kaparehong limit ng MasterConfig: PASS &gt;= 0.99, FAIL &lt; 0.97).
 /// Mga value na 0.00 = walang reading (hindi binibilang). Mga value na Max / Min ng header (saturated) at mga spike = Red, hindi kasama sa regression.
@@ -40,7 +41,7 @@ public static class Clo1aMaster
 
     private sealed class Result
     {
-        public string Machine = "", FileName = "", Path = "", RefLabel = "", Date = "", Error = "";
+        public string Machine = "", FileName = "", Path = "", RefLabel = "", RefAxis = "Master (DELTA_H)", Date = "", Error = "";
         public double Max = 2400, Min = 650;
         public int Count, Used, Saturated, Spikes, Missing;
         public double Slope, Intercept, R2, Sigma;
@@ -62,7 +63,9 @@ public static class Clo1aMaster
     private static int _seq;
     private static string _root = "", _server = "", _lastSig = "", _currentPath = "";
     private static bool _lastOk;
-    private static (List<double> Values, string Label)? _ref;
+    // CM-3: ang X ng correl ay ang master standard (Excel) sa [Saving path]\master_standard; kada position, null = over-range / walang halaga.
+    private sealed class Ref { public List<double?> Values = new(); public string Label = "", Axis = "", Key = "", Error = "", FileName = ""; public bool IsStandard; public DateTime WriteUtc; }
+    private static Ref? _ref;
 
     private static Brush Hex(string hex) => (Brush)new BrushConverter().ConvertFromString(hex)!;
     private static Brush Res(string key, string fallback) => Application.Current?.TryFindResource(key) as Brush ?? Hex(fallback);
@@ -148,7 +151,9 @@ public static class Clo1aMaster
         var masters = rows.Where(r => string.Equals(r.Kind, "MASTER", StringComparison.OrdinalIgnoreCase))
                           .OrderByDescending(r => r.Time, StringComparer.Ordinal)
                           .Take(MaxChoices).ToList();
-        var sig = string.Join("|", masters.Select(m => m.Machine + "/" + m.RelPath + "/" + m.Time));
+        _ = AutoSaveAsync(masters, _root, _server);          // CM-3f: awtomatiko, kahit iba ang napili sa dropdown
+
+        var sig = StandardKey() + "#" + string.Join("|", masters.Select(m => m.Machine + "/" + m.RelPath + "/" + m.Time));
         if (sig == _lastSig && _lastOk) return;
         _lastSig = sig;
 
@@ -192,32 +197,70 @@ public static class Clo1aMaster
 
     // ---------- basahin at i-correlate (background) ----------
 
-    private static (List<double> Values, string Label) Reference()
+    /// <summary>Lagda ng ACTIVE na master standard (path + oras ng pagbabago + Saving path); nagbabago kapag may bagong upload.</summary>
+    private static string StandardKey()
     {
-        if (_ref != null) return _ref.Value;
-        var list = new List<double>();
-        var label = "";
         try
         {
-            foreach (var row in TargetingStore.LoadReference().Clo1aDeltaH)
+            var saving = Clo1aSaving.Load();
+            var file = Clo1aMasterStandard.FindActive(saving);
+            return file == null ? "none|" + saving : file + "|" + File.GetLastWriteTimeUtc(file).Ticks.ToString(Inv);
+        }
+        catch { return "unreadable"; }
+    }
+
+    /// <summary>
+    /// CM-3: reference ng correl = ang master standard sa [Saving path]\master_standard (SLIDER NO n = position n - 1 ng RES, ELG-RESISTANCE).
+    /// Kung wala pang na-upload, babalik sa dating DELTA_H ng Master preparation (may malinaw na label) para hindi mawala ang correl.
+    /// Kung may na-upload pero sira ang file, Error ang ibabalik (walang tahimik na pagbalik sa DELTA_H).
+    /// </summary>
+    private static Ref Reference()
+    {
+        var key = StandardKey();
+        if (_ref != null && _ref.Key == key) return _ref;
+        var r = new Ref { Key = key };
+        try
+        {
+            var saving = Clo1aSaving.Load();
+            var std = Clo1aMasterStandard.LoadActive(saving);
+            if (std.Error.Length > 0)
             {
-                var vals = new List<double>();
-                foreach (var t in (row.Values ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                r.Error = "The active CLO1A master standard cannot be used. " + std.Error;
+            }
+            else if (std.Info != null)
+            {
+                int max = std.Info.Points.Count == 0 ? 0 : std.Info.Points.Max(p => p.SliderNo);
+                for (int i = 0; i < max; i++) r.Values.Add(null);
+                foreach (var p in std.Info.Points) r.Values[p.SliderNo - 1] = p.Resistance;
+                r.Label = "master standard " + Path.GetFileName(std.Info.FilePath) + (std.Info.SliderType.Length > 0 ? " (" + std.Info.SliderType + ")" : "");
+                r.Axis = "Master standard (ELG-RESISTANCE)";
+                r.IsStandard = true;
+                r.FileName = Path.GetFileName(std.Info.FilePath);
+                r.WriteUtc = File.GetLastWriteTimeUtc(std.Info.FilePath);
+            }
+            else
+            {
+                foreach (var row in TargetingStore.LoadReference().Clo1aDeltaH)
                 {
-                    if (!double.TryParse(t, NumberStyles.Float, Inv, out var v)) break;     // pagkatapos ng mga number: TASK / petsa / oras
-                    vals.Add(v);
-                }
-                if (vals.Count >= 10)
-                {
-                    list = vals;
-                    label = (row.Wafer + " " + row.Param + " " + row.Control).Trim();
-                    break;
+                    var vals = new List<double?>();
+                    foreach (var t in (row.Values ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        if (!double.TryParse(t, NumberStyles.Float, Inv, out var v)) break;     // pagkatapos ng mga number: TASK / petsa / oras
+                        vals.Add(v);
+                    }
+                    if (vals.Count >= 10)
+                    {
+                        r.Values = vals;
+                        r.Label = (row.Wafer + " " + row.Param + " " + row.Control).Trim() + " (built-in DELTA_H; no master standard uploaded in Settings yet)";
+                        r.Axis = "Master (DELTA_H)";
+                        break;
+                    }
                 }
             }
         }
-        catch (Exception ex) { DashLog.Error("CLO1A master reference", ex); }
-        _ref = (list, label);
-        return _ref.Value;
+        catch (Exception ex) { DashLog.Error("CLO1A master reference", ex); r.Error = "Cannot read the master reference: " + ex.Message; }
+        _ref = r;
+        return r;
     }
 
     private static async Task ShowAsync(Clo1aPage.Row row)
@@ -229,9 +272,10 @@ public static class Clo1aMaster
         string root = _root, server = _server;
         try
         {
-            var result = await Task.Run(() => Analyze(row, root, server, reference.Values, reference.Label));
+            var result = await Task.Run(() => Analyze(row, root, server, reference));
             if (token != _seq) return;                       // may mas bago nang pinili
             Render(result);
+            if (result.HasFit) await SaveExcelAsync(result, row, reference, token);
         }
         catch (Exception ex)
         {
@@ -239,6 +283,107 @@ public static class Clo1aMaster
             _info.Foreground = Res("WarnBrush", "#F59E0B");
             _info.Text = "Cannot show the MASTER correlation: " + ex.Message;
         }
+    }
+
+    /// <summary>
+    /// CM-3d: awtomatikong i-save ang correlation sa Excel ng araw na ito: [Saving path]\correlation\[petsa]\[petsa]_master_correlation.xlsx (isang sheet kada machine).
+    /// Sa master standard lang (hindi sa built-in DELTA_H, dahil iba ang ibig sabihin ng "standard reading" doon).
+    /// </summary>
+    private static async Task SaveExcelAsync(Result r, Clo1aPage.Row row, Ref reference, int token)
+    {
+        if (!reference.IsStandard) return;
+        var saving = Clo1aSaving.Load();
+        if (saving.Length == 0)
+        {
+            _info.Text += "     Excel: not saved (set the CLO1A Saving path in Settings)";
+            return;
+        }
+        var data = BuildData(r, row, reference);
+        var saved = await Task.Run(() => Clo1aCorrelExcel.Save(saving, data));
+        if (token != _seq) return;                           // may mas bago nang pinili
+        if (saved.Error.Length > 0)
+        {
+            _info.Foreground = Res("WarnBrush", "#F59E0B");
+            _info.Text += "     " + saved.Error;
+        }
+        else _info.Text += (saved.Written ? "     Excel saved: " : "     Excel: ") + saved.Path;
+    }
+
+    private static Clo1aCorrelExcel.Data BuildData(Result r, Clo1aPage.Row row, Ref reference) => new()
+    {
+        Machine = r.Machine,
+        FileBarcode = Path.GetFileNameWithoutExtension(r.FileName),
+        MasterFileDate = r.Date,
+        StandardName = reference.FileName,
+        Status = r.Status,
+        R2 = r.R2, Slope = r.Slope, Intercept = r.Intercept, Sigma = r.Sigma,
+        Used = r.Used, Saturated = r.Saturated, Spikes = r.Spikes, Missing = r.Missing,
+        FolderDate = FolderDateOf(row, r.Path),
+        MasterWriteUtc = SafeWriteUtc(r.Path),
+        StandardWriteUtc = reference.WriteUtc,
+        Points = r.Points
+    };
+
+    // ---------- CM-3f: AWTOMATIKONG correlate + gawa ng Excel (hindi nakadepende sa napili sa dropdown o sa bukas na tab) ----------
+
+    private static readonly Dictionary<string, string> _autoDone = new();
+    private static bool _autoBusy;
+
+    /// <summary>
+    /// Sa bawat refresh ng Dashboard: ang PINAKABAGONG MASTER ng bawat machine ay awtomatikong kinukulaan (correlate) at isinusulat sa Excel ng araw,
+    /// kahit iba ang napili ng user sa dropdown o nasa ibang tab. Isang beses lang kada MASTER file (at kada bersyon ng master standard);
+    /// kapag wala pa ang file sa server / lokal na kopya, susubukan ulit sa susunod na refresh.
+    /// </summary>
+    private static async Task AutoSaveAsync(List<Clo1aPage.Row> masters, string root, string server)
+    {
+        if (_autoBusy || masters.Count == 0) return;
+        var saving = Clo1aSaving.Load();
+        if (saving.Length == 0) return;
+        var reference = Reference();                          // sa UI thread (embedded resource)
+        if (!reference.IsStandard) return;                    // DELTA_H fallback: hindi sine-save
+
+        var todo = new List<Clo1aPage.Row>();
+        foreach (var g in masters.GroupBy(m => m.Machine ?? ""))
+        {
+            var newest = g.OrderByDescending(x => x.Time, StringComparer.Ordinal).First();
+            var key = Key(newest) + "|" + newest.Time + "|" + reference.Key;
+            if (!_autoDone.TryGetValue(g.Key, out var done) || done != key) todo.Add(newest);
+        }
+        if (todo.Count == 0) return;
+
+        _autoBusy = true;
+        try
+        {
+            foreach (var m in todo)
+            {
+                var result = await Task.Run(() => Analyze(m, root, server, reference));
+                if (result.Path.Length == 0) continue;        // wala pa ang file: ulitin sa susunod
+                var key = Key(m) + "|" + m.Time + "|" + reference.Key;
+                if (result.HasFit)
+                {
+                    var data = BuildData(result, m, reference);
+                    var saved = await Task.Run(() => Clo1aCorrelExcel.Save(saving, data));
+                    if (saved.Error.Length > 0) { DashLog.Info("CLO1A auto correlation", m.MachineShow + " " + m.FileName + ": " + saved.Error); continue; }   // ulitin
+                    if (saved.Written) DashLog.Info("CLO1A auto correlation", m.MachineShow + " " + m.FileName + " -> " + saved.Path);
+                }
+                _autoDone[m.Machine ?? ""] = key;
+            }
+        }
+        catch (Exception ex) { DashLog.Error("CLO1A auto correlation", ex); }
+        finally { _autoBusy = false; }
+    }
+
+    /// <summary>Petsa ng date folder ng file (yyyy-MM-dd sa RelPath); kung wala, ang date modified ng file.</summary>
+    private static DateTime FolderDateOf(Clo1aPage.Row row, string path)
+    {
+        foreach (var seg in row.RelPath.Replace('\\', '/').Split('/'))
+            if (DateTime.TryParseExact(seg, "yyyy-MM-dd", Inv, DateTimeStyles.None, out var d)) return d;
+        try { return File.GetLastWriteTime(path).Date; } catch { return DateTime.Today; }
+    }
+
+    private static DateTime SafeWriteUtc(string path)
+    {
+        try { return File.GetLastWriteTimeUtc(path); } catch { return DateTime.MinValue; }
     }
 
     private static string? Resolve(Clo1aPage.Row row, string root, string server)
@@ -255,12 +400,13 @@ public static class Clo1aMaster
         return null;
     }
 
-    private static Result Analyze(Clo1aPage.Row row, string root, string server, List<double> reference, string refLabel)
+    private static Result Analyze(Clo1aPage.Row row, string root, string server, Ref reference)
     {
-        var r = new Result { Machine = row.MachineShow, FileName = row.FileName, RefLabel = refLabel };
+        var r = new Result { Machine = row.MachineShow, FileName = row.FileName, RefLabel = reference.Label, RefAxis = reference.Axis };
         try
         {
-            if (reference.Count < 2) { r.Error = "The CLO1A Master preparation reference (DELTA_H) was not found in this Dashboard."; return r; }
+            if (reference.Error.Length > 0) { r.Error = reference.Error; return r; }
+            if (reference.Values.Count(v => v != null) < 2) { r.Error = "No CLO1A master standard was found. Upload it in CLO1A Settings (Saving path > master standard)."; return r; }
             var path = Resolve(row, root, server);
             if (path == null) { r.Error = "The file is not available yet (not copied by the reader / not reachable): " + row.RelPath; return r; }
             r.Path = path;
@@ -303,13 +449,19 @@ public static class Clo1aMaster
             if (res == null || res.Length == 0) { r.Error = "No RES line was found in " + row.FileName + "."; return r; }
 
             // position i ng RES = position i ng reference
-            int n2 = Math.Min(res.Length, reference.Count);
+            // CM-3c: sa MASTER file ng server, ang UNANG 0.000 ng RES ay hindi slider (walang kasamang reading), kaya hindi kasama.
+            // Dati res[i] = SLIDER NO i + 1, kaya kapag may unang 0.000, lahat ng sumunod ay napupunta sa maling SLIDER NO (lipat ng isa).
+            // Ngayon, sa master standard: kung 0 ang unang value, tinatanggal ito, at res[offset + i] = SLIDER NO i + 1.
+            // Sa built-in DELTA_H (fallback) ay hindi ginalaw ang dating pagtutugma.
+            int offset = reference.IsStandard && res[0] == 0 ? 1 : 0;
+            int n2 = Math.Min(res.Length - offset, reference.Values.Count);
             for (int i = 0; i < n2; i++)
             {
-                double a = res[i];
+                double a = res[offset + i];
+                if (reference.Values[i] is not double master) continue;        // over-range ("*****") sa master standard: hindi ginagamit
                 if (a == 0) { r.Missing++; continue; }
                 bool sat = a >= r.Max - 1e-6 || a <= r.Min + 1e-6;
-                r.Points.Add(new Pt { Pos = i, Master = reference[i], Actual = a, Level = sat ? "Red" : "", Note = sat ? (a >= r.Max - 1e-6 ? "saturated (Max)" : "saturated (Min)") : "" });
+                r.Points.Add(new Pt { Pos = i, Master = master, Actual = a, Level = sat ? "Red" : "", Note = sat ? (a >= r.Max - 1e-6 ? "saturated (Max)" : "saturated (Min)") : "" });
             }
             r.Saturated = r.Points.Count(p => p.Note.StartsWith("saturated", StringComparison.Ordinal));
 
@@ -444,7 +596,7 @@ public static class Clo1aMaster
 
         var c = new Canvas { Width = W, Height = H, Background = Brushes.Transparent, SnapsToDevicePixels = true };
         Put(c, Text(title, 16, ink, true), PadL, 12);
-        Put(c, Text("Master (DELTA_H)", 13, muted), PadL + pw / 2 - 52, H - 26);
+        Put(c, Text(r.RefAxis, 13, muted), PadL + pw / 2 - r.RefAxis.Length * 3.2, H - 26);
         var yl = Text("Actual (RES)", 13, muted);
         yl.LayoutTransform = new RotateTransform(-90);
         Put(c, yl, 12, PadT + ph / 2 - 36);
