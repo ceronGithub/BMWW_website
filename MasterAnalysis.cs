@@ -380,6 +380,28 @@ public static class MasterAnalysis
     public static string ClassifyLatest(double r2) =>
         r2 >= MasterConfig.PassMin ? "PASS" : r2 < MasterConfig.FailBelow ? "FAIL" : "WARNING";
 
+    /// <summary>
+    /// Status ng Master ayon sa R2 AT sa Trend limits (Settings > Trend limits): kapag ang Mean Offset, Stdev, CV, Slope o R2
+    /// ng record ay lumagpas sa UCL o bumaba sa LCL = FAIL. Ang Intercept ay walang limit. Kung walang limit na naka-set
+    /// o walang trend value, R2 lang ang batayan (dating asal).
+    /// </summary>
+    public static string ClassifyWithTrend(double r2, double?[]? trend)
+    {
+        var status = ClassifyLatest(r2);
+        if (trend == null || status == "FAIL") return status;
+        try
+        {
+            var limits = AppSettings.Load().TrendLimits;
+            for (int i = 0; i < TrendMetrics.List.Count && i < trend.Length; i++)
+            {
+                if (!limits.TryGetValue(TrendMetrics.List[i].Key, out var limit)) continue;
+                if (TrendAnalysis.StateOf(trend[i], limit) != LimitState.Ok) return "FAIL";
+            }
+        }
+        catch { /* walang settings: R2 lang */ }
+        return status;
+    }
+
     public static string ClassifyRange(double avgDiff) =>
         avgDiff <= MasterConfig.RangePassMax ? "PASS" : avgDiff <= MasterConfig.RangeWarningMax ? "WARNING" : "FAIL";
 
@@ -496,13 +518,15 @@ public static class MasterAnalysis
             ReadPoints(rows, bestIndex, out var actual, out var master);
             var reg = ComputeRegression(master, actual) ?? throw new MasterError("noRegression");
 
+            var trendValues = TrendAnalysis.ReadValues(rows, bestIndex);
+
             return new LatestResult
             {
                 FileName = item.Name, RecordDate = bestDate!.Value, Barcodes = barcodes,
-                Actual = actual, Master = master, Regression = reg, Status = ClassifyLatest(reg.RSquared),
+                Actual = actual, Master = master, Regression = reg, Status = ClassifyWithTrend(reg.RSquared, trendValues),
                 ActualAverage = MasterCsv.ToNumber(MasterCsv.Cell(rows, bestIndex, MasterConfig.ActualAvgColumn)) ?? Average(actual),
                 MasterAverage = MasterCsv.ToNumber(MasterCsv.Cell(rows, bestIndex, MasterConfig.MasterAvgColumn)) ?? Average(master),
-                TrendValues = TrendAnalysis.ReadValues(rows, bestIndex),
+                TrendValues = trendValues,
                 CheckedFiles = fi + 1, UnreadableCount = unreadable
             };
         }
@@ -840,13 +864,15 @@ public static class MasterAnalysis
         ReadPoints(rows, opt.Row, out var actual, out var master);
         var reg = ComputeRegression(master, actual) ?? throw new MasterError("noRegression");
 
+        var trendValues = TrendAnalysis.ReadValues(rows, opt.Row);
+
         return new LatestResult
         {
             FileName = opt.FileName, RecordDate = opt.Date, Barcodes = barcodes,
-            Actual = actual, Master = master, Regression = reg, Status = ClassifyLatest(reg.RSquared),
+            Actual = actual, Master = master, Regression = reg, Status = ClassifyWithTrend(reg.RSquared, trendValues),
             ActualAverage = MasterCsv.ToNumber(MasterCsv.Cell(rows, opt.Row, MasterConfig.ActualAvgColumn)) ?? Average(actual),
             MasterAverage = MasterCsv.ToNumber(MasterCsv.Cell(rows, opt.Row, MasterConfig.MasterAvgColumn)) ?? Average(master),
-            TrendValues = TrendAnalysis.ReadValues(rows, opt.Row),
+            TrendValues = trendValues,
             CheckedFiles = checkedFiles, UnreadableCount = unreadable
         };
     }
