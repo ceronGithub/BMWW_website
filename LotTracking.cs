@@ -661,7 +661,7 @@ public static class LotTracker
                 }
                 else if (!string.Equals(r.Tag, e.Tag, StringComparison.Ordinal) || !r.TagManual)
                 {
-                    r.Tag = e.Tag; r.TagManual = true; r.TagAuto = false; changed = true;
+                    r.Tag = e.Tag; r.TagManual = true; r.TagAuto = false; changed = true; AutoTag(r);
                 }
             }
             applied.Add(r.Id);
@@ -778,28 +778,32 @@ public static class LotTracker
     /// </summary>
     public static bool AutoTag(LotRow row)
     {
-        bool remarked = AutoRemark(row);
-        if (row.TagManual || row.Status != LotConfig.Done || !row.Sliders.HasValue || row.SliderLive) return remarked;
-        bool incomplete = row.Sliders.Value < LotConfig.IncompleteBelow;
-
-        if (incomplete && row.Tag.Length == 0) { row.Tag = LotConfig.Incomplete; row.TagAuto = true; return true; }
-        if (!incomplete && row.TagAuto && row.Tag == LotConfig.Incomplete) { row.Tag = ""; row.TagAuto = false; return true; }
-        return remarked;
+        bool tagChanged = false;
+        if (!(row.TagManual || row.Status != LotConfig.Done || !row.Sliders.HasValue || row.SliderLive))
+        {
+            bool incomplete = row.Sliders!.Value < LotConfig.IncompleteBelow;
+            if (incomplete && row.Tag.Length == 0) { row.Tag = LotConfig.Incomplete; row.TagAuto = true; tagChanged = true; }
+            else if (!incomplete && row.TagAuto && row.Tag == LotConfig.Incomplete) { row.Tag = ""; row.TagAuto = false; tagChanged = true; }
+        }
+        bool remarked = AutoRemark(row);        // pagkatapos ng Tag, dahil ang Remarks ay sumusunod sa Tag
+        return tagChanged || remarked;
     }
 
     private const string RemarkDone = "DONE MEASUREMENT";
-    private const string RemarkRemeasure = "RE-MEASURE";
+    private const string RemarkRemeasure = "FOR RE-MEASURE";
+    private const string RemarkRemeasureOld = "RE-MEASURE";      // dating text: awtomatiko rin, napapalitan ng bago
 
     /// <summary>
-    /// Automatic Remarks: DONE at kulang ang slider (Incomplete) = RE-MEASURE; DONE at kumpleto = DONE MEASUREMENT; hindi pa DONE = blangko.
-    /// Blangko o dating automatic na Remarks lang ang pinapalitan; hindi ginagalaw ang tinype ng user.
+    /// Automatic Remarks (DONE lang): may Tag = FOR RE-MEASURE; walang Tag at kulang ang slider (Incomplete) = FOR RE-MEASURE; walang Tag at kumpleto = DONE MEASUREMENT;
+    /// hindi pa DONE = blangko. Blangko o dating automatic na Remarks lang ang pinapalitan; hindi ginagalaw ang tinype ng user.
     /// </summary>
     private static bool AutoRemark(LotRow row)
     {
         var current = row.Note ?? "";
-        if (current.Length > 0 && current != RemarkDone && current != RemarkRemeasure) return false;
+        if (current.Length > 0 && current != RemarkDone && current != RemarkRemeasure && current != RemarkRemeasureOld) return false;
 
         string wanted = row.Status != LotConfig.Done ? ""
+            : row.Tag.Length > 0 ? RemarkRemeasure
             : !row.Sliders.HasValue || row.SliderLive ? current
             : row.Sliders.Value < LotConfig.IncompleteBelow ? RemarkRemeasure : RemarkDone;
         if (wanted == current) return false;
@@ -834,6 +838,24 @@ public static class LotTracker
     {
         var dir = Mirror.ServerDir(s, LotConfig.Folder);
         return dir == null ? null : Path.Combine(dir, LotConfig.JsonFile);
+    }
+
+    /// <summary>
+    /// True kung nawawala ang lot_tracking.json sa Saving path, o sa Server (kapag maabot ang Sender folder; offline ang server = hindi binibilang).
+    /// Ginagamit ng LotView para gawin ulit ang file kapag nabura (hal. aksidenteng na-delete); kapag meron na, normal na update lang.
+    /// </summary>
+    public static bool JsonMissing(AppSettings s)
+    {
+        try
+        {
+            var saving = SavingFile(s);
+            if (saving != null && !File.Exists(saving)) return true;
+            var server = ServerFile(s);
+            var sender = s.SenderFolder;
+            if (server != null && !string.IsNullOrWhiteSpace(sender) && Directory.Exists(sender) && !File.Exists(server)) return true;
+        }
+        catch { /* hindi maabot ngayon: susubukan ulit sa susunod */ }
+        return false;
     }
 
     /// <summary>Basahin ang naka-save na rows, tags at groups (Saving path muna, saka Server path). Walang file = bago.</summary>

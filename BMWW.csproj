@@ -73,4 +73,13 @@
     <None Remove="CLO1A\**" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- BMWW_website\ (nested na kopya sa repo): huwag isama sa BMWW; doble-doble ang class (EndorsementView, EndorsementLotScope, DashEndorsement) at nagiging CS0101 / CS0102 / CS0111 -->
+    <Compile Remove="BMWW_website\**" />
+    <Page Remove="BMWW_website\**" />
+    <ApplicationDefinition Remove="BMWW_website\**" />
+    <EmbeddedResource Remove="BMWW_website\**" />
+    <None Remove="BMWW_website\**" />
+  </ItemGroup>
+
 </Project>

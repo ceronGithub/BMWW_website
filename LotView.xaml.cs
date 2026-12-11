@@ -31,6 +31,7 @@ public partial class LotView : UserControl
     private bool _started;
     private int _busy;                              // 1 = may tumatakbong refresh
     private bool _serverPending;                    // hindi umabot sa server ang huling save
+    private DateTime _lastJsonCheck = DateTime.MinValue;   // huling tingin kung nabura ang lot_tracking.json (kada 30 segundo lang)
     private readonly SemaphoreSlim _saveGate = new(1, 1);
     private DispatcherTimer? _timer;
     private Point _dragStart;
@@ -126,6 +127,13 @@ public partial class LotView : UserControl
                 await SaveAsync();
             }
             await RefreshAsync();
+            // nabura ang lot_tracking.json (Saving o Server)? gawin ulit mula sa laman ng memory; kapag meron na, normal na update lang
+            if (!_serverPending && DateTime.Now - _lastJsonCheck > TimeSpan.FromSeconds(30))
+            {
+                _lastJsonCheck = DateTime.Now;
+                var s1 = _settings;
+                if (await Task.Run(() => LotTracker.JsonMissing(s1))) await SaveAsync();
+            }
             await SyncGroupExcelAsync();
         }
         catch (Exception ex) { ErrorTrap.Log("Lot tracking", ex); }
@@ -232,6 +240,9 @@ public partial class LotView : UserControl
             // EXTENDED: markahan ang lot na nagsimula o natapos habang extended ang shift
             foreach (var r in _state.Rows.Where(r => !r.Extended))
                 if (ShiftExtensions.Find(r.Start) != null || (r.End.HasValue && ShiftExtensions.Find(r.End.Value) != null)) { r.Extended = true; changed = true; }
+
+            // Remarks ayon sa Tag at slider count (FOR RE-MEASURE / DONE MEASUREMENT); tinitingnan ang lahat ng row para masunod din ang mga dati
+            foreach (var r in _state.Rows) if (LotTracker.AutoTag(r)) changed = true;
 
             // average ng mga DONE na wala pang average
             var need = LotTracker.NeedAverage(_state).Select(r => (r.Id, r.DataPath)).ToList();
@@ -574,7 +585,7 @@ public partial class LotView : UserControl
             r.Tag = tag;
             r.TagManual = tag.Length > 0;           // may pinili = ang user na ang masusunod; blangko = balik sa automatic
             r.TagAuto = false;
-            if (tag.Length == 0) LotTracker.AutoTag(r);
+            LotTracker.AutoTag(r);          // blangko = automatic ulit; may Tag = Remarks ay FOR RE-MEASURE
         }
         ShowEdit(tag.Length == 0 ? $"Tag set back to automatic on {rows.Count} row(s)." : $"Tag \"{tag}\" set on {rows.Count} row(s).", true);
         await AfterEditAsync();
@@ -704,7 +715,7 @@ public partial class LotView : UserControl
             foreach (var r in rows)
             {
                 r.Tag = tag; r.TagManual = tag.Length > 0; r.TagAuto = false;
-                if (tag.Length == 0) LotTracker.AutoTag(r);
+                LotTracker.AutoTag(r);          // blangko = automatic ulit; may Tag = Remarks ay FOR RE-MEASURE
             }
             done.Add("tag");
         }

@@ -391,7 +391,7 @@ public static class MasterAnalysis
         if (trend == null || status == "FAIL") return status;
         try
         {
-            var limits = AppSettings.Load().TrendLimits;
+            var limits = SettingsService.Load().TrendLimits;
             for (int i = 0; i < TrendMetrics.List.Count && i < trend.Length; i++)
             {
                 if (!limits.TryGetValue(TrendMetrics.List[i].Key, out var limit)) continue;
