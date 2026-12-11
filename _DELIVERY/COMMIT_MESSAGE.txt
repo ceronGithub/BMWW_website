@@ -1,7 +1,1 @@
-fix(dashboard): Master & Calibration follow date/shift subfolders, Endorsement master chart and scroll (Sheet3 #7 #8 #4)
-
-- server reader: newest Master / Calibration xlsx + png from Correlation\[kind]\[date]\[DS|NS] (was top level only, cache stuck at 12/09)
-- Endorsement: latest Master correl chart (data points) shown with "(not in this shift)" when none in this shift
-- Endorsement: keep scroll position on refresh during ongoing measurement (no jump to top)
-- BMWW Master: record list status uses R2 + Trend limits (same as the opened record)
-- repo: remove stray nested BMWW_website/ folder (duplicate classes broke BMWW build)
+feat(dashboard): CLO1A Lot tracking uses the BMWW Lot tracking layout

@@ -1,6 +1,6 @@
 cd <path ng repo>
 git checkout slider_lapping
-git rm -r BMWW_website
-git add Dashboard/BMWW_server_reader.ps1 Dashboard/DashEndorsement.cs Dashboard/EndorsementTab.xaml.cs MasterAnalysis.cs TASKS.md _DELIVERY
-git commit -m "fix(dashboard): Master & Calibration follow date/shift subfolders, Endorsement master chart and scroll (Sheet3 #7 #8 #4)" -m "- server reader: newest Master / Calibration from Correlation\[kind]\[date]\[DS|NS] (was top level only)" -m "- Endorsement: latest Master correl chart with (not in this shift); keep scroll position on refresh" -m "- BMWW Master: record list status uses R2 + Trend limits" -m "- repo: remove stray nested BMWW_website/ folder"
+git pull origin slider_lapping
+git add Dashboard/Clo1aLotPage.cs Dashboard/README.txt
+git commit -m "feat(dashboard): CLO1A Lot tracking uses the BMWW Lot tracking layout" -m "- filter bar (Machine, Status, Date, Shift, Search wafer), KPI cards, sub-tabs Rowbar (board / table) and Per shift" -m "- DAT reading and ongoing detection unchanged"
 git push origin slider_lapping
