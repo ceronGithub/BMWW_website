@@ -148,6 +148,15 @@
                 <Button Grid.Column="1" Content="Browse..." Style="{StaticResource GhostButton}" Margin="8,0,0,0" Click="BrowseServer_Click"/>
             </Grid>
 
+            <!-- FOCUS-01: parehong nakikita sa BMWW at CLO1A Settings -->
+            <TextBlock Text="Focus" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
+            <TextBlock Text="When a new measurement starts (BMWW or CLO1A), the Dashboard switches to the chosen dashboard. You can still click another bookmark afterwards." Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+            <ComboBox x:Name="FocusBox" HorizontalAlignment="Left" MinWidth="300" SelectedIndex="0">
+                <ComboBoxItem Content="Off (do not switch automatically)"/>
+                <ComboBoxItem Content="Focus only on BMWW"/>
+                <ComboBoxItem Content="Focus only on CLO1A"/>
+            </ComboBox>
+
             <!-- BMWW Saving path: nakatago kapag CLO1A Settings (may sariling Saving path ang CLO1A) -->
             <StackPanel x:Name="BmwwSavingBox">
             <TextBlock Text="Saving path" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>

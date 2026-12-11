@@ -160,7 +160,7 @@ public partial class MainWindow
     }
 
     /// <summary>Lumipat ng bookmark. Kung bukas ang rail, magpapalit ng panel; kung sarado, bubuksan.</summary>
-    private async Task SwitchBookmark(Bm target)
+    private async Task SwitchBookmark(Bm target, bool openRail = true)
     {
         if (ReferenceEquals(_activeBm, target)) return;
 
@@ -179,7 +179,7 @@ public partial class MainWindow
             SetShiftNow(old.PanelShift, -RailWidth);
             SetShiftNow(target.PanelShift, 0);
         }
-        else
+        else if (openRail)
         {
             await SetRail(true);
         }

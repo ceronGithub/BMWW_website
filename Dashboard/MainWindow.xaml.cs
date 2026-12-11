@@ -69,6 +69,7 @@ public partial class MainWindow : Window
         ApplyGamesButton();
         InitLayouts();
         InitBookmarks();
+        InitFocusMode();                                // FOCUS-01
         DashChartAnimator.Attach(ImagesList);          // S4-11: replay ng draw animation ng native trend chart kada 60 segundo
         DashChartAnimator.Attach(LotPageScroll);       // Lot tracking: wafer / group chart at shift lane chart, parehong animation kada 60 segundo
         LotFilter.ItemsSource = new[] { "All", "ONGOING", "DONE" };
@@ -225,7 +226,9 @@ public partial class MainWindow : Window
         _settings.ShowGames = r.ShowGames;
         _settings.GamesPasswordSalt = r.GamesPasswordSalt;
         _settings.GamesPasswordHash = r.GamesPasswordHash;
+        _settings.Focus = r.Focus;
         ApplyGamesButton();
+        OnFocusSettingChanged();                        // FOCUS-01
 
         if (_settings.Save()) Toast("Settings saved.", ToastKind.Ok);
         else Toast("Could not save the settings. See the log.", ToastKind.Bad);
@@ -590,8 +593,12 @@ public partial class MainWindow : Window
         };
 
         // ituon sa tab na may bagong ongoing / na naghihintay ng user
-        if (started.Count > 0) FocusTabFor(started[0].Kind);
-        else if (newlyNeeding.Count > 0) FocusTabFor(newlyNeeding[0].Kind);
+        // FOCUS-01: naka-focus sa CLO1A = hindi na lumilipat ng tab sa BMWW; lumilipat sa CLO1A (ApplyFocusAsync)
+        if (started.Count > 0 || newlyNeeding.Count > 0)
+        {
+            if (_settings.Focus != "CLO1A") FocusTabFor((started.Count > 0 ? started : newlyNeeding)[0].Kind);
+            _ = ApplyFocusAsync();
+        }
     }
 
     private void FocusTabFor(string kind)

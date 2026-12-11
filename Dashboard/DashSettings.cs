@@ -36,6 +36,9 @@ public class DashSettings
     /// <summary>DC-01: kusang gumagawa at nag-a-update ng all_machines_lot_monitoring.xlsx sa Desktop (lahat ng measured lot ng lahat ng machine). Naka-on bilang default; ilagay ang false sa dashboard_settings.json para patayin.</summary>
     public bool DesktopLotCopy { get; set; } = true;
 
+    /// <summary>FOCUS-01: "Off" | "BMWW" | "CLO1A". Kapag may bagong ongoing measurement (BMWW o CLO1A), lilipat ang Dashboard sa napiling bookmark. Puwede pa ring lumipat ang user pagkatapos.</summary>
+    public string Focus { get; set; } = "Off";
+
     /// <summary>Password ng Games: hash (PBKDF2) at salt lang ang sine-save, hindi ang mismong password.</summary>
     public string GamesPasswordSalt { get; set; } = "";
 
@@ -70,6 +73,7 @@ public class DashSettings
     public void Normalize()
     {
         ServerPath = (ServerPath ?? "").Trim();
+        if (Focus != "BMWW" && Focus != "CLO1A") Focus = "Off";
         GamesPasswordSalt ??= "";
         GamesPasswordHash ??= "";
         if (Layout < 0 || Layout > 5) Layout = 0;

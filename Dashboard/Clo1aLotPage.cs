@@ -107,13 +107,20 @@ public static class Clo1aLotPage
         return lots.OrderByDescending(l => l.Start).ToList();
     }
 
+    /// <summary>FOCUS-01: mga key (machine|wafer|row|start) ng lot na ONGOING ngayon, mula sa lokal na kopya ng CLO1A reader. Para sa background na pagtingin; hindi ginagalaw ang screen.</summary>
+    public static HashSet<string> OngoingKeys()
+    {
+        lock (Cache)
+            return Load().Where(l => l.Status == "ONGOING").Select(l => l.Machine + "|" + l.Wafer + "|" + l.Row + "|" + l.Start.Ticks).ToHashSet();
+    }
+
     private static async Task UpdateAsync()
     {
         if (_busy) return;
         _busy = true;
         try
         {
-            _lots = await Task.Run(Load);
+            _lots = await Task.Run(() => { lock (Cache) return Load(); });      // FOCUS-01: iisang basa lang sa Cache (may background na tumitingin ng ongoing)
             var machines = new[] { "All" }.Concat(_lots.Select(l => l.Machine).Distinct().OrderBy(m => m)).ToList();
             if (_machine.ItemsSource is not List<string> old || !old.SequenceEqual(machines))
             {

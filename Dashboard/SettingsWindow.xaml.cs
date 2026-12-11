@@ -45,12 +45,14 @@ public partial class SettingsWindow : Window
         UpdateFolderBox.Text = upd.Folder;
         UpdateScanBox.Text = upd.Scan.ToString();
         ShowGamesBox.IsChecked = current.ShowGames;
+        FocusBox.SelectedIndex = current.Focus == "BMWW" ? 1 : current.Focus == "CLO1A" ? 2 : 0;     // FOCUS-01
 
         Result = new DashSettings
         {
             ServerPath = current.ServerPath,
             AutoRefresh = current.AutoRefresh,
             ShowGames = current.ShowGames,
+            Focus = current.Focus,
             GamesPasswordSalt = current.GamesPasswordSalt,
             GamesPasswordHash = current.GamesPasswordHash,
         };
@@ -517,6 +519,7 @@ public partial class SettingsWindow : Window
         }
         else Result.ServerPath = server;
         Result.ShowGames = ShowGamesBox.IsChecked == true;
+        Result.Focus = FocusBox.SelectedIndex == 1 ? "BMWW" : FocusBox.SelectedIndex == 2 ? "CLO1A" : "Off";     // FOCUS-01
         DialogResult = true;
     }
 
