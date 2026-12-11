@@ -293,6 +293,8 @@ public sealed class LotShiftView
         if (!detail) head.Children.Add(toggle);          // master-detail: laging bukas ang napiling shift
         head.Children.Add(title);
         head.Children.Add(summary);
+        var spark = BuildSparkline(g.Rows);          // layout 18: mini trend ng average ng shift + average + bilang ng OUT
+        if (spark != null) head.Children.Add(spark);
         var openShift = new Button { Content = "MODIFY", MinWidth = 76, Style = (Style)Application.Current.FindResource("GhostButton"), Height = 26, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(14, 0, 0, 0), ToolTip = "Modify this shift in a window: the Operator, Bar type, Remarks and Tag of every rowbar, with the limits (UCL / CL / LCL) and chart of every wafer and machine" };
         openShift.Click += (_, _) => ShowShiftDialog(g, shifts, owner, onChanged);
         if (!ViewOnly) head.Children.Add(openShift);
@@ -340,6 +342,45 @@ public sealed class LotShiftView
         box.Children.Add(head);
         box.Children.Add(bodyHost);
         return new Border { Padding = new Thickness(10, 8, 10, 10), CornerRadius = new CornerRadius(8), Child = box, Background = (Brush)Application.Current.FindResource("PanelBrush"), Margin = new Thickness(0, 0, 0, 10) };
+    }
+
+    /// <summary>Layout 18 (sparkline rows): maliit na linya ng average ng mga lot ng shift (ayon sa oras ng start), ang average ng shift at ang bilang ng OUT. View lang; walang ginagalaw sa data.</summary>
+    private static FrameworkElement? BuildSparkline(List<LotRowVm> rows)
+    {
+        var vals = rows.Where(r => r.AverageValue.HasValue).OrderBy(r => r.StartTime).Select(r => r.AverageValue!.Value).ToList();
+        if (vals.Count == 0) return null;
+        Brush R(string k) => (Brush)Application.Current.FindResource(k);
+        const double W = 90, H = 22;
+        double mn = vals.Min(), span = vals.Max() - mn;
+        if (span < 1e-12) span = 1;
+        var canvas = new Canvas { Width = W, Height = H, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        var pts = new PointCollection();
+        for (int i = 0; i < vals.Count; i++)
+            pts.Add(new Point(vals.Count == 1 ? W / 2 : 2 + i * (W - 4) / (vals.Count - 1), H - 3 - (vals[i] - mn) / span * (H - 6)));
+        if (pts.Count > 1)
+            canvas.Children.Add(new System.Windows.Shapes.Polyline { Points = pts, Stroke = R("AccentBrush"), StrokeThickness = 1.5, StrokeLineJoin = PenLineJoin.Round });
+        else
+        {
+            var dot = new System.Windows.Shapes.Ellipse { Width = 6, Height = 6, Fill = R("AccentBrush") };
+            Canvas.SetLeft(dot, pts[0].X - 3);
+            Canvas.SetTop(dot, pts[0].Y - 3);
+            canvas.Children.Add(dot);
+        }
+        var box = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Average of the lots of this shift (trend by start time)" };
+        box.Children.Add(canvas);
+        box.Children.Add(new TextBlock
+        {
+            Text = vals.Average().ToString("0.####", System.Globalization.CultureInfo.InvariantCulture), FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+        });
+        int outN = rows.Count(r => r.AverageOut);
+        if (outN > 0)
+            box.Children.Add(new Border
+            {
+                Background = R("BadBrush"), CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 1, 8, 1), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock { Text = outN + " OUT", Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 11 },
+            });
+        return box;
     }
 
     // S4-16: iisa ang operator ng isang shift sa isang machine. Kung may nakatakda na (Dashboard o BMWW), iyon ang gagamitin ng mga row na blangko.

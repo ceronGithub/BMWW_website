@@ -18,6 +18,8 @@ public static class DashShortcut
 {
     public const string ShortcutName = "BMWW Dashboard.lnk";
     private const string ExeName = "BMWW-Dashboard.exe";
+    private const string UpdateBatName = "Update_From_Folder.bat";
+    private const string UpdateBatArgs = "/auto /dashboard";
 
     private static readonly string MarkerFile = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dashboard", "desktop_shortcut.txt");
@@ -44,11 +46,14 @@ public static class DashShortcut
             var lnk = Path.Combine(desktop, ShortcutName);
             bool lnkExists = File.Exists(lnk);
 
-            // Ang shortcut ay ang exe mismo: bubuksan lang ang app. Ang pag-update ay trabaho ng Update_From_Folder.bat (watcher), hindi ng shortcut.
+            // Kapag nandiyan sa tabi ng exe ang Update_From_Folder.bat, ang shortcut ay ang BAT (/auto: titingnan muna kung may bagong build,
+            // tapos bubuksan ang app; kahit naka-exit ang app at patay ang watcher, may update check pa rin). Kapag wala ang BAT, ang exe mismo.
             var exeDir = Path.GetDirectoryName(exe) ?? "";
-            var wantTarget = exe;
-            var wantArgs = "";
-            var state = exe;
+            var bat = Path.Combine(exeDir, UpdateBatName);
+            bool hasBat = File.Exists(bat);
+            var wantTarget = hasBat ? bat : exe;
+            var wantArgs = hasBat ? UpdateBatArgs : "";
+            var state = exe + (hasBat ? "|bat" : "");
 
             var done = File.Exists(MarkerFile) ? File.ReadAllText(MarkerFile).Trim() : "";
             bool markedDone = string.Equals(done, state, StringComparison.OrdinalIgnoreCase);
@@ -80,7 +85,7 @@ public static class DashShortcut
             link.TargetPath = wantTarget;
             link.Arguments = wantArgs;
             link.WorkingDirectory = exeDir;
-            link.WindowStyle = 1;
+            link.WindowStyle = hasBat ? 7 : 1;         // BAT: naka-minimize ang maliit na window habang nagche-check
             link.IconLocation = exe + ",0";           // logo mula sa exe
             link.Description = "BMWW Dashboard";
             link.Save();
