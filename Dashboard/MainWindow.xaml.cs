@@ -662,6 +662,7 @@ public partial class MainWindow : Window
         LotRowVm.ApplyMeasNo(lots);
         LotTiming.Apply(lots);                                        // S5: karaniwang oras ng pagsukat; OVER TIME kapag lumampas
         _allLots = lots;
+        DesktopLotCopy.Update(lots, _settings.DesktopLotCopy);        // DC-01: kopya ng lahat ng measured lot sa Desktop (kusang gawa / update, background)
         _alerts.CheckLots(lots, snap.Reachable);                      // S5: bagong AVERAGE labas sa UCL / LCL; TAG na pinalitan ng iba
         _tagsSig = TagsPage.Render(TagsHost, _allLots, _tagsSig);      // S4-22: Tags page (nagre-render lang kapag may nagbago)
         TargetingPage.Update(_allLots);                               // S4-28: Targeting: LOTS column / lot ng wafer (konektado sa Lot tracking)

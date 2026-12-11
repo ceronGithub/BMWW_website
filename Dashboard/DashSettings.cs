@@ -33,6 +33,9 @@ public class DashSettings
     /// <summary>Ipakita ang Games button (Dama). Naka-on bilang default; puwedeng patayin sa Settings.</summary>
     public bool ShowGames { get; set; } = true;
 
+    /// <summary>DC-01: kusang gumagawa at nag-a-update ng all_machines_lot_monitoring.xlsx sa Desktop (lahat ng measured lot ng lahat ng machine). Naka-on bilang default; ilagay ang false sa dashboard_settings.json para patayin.</summary>
+    public bool DesktopLotCopy { get; set; } = true;
+
     /// <summary>Password ng Games: hash (PBKDF2) at salt lang ang sine-save, hindi ang mismong password.</summary>
     public string GamesPasswordSalt { get; set; } = "";
 

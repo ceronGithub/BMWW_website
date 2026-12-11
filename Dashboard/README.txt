@@ -33,6 +33,8 @@ Games    : may password. Naka-save sa Server path, sa naka-lock na file: [Server
            Walang palitan ng password sa Dashboard: ang BMWW Settings lang ang makakapagpalit ng Games password at ng lock password (hinihingi ang lock password).
            Hinihingi tuwing bubuksan ang Games. Walang laro na kusang tumatakbo: kailangan i-click ang START sa bawat laro (pati pagkatapos ng game over). Humihinto ang Snake kapag umalis ang user sa window.
 Dashboard: isang tab na "Dashboard" ang Machines, Master & Calibration at Trend (sub-tabs sa loob). Sidebar: Dashboard, Lot tracking, Endorsement.
+Desktop  : (DC-01) kusang ginagawa at ina-update ng Dashboard ang Desktop\all_machines_lot_monitoring.xlsx: lahat ng measured (hindi ONGOING) lot ng lahat ng machine; pinakabagong petsa sa itaas, bawat machine magkakasama, merge ang DATE / WAFER / MACHINE / OPERATOR.
+           Sumusulat lang kapag may nagbago (hindi mas madalas sa 60 segundo); kapag bukas sa Excel, nilalaktawan at susubukan ulit. Patayin: "DesktopLotCopy": false sa %APPDATA%\Dashboard\dashboard_settings.json.
 Log      : %APPDATA%\Dashboard\dashboard.log
 Design   : ginagamit ang ..\Theme.xaml ng BMWW (naka-link, hindi kinopya).
 Run      : dotnet run --project Dashboard\Dashboard.csproj   (o buksan ang BMWW.sln sa Visual Studio, startup project = Dashboard)
