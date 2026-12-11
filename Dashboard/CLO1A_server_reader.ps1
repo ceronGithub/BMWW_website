@@ -133,6 +133,47 @@ function Sync-Masters([string]$root, [string]$cache, [int]$keepDays = 3) {
     return $n
 }
 
+# Lot DAT files (header "Start Wafer#:", plus the _RV.DAT pair): <root>\<Machine>\<KIND except MASTER>\<date>\... (newest 7 date folders)
+# -> <cache>\<Machine>\LOT\<KIND>\<date>\...   The Dashboard CLO1A > Lot tracking reads them.
+$script:isLot = @{}
+function Test-LotDat([string]$path) {
+    if ($script:isLot.ContainsKey($path)) { return $script:isLot[$path] }
+    $fs = $null
+    try {
+        $fs = New-Object System.IO.FileStream($path, 'Open', 'Read', 'ReadWrite')
+        $buf = New-Object byte[] 40
+        $n = $fs.Read($buf, 0, 40)
+        if ($n -lt 13) { return $false }
+        $script:isLot[$path] = [System.Text.Encoding]::ASCII.GetString($buf, 0, $n).StartsWith('Start Wafer#:')
+        return $script:isLot[$path]
+    } catch { return $false } finally { if ($fs) { $fs.Dispose() } }
+}
+
+function Sync-Lots([string]$root, [string]$cache, [int]$keepDays = 7) {
+    $n = 0
+    foreach ($m in @(Get-ChildItem -LiteralPath $root -Directory | Where-Object { $_.Name -notlike '_*' })) {
+        $dstLot = Join-Path (Join-Path $cache $m.Name) 'LOT'
+        $keep = @{}
+        foreach ($k in @(Get-ChildItem -LiteralPath $m.FullName -Directory | Where-Object { $_.Name -ne 'MASTER' })) {
+            foreach ($d in @(Get-ChildItem -LiteralPath $k.FullName -Directory | Sort-Object Name -Descending | Select-Object -First $keepDays)) {
+                foreach ($f in @(Get-ChildItem -LiteralPath $d.FullName -File -Recurse -Filter '*.DAT')) {
+                    if (-not (Test-LotDat $f.FullName)) { continue }
+                    $dst = Join-Path $dstLot $f.FullName.Substring($m.FullName.Length).TrimStart('\')
+                    $keep[$dst.ToLowerInvariant()] = $true
+                    try { $n += Sync-File $f.FullName $dst }
+                    catch { Write-Log ("Copy failed ({0}): {1}" -f $f.FullName, $_.Exception.Message) }
+                }
+            }
+        }
+        if (Test-Path -LiteralPath $dstLot) {
+            foreach ($c in @(Get-ChildItem -LiteralPath $dstLot -File -Recurse)) {
+                if (-not $keep.ContainsKey($c.FullName.ToLowerInvariant())) { Remove-Item -LiteralPath $c.FullName -Force }
+            }
+        }
+    }
+    return $n
+}
+
 Write-Log "Started. Scanning the Server path every $Interval seconds."
 $warned = ''
 while ($true) {
@@ -159,6 +200,7 @@ while ($true) {
             $copied += Sync-Folder (Join-Path $root '_log')    (Join-Path $cacheDir '_log')    '*.csv'
             $copied += Sync-Folder (Join-Path $root '_status') (Join-Path $cacheDir '_status') '*.txt'
             $copied += Sync-Masters $root $cacheDir
+            $copied += Sync-Lots $root $cacheDir
             $script:lastOk = Get-Date
             Save-Status $server $true $true '' $copied
             if ($copied -gt 0) { Write-Log ("Copied {0} file(s) from {1}" -f $copied, $root) }

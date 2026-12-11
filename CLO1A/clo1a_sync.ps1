@@ -146,6 +146,31 @@ function Get-Machine([System.IO.FileInfo]$f) {
     return ''
 }
 
+# Lot DAT (header "Start Wafer#:"): the machine updates it every lap, so it is sent while it is still being written.
+$isLot = @{}
+$lotSentAt = @{}
+function Test-LotDat([System.IO.FileInfo]$f) {
+    if ($f.Extension -ine '.dat') { return $false }
+    if ($isLot.ContainsKey($f.FullName)) { return $isLot[$f.FullName] }
+    $fs = $null
+    try {
+        $fs = New-Object System.IO.FileStream($f.FullName, 'Open', 'Read', 'ReadWrite')
+        $buf = New-Object byte[] 40
+        $n = $fs.Read($buf, 0, 40)
+        if ($n -lt 13) { return $false }
+        $isLot[$f.FullName] = [System.Text.Encoding]::ASCII.GetString($buf, 0, $n).StartsWith('Start Wafer#:')
+        return $isLot[$f.FullName]
+    } catch { return $false } finally { if ($fs) { $fs.Close() } }
+}
+
+# real size from an open handle: the folder listing can be old while the machine still holds the file
+function Get-LiveLength([string]$path) {
+    try {
+        $fs = New-Object System.IO.FileStream($path, 'Open', 'Read', 'ReadWrite')
+        try { return $fs.Length } finally { $fs.Close() }
+    } catch { return -1 }
+}
+
 # $rel passed in is already <yyyy-MM-dd>\<name or subfolder\name>
 # copy to a temporary name first, then rename, so the server never shows a half-copied file
 function Send-One([string]$machine, [string]$kind, [System.IO.FileInfo]$f, [string]$rel, [string]$serverRoot) {
@@ -244,7 +269,7 @@ while ($true) {
             } else {
                 $folder = Resolve-Folder $base ([bool]$k.YearMonth)
                 $files = @(Get-ChildItem -LiteralPath $folder -File -Recurse:([bool]$k.Recurse) |
-                    Where-Object { $_.Name -notlike '~$*' -and $_.Extension -ine '.tmp' -and $_.Extension -ine '.clo1a_tmp' -and $_.Length -gt 0 })
+                    Where-Object { $_.Name -notlike '~$*' -and $_.Extension -ine '.tmp' -and $_.Extension -ine '.clo1a_tmp' -and ($_.Length -gt 0 -or $_.Extension -ieq '.dat') })
             }
             $sorted = @($files | Sort-Object LastWriteTime -Descending)
 
@@ -261,15 +286,23 @@ while ($true) {
             foreach ($f in $sorted) {
                 $key = $sk + '|' + $f.FullName
                 $sig = [string]$f.Length + '|' + [string]$f.LastWriteTimeUtc.Ticks
+                $live = ($k.Name -ne 'MASTER') -and (Test-LotDat $f)
+                if (-not $live -and $f.Length -eq 0) { continue }
+                if ($live) { $sig = [string](Get-LiveLength $f.FullName) + '|' + [string]$f.LastWriteTimeUtc.Ticks }
                 if ($state.ContainsKey($key) -and $state[$key] -eq $sig) { continue }
-                if (((Get-Date) - $f.LastWriteTime).TotalSeconds -lt 5) { continue }          # still being written: next cycle
+                if ($live) {
+                    if ($lotSentAt.ContainsKey($key) -and ((Get-Date) - $lotSentAt[$key]).TotalSeconds -lt 5) { continue }   # lot DAT: once every 5 seconds
+                }
+                elseif (((Get-Date) - $f.LastWriteTime).TotalSeconds -lt 5) { continue }      # still being written: next cycle
                 $rel = $f.Name
                 if ($k.Recurse -and -not (Test-Path -LiteralPath $base -PathType Leaf)) { $rel = $f.FullName.Substring($folder.TrimEnd('\').Length).TrimStart('\') }
                 $rel = $f.LastWriteTime.ToString('yyyy-MM-dd') + '\' + $rel        # <Server>\CLO1A\<MachineName>\<KIND>\<date>\...
                 if (Send-One $machineName $k.Name $f $rel $serverRoot) {
                     $machine = $machineName                                          # MACHINE column = the machine name set in CLO1A.exe
+                    $firstSend = -not $state.ContainsKey($key)
                     $state[$key] = $sig
                     $changed = $true
+                    if ($live) { $lotSentAt[$key] = Get-Date; if (-not $firstSend) { continue } }   # lot DAT updates are logged once only
                     Add-Manifest $k.Name $machine $f $rel $serverRoot
                     Write-Log ("Sent {0}\{1} (machine: {2})" -f $k.Name, $rel, $(if ($machine) { $machine } else { '-' }))
                 }

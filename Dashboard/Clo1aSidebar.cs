@@ -16,7 +16,7 @@ namespace Dashboard;
 /// </summary>
 public partial class MainWindow
 {
-    private StackPanel _c1DashHost = null!, _c1SettingsHost = null!, _c1AboutHost = null!;
+    private StackPanel _c1DashHost = null!, _c1SettingsHost = null!, _c1AboutHost = null!, _c1LotHost = null!;
     private TextBox _c1SpBox = null!;
     private TextBlock _c1SpMsg = null!, _c1BatText = null!;
     private System.Windows.Shapes.Ellipse _c1BatDot = null!;
@@ -39,6 +39,7 @@ public partial class MainWindow
         }
         body.Children.Add(Item("Dashboard", "dash", true));
         body.Children.Add(Item("About machine/s", "about", false));          // improvement_3 #16: MASTER correlation (at iba pa kapag may data)
+        body.Children.Add(Item("Lot tracking", "lot", false));
         bottom.Children.Add(Item("Settings", "settings", false));       // nasa ibaba ng sidebar, kapareho ng BMWW
     }
 
@@ -62,9 +63,10 @@ public partial class MainWindow
         }
         _c1LastNav = rb;
         bool settings = false, about = page == "about";
-        _c1DashHost.Visibility = settings || about ? Visibility.Collapsed : Visibility.Visible;
+        _c1DashHost.Visibility = settings || about || page == "lot" ? Visibility.Collapsed : Visibility.Visible;
         _c1AboutHost.Visibility = about ? Visibility.Visible : Visibility.Collapsed;
         _c1SettingsHost.Visibility = settings ? Visibility.Visible : Visibility.Collapsed;
+        _c1LotHost.Visibility = page == "lot" ? Visibility.Visible : Visibility.Collapsed;
         if (settings) { RefreshClo1aSettingsStatus(Clo1aReader.Check()); ShowClo1aPathMsg(); }
         else _ = Clo1aPage.UpdateAsync();
         if (_railOpen) _ = SetRail(false);          // sumasara ang sidenav pagkatapos pumili, kapareho ng BMWW
@@ -86,7 +88,11 @@ public partial class MainWindow
         _c1AboutHost = new StackPanel { Margin = new Thickness(0, 0, 10, 0), Visibility = Visibility.Collapsed };
         _c1AboutHost.SetResourceReference(TextElement.ForegroundProperty, "InkBrush");
 
+        _c1LotHost = new StackPanel { Margin = new Thickness(0, 0, 10, 0), Visibility = Visibility.Collapsed };
+        _c1LotHost.SetResourceReference(TextElement.ForegroundProperty, "InkBrush");
+
         var stack = new Grid();
+        stack.Children.Add(_c1LotHost);
         stack.Children.Add(_c1DashHost);
         stack.Children.Add(_c1AboutHost);
         stack.Children.Add(_c1SettingsHost);
@@ -106,6 +112,7 @@ public partial class MainWindow
         view.Children.Add(scroll);
 
         Clo1aPage.Init(_c1DashHost, _settings, _c1AboutHost, cards);         // Dashboard item (at MASTER correlation sa About machine/s)
+        Clo1aLotPage.Init(_c1LotHost, _settings);
         BuildClo1aSettings(_c1SettingsHost);            // Settings item
         return view;
     }
