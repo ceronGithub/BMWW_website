@@ -24,7 +24,7 @@ public partial class MainWindow
     // ---------- sidebar ----------
 
     /// <summary>Dashboard at Settings sa panel ng CLO1A bookmark (kapareho ng NavItem ng BMWW sidebar).</summary>
-    private void BuildClo1aNav(StackPanel body)
+    private void BuildClo1aNav(StackPanel body, StackPanel bottom)
     {
         RadioButton Item(string text, string tag, bool on)
         {
@@ -39,7 +39,7 @@ public partial class MainWindow
         }
         body.Children.Add(Item("Dashboard", "dash", true));
         body.Children.Add(Item("About machine/s", "about", false));          // improvement_3 #16: MASTER correlation (at iba pa kapag may data)
-        body.Children.Add(Item("Settings", "settings", false));
+        bottom.Children.Add(Item("Settings", "settings", false));       // nasa ibaba ng sidebar, kapareho ng BMWW
     }
 
     private RadioButton? _c1LastNav;

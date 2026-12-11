@@ -105,18 +105,24 @@ public partial class MainWindow
 
         var body = new StackPanel();
         body.Children.Add(head);
-        if (name == "CLO1A") BuildClo1aNav(body);          // Dashboard at Settings (Clo1aSidebar.cs)
+        var bottom = new StackPanel();
+        if (name == "CLO1A") BuildClo1aNav(body, bottom);          // Dashboard sa itaas, Settings sa ibaba (Clo1aSidebar.cs)
         else body.Children.Add(new TextBlock
         {
             Text = "Nothing here yet.", Foreground = Hex("#8FA3BA"), FontSize = 12,
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 0, 0, 0),
         });
 
+        var dock = new DockPanel();          // LastChildFill: ang body ang pumupuno, ang bottom ay nakadikit sa ibaba
+        DockPanel.SetDock(bottom, Dock.Bottom);
+        dock.Children.Add(bottom);
+        dock.Children.Add(body);
+
         return new Border
         {
             Width = RailWidth, HorizontalAlignment = HorizontalAlignment.Left,
             Background = Hex("#0F1A2A"), Padding = new Thickness(14, 22, 14, 22),
-            IsHitTestVisible = false, RenderTransform = shift, Child = body,
+            IsHitTestVisible = false, RenderTransform = shift, Child = dock,
         };
     }
 
