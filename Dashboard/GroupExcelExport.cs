@@ -17,7 +17,7 @@ public static class GroupExcelExport
 {
     private static readonly string[] Headers =
     {
-        "DATE", "WAFER", "BAR CODE", "ROWBAR", "BLOCK", "BAR TYPE", "START", "END", "MACHINE", "OPERATOR", "STATUS", "TAG", "REMARKS",
+        "DATE", "WAFER", "BAR CODE", "ROWBAR", "BLOCK", "BAR TYPE", "START", "END", "MACHINE", "OPERATOR", "STATUS", "TAG", "REMARKS", "MASTER UNIT",
     };
 
     public static void Export(LotGroupsView.Grp g, Window owner)
@@ -111,6 +111,9 @@ public static class GroupExcelExport
             ws.Cell(row, 11).Style.Font.Bold = true;
             ws.Cell(row, 12).Value = TagOf(r);
             ws.Cell(row, 13).Value = r.Note;
+            ws.Cell(row, 14).Value = r.MuText;
+            if (r.MuText == "PASS") { ws.Cell(row, 14).Style.Font.FontColor = XLColor.FromHtml("#2E7D4F"); ws.Cell(row, 14).Style.Font.Bold = true; }
+            else if (r.MuText == "FAIL") { ws.Cell(row, 14).Style.Font.FontColor = XLColor.FromHtml("#C0392B"); ws.Cell(row, 14).Style.Font.Bold = true; }
         }
 
         var all = ws.Range(top, 1, Math.Max(top, first + n - 1), Headers.Length);

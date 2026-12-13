@@ -9,13 +9,12 @@ public record MasterUnitReading(string Barcode, DateTime Time, double Value);
 /// <summary>
 /// PASS / FAIL ng Master Unit sa bawat rowbar (Lot tracking).
 /// Kapares ng lote = unang Data source 4 run na may value pagkalabas ng file sa Data source 2 / 3 at bago ang susunod na lote.
-/// CL = gitnang value ng huling 20 naunang run ng parehong master slider (hindi kasama ang run na hinuhusgahan,
-/// para hindi ito laging PASS laban sa sarili). UCL = CL + 2, LCL = CL - 2.
+/// CL = standard reading ng BMWW (master_unit.json) ng master slider na iyon. UCL = CL + 2, LCL = CL - 2.
+/// Kung wala pang standard reading ang master slider: NO STD (susubukan ulit kapag nagkaroon na).
 /// </summary>
 public static class MasterUnitMark
 {
     public const double Tolerance = 2.0;
-    public const int BaselineRuns = 20;
 
     private static readonly ConcurrentDictionary<string, (DateTime Written, double? Value)> Cache = new(StringComparer.OrdinalIgnoreCase);
 
@@ -42,15 +41,8 @@ public static class MasterUnitMark
         return list;
     }
 
-    private static double Median(List<double> values)
-    {
-        values.Sort();
-        int n = values.Count;
-        return n % 2 == 1 ? values[n / 2] : (values[n / 2 - 1] + values[n / 2]) / 2;
-    }
-
-    /// <summary>Lagyan ng marka ang mga row na wala pa. Ang may marka na ay hindi na binabago. True kung may nagbago.</summary>
-    public static bool Apply(IEnumerable<LotRow> rows, IReadOnlyList<MasterUnitReading> readings)
+    /// <summary>Lagyan ng marka ang mga row na wala pa. Ang may PASS / FAIL na ay hindi na binabago; ang NO STD ay susubukan ulit. True kung may nagbago.</summary>
+    public static bool Apply(IEnumerable<LotRow> rows, IReadOnlyList<MasterUnitReading> readings, MasterUnitData standard)
     {
         bool changed = false;
         var ordered = rows.OrderBy(r => r.Start).ThenBy(r => r.Id).ToList();
@@ -59,22 +51,24 @@ public static class MasterUnitMark
         for (int i = 0; i < ordered.Count; i++)
         {
             var row = ordered[i];
-            if (row.MuValue.HasValue) continue;
+            if (row.MuResult.Length > 0) continue;       // may PASS / FAIL na
             var next = ordered.Skip(i + 1).FirstOrDefault(r => r.Start > row.Start)?.Start ?? DateTime.MaxValue;
             var unit = byTime.FirstOrDefault(r => r.Time >= row.Start && r.Time < next);
             if (unit == null) continue;                 // NO MU
 
-            var before = byTime.Where(r => r.Time < unit.Time && string.Equals(r.Barcode, unit.Barcode, StringComparison.OrdinalIgnoreCase))
-                .TakeLast(BaselineRuns).Select(r => r.Value).ToList();
-            row.MuValue = unit.Value;
-            if (before.Count > 0)
+            // CL = standard reading ng master slider na ito (kung iisa lang ang master slider, kapareho ito ng standard reading ng BMWW)
+            double? cl = standard.Items.FirstOrDefault(it => string.Equals(it.Barcode, unit.Barcode, StringComparison.OrdinalIgnoreCase))?.Average;
+            bool hadValue = row.MuValue == unit.Value;
+            if (!hadValue) row.MuValue = unit.Value;
+            if (!cl.HasValue)
             {
-                var cl = Median(before);
-                row.MuCl = cl;
-                row.MuUcl = cl + Tolerance;
-                row.MuLcl = cl - Tolerance;
-                row.MuResult = Math.Abs(unit.Value - cl) <= Tolerance + 1e-9 ? "PASS" : "FAIL";
+                if (!hadValue) changed = true;          // NO STD: susubukan ulit kapag may standard reading na
+                continue;
             }
+            row.MuCl = cl;
+            row.MuUcl = cl + Tolerance;
+            row.MuLcl = cl - Tolerance;
+            row.MuResult = Math.Abs(unit.Value - cl.Value) <= Tolerance + 1e-9 ? "PASS" : "FAIL";
             changed = true;
         }
         return changed;

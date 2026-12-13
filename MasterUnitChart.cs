@@ -11,6 +11,7 @@ namespace BMWW;
 /// Y = average reading, may putol-putol na berdeng linya ng STANDARD READING. Asul na linya na may asul na point (ring na puti);
 /// ang Canvas ay may Tag ng ChartAnimator kaya gumuguhit ang linya mula kaliwa pakanan at inuulit kada 60 segundo.
 /// Ang tooltip ng point = petsa at tunay na value.
+/// May band ng UCL / LCL (CL = standard reading, +- MasterUnitMark.Tolerance) at PASS / FAIL kada point (pula = FAIL, nasa labas ng band).
 /// </summary>
 public static class MasterUnitChart
 {
@@ -24,13 +25,14 @@ public static class MasterUnitChart
     {
         var c = new Canvas { Width = W, Height = H, Background = Brushes.Transparent, ClipToBounds = true, Tag = ChartAnimator.ChartTag };
         var ink = B("#1B2229"); var muted = B("#5E6A75"); var grid = B("#E5E9ED");
-        var blue = B("#1E6FD9"); var green = B("#2E7D4F");
+        var blue = B("#1E6FD9"); var green = B("#2E7D4F"); var red = B("#C0392B");
+        double tol = MasterUnitMark.Tolerance;
 
         Text(c, "Master unit  -  " + barcode, 15, ink, PadL, 8, true);
         if (pts.Count == 0) { Text(c, "No data yet.", 13, muted, PadL, 60, false); return c; }
 
         var vals = pts.Select(p => p.Value).ToList();
-        if (standard.HasValue) vals.Add(standard.Value);
+        if (standard.HasValue) { vals.Add(standard.Value); vals.Add(standard.Value + tol); vals.Add(standard.Value - tol); }
         double lo = vals.Min(), hi = vals.Max();
         double span = hi - lo;
         if (span < 1e-9) { span = Math.Max(Math.Abs(hi) * 0.02, 0.01); lo -= span / 2; hi += span / 2; }
@@ -48,11 +50,23 @@ public static class MasterUnitChart
         }
         DrawLine(c, plotL, plotB, plotR, plotB, B("#9AA5AF"), 1, null);
 
-        if (standard.HasValue)                                         // STANDARD READING
+        if (standard.HasValue)                                         // UCL / LCL band (mahinang pula) sa paligid ng CL
+        {
+            double yu = SY(standard.Value + tol), yl = SY(standard.Value - tol);
+            var band = new Rectangle { Width = plotR - plotL, Height = Math.Max(1, yl - yu), Fill = B("#14C0392B") };
+            Canvas.SetLeft(band, plotL); Canvas.SetTop(band, yu);
+            c.Children.Add(band);
+            DrawLine(c, plotL, yu, plotR, yu, red, 1.2, new DoubleCollection { 2, 3 });
+            DrawLine(c, plotL, yl, plotR, yl, red, 1.2, new DoubleCollection { 2, 3 });
+            Text(c, "UCL " + (standard.Value + tol).ToString("0.####", Inv), 11, red, plotR - 150, yu - 18, true);
+            Text(c, "LCL " + (standard.Value - tol).ToString("0.####", Inv), 11, red, plotR - 150, yl + 2, true);
+        }
+
+        if (standard.HasValue)                                         // STANDARD READING (CL)
         {
             double y = SY(standard.Value);
             DrawLine(c, plotL, y, plotR, y, green, 1.6, new DoubleCollection { 5, 4 });
-            Text(c, "STANDARD " + standard.Value.ToString("0.####", Inv), 11, green, plotR - 150, y - 18, true);
+            Text(c, "CL / STANDARD " + standard.Value.ToString("0.####", Inv), 11, green, plotR - 190, y - 18, true);
         }
 
         int step = Math.Max(1, (int)Math.Ceiling(pts.Count / 12.0));   // X axis: petsa, nakatagilid
@@ -70,10 +84,12 @@ public static class MasterUnitChart
         for (int i = 0; i < pts.Count; i++)                            // data points
         {
             double r = i == pts.Count - 1 ? 6 : 4.5;
+            bool? pass = standard.HasValue ? Math.Abs(pts[i].Value - standard.Value) <= tol + 1e-9 : null;
             var dot = new Ellipse
             {
-                Width = r * 2, Height = r * 2, Fill = blue, Stroke = Brushes.White, StrokeThickness = 2,
-                ToolTip = pts[i].At.ToString("yyyy-MM-dd hh:mm:ss tt", Inv) + "\nAverage: " + pts[i].Value.ToString("0.######", Inv),
+                Width = r * 2, Height = r * 2, Fill = pass == false ? red : blue, Stroke = Brushes.White, StrokeThickness = 2,
+                ToolTip = pts[i].At.ToString("yyyy-MM-dd hh:mm:ss tt", Inv) + "\nAverage: " + pts[i].Value.ToString("0.######", Inv)
+                    + (pass.HasValue ? "\n" + (pass.Value ? "PASS" : "FAIL") : ""),
             };
             Canvas.SetLeft(dot, SX(i) - r); Canvas.SetTop(dot, SY(pts[i].Value) - r);
             c.Children.Add(dot);

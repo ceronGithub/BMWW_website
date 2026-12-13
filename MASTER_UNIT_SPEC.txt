@@ -1,0 +1,133 @@
+BMWW - MASTER UNIT SPEC (Sheet 3 #5)
+Branch: slider_lapping  |  2026-12-13
+(UPDATE: section 5, item 1-4 ay NAGAWA na. Na-test ang compute logic; hindi pa na-build / na-test sa Windows)
+Legend:  [SAGOT NI CERON] = sinabi mo  |  [CODE NGAYON] = ano ang ginagawa ng code  |  [NAGAWA] = binago na  |  [PROPOSED] = mungkahi ko, hinihintay ang "sige"  |  [TANONG] = bukas pa
+
+==================================================
+1. ANO ANG HINIHINGI (Sheet 3 #5)
+==================================================
+[SAGOT NI CERON]
+- Ang Master Unit ay mine-measure din every time na may lote na minemeasure.
+- Ang Master Unit ang pinakamalaking role: kada measure ng rowbar, minemeasure din ito.
+- Kada rowbar measure, dapat kasama ang Master Unit UCL, CL, LCL sa BMWW at sa Dashboard > BMWW > Lot tracking.
+- May markings na PASSED ang Master Unit sa bawat rowbar measurement (BMWW Lot tracking at Dashboard Lot tracking).
+- Dapat monitored din sa Dashboard > BMWW > Master Unit.
+- Hindi na nare-record ang mga latest run ng Master Unit (ayusin; tinanong kung kailangan ng bagong BAT).
+- Paano mag-set ng UCL, CL, LCL ng Master Unit nang automatic.
+
+==================================================
+2. PAANO NATUTUKOY NA MAY MASTER UNIT TEST
+==================================================
+[SAGOT NI CERON]
+- Kapag nakita ang Calibration o Master barcode sa CLO1A na may 1 hanggang 5 na created Excel file, tapos ISA LANG ang slider na minesure, nag-test sila ng Master Unit.
+- Ang standard reading ay +-2 base sa standard reading.
+
+==================================================
+3. ITERATION NG ROWBAR (bagong linaw)
+==================================================
+[SAGOT NI CERON]
+- Ang 1 hanggang 3 sa rowbar ay ITERATION (retry), hindi hiwalay na pagsukat.
+- Kapag nag-fail ang 1st iteration -> 2nd -> 3rd. Kapag wala pa ring result pagkatapos ng 3rd, SHIFT ERROR ang lalabas.
+- Kapag FAILED ang iteration, WALANG VALUE.
+
+[PROPOSED] Isang run = isang resulta lang:
+- Sa mga iteration ng iisang run, kukunin ang HULING iteration na may value.
+- Ang iteration na walang value (failed) ay HINDI isasama sa average at hindi bibilangin na run.
+- Kapag lahat ng 3 iteration ay walang value (shift error): hindi bilang na run; may babala (hindi tahimik).
+
+==================================================
+4. KUNG PAANO NAGKOKOMPUTE (PAGKATAPOS NG UPDATE)
+==================================================
+[CODE NGAYON]  (MasterUnit.cs)
+- Data source 4: bawat run ay 2 file: [BARCODE]_[yyMMddHHmmss].csv at [BARCODE]_[yyMMddHHmmss]_Time.csv.
+- Values: L18, L19, L20 ng data file. Trimmed average = (sum - max - min) / (N - 2) = / 13.
+- Standard reading = average ng lahat ng average ng bawat master_slider.
+- Nagko-compute lang kapag PASS ang pinakabagong BUONG Calibration (hindi binago).
+- Binabasa lang ang Calibration ng kahapon at ngayon.
+- Hindi kailangan ng bagong BAT: ang detector sa loob ng BMWW ang nagche-check.
+[SAGOT NI CERON]
+- Kada lote: 1-3 iteration, at bawat iteration ay laging 3 slider ng Master Unit ang binabasa.
+[NAGAWA]
+- 1 run na may value = 1 resulta (dati 5 runs). Ang 3 value ay L18, L19, L20 (palagay: ito ang 3 slider).
+- Sa 3 value, ang trimmed average ay ang GITNANG value.
+[TANONG] Gitnang value ba, o average ng 3 slider?
+
+==================================================
+5. PAGAYOS NG PAG-RECORD
+==================================================
+[NAGAWA]
+1. Ang mga run ng parehong barcode na wala pang 60 minuto ang pagitan = IISANG test session.
+2. Compute pagdating ng 1 run na may value. Kapag walang value ang lahat at 10 minuto nang walang bago:
+   nire-record na INCOMPLETE (3 o higit pang failed = possible shift error).
+3. Ang INCOMPLETE ay nasa master_unit.json at master_unit.csv; HINDI kasama sa standard reading.
+4. Master Unit tab (BMWW): may dahilan sa bawat naghihintay (Waiting for PASS Calibration,
+   Run ongoing, kulang na runs, walang value, possible shift error, INCOMPLETE).
++  Ang run na walang value sa L18-L20 ay hindi binibilang.
++  Binura ang BMWW_5mgfsvck_wpftmp.csproj (temp file; nagdudulot ng MSB1011) at idinagdag sa .gitignore.
+[TANONG]
+5. Kailangan pa bang PASS ang Calibration bago mag-record? (Sa ngayon: OO, gaya ng dati.)
+
+==================================================
+6. PROPOSED - AUTOMATIC UCL, CL, LCL
+==================================================
+[PROPOSED]
+- CL  = standard reading
+- UCL = standard reading + 2
+- LCL = standard reading - 2
+- Ang 2 ay field sa Settings (default 2), hindi hardcoded.
+- Statistical na paraan (mean +- 3 sigma ng history) ay puwede sa susunod, kapag marami nang naipon na compute.
+[TANONG] Ang +-2 ba ay sa mismong unit ng reading? Halimbawa, standard 25.0 -> 23.0 hanggang 27.0.
+
+==================================================
+7. PROPOSED - MARKA SA BAWAT ROWBAR MEASUREMENT
+==================================================
+[PROPOSED]
+[SAGOT NI CERON]
+- Kapag may bagong file sa Data source 2 o 3, may bagong file din na nagagawa sa Data source 4 pagkatapos noon.
+[PROPOSED]
+- Kapares ng lote = unang Data source 4 run na may value PAGKATAPOS lumabas ang file sa Data source 2/3,
+  at BAGO ang susunod na lote. Kapag wala: NO MU.
+[SAGOT NI CERON] Isang rowbar lang ang kayang i-measure ng isang machine sa isang oras, kaya pagkakasunod ng file ang gagamitin.
+- Isang bagong column na "MASTER UNIT" sa BMWW Lot tracking at Dashboard Lot tracking: badge na PASS / FAIL.
+- Nasa tooltip ang value at ang UCL, CL, LCL. Isasama rin sa group Excel.
+- Hindi gagawing tatlong bagong column (masikip na ang table; may cut-off na reklamo noon).
+- Kapag walang kapares na Master Unit sa lote: grey na "NO MU".
+[TANONG] Gusto mo ba talagang tatlong hiwalay na column (UCL, CL, LCL) sa table?
+
+==================================================
+8. PROPOSED - DASHBOARD > BMWW > MASTER UNIT
+==================================================
+[PROPOSED]
+- Idagdag sa AVERAGE TREND chart ang UCL at LCL na band (walang limit band ngayon) at ang PASS / FAIL ng bawat compute.
+- Ipakita ang parehong mga marka at limits sa Master Unit page ng Dashboard.
+
+==================================================
+9. MGA BUKAS NA TANONG
+==================================================
+1. Ang +-2 ba ay sa mismong unit ng reading?
+2. Kapag FAILED ang iteration, gumagawa pa rin ba ng data file at _Time file sa Data source 4? (Sabi mo walang value; kung may file, walang value sa L18 hanggang L20?)
+3. Saan lumalabas ang shift error (file, window, o wala)?
+4. Kailangan pa bang PASS ang Calibration bago mag-record ang Master Unit?
+5. Isang column na badge lang o tatlong column ng limits sa Lot tracking?
+6. (SAGOT NA) Hindi sabay ang lote sa isang machine; ang pagpapares ay nasa section 7.
+7. Gitnang value o average ng 3 slider ang gagamitin?
+8. Sinabi dati na ISA LANG ang slider kapag Master Unit test sa CLO1A, ngayon ay 3 slider kada iteration: iisang test ba ito?
+
+==================================================
+10. NAGAWA: PASS / FAIL NG MASTER UNIT SA LOT TRACKING
+==================================================
+- Column na MASTER UNIT sa BMWW Lot tracking (pati Previous measurements) at sa mga Lot tracking table ng Dashboard.
+- PASS / FAIL / NO MU / NO STD; ang value at UCL, CL, LCL ay nasa tooltip.
+- Pagpapares: unang Master Unit run na may value pagkalabas ng lote at bago ang susunod na lote.
+- CL = STANDARD READING ng master slider na iyon (master_unit.json); UCL = CL + 2, LCL = CL - 2.
+  (SAGOT NI CERON: ang standard reading ng BMWW ang CL.) Kapag wala pang standard reading ang master slider: NO STD,
+  at susubukan ulit kapag nagkaroon na.
+- Kapag may PASS / FAIL na, hindi na nagbabago.
+[BABALA] Ang standard reading ay may kasamang run na hinuhusgahan kapag ito ang pinakabago, kaya madalas PASS.
+[SAGOT NA] Standard reading ang CL.
+
+==================================================
+11. HINDI PA NAGAGAWA
+==================================================
+- UCL / LCL sa AVERAGE TREND chart at Master Unit page sa Dashboard (section 8).
+- MASTER UNIT sa group Excel at CSV.

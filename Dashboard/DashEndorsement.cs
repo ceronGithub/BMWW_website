@@ -199,7 +199,8 @@ public static class DashEndorsement
 
         var master = new List<string>();
         if (masterDateIn) master.Add($"Last Master: {m.Status!.LastMasterStatus} on {Time(m.Status.LastMasterDate)}");
-        if (masterIn && m.StandardReading.HasValue) master.Add("Master unit standard reading: " + m.StandardReading.Value.ToString("0.0000", Inv));
+        if (masterIn && m.StandardReading.HasValue) master.Add("Master unit standard reading: " + m.StandardReading.Value.ToString("0.0000", Inv)
+            + "  (UCL " + (m.StandardReading.Value + 2).ToString("0.0000", Inv) + ", LCL " + (m.StandardReading.Value - 2).ToString("0.0000", Inv) + ")");
         card.MasterText = master.Count > 0 ? string.Join("   |   ", master) : "No Master yet in this shift.";
         // Sheet3 #8: dati, walang MASTER CHART ("No data") kapag ang Master ay wala sa shift na ito. Ngayon (screen ng Dashboard lang),
         // ipinapakita ang pinakabagong Master correl (data points) na may "(not in this shift)", kapareho ng Calibration chart.

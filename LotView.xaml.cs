@@ -216,14 +216,15 @@ public partial class LotView : UserControl
                 var shiftOps = LotTracker.ReadShiftOperators(s);
                 var fileEdits = LotFileSync.ReadChanges();                  // manual na edit sa Excel / CSV (Operator, Bar type, Remarks, Tag, Status)
                 var units = MasterUnitMark.Load(ds4);                      // Master Unit (Data source 4) para sa PASS / FAIL
-                return (list, ok2, ok3, ends, liveInfo, groupOver, rowEdits, shiftOps, fileEdits, units);
+                var standard = MasterUnitProcessor.LoadData(s);            // standard reading = CL
+                return (list, ok2, ok3, ends, liveInfo, groupOver, rowEdits, shiftOps, fileEdits, units, standard);
             });
 
             if (!ReferenceEquals(s, _settings)) return;         // nagbago ang settings habang nagbabasa
 
             bool changed = LotTracker.Merge(_state, scan.list, scan.ok2, scan.ok3, scan.ends);
             changed |= LotTracker.ApplyGroupOverrides(_state, scan.groupOver);
-            changed |= MasterUnitMark.Apply(_state.Rows, scan.units);
+            changed |= MasterUnitMark.Apply(_state.Rows, scan.units, scan.standard);
             var appliedEdits = new List<string>();
             changed |= LotTracker.ApplyRowEdits(_state, scan.rowEdits, appliedEdits);
             changed |= LotFileSync.Apply(_state, scan.fileEdits);           // manual na edit sa Excel / CSV = update sa app at Dashboard

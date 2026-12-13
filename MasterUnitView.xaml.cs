@@ -262,8 +262,8 @@ public partial class MasterUnitView : UserControl
         if (pts.Count == 0 && item != null) pts.Add((item.ComputedAt, item.Average));      // wala pang history: ang kasalukuyang average lang
         ChartNote.Text = pts.Count <= 1
             ? "One point so far. A new point is added every time this master slider is computed (every 5 complete runs)."
-            : pts.Count + " computes. Dashed green line = STANDARD READING.";
-        ChartHost.Content = MasterUnitChart.Build(code, pts, _chartData?.StandardReading);
+            : pts.Count + " computes. Dashed green line = STANDARD READING (CL). Red band = LCL to UCL; a red point is FAIL.";
+        ChartHost.Content = MasterUnitChart.Build(code, pts, item?.Average ?? _chartData?.StandardReading);   // CL = standard reading ng master slider (kapareho ng Lot tracking)
         Dispatcher.BeginInvoke(new Action(() => ChartAnimator.Replay(ChartHost)), DispatcherPriority.Loaded);
     }
 }
