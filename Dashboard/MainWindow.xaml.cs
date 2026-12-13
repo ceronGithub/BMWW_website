@@ -104,7 +104,7 @@ public partial class MainWindow : Window
         var r = DashShortcut.Ensure(_settings, afterSetup, altServerPath);
         string? text = r.State switch
         {
-            DashShortcutState.Created => "The BMWW Dashboard shortcut was created on your Desktop.",
+            DashShortcutState.Created => "The TPC-TDK DASHBOARD shortcut was created on your Desktop.",
             DashShortcutState.Updated => "The Dashboard shortcut on your Desktop already existed, so it was updated to point to this app.",
             DashShortcutState.AlreadyExists when afterSetup => "The Dashboard shortcut already exists on your Desktop. Nothing was created.",
             DashShortcutState.Failed when afterSetup => r.Message,

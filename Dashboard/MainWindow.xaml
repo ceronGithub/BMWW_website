@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Dashboard"
         xmlns:sl="clr-namespace:BMWW"
-        Title="BMWW Dashboard" Width="1280" Height="780" MinWidth="980" MinHeight="600"
+        Title="TPC-TDK DASHBOARD" Width="1280" Height="780" MinWidth="980" MinHeight="600"
         WindowState="Maximized"
         WindowStartupLocation="CenterScreen"
         Style="{StaticResource AppWindow}">

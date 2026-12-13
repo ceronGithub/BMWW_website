@@ -79,7 +79,7 @@ public partial class App : Application
             args.Handled = true;
             DashLog.Error("UI", args.Exception);
             MessageBox.Show("Something went wrong: " + args.Exception.Message + "\n\nSee the log: " + DashLog.FilePath,
-                "BMWW Dashboard", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "TPC-TDK DASHBOARD", MessageBoxButton.OK, MessageBoxImage.Warning);
         };
         TaskScheduler.UnobservedTaskException += (_, args) =>
         {
@@ -89,10 +89,9 @@ public partial class App : Application
         Clo1aAutoWatcher.EnsureRunning();     // Sheet3 #6: naka-install pero patay (hal. pagkatapos ng update) = simulan ulit
         DashTheme.Apply();
         DarkTitleBar.Register();     // madilim din ang title bar ng bawat window
-        // Splash fix (2026-12-13): ang window ng StartupUri ay ginagawa PAGKATAPOS ng OnStartup, kaya null pa ang MainWindow nang tawagin ang
-        // DashSplash.Begin at tahimik itong lumalabas (walang splash). Ngayon, ang MainWindow ay ginagawa dito mismo (kapareho ng laman ng StartupUri),
-        // itinatago muna ang laman nito ng Begin, at saka Show.
-        StartupUri = null;
+        // Splash fix (2026-12-13): walang StartupUri na sa App.xaml (ang setter nito ay nagta-throw ng ArgumentNullException kapag null). Ang window ng StartupUri
+        // ay ginagawa PAGKATAPOS ng OnStartup, kaya dati null pa ang MainWindow nang tawagin ang DashSplash.Begin at walang splash. Ngayon, ang MainWindow
+        // ay ginagawa dito mismo, itinatago muna ang laman nito ng Begin, at saka Show.
         base.OnStartup(e);
         var main = new Dashboard.MainWindow();
         MainWindow = main;

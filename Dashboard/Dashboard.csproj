@@ -8,7 +8,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>Dashboard</RootNamespace>
     <AssemblyName>BMWW-Dashboard</AssemblyName>
-    <Product>BMWW Dashboard</Product>
+    <Product>TPC-TDK DASHBOARD</Product>
     <ApplicationIcon>..\BMWW.ico</ApplicationIcon>
     <!-- self-contained, kapareho ng BMWW: hindi na kailangan mag-install ng .NET sa PC -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>

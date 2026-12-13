@@ -8,7 +8,7 @@ public enum DashShortcutState { NotReady, Created, Updated, AlreadyExists, Faile
 public record DashShortcutResult(DashShortcutState State, string Message = "");
 
 /// <summary>
-/// Kapag naka-set na ang Server path, kusang gumagawa ng "BMWW Dashboard" shortcut (may logo ng exe) sa Desktop.
+/// Kapag naka-set na ang Server path, kusang gumagawa ng "TPC-TDK DASHBOARD" shortcut (may logo ng exe) sa Desktop.
 /// - Pagkatapos mag-save ng Settings (force = true): laging may resulta (Created / Updated / AlreadyExists / Failed) para may message.
 /// - Pagbukas ng Dashboard (force = false): tahimik; gagawa lang kung hindi pa kailanman nagawa para sa exe na ito.
 ///   Kung sadyang na-delete ng user ang shortcut, hindi na ito uulitin sa pagbukas (uulitin kapag nag-save ulit ng Settings).
@@ -16,7 +16,8 @@ public record DashShortcutResult(DashShortcutState State, string Message = "");
 /// </summary>
 public static class DashShortcut
 {
-    public const string ShortcutName = "BMWW Dashboard.lnk";
+    public const string ShortcutName = "TPC-TDK DASHBOARD.lnk";
+    private const string LegacyShortcutName = "BMWW Dashboard.lnk";      // dating pangalan: ni-rename sa bago (2026-12-13)
     private const string ExeName = "BMWW-Dashboard.exe";
 
     private static readonly string MarkerFile = Path.Combine(
@@ -42,6 +43,15 @@ public static class DashShortcut
                 return new(DashShortcutState.Failed, "The shortcut was not created because the Desktop folder cannot be found.");
 
             var lnk = Path.Combine(desktop, ShortcutName);
+            // 2026-12-13: ni-rename ang shortcut mula "BMWW Dashboard" papuntang "TPC-TDK DASHBOARD". Ang dating shortcut (kung mayroon) ay ni-re-rename lang,
+            // hindi gagawa ng doble. Kung sadyang na-delete ng user ang dati, walang gagawin dito.
+            try
+            {
+                var legacy = Path.Combine(desktop, LegacyShortcutName);
+                if (File.Exists(legacy) && !File.Exists(lnk)) File.Move(legacy, lnk);
+            }
+            catch (Exception ex) { DashLog.Error("Desktop shortcut (rename)", ex); }
+
             bool lnkExists = File.Exists(lnk);
 
             // Sheet 4 #12: ang shortcut ay ang exe mismo (kapareho ng BMWW): bubuksan lang ang app.
@@ -83,7 +93,7 @@ public static class DashShortcut
             link.WorkingDirectory = exeDir;
             link.WindowStyle = 1;
             link.IconLocation = exe + ",0";           // logo mula sa exe
-            link.Description = "BMWW Dashboard";
+            link.Description = "TPC-TDK DASHBOARD";
             link.Save();
 
             WriteMarker(state);
