@@ -274,3 +274,7 @@ Paano naisusulat: Dashboard ay sumusulat ng [Sender folder]\lot_tracking\row_edi
 Mga file: Dashboard\RowEdits.cs (bago; RowEditStore, OperatorWindow), Dashboard\LotShiftView.cs, DashModels.cs, DashLoader.cs, BMWW_server_reader.ps1, LotTracking.cs, LotView.xaml.cs.
 
 BAGO (2026-12-13, Dashboard splash animation): DashSplash.Build lang. (1) gumuguhit ang asul na linya mula kaliwa pakanan (3 segundo, clip na lumalapad), (2) lumalabas (pop) ang bilog sa bawat sulok kasabay ng linya, (3) sunod-sunod na fade-in at pag-angat ng title, "MADE BY SLIDER ENGRS.", "MAIN SOFTWARE DEVELOPER" at pangalan, (4) "Loading." / "Loading.." / "Loading..." na gumagalaw. Hindi ginalaw ang Begin / Reveal at ang 5 segundo. Hindi pa na-build / na-test sa Windows (walang dotnet).
+
+BAGO (2026-12-13, Dashboard splash #6, #7): DashSplash.Build lang. (#6) pumupulse na singsing (glow) sa huling data point pagkatapos gumuhit ang linya; (#7) isang beses na light sweep (maputlang asul) sa title na "TPC-TDK DASHBOARD". Hindi ginalaw ang Begin / Reveal at ang 5 segundo. Hindi pa na-build / na-test sa Windows (walang dotnet).
+
+BAGO (2026-12-13, Dashboard splash): 7 segundo na ang splash (DashSplash.MinMs = 7000, dati 5000; MaxMs = 9000 ay hindi ginalaw). Hindi ginalaw ang Begin / Reveal o ang mga animation. HINDI PA: na-build / na-test sa Windows.

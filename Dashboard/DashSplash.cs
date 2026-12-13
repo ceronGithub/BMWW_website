@@ -5,6 +5,8 @@
 // DEPENDS : App.xaml.cs (OnStartup)
 // VERSION : v2 | 2026-12-13 | design #17 "Data grid" (pinili ni Ceron), 5 segundo
 //           v3 | 2026-12-13 | animation: gumuguhit na linya, sunod-sunod na data point, fade-in ng teksto, Loading na may gumagalaw na tuldok
+//           v4 | 2026-12-13 | #6 pumupulse na glow sa huling data point, #7 light sweep sa title (isang beses)
+//           v5 | 2026-12-13 | 7 segundo ang splash (MinMs 7000; dati 5000)
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -16,7 +18,7 @@ namespace Dashboard;
 
 public static class DashSplash
 {
-    private const int MinMs = 5000;      // pinakamaikling pagpapakita (5 segundo, 2026-12-13)
+    private const int MinMs = 7000;      // pinakamaikling pagpapakita (7 segundo, 2026-12-13; dati 5)
     private const int MaxMs = 9000;      // kapag hindi pa Loaded ang MainWindow pagkalipas nito, ilalabas na rin ang Dashboard
 
     /// <summary>Tawagin pagkatapos ng base.OnStartup (nandiyan na ang MainWindow). Hindi nagta-throw.</summary>
@@ -102,7 +104,17 @@ public static class DashSplash
 
         var muted = Br(143, 163, 191);
         var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(48, 56, 0, 0) };
-        stack.Children.Add(FadeIn(Tb("TPC-TDK DASHBOARD", 32, FontWeights.Bold, Brushes.White, new Thickness(0)), 300));
+        // #7: light sweep. Puti ang teksto; may manipis na liwanag (maputlang asul) na dumadaan mula kaliwa pakanan, isang beses lang.
+        var sweepShift = new TranslateTransform(-1, 0);          // -1 = nasa labas ng kaliwa ang liwanag (puti lahat ang nakikita)
+        var sweepBrush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0), RelativeTransform = sweepShift };
+        sweepBrush.GradientStops.Add(new GradientStop(Colors.White, 0.0));
+        sweepBrush.GradientStops.Add(new GradientStop(Colors.White, 0.42));
+        sweepBrush.GradientStops.Add(new GradientStop(Color.FromRgb(96, 165, 250), 0.5));
+        sweepBrush.GradientStops.Add(new GradientStop(Colors.White, 0.58));
+        sweepBrush.GradientStops.Add(new GradientStop(Colors.White, 1.0));
+        animations.Add(() => sweepShift.BeginAnimation(TranslateTransform.XProperty,
+            new DoubleAnimation(-1, 1, TimeSpan.FromMilliseconds(1300)) { BeginTime = TimeSpan.FromMilliseconds(1300), EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseInOut } }));
+        stack.Children.Add(FadeIn(Tb("TPC-TDK DASHBOARD", 32, FontWeights.Bold, sweepBrush, new Thickness(0)), 300));
         stack.Children.Add(FadeIn(Tb("MADE BY SLIDER ENGRS.", 13, FontWeights.SemiBold, muted, new Thickness(0, 6, 0, 20)), 800));
         stack.Children.Add(FadeIn(Tb("MAIN SOFTWARE DEVELOPER", 11, FontWeights.Normal, muted, new Thickness(0)), 1300));
         stack.Children.Add(FadeIn(Tb("CALSE\u00D1A, CERON MATTHEW P.", 15, FontWeights.SemiBold, Brushes.White, new Thickness(0, 4, 0, 0)), 1600));
@@ -161,6 +173,28 @@ public static class DashSplash
                 scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.3, 1, pop) { BeginTime = begin, EasingFunction = ease });
             });
         }
+
+        // #6: kumikinang na (pulse) na singsing sa huling data point; nagsisimula pagkatapos mag-pop ang point at tuloy-tuloy hanggang magsara ang splash
+        var lastPoint = line.Points[line.Points.Count - 1];
+        var glowScale = new ScaleTransform(1, 1);
+        var glow = new System.Windows.Shapes.Ellipse
+        {
+            Width = 9, Height = 9, Fill = Br(59, 130, 246), Opacity = 0, IsHitTestVisible = false,
+            RenderTransform = glowScale, RenderTransformOrigin = new Point(0.5, 0.5),
+        };
+        Canvas.SetLeft(glow, lastPoint.X - 4.5);
+        Canvas.SetTop(glow, lastPoint.Y - 4.5);
+        pointDots.Children.Insert(0, glow);       // nasa ilalim ng bilog
+        animations.Add(() =>
+        {
+            var begin = TimeSpan.FromMilliseconds(drawBeginMs + drawMs + 100);    // pagkatapos gumuhit ang linya
+            var pulse = TimeSpan.FromMilliseconds(1100);
+            var fade = new DoubleAnimation(0.55, 0, pulse) { BeginTime = begin, RepeatBehavior = RepeatBehavior.Forever };
+            var grow = new DoubleAnimation(1, 3.2, pulse) { BeginTime = begin, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } };
+            glow.BeginAnimation(UIElement.OpacityProperty, fade);
+            glowScale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
+            glowScale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
+        });
 
         // #1: ang clip ang lumalapad (0 -> buong lapad), kaya "gumuguhit" ang linya. Linear para tugma ang oras ng mga point.
         var clip = new RectangleGeometry(new Rect(0, 0, 0, chartHeight));
