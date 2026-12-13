@@ -3,7 +3,7 @@
 //           Habang ito ay nasa harap, nakatago (opacity 0) ang laman ng MainWindow; pagkatapos ng ~2 segundo at kapag Loaded na ang window,
 //           fade-out ang loading screen at fade-in ang Dashboard. Hindi ginagalaw ang MainWindow (opacity lang ng laman nito).
 // DEPENDS : App.xaml.cs (OnStartup)
-// VERSION : v1 | 2026-12-13 | bago
+// VERSION : v2 | 2026-12-13 | design #17 "Data grid" (pinili ni Ceron), 5 segundo
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -75,54 +75,52 @@ public static class DashSplash
 
     private static Window Build()
     {
-        var title = new TextBlock
+        // Design #17 "Data grid" (pinili ni Ceron, 2026-12-13): tuldok na grid sa background, linya ng chart sa ilalim, teksto sa kaliwa-itaas.
+        var seg = new FontFamily("Segoe UI");
+        TextBlock Tb(string text, double size, FontWeight weight, Brush color, Thickness margin) =>
+            new TextBlock { Text = text, FontSize = size, FontWeight = weight, Foreground = color, Margin = margin, FontFamily = seg };
+
+        var muted = Br(143, 163, 191);
+        var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(48, 56, 0, 0) };
+        stack.Children.Add(Tb("TPC-TDK DASHBOARD", 32, FontWeights.Bold, Brushes.White, new Thickness(0)));
+        stack.Children.Add(Tb("MADE BY SLIDER ENGRS.", 13, FontWeights.SemiBold, muted, new Thickness(0, 6, 0, 20)));
+        stack.Children.Add(Tb("MAIN SOFTWARE DEVELOPER", 11, FontWeights.Normal, muted, new Thickness(0)));
+        stack.Children.Add(Tb("CALSE\u00D1A, CERON MATTHEW P.", 15, FontWeights.SemiBold, Brushes.White, new Thickness(0, 4, 0, 0)));
+
+        var loading = Tb("Loading...", 12, FontWeights.Normal, muted, new Thickness(48, 200, 0, 0));
+        loading.HorizontalAlignment = HorizontalAlignment.Left;
+        loading.VerticalAlignment = VerticalAlignment.Top;
+
+        // tuldok na grid (bawat 20 px, radius 1.5)
+        var tile = new DrawingGroup();
+        tile.Children.Add(new GeometryDrawing(Brushes.Transparent, null, new RectangleGeometry(new Rect(0, 0, 20, 20))));
+        tile.Children.Add(new GeometryDrawing(Br(31, 43, 61), null, new EllipseGeometry(new Point(10, 10), 1.5, 1.5)));
+        var dots = new DrawingBrush(tile)
         {
-            Text = "TPC-TDK DASHBOARD", FontSize = 30, FontWeight = FontWeights.Bold, Foreground = Brushes.White,
-            HorizontalAlignment = HorizontalAlignment.Center, FontFamily = new FontFamily("Segoe UI"),
-        };
-        var made = new TextBlock
-        {
-            Text = "MADE BY SLIDER ENGRS.", FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = Br(143, 163, 191),
-            HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0), FontFamily = new FontFamily("Segoe UI"),
-        };
-        var line = new Border { Height = 1, Width = 360, Background = Br(42, 58, 85), Margin = new Thickness(0, 22, 0, 18) };
-        var devLabel = new TextBlock
-        {
-            Text = "MAIN SOFTWARE DEVELOPER", FontSize = 11, Foreground = Br(143, 163, 191),
-            HorizontalAlignment = HorizontalAlignment.Center, FontFamily = new FontFamily("Segoe UI"),
-        };
-        var dev = new TextBlock
-        {
-            Text = "CALSE\u00D1A, CERON MATTHEW P.", FontSize = 16, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White,
-            HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0), FontFamily = new FontFamily("Segoe UI"),
-        };
-        var bar = new ProgressBar
-        {
-            IsIndeterminate = true, Height = 4, Width = 360, Margin = new Thickness(0, 28, 0, 0),
-            Foreground = Br(59, 130, 246), Background = Br(27, 38, 56), BorderThickness = new Thickness(0),
-        };
-        var loading = new TextBlock
-        {
-            Text = "Loading...", FontSize = 12, Foreground = Br(143, 163, 191),
-            HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 0), FontFamily = new FontFamily("Segoe UI"),
+            TileMode = TileMode.Tile, Viewport = new Rect(0, 0, 20, 20), ViewportUnits = BrushMappingMode.Absolute,
+            Viewbox = new Rect(0, 0, 20, 20), ViewboxUnits = BrushMappingMode.Absolute,
         };
 
-        var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-        foreach (UIElement el in new UIElement[] { title, made, line, devLabel, dev, bar, loading }) stack.Children.Add(el);
+        // linya ng chart sa ilalim (640 x 150)
+        var line = new System.Windows.Shapes.Polyline { Stroke = Br(59, 130, 246), StrokeThickness = 3 };
+        foreach (var (x, y) in new[] { (0, 120), (80, 100), (160, 112), (240, 70), (320, 84), (400, 40), (480, 58), (560, 24), (640, 36) })
+            line.Points.Add(new Point(x, y));
+        var chart = new Canvas { Width = 640, Height = 150, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom };
+        chart.Children.Add(line);
 
-        var card = new Border
-        {
-            Background = Br(15, 22, 35), BorderBrush = Br(42, 58, 85), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(14), Margin = new Thickness(24), Child = stack,
-            Effect = new DropShadowEffect { BlurRadius = 24, ShadowDepth = 0, Opacity = 0.55, Color = Colors.Black },
-        };
+        var grid = new Grid();
+        grid.Children.Add(new Border { Background = dots });
+        grid.Children.Add(chart);
+        grid.Children.Add(stack);
+        grid.Children.Add(loading);
 
         var w = new Window
         {
             WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent,
             ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true,
             Width = 640, Height = 380, WindowStartupLocation = WindowStartupLocation.CenterScreen,
-            Content = card, Opacity = 0,
+            Content = new Border { Background = Br(10, 14, 20), BorderBrush = Br(27, 38, 56), BorderThickness = new Thickness(1), Child = grid },
+            Opacity = 0,
         };
         w.Loaded += (_, _) => w.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(450)));
         return w;
