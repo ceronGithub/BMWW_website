@@ -92,7 +92,7 @@ public class DashLoader
         var calFile = Newest(Path.Combine(senderDir, "Correlation", "Calibration"));
         var trendDir = Path.Combine(senderDir, "trend");
         var trendXlsx = new FileInfo(TrendPath(trendDir, "master_trend", "master_trend.xlsx"));
-        var latestXlsx = new FileInfo(Path.Combine(trendDir, "trend", "trend_latest.xlsx"));      // S4-11
+        var latestXlsx = LatestTrendXlsx(trendDir);      // S4-11 (kung wala pa ang trend_latest.xlsx: ang pinakabagong Excel ng Run Trend sa Server)
 
         // mga larawan: huling png ng Master at Calibration, at ang dalawang trend png
         var imageFiles = new List<(string Caption, FileInfo? File)>
@@ -170,6 +170,31 @@ public class DashLoader
         }
         _cache[senderDir] = m;
         return m;
+    }
+
+    /// <summary>
+    /// trend_latest.xlsx ng huling Run Trend. Kung wala pa (hindi pa nagpapatakbo ng Run Trend mula nang idagdag ito), ang pinakabagong
+    /// dated Excel ng Run Trend sa Server (trend\trend\[petsa]\trend-....xlsx; parehong layout), para tunay na chart at data points pa rin ang
+    /// ipakita at hindi png. Walang sinusulat dito.
+    /// </summary>
+    private static FileInfo LatestTrendXlsx(string trendDir)
+    {
+        var main = new FileInfo(Path.Combine(trendDir, "trend", "trend_latest.xlsx"));
+        if (main.Exists) return main;
+        try
+        {
+            var dir = Path.Combine(trendDir, "trend");
+            if (Directory.Exists(dir))
+            {
+                var dated = new DirectoryInfo(dir).EnumerateFiles("trend-*.xlsx", SearchOption.AllDirectories)
+                    .Where(f => !f.Name.StartsWith("~", StringComparison.Ordinal))
+                    .OrderByDescending(f => f.LastWriteTimeUtc)
+                    .FirstOrDefault();
+                if (dated != null) return dated;
+            }
+        }
+        catch (Exception ex) { DashLog.Error("Latest trend xlsx fallback", ex); }
+        return main;
     }
 
     // Trend at Master trend ay may sariling subfolder (trend\trend, trend\master_trend); kung wala pa roon, ang dating lugar (trend\).

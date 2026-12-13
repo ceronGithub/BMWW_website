@@ -12,8 +12,9 @@ namespace BMWW;
 /// </summary>
 public sealed class CreditsBar : Border
 {
-    public const string Developer = "SOFTWARE DEV. CALSE\u00D1A, CERON MATTHEW P.";
-    public const string CoCreator = "CO-CREATOR : BMWW TEAM";
+    // Kapareho ng mga pangalan sa splash ng BMWW (BmwwSplash.cs)
+    public const string Developer = "SOFTWARE DEV. CALSE\u00D1A, CERON MATTHEW P.  \u00B7  LEADER : JOHN CHRISTOPER TORCELINO";
+    public const string CoCreator = "CO-CREATORS : ANGELICA DE GUZMAN, JEAMIE GONO, FATIMA BOLASOC VELASCO, GENELYN SAMSON";
 
     public CreditsBar()
     {

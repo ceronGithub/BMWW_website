@@ -218,8 +218,15 @@
             </DockPanel>
 
             <TextBlock Text="About" Style="{StaticResource SectionTitle}" Margin="0,20,0,8"/>
-            <TextBlock Text="SOFTWARE DEV. CALSE&#xD1;A, CERON MATTHEW P." FontWeight="SemiBold"/>
-            <TextBlock Text="CO-CREATOR : BMWW TEAM" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0"/>
+            <TextBlock Text="LEADERS" Foreground="{StaticResource AccentBrush}" FontSize="11" FontWeight="SemiBold"/>
+            <TextBlock Text="Calse&#xF1;a, Ceron Matthew P." FontWeight="SemiBold" Margin="0,4,0,0"/>
+            <TextBlock Text="Software developer" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
+            <TextBlock Text="John Christoper Torcelino" FontWeight="SemiBold" Margin="0,6,0,0"/>
+            <TextBlock Text="CO-CREATORS" Foreground="{StaticResource AccentBrush}" FontSize="11" FontWeight="SemiBold" Margin="0,12,0,0"/>
+            <TextBlock Text="Angelica De Guzman" Margin="0,4,0,0"/>
+            <TextBlock Text="Jeamie Gono" Margin="0,2,0,0"/>
+            <TextBlock Text="Fatima Bolasoc Velasco" Margin="0,2,0,0"/>
+            <TextBlock Text="Genelyn Samson" Margin="0,2,0,0"/>
             </StackPanel>
             <StackPanel x:Name="PageGames" Visibility="Collapsed">
             <TextBlock Text="Games" FontSize="18" FontWeight="Bold"/>
