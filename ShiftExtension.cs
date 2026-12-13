@@ -1,10 +1,14 @@
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 
 namespace BMWW;
 
-/// <summary>Isang EXTENDED: ang shift (Name + DayKey) ay tuloy mula sa takdang wakas (From) hanggang Until.</summary>
-public record ShiftExtension(string Name, string DayKey, DateTime From, DateTime Until);
+/// <summary>
+/// Isang EXTENDED: ang shift (Name + DayKey) ay tuloy mula sa takdang wakas (From) hanggang Until.
+/// Set = kailan itinakda / kinansela (UTC); sa pagsasama ng PC at Server ang pinakabagong Set ang nananalo. Ang nakanselang extension ay Until = From (walang sakop).
+/// </summary>
+public record ShiftExtension(string Name, string DayKey, DateTime From, DateTime Until, DateTime Set = default);
 
 /// <summary>
 /// improvement #6: EXTENDED na shift, itinatakda ng operator (EXTEND SHIFT sa Lot tracking). Naka-save sa %AppData%\BMWW\shift_extensions.json.
@@ -74,7 +78,7 @@ public static class ShiftExtensions
         var next = NextStart(pick.Name, pick.End, dayStart, nightStart);
         if (next > pick.End && next < until) until = next;
 
-        var item = new ShiftExtension(pick.Name, pick.DayKey, pick.End, until);
+        var item = new ShiftExtension(pick.Name, pick.DayKey, pick.End, until, DateTime.UtcNow);
         lock (Gate)
         {
             var list = _items.Where(x => !(x.Name == item.Name && x.DayKey == item.DayKey)).Append(item).TakeLast(Keep).ToArray();
@@ -83,6 +87,41 @@ public static class ShiftExtensions
         }
         Sync(serverPath);
         return item;
+    }
+
+    /// <summary>
+    /// Sheet 4 #6 (4): kanselahin ang aktibong extension (From &lt; oras &lt; Until). Ginagawang Until = From (walang sakop) na may bagong Set,
+    /// kaya ang pagkansela ay kumakalat din sa Server at sa ibang PC. Ibabalik ang nakanselang extension; null kung walang aktibo o hindi ma-save.
+    /// </summary>
+    public static ShiftExtension? Cancel(DateTime now, string? serverPath = null)
+    {
+        ShiftExtension? cur;
+        lock (Gate)
+        {
+            cur = _items.FirstOrDefault(x => now > x.From && now < x.Until);
+            if (cur == null) return null;
+            var cancelled = cur with { Until = cur.From, Set = DateTime.UtcNow };
+            var list = _items.Where(x => !(x.Name == cur.Name && x.DayKey == cur.DayKey)).Append(cancelled).TakeLast(Keep).ToArray();
+            if (!SaveLocal(list)) return null;
+            _items = list;
+        }
+        Sync(serverPath);
+        return cur;
+    }
+
+    /// <summary>Sheet 4 #6 (5): ang extension (hindi nakansela) ng shift na may key na "yyyy-MM-dd|Morning" o "yyyy-MM-dd|Night"; null kung wala.</summary>
+    public static ShiftExtension? ForShift(string shiftKey)
+    {
+        var p = (shiftKey ?? "").Split('|');
+        if (p.Length != 2) return null;
+        return _items.Where(x => x.DayKey == p[0] && x.Name == p[1] && x.Until > x.From).OrderByDescending(x => x.Until).FirstOrDefault();
+    }
+
+    /// <summary>Sheet 4 #6 (5): idinadagdag sa label ng shift sa Endorsement (screen, PDF, Excel): "  |  EXTENDED until 07:20 PM". Blangko kung hindi na-extend.</summary>
+    public static string LabelSuffix(string shiftKey)
+    {
+        var x = ForShift(shiftKey);
+        return x == null ? "" : "  |  EXTENDED until " + x.Until.ToString("hh:mm tt", CultureInfo.InvariantCulture);
     }
 
     private static bool SaveLocal(ShiftExtension[] list)
@@ -98,7 +137,7 @@ public static class ShiftExtensions
 
     /// <summary>
     /// Pagsasama ng extension ng PC na ito at ng nasa Server path (isang file para sa lahat, kapareho ng shift_times.json): sa bawat shift,
-    /// ang mas mahabang Until ang nananalo. Ang kulang sa Server ay isusulat doon; ang kulang dito ay kukunin mula sa Server.
+    /// ang pinakabagong Set ang nananalo (kapag pareho, ang mas mahabang Until). Ang kulang sa Server ay isusulat doon; ang kulang dito ay kukunin mula sa Server.
     /// Walang isusulat kung pareho na. Ibabalik ang null kung ok (o walang Server path); text ng error kung pumalpak (susubukan ulit).
     /// </summary>
     public static string? Sync(string? serverPath)
@@ -112,7 +151,7 @@ public static class ShiftExtensions
                 var remote = ReadServer(path);
                 var merged = remote.Concat(_items)
                     .GroupBy(x => x.Name + "|" + x.DayKey)
-                    .Select(g => g.OrderByDescending(x => x.Until).First())
+                    .Select(g => g.OrderByDescending(x => x.Set.ToUniversalTime()).ThenByDescending(x => x.Until).First())
                     .OrderBy(x => x.From).TakeLast(Keep).ToArray();
 
                 if (!SameSet(merged, _items)) { if (SaveLocal(merged)) _items = merged; }
@@ -149,7 +188,7 @@ public static class ShiftExtensions
 
     private static bool SameSet(ShiftExtension[] a, ShiftExtension[] b)
     {
-        static string[] Keys(ShiftExtension[] x) => x.Select(i => $"{i.Name}|{i.DayKey}|{i.Until:O}").OrderBy(k => k, StringComparer.Ordinal).ToArray();
+        static string[] Keys(ShiftExtension[] x) => x.Select(i => $"{i.Name}|{i.DayKey}|{i.Until:O}|{i.Set.ToUniversalTime():O}").OrderBy(k => k, StringComparer.Ordinal).ToArray();
         return Keys(a).SequenceEqual(Keys(b));
     }
 }

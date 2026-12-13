@@ -114,6 +114,8 @@
                         <ComboBoxItem Content="4 hours"/>
                     </ComboBox>
                     <Button Content="EXTEND SHIFT" Style="{StaticResource PrimaryButton}" Background="{StaticResource OkBrush}" MinWidth="130" Height="34" Padding="12,0" Click="Extend_Click"/>
+                    <Button x:Name="CancelExtendBtn" Content="CANCEL EXTENSION" Style="{StaticResource GhostButton}" MinWidth="150" Height="34" Padding="12,0" Margin="10,0,0,0" Click="CancelExtend_Click" Visibility="Collapsed"
+                            ToolTip="Shown only while the shift is extended. Cancels the extension."/>
                 </WrapPanel>
             </Border>
 

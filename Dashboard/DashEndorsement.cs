@@ -72,6 +72,15 @@ public static class DashShift
     public static ShiftExtJson? ActiveExtension(DateTime date, ShiftTimesJson t) =>
         t.Extensions.FirstOrDefault(x => date > x.From && date < x.Until);
 
+    /// <summary>Sheet 4 #6 (5): "  |  EXTENDED until 07:20 PM" para sa label ng shift ng Endorsement; blangko kung hindi na-extend o nakansela.</summary>
+    public static string ExtensionSuffix(string shiftKey, ShiftTimesJson t)
+    {
+        var p = (shiftKey ?? "").Split('|');
+        if (p.Length != 2) return "";
+        var x = t.Extensions.Where(e => e.DayKey == p[0] && e.Name == p[1] && e.Until > e.From).OrderByDescending(e => e.Until).FirstOrDefault();
+        return x == null ? "" : "  |  EXTENDED until " + x.Until.ToString("hh:mm tt", CultureInfo.InvariantCulture);
+    }
+
     private static ShiftTimesJson LoadTimes(string serverPath, out bool found)
     {
         found = false;
@@ -214,7 +223,7 @@ public static class DashEndorsement
             Title = $"{m.Pc}  -  {m.Sender}",
             Key = m.Pc + "|" + m.Sender,
             ShowActions = true,                        // sa screen: 1 png kada row na may scroll bar; may Open Path Directory
-            ShiftLabel = DashShift.Label(shiftKey),
+            ShiftLabel = DashShift.Label(shiftKey) + DashShift.ExtensionSuffix(shiftKey, shifts),      // Sheet 4 #6 (5)
             GeneratedText = "Updated " + Time(DateTime.Now)
         };
 

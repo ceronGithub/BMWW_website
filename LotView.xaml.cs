@@ -129,6 +129,7 @@ public partial class LotView : UserControl
                 await SaveAsync();
             }
             await RefreshAsync();
+            UpdateExtendButtons();
             // Sheet 4 #6: isama ang EXTENDED ng PC na ito sa Server (para sa Dashboard) at kunin ang sa iba; may retry kapag hindi maabot ang server
             if (DateTime.Now - _lastExtSync > TimeSpan.FromSeconds(30))
             {
@@ -514,6 +515,49 @@ public partial class LotView : UserControl
         if (item != null && !string.IsNullOrWhiteSpace(_settings.ServerPath) && ShiftExtensions.LastSyncError != null)
             msg += "\n\nSaved on this PC only: the Server path could not be written (" + ShiftExtensions.LastSyncError + "). It will be retried automatically.";
         MessageBox.Show(msg, "EXTEND SHIFT", MessageBoxButton.OK, item == null ? MessageBoxImage.Warning : MessageBoxImage.Information);
+        UpdateExtendButtons();
+        _ = TickAsync();
+    }
+
+    /// <summary>Sheet 4 #6 (4): ang CANCEL EXTENSION ay nakikita lang habang aktibo ang extension.</summary>
+    private void UpdateExtendButtons() =>
+        CancelExtendBtn.Visibility = ShiftExtensions.Find(DateTime.Now) != null ? Visibility.Visible : Visibility.Collapsed;
+
+    private async void CancelExtend_Click(object sender, RoutedEventArgs e)
+    {
+        var cur = ShiftExtensions.Find(DateTime.Now);
+        if (cur == null)
+        {
+            UpdateExtendButtons();
+            MessageBox.Show("There is no active extension.", "CANCEL EXTENSION", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (MessageBox.Show($"Cancel the extension of the {cur.Name} shift {cur.DayKey} (until {cur.Until:hh:mm tt})?\n\nTime after the normal end of the shift will count in the next shift again.",
+                "CANCEL EXTENSION", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+
+        var done = ShiftExtensions.Cancel(DateTime.Now, _settings.ServerPath);
+        if (done == null)
+        {
+            MessageBox.Show("The extension could not be cancelled.", "CANCEL EXTENSION", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        // alisin ang EXTENDED mark ng lot na nagsimula o natapos sa loob ng nakanselang extension
+        bool Inside(DateTime t) => t > done.From && t < done.Until;
+        int cleared = 0;
+        foreach (var r in _state.Rows.Where(r => r.Extended && (Inside(r.Start) || (r.End.HasValue && Inside(r.End.Value)))))
+        {
+            r.Extended = false;
+            cleared++;
+        }
+        UpdateExtendButtons();
+
+        var msg = $"The extension of the {done.Name} shift {done.DayKey} was cancelled.";
+        if (cleared > 0) msg += $"\n\n{cleared} lot(s) are no longer marked EXTENDED.";
+        if (!string.IsNullOrWhiteSpace(_settings.ServerPath) && ShiftExtensions.LastSyncError != null)
+            msg += "\n\nSaved on this PC only: the Server path could not be written (" + ShiftExtensions.LastSyncError + "). It will be retried automatically.";
+        MessageBox.Show(msg, "CANCEL EXTENSION", MessageBoxButton.OK, MessageBoxImage.Information);
+        if (cleared > 0) await AfterEditAsync();
         _ = TickAsync();
     }
 

@@ -80,7 +80,7 @@ public static class EndorsementXlsx
         bool InShift(DateTime? t) => t.HasValue && ShiftClock.KeyAt(t.Value, shifts) == shiftKey;
         // NS endorsement: kasama ang lot na nagsimula sa DS ng parehong araw (EndorsementLotScope)
         bool InLotScope(DateTime? t) => InShift(t) || EndorsementLotScope.IsCombinedDayLot(t, shifts, shiftKey);
-        var shiftLabel = ShiftLabel(shiftKey);
+        var shiftLabel = ShiftLabel(shiftKey) + ShiftExtensions.LabelSuffix(shiftKey);      // Sheet 4 #6 (5): "EXTENDED until ..."
 
         using var wb = new XLWorkbook();
         var summary = wb.Worksheets.Add("Summary");

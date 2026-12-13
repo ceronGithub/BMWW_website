@@ -485,7 +485,7 @@ public partial class EndorsementView : UserControl
             Title = $"{m.Pc}  -  {m.Sender}",
             Key = m.Pc + "|" + m.Sender,
             ShowActions = showActions,
-            ShiftLabel = ShiftLabelOf(shiftKey),
+            ShiftLabel = ShiftLabelOf(shiftKey) + ShiftExtensions.LabelSuffix(shiftKey),        // Sheet 4 #6 (5)
             GeneratedText = "Generated " + Time(DateTime.Now)
         };
 
