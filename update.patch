@@ -1,0 +1,192 @@
+From 503cc4ec34032d5e6ff215cf34e2e2a4b7b613ba Mon Sep 17 00:00:00 2001
+From: Ceron <ceron@bmww.local>
+Date: Sun, 13 Dec 2026 07:56:38 +0000
+Subject: [PATCH] task 1 : dashboard BMWW > about machines > trend tab > trend
+ use the real chart and data points. task 2 : dashboard BMWW > endorsement >
+ trend : use the real chart and data points. task 3 : dashboard BMWW > Lot
+ tracking > per shift tab : give me 20 different mockup design pakita mo
+ sakin.
+
+---
+ Dashboard/BMWW_server_reader.ps1            | 22 ++++++
+ Dashboard/DashEndorsement.cs                | 13 ++++
+ Dashboard/MainWindow.xaml.cs                |  5 ++
+ docs/lot_tracking_per_shift_20_mockups.html | 86 +++++++++++++++++++++
+ 4 files changed, 126 insertions(+)
+ create mode 100644 docs/lot_tracking_per_shift_20_mockups.html
+
+diff --git a/Dashboard/BMWW_server_reader.ps1 b/Dashboard/BMWW_server_reader.ps1
+index a5b267f..f967be8 100644
+--- a/Dashboard/BMWW_server_reader.ps1
++++ b/Dashboard/BMWW_server_reader.ps1
+@@ -170,6 +170,27 @@ function Sync-Newest([string]$srcDir, [string]$dstDir) {
+     return $n
+ }
+ 
++# S4-11: kapag wala pa ang trend_latest.xlsx sa Server, ang Dashboard ay gumagamit ng pinakabagong dated Excel ng Run Trend (trend\trend\[petsa]\trend-*.xlsx)
++# para tunay na chart at data points pa rin ang ipakita (hindi png). Isa lang ang kinokopya (ang pinakabago); ang mas luma sa cache ay binubura.
++function Sync-NewestDatedTrend([string]$srcDir, [string]$dstDir) {
++    $n = 0
++    if (-not (Test-Path -LiteralPath $srcDir)) { return $n }
++    $srcRoot = (Get-Item -LiteralPath $srcDir).FullName.TrimEnd('\') + '\'
++    $f = Get-ChildItem -LiteralPath $srcDir -Filter 'trend-*.xlsx' -File -Recurse | Where-Object { $_.Name -notlike '~*' } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
++    $keep = ''
++    if ($f) {
++        $rel = $f.FullName.Substring($srcRoot.Length)
++        $keep = (Join-Path $dstDir $rel).ToLowerInvariant()
++        $n += Sync-File $f.FullName (Join-Path $dstDir $rel)
++    }
++    if (Test-Path -LiteralPath $dstDir) {
++        foreach ($c in @(Get-ChildItem -LiteralPath $dstDir -Filter 'trend-*.xlsx' -File -Recurse)) {
++            if ($c.FullName.ToLowerInvariant() -ne $keep) { Remove-Item -LiteralPath $c.FullName -Force }
++        }
++    }
++    return $n
++}
++
+ # S6-07: dalawang pass para hindi maantala ang status ng isang machine ng mabigat na sync ng ibang machine.
+ # Pass 1 (mabilis): status, ongoing, master unit ng LAHAT ng machine. Pass 2 (mabigat): Master / Calibration, lot tracking, trend.
+ function Sync-SenderFast([string]$sd, [string]$cd) {
+@@ -193,6 +214,7 @@ function Sync-SenderSlow([string]$sd, [string]$cd) {
+     foreach ($rel in @('trend', 'trend\trend', 'trend\master_trend')) {
+         $n += Sync-Folder (Join-Path $sd $rel) (Join-Path $cd $rel) @('*.png', 'master_trend*.xlsx', 'trend_latest.xlsx') $null
+     }
++    $n += Sync-NewestDatedTrend (Join-Path $sd 'trend\trend') (Join-Path $cd 'trend\trend')
+     return $n
+ }
+ 
+diff --git a/Dashboard/DashEndorsement.cs b/Dashboard/DashEndorsement.cs
+index f8972e8..aa1c9bd 100644
+--- a/Dashboard/DashEndorsement.cs
++++ b/Dashboard/DashEndorsement.cs
+@@ -310,6 +310,19 @@ public static class DashEndorsement
+                 card.MasterTrendNativeFactory = () => DashTrendChart.BuildAll(masterSeries, cap, "Master trend  -  ");
+                 card.MasterTrendMetrics = new(); card.TrendImage = null; card.MasterTrendNote = "";
+             }
++            // PNG pa rin ang ipinapakita: sabihin kung bakit (walang xlsx / walang mabasang point), para alam kung ano ang kulang
++            if (card.TrendNativeFactory == null)
++            {
++                const string why = "  -  PNG only: no readable trend data (trend_latest.xlsx) on the Server yet. Run Trend in BMWW once (see dashboard.log if it still shows this).";
++                if (card.TrendMetrics.Count > 0) card.TrendMetricsCaption += why;
++                else if (card.TrendLatestCaption.Length > 0) card.TrendLatestCaption += why;
++            }
++            if (card.MasterTrendNativeFactory == null)
++            {
++                const string why = "  -  PNG only: no readable master_trend.xlsx on the Server yet (see dashboard.log if it still shows this).";
++                if (card.MasterTrendMetrics.Count > 0) card.MasterTrendMetricsCaption += why;
++                else if (card.TrendImageCaption.Length > 0) card.TrendImageCaption += why;
++            }
+         }
+         catch (Exception ex) { DashLog.Error("Native endorsement trend " + m.Pc, ex); }
+         card.TrendText = (mt == null && !latestIn && m.MasterTrendFile.Length == 0) ? "No data" : "";
+diff --git a/Dashboard/MainWindow.xaml.cs b/Dashboard/MainWindow.xaml.cs
+index 50c7667..0ca8b93 100644
+--- a/Dashboard/MainWindow.xaml.cs
++++ b/Dashboard/MainWindow.xaml.cs
+@@ -714,6 +714,11 @@ public partial class MainWindow : Window
+                     vm.MasterTrendMetrics = new();
+                     vm.MasterTrend = new ImageItemVm { Caption = ImgKeys.MasterTrend };
+                 }
++                // PNG pa rin ang ipinapakita: sabihin kung bakit (walang xlsx / walang mabasang point)
++                if (vm.TrendNative == null && vm.HasTrendMetrics)
++                    vm.TrendMetricsCaption += "  -  PNG only: no readable trend data (trend_latest.xlsx) on the Server yet. Run Trend in BMWW once (see dashboard.log if it still shows this).";
++                if (vm.MasterTrendNative == null && vm.HasMasterTrendMetrics)
++                    vm.MasterTrendMetricsCaption += "  -  PNG only: no readable master_trend.xlsx on the Server yet (see dashboard.log if it still shows this).";
+             }
+             catch (Exception ex) { DashLog.Error("Native trend chart " + m.Name, ex); }
+             imageCards.Add(vm);
+diff --git a/docs/lot_tracking_per_shift_20_mockups.html b/docs/lot_tracking_per_shift_20_mockups.html
+new file mode 100644
+index 0000000..3b4367f
+--- /dev/null
++++ b/docs/lot_tracking_per_shift_20_mockups.html
+@@ -0,0 +1,86 @@
++<!DOCTYPE html>
++<html lang="en">
++<head>
++<meta charset="utf-8">
++<meta name="viewport" content="width=device-width, initial-scale=1">
++<title>BMWW Dashboard - Lot tracking > Per shift: 20 mockups</title>
++<meta name="claude:search" content="Gallery of 20 design mockups for the Lot tracking Per shift tab of the BMWW Dashboard (dark console theme). Each mockup shows the same sample shifts, lots, averages and limits in a different layout: cards, timeline, kanban, gantt, heatmap, calendar, donut, tree and more.">
++<style>
++:root{color-scheme:dark;--plate:#0B0F14;--panel:#131A22;--sub:#101720;--rule:#243040;--edge:#1F2A37;--acc:#3B82F6;--accs:#14284A;--ok:#2EA043;--oks:#12301E;--warn:#D29922;--bad:#E5484D;--bads:#3C1A18;--ink:#fff;--mut:#D5DCE6;--dim:#5B6878;--hov:#182230}
++*{box-sizing:border-box}
++body{margin:0;background:var(--plate);color:var(--ink);font:13px/1.4 "Segoe UI",system-ui,sans-serif;padding:20px}
++h1{font-size:20px;margin:0 0 4px}.lead{color:var(--mut);margin:0 0 18px}
++.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(520px,1fr));gap:18px}
++.fr{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:14px;min-width:0}
++.fr>h2{font-size:14px;margin:0;color:var(--ink)}.fr>h2 b{color:var(--acc);margin-right:6px}.fr>p{margin:2px 0 10px;color:var(--mut);font-size:12px}
++.vw{background:var(--plate);border:1px solid var(--rule);border-radius:8px;padding:10px;overflow:auto;max-height:430px}
++.c{background:var(--sub);border:1px solid var(--edge);border-radius:10px;padding:10px;margin-bottom:8px}
++.hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.hd b{font-size:13px}.m{color:var(--mut);font-size:11px}
++.chip{display:inline-block;border-radius:10px;padding:1px 8px;font-size:10px;font-weight:600;color:#fff}
++.chip.OK{background:var(--ok)}.chip.OUT{background:var(--bad)}.chip.ONGOING{background:var(--acc)}.chip.NEW{background:var(--warn);color:#111}
++table{border-collapse:collapse;width:100%;font-size:11px}th{color:var(--mut);text-align:left;font-weight:600;border-bottom:1px solid var(--rule);padding:3px 6px;white-space:nowrap}td{padding:3px 6px;border-bottom:1px solid #1B2531;white-space:nowrap}tr:hover td{background:var(--hov)}
++.out{color:var(--bad);font-weight:700}.ong{color:var(--acc)}
++.bar{height:8px;border-radius:4px;background:var(--rule);overflow:hidden;display:flex;gap:1px}.bar i{display:block;height:100%}
++.ok-bg{background:var(--ok)}.out-bg{background:var(--bad)}.on-bg{background:var(--acc)}
++.row{display:flex;gap:8px}.col{flex:1;min-width:0}
++.tl{position:relative;padding-left:22px}.tl:before{content:"";position:absolute;left:7px;top:4px;bottom:4px;width:2px;background:var(--rule)}.tl .n{position:relative}.tl .n:before{content:"";position:absolute;left:-20px;top:12px;width:12px;height:12px;border-radius:50%;background:var(--acc);border:2px solid var(--plate)}.tl .n.bad:before{background:var(--bad)}
++.kb{display:flex;gap:8px}.kb .col{background:var(--sub);border:1px solid var(--edge);border-radius:8px;padding:6px}.kb h4{margin:0 0 6px;font-size:11px;color:var(--mut)}
++.lot{background:var(--panel);border:1px solid var(--edge);border-left:3px solid var(--ok);border-radius:6px;padding:5px 7px;margin-bottom:5px;font-size:11px}.lot.OUT{border-left-color:var(--bad)}.lot.ONGOING{border-left-color:var(--acc)}
++.gt{position:relative;height:26px;border-bottom:1px solid #1B2531}.gt span{position:absolute;top:5px;height:16px;border-radius:4px;font-size:9px;padding:0 4px;line-height:16px;overflow:hidden;color:#fff}
++.gl{display:grid;grid-template-columns:60px 1fr;align-items:center;font-size:11px}
++.hm{display:grid;gap:3px}.hm div{border-radius:5px;padding:6px 4px;text-align:center;font-size:11px}
++.tile{background:var(--sub);border:1px solid var(--edge);border-radius:10px;padding:10px}.tile .big{font-size:24px;font-weight:700}
++.tg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
++.pill{display:inline-block;border:1px solid var(--rule);background:var(--accs);border-radius:12px;padding:3px 11px;margin:0 4px 6px 0;font-size:11px;cursor:default}.pill.on{background:var(--acc)}
++.car{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}.car .c{min-width:200px;margin:0}
++.dn{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;flex:none}.dn span{width:40px;height:40px;border-radius:50%;background:var(--sub);display:grid;place-items:center;font-weight:700;font-size:13px}
++.ev{display:grid;grid-template-columns:48px 8px 1fr;gap:8px;padding:5px 0;border-bottom:1px solid #1B2531;font-size:11px}.ev i{width:8px;height:8px;border-radius:50%;margin-top:4px}
++.at{background:var(--bads);border:1px solid var(--bad);border-radius:8px;padding:8px;margin-bottom:8px;font-size:11px}
++details{margin-left:12px}summary{cursor:pointer;padding:2px 0;color:var(--mut)}summary b{color:var(--ink)}
++.sp{vertical-align:middle}
++</style>
++</head>
++<body>
++<h1>Lot tracking &gt; Per shift: 20 mockups</h1>
++<p class="lead">Same sample data in every mockup (6 shifts, 4 machines). Palette and fields follow the Dashboard (dark console): DATE, MACHINE, WAFER, ROWBAR NO., START / END, AVERAGE, VS LIMITS (UCL 0.5200 / CL 0.4800 / LCL 0.4400), OPERATOR, NEW chip, OUT count. Read-only (viewer rules unchanged). Tell me the number you want.</p>
++<div class="grid" id="g"></div>
++<script>
++const pad=n=>String(n).padStart(2,'0'),M=['DC-01','DC-02','DC-03','DC-04'],OP=['Anna','Jeamie','Fatima','Genelyn'],U=.52,L=.44,CL=.48;
++let sd=7;const rnd=()=>(sd=(sd*9301+49297)%233280)/233280;
++const S=[['Night','2026-12-13',1],['Day','2026-12-12',0],['Night','2026-12-12',0],['Day','2026-12-11',0],['Night','2026-12-11',0],['Day','2026-12-10',0]].map(([s,d,nw],i)=>{
++ const n=7+Math.floor(rnd()*3),base=s=='Day'?7:19,lots=[];
++ for(let j=0;j<n;j++){const h=(base+Math.floor(j*1.3))%24,mi=(j*13)%60,ong=i==0&&j>=n-2,a=.445+rnd()*.07+(rnd()>.86?.06:0);
++  lots.push({m:M[j%4],w:'1206'+(1+(i+j)%3)+'AP0'+(1+j%7),r:1+(j>>1),h,mi,t:pad(h)+':'+pad(mi),e:pad((h+1)%24)+':'+pad((mi+35)%60),a:ong?null:a,st:ong?'ONGOING':(a>U||a<L?'OUT':'OK'),op:OP[j%4]});}
++ const out=lots.filter(x=>x.st=='OUT').length,on=lots.filter(x=>x.st=='ONGOING').length,v=lots.filter(x=>x.a!=null);
++ return {s,d,nw,lots,out,on,ok:n-out-on,k:s+' | '+d,mc:new Set(lots.map(x=>x.m)).size,avg:v.reduce((p,x)=>p+x.a,0)/v.length,base};});
++const chip=s=>`<span class="chip ${s}">${s}</span>`,av=l=>l.a==null?'<span class="ong">-</span>':`<span class="${l.st=='OUT'?'out':''}">${l.a.toFixed(4)}</span>`;
++const hdr=s=>`<div class="hd"><b>${s.k}</b>${s.nw?'<span class="chip NEW">NEW</span>':''}<span class="m">${s.lots.length} lots · ${s.mc} machines</span>${s.out?`<span class="chip OUT">${s.out} OUT</span>`:''}</div>`;
++const T=(l,k=99)=>`<table><tr><th>MACHINE</th><th>WAFER</th><th>ROWBAR</th><th>START</th><th>END</th><th>AVERAGE</th><th>VS LIMITS</th><th>OPERATOR</th></tr>${l.slice(0,k).map(x=>`<tr><td>${x.m}</td><td>${x.w}</td><td>${x.r}</td><td>${x.t}</td><td>${x.e}</td><td>${av(x)}</td><td>${chip(x.st)}</td><td>${x.op}</td></tr>`).join('')}</table>`;
++const seg=s=>`<div class="bar">${s.lots.map(x=>`<i style="flex:1" class="${x.st=='OUT'?'out-bg':x.st=='ONGOING'?'on-bg':'ok-bg'}"></i>`).join('')}</div>`;
++const sp=(l,w=120,h=34)=>{const v=l.filter(x=>x.a!=null),y=a=>h-(a-.40)/.18*h,p=v.map((x,i)=>`${(i/(v.length-1||1))*w},${y(x.a)}`).join(' ');return `<svg class="sp" width="${w}" height="${h}"><rect x="0" y="${y(U)}" width="${w}" height="${y(L)-y(U)}" fill="#12301E"/><polyline points="${p}" fill="none" stroke="#3B82F6" stroke-width="1.6"/>${v.map((x,i)=>`<circle cx="${(i/(v.length-1||1))*w}" cy="${y(x.a)}" r="2.4" fill="${x.st=='OUT'?'#E5484D':'#3B82F6'}"/>`).join('')}</svg>`};
++const D=[
++['Classic cards','Closest to today: one card per shift, header with counts, table inside.',()=>S.slice(0,2).map(s=>`<div class="c">${hdr(s)}${T(s.lots,4)}</div>`).join('')],
++['Timeline rail','Vertical rail, newest shift on top; red node when a shift has OUT lots.',()=>`<div class="tl">${S.slice(0,4).map(s=>`<div class="n ${s.out?'bad':''}"><div class="c">${hdr(s)}${seg(s)}${T(s.lots,2)}</div></div>`).join('')}</div>`],
++['Kanban by machine','Latest shift, one column per machine, lot cards coloured by status.',()=>`<div class="kb">${M.map(m=>`<div class="col"><h4>${m}</h4>${S[1].lots.filter(x=>x.m==m).map(x=>`<div class="lot ${x.st}"><b>${x.w}</b><br>${x.t}-${x.e} · ${av(x)}</div>`).join('')}</div>`).join('')}</div>`],
++['Gantt swimlane','Machines as lanes, lots as bars on the 12-hour shift axis.',()=>{const s=S[1];return `<div class="hd m" style="margin-bottom:4px">${s.k}</div>`+M.map(m=>`<div class="gl"><span>${m}</span><div class="gt">${s.lots.filter(x=>x.m==m).map(x=>{const o=((x.h-s.base+24)%24+x.mi/60)/12*92;return `<span class="${x.st=='OUT'?'out-bg':x.st=='ONGOING'?'on-bg':'ok-bg'}" style="left:${o}%;width:10%">${x.w.slice(-3)}</span>`}).join('')}</div></div>`).join('')}],
++['Heatmap machine x shift','One glance: darker red = more OUT lots in that cell.',()=>`<div class="hm" style="grid-template-columns:50px repeat(6,1fr)"><div></div>${S.map(s=>`<div class="m">${s.d.slice(5)} ${s.s[0]}</div>`).join('')}${M.map(m=>`<div class="m" style="text-align:left">${m}</div>`+S.map(s=>{const l=s.lots.filter(x=>x.m==m),o=l.filter(x=>x.st=='OUT').length;return `<div style="background:rgba(229,72,77,${o?.25+o*.3:0}); background-color:${o?'':'#12301E'}">${l.length}${o?` · ${o}!`:''}</div>`}).join('')).join('')}</div>`],
++['KPI tiles + sparkline','Big number per shift with an average trend against the UCL/LCL band.',()=>`<div class="tg">${S.map(s=>`<div class="tile"><div class="m">${s.k}</div><div class="big">${s.lots.length}</div><div class="m">${s.out?`<span class="out">${s.out} OUT</span>`:'all OK'} · ${s.mc} mach.</div>${sp(s.lots,110,30)}</div>`).join('')}</div>`],
++['Master / detail','Left: shift list. Right: lots of the selected shift (full table).',()=>`<div class="row"><div style="width:150px">${S.map((s,i)=>`<div class="c" style="padding:6px;${i==0?'border-color:#3B82F6;background:#17304F':''}"><b style="font-size:11px">${s.k}</b><div class="m">${s.lots.length} lots${s.out?` · ${s.out} OUT`:''}</div></div>`).join('')}</div><div class="col">${hdr(S[0])}${T(S[0].lots)}</div></div>`],
++['Dense grouped table','One long table, shift header rows, for people who scan a lot.',()=>`<table><tr><th>MACHINE</th><th>WAFER</th><th>START</th><th>AVERAGE</th><th>VS LIMITS</th></tr>${S.slice(0,3).map(s=>`<tr><td colspan="5" style="background:#14284A"><b>${s.k}</b> <span class="m">${s.lots.length} lots · ${s.out} OUT</span></td></tr>`+s.lots.slice(0,3).map(x=>`<tr><td>${x.m}</td><td>${x.w}</td><td>${x.t}</td><td>${av(x)}</td><td>${chip(x.st)}</td></tr>`).join('')).join('')}</table>`],
++['Calendar week','Day / Night cells per date; click a cell to open the shift.',()=>{const ds=['2026-12-13','2026-12-12','2026-12-11','2026-12-10'];return `<div class="hm" style="grid-template-columns:44px repeat(4,1fr)"><div></div>${ds.map(d=>`<div class="m">${d.slice(5)}</div>`).join('')}${['Day','Night'].map(k=>`<div class="m" style="text-align:left">${k}</div>`+ds.map(d=>{const s=S.find(x=>x.d==d&&x.s==k);return s?`<div style="background:${s.out?'#3C1A18':'#12301E'};border:1px solid ${s.out?'#E5484D':'#243040'}"><b>${s.lots.length}</b><div class="m">${s.out?s.out+' OUT':'OK'}</div></div>`:`<div style="background:#101720" class="m">-</div>`}).join('')).join('')}</div>`}],
++['Swipe carousel','Compact cards in a horizontal strip (good for a small window).',()=>`<div class="car">${S.map(s=>`<div class="c">${hdr(s)}${seg(s)}<div class="m" style="margin-top:6px">avg ${s.avg.toFixed(4)}</div>${sp(s.lots,180,30)}</div>`).join('')}</div>`],
++['Day vs Night per date','Each date is one row: Day on the left, Night on the right.',()=>['2026-12-12','2026-12-11'].map(d=>`<div class="m" style="margin:4px 0">${d}</div><div class="row">${['Day','Night'].map(k=>{const s=S.find(x=>x.d==d&&x.s==k);return `<div class="col c">${hdr(s)}${seg(s)}${T(s.lots,2)}</div>`}).join('')}</div>`).join('')],
++['Donut per shift','Status ring (OK / OUT / ONGOING) with the lot count in the middle.',()=>`<div class="tg">${S.slice(0,6).map(s=>{const a=s.ok/s.lots.length*360,b=a+s.out/s.lots.length*360;return `<div class="tile row" style="align-items:center"><div class="dn" style="background:conic-gradient(#2EA043 0 ${a}deg,#E5484D ${a}deg ${b}deg,#3B82F6 ${b}deg 360deg)"><span>${s.lots.length}</span></div><div><b style="font-size:11px">${s.s} ${s.d.slice(5)}</b><div class="m">${s.ok} OK · ${s.out} OUT${s.on?' · '+s.on+' ON':''}</div></div></div>`}).join('')}</div>`],
++['Machine x shift matrix','Chips with the lot count; red chip = at least one OUT.',()=>`<table><tr><th></th>${S.map(s=>`<th>${s.d.slice(5)} ${s.s[0]}</th>`).join('')}</tr>${M.map(m=>`<tr><td><b>${m}</b></td>${S.map(s=>{const l=s.lots.filter(x=>x.m==m),o=l.some(x=>x.st=='OUT');return `<td>${l.length?`<span class="chip ${o?'OUT':'OK'}">${l.length}</span>`:'<span class="m">-</span>'}</td>`}).join('')}</tr>`).join('')}</table>`],
++['Segmented progress','Every lot is one segment of the shift bar; ONGOING is blue.',()=>S.slice(0,5).map(s=>`<div style="margin-bottom:10px"><div class="hd"><b>${s.k}</b>${s.nw?'<span class="chip NEW">NEW</span>':''}<span class="m">${s.ok}/${s.lots.length} done OK</span></div><div style="margin-top:4px;height:14px" class="bar">${s.lots.map(x=>`<i title="${x.w}" style="flex:1" class="${x.st=='OUT'?'out-bg':x.st=='ONGOING'?'on-bg':'ok-bg'}"></i>`).join('')}</div></div>`).join('')],
++['Activity feed','Reads like a log: newest event first, grouped by time.',()=>S[0].lots.slice().reverse().concat(S[1].lots.slice(0,3)).map(x=>`<div class="ev"><span class="m">${x.t}</span><i class="${x.st=='OUT'?'out-bg':x.st=='ONGOING'?'on-bg':'ok-bg'}"></i><span><b>${x.m}</b> · ${x.w} rowbar ${x.r} · ${av(x)} ${chip(x.st)} <span class="m">${x.op}</span></span></div>`).join('')],
++['Pill tabs per shift','Pick a shift pill, see only that shift (keeps the page short).',()=>S.map((s,i)=>`<span class="pill ${i==1?'on':''}">${s.s} ${s.d.slice(5)}${s.out?' •':''}</span>`).join('')+`<div class="c">${hdr(S[1])}${T(S[1].lots)}</div>`],
++['Wafer cards','Inside a shift, group by wafer: machines, range and status per wafer.',()=>{const w={};S[1].lots.forEach(x=>(w[x.w]=w[x.w]||[]).push(x));return `<div class="hd" style="margin-bottom:6px"><b>${S[1].k}</b></div><div class="tg">${Object.entries(w).map(([k,l])=>{const v=l.filter(x=>x.a!=null).map(x=>x.a);return `<div class="tile"><b>${k}</b><div class="m">${l.map(x=>x.m).join(', ')}</div><div style="margin:4px 0">${v.length?Math.min(...v).toFixed(3)+' - '+Math.max(...v).toFixed(3):'-'}</div>${l.some(x=>x.st=='OUT')?chip('OUT'):chip('OK')}</div>`}).join('')}</div>`}],
++['Strip chart + list','Dot plot of each lot average against UCL / CL / LCL, list below.',()=>{const s=S[1],w=480,h=110,y=a=>h-(a-.40)/.18*h,v=s.lots;return `<svg width="100%" viewBox="0 0 ${w} ${h}"><line x1="0" x2="${w}" y1="${y(U)}" y2="${y(U)}" stroke="#E5484D" stroke-dasharray="4 3"/><line x1="0" x2="${w}" y1="${y(CL)}" y2="${y(CL)}" stroke="#2EA043" stroke-dasharray="4 3"/><line x1="0" x2="${w}" y1="${y(L)}" y2="${y(L)}" stroke="#E5484D" stroke-dasharray="4 3"/>${v.filter(x=>x.a!=null).map((x,i)=>`<circle cx="${20+i*(w-40)/(v.length-1)}" cy="${y(Math.min(.58,Math.max(.42,x.a)))}" r="5" fill="${x.st=='OUT'?'#E5484D':'#3B82F6'}"/>`).join('')}</svg>${T(v,3)}`}],
++['Tree (Date > Shift > Machine)','Collapsible hierarchy, handy when many dates are loaded.',()=>['2026-12-12','2026-12-11'].map(d=>`<details open><summary><b>${d}</b></summary>${['Day','Night'].map(k=>{const s=S.find(x=>x.d==d&&x.s==k);return `<details open><summary><b>${k}</b> <span class="m">${s.lots.length} lots${s.out?` · ${s.out} OUT`:''}</span></summary>${M.slice(0,2).map(m=>`<details><summary>${m} <span class="m">${s.lots.filter(x=>x.m==m).length}</span></summary>${s.lots.filter(x=>x.m==m).map(x=>`<div class="m" style="margin-left:14px">${x.w} · ${x.t} · ${av(x)} ${chip(x.st)}</div>`).join('')}</details>`).join('')}</details>`}).join('')}</details>`).join('')],
++['Command center','Needs-attention strip first (OUT / ONGOING), then compact shift cards.',()=>{const o=S.flatMap(s=>s.lots.filter(x=>x.st=='OUT').map(x=>({...x,k:s.k}))).slice(0,3);return `<div class="at"><b>NEEDS ATTENTION</b> ${o.length} lots outside limits${o.map(x=>`<div class="m">${x.k} · ${x.m} · ${x.w} · <span class="out">${x.a.toFixed(4)}</span></div>`).join('')}</div><div class="tg">${S.slice(0,3).map(s=>`<div class="tile">${hdr(s)}${seg(s)}${sp(s.lots,130,28)}</div>`).join('')}</div>`}]
++];
++document.getElementById('g').innerHTML=D.map(([t,d,f],i)=>`<section class="fr"><h2><b>#${i+1}</b>${t}</h2><p>${d}</p><div class="vw">${f()}</div></section>`).join('');
++</script>
++</body>
++</html>
+-- 
+2.43.0
+

@@ -310,6 +310,19 @@ public static class DashEndorsement
                 card.MasterTrendNativeFactory = () => DashTrendChart.BuildAll(masterSeries, cap, "Master trend  -  ");
                 card.MasterTrendMetrics = new(); card.TrendImage = null; card.MasterTrendNote = "";
             }
+            // PNG pa rin ang ipinapakita: sabihin kung bakit (walang xlsx / walang mabasang point), para alam kung ano ang kulang
+            if (card.TrendNativeFactory == null)
+            {
+                const string why = "  -  PNG only: no readable trend data (trend_latest.xlsx) on the Server yet. Run Trend in BMWW once (see dashboard.log if it still shows this).";
+                if (card.TrendMetrics.Count > 0) card.TrendMetricsCaption += why;
+                else if (card.TrendLatestCaption.Length > 0) card.TrendLatestCaption += why;
+            }
+            if (card.MasterTrendNativeFactory == null)
+            {
+                const string why = "  -  PNG only: no readable master_trend.xlsx on the Server yet (see dashboard.log if it still shows this).";
+                if (card.MasterTrendMetrics.Count > 0) card.MasterTrendMetricsCaption += why;
+                else if (card.TrendImageCaption.Length > 0) card.TrendImageCaption += why;
+            }
         }
         catch (Exception ex) { DashLog.Error("Native endorsement trend " + m.Pc, ex); }
         card.TrendText = (mt == null && !latestIn && m.MasterTrendFile.Length == 0) ? "No data" : "";

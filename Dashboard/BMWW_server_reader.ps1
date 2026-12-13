@@ -170,6 +170,27 @@ function Sync-Newest([string]$srcDir, [string]$dstDir) {
     return $n
 }
 
+# S4-11: kapag wala pa ang trend_latest.xlsx sa Server, ang Dashboard ay gumagamit ng pinakabagong dated Excel ng Run Trend (trend\trend\[petsa]\trend-*.xlsx)
+# para tunay na chart at data points pa rin ang ipakita (hindi png). Isa lang ang kinokopya (ang pinakabago); ang mas luma sa cache ay binubura.
+function Sync-NewestDatedTrend([string]$srcDir, [string]$dstDir) {
+    $n = 0
+    if (-not (Test-Path -LiteralPath $srcDir)) { return $n }
+    $srcRoot = (Get-Item -LiteralPath $srcDir).FullName.TrimEnd('\') + '\'
+    $f = Get-ChildItem -LiteralPath $srcDir -Filter 'trend-*.xlsx' -File -Recurse | Where-Object { $_.Name -notlike '~*' } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+    $keep = ''
+    if ($f) {
+        $rel = $f.FullName.Substring($srcRoot.Length)
+        $keep = (Join-Path $dstDir $rel).ToLowerInvariant()
+        $n += Sync-File $f.FullName (Join-Path $dstDir $rel)
+    }
+    if (Test-Path -LiteralPath $dstDir) {
+        foreach ($c in @(Get-ChildItem -LiteralPath $dstDir -Filter 'trend-*.xlsx' -File -Recurse)) {
+            if ($c.FullName.ToLowerInvariant() -ne $keep) { Remove-Item -LiteralPath $c.FullName -Force }
+        }
+    }
+    return $n
+}
+
 # S6-07: dalawang pass para hindi maantala ang status ng isang machine ng mabigat na sync ng ibang machine.
 # Pass 1 (mabilis): status, ongoing, master unit ng LAHAT ng machine. Pass 2 (mabigat): Master / Calibration, lot tracking, trend.
 function Sync-SenderFast([string]$sd, [string]$cd) {
@@ -193,6 +214,7 @@ function Sync-SenderSlow([string]$sd, [string]$cd) {
     foreach ($rel in @('trend', 'trend\trend', 'trend\master_trend')) {
         $n += Sync-Folder (Join-Path $sd $rel) (Join-Path $cd $rel) @('*.png', 'master_trend*.xlsx', 'trend_latest.xlsx') $null
     }
+    $n += Sync-NewestDatedTrend (Join-Path $sd 'trend\trend') (Join-Path $cd 'trend\trend')
     return $n
 }
 

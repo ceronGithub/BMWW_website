@@ -714,6 +714,11 @@ public partial class MainWindow : Window
                     vm.MasterTrendMetrics = new();
                     vm.MasterTrend = new ImageItemVm { Caption = ImgKeys.MasterTrend };
                 }
+                // PNG pa rin ang ipinapakita: sabihin kung bakit (walang xlsx / walang mabasang point)
+                if (vm.TrendNative == null && vm.HasTrendMetrics)
+                    vm.TrendMetricsCaption += "  -  PNG only: no readable trend data (trend_latest.xlsx) on the Server yet. Run Trend in BMWW once (see dashboard.log if it still shows this).";
+                if (vm.MasterTrendNative == null && vm.HasMasterTrendMetrics)
+                    vm.MasterTrendMetricsCaption += "  -  PNG only: no readable master_trend.xlsx on the Server yet (see dashboard.log if it still shows this).";
             }
             catch (Exception ex) { DashLog.Error("Native trend chart " + m.Name, ex); }
             imageCards.Add(vm);
