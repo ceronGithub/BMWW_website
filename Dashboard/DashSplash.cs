@@ -4,6 +4,7 @@
 //           fade-out ang loading screen at fade-in ang Dashboard. Hindi ginagalaw ang MainWindow (opacity lang ng laman nito).
 // DEPENDS : App.xaml.cs (OnStartup)
 // VERSION : v2 | 2026-12-13 | design #17 "Data grid" (pinili ni Ceron), 5 segundo
+//           v3 | 2026-12-13 | animation: gumuguhit na linya, sunod-sunod na data point, fade-in ng teksto, Loading na may gumagalaw na tuldok
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -76,20 +77,48 @@ public static class DashSplash
     private static Window Build()
     {
         // Design #17 "Data grid" (pinili ni Ceron, 2026-12-13): tuldok na grid sa background, linya ng chart sa ilalim, teksto sa kaliwa-itaas.
+        // v3: animation #1 (gumuguhit ang linya), #2 (sunod-sunod na lumalabas ang data point), #3 (sunod-sunod na fade-in ng teksto), #4 (Loading na may gumagalaw na tuldok).
         var seg = new FontFamily("Segoe UI");
+        var animations = new List<Action>();   // sinisimulan lahat pagkatapos mag-Loaded ng splash window
+
         TextBlock Tb(string text, double size, FontWeight weight, Brush color, Thickness margin) =>
             new TextBlock { Text = text, FontSize = size, FontWeight = weight, Foreground = color, Margin = margin, FontFamily = seg };
 
+        // #3: nakatago muna (Opacity 0, 10 px sa ibaba); bahagyang umaangat at lumalabas pagdating ng beginMs
+        TextBlock FadeIn(TextBlock t, int beginMs)
+        {
+            var move = new TranslateTransform(0, 10);
+            t.RenderTransform = move;
+            t.Opacity = 0;
+            animations.Add(() =>
+            {
+                var begin = TimeSpan.FromMilliseconds(beginMs);
+                var ease = new QuadraticEase { EasingMode = EasingMode.EaseOut };
+                t.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(600)) { BeginTime = begin, EasingFunction = ease });
+                move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(600)) { BeginTime = begin, EasingFunction = ease });
+            });
+            return t;
+        }
+
         var muted = Br(143, 163, 191);
         var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(48, 56, 0, 0) };
-        stack.Children.Add(Tb("TPC-TDK DASHBOARD", 32, FontWeights.Bold, Brushes.White, new Thickness(0)));
-        stack.Children.Add(Tb("MADE BY SLIDER ENGRS.", 13, FontWeights.SemiBold, muted, new Thickness(0, 6, 0, 20)));
-        stack.Children.Add(Tb("MAIN SOFTWARE DEVELOPER", 11, FontWeights.Normal, muted, new Thickness(0)));
-        stack.Children.Add(Tb("CALSE\u00D1A, CERON MATTHEW P.", 15, FontWeights.SemiBold, Brushes.White, new Thickness(0, 4, 0, 0)));
+        stack.Children.Add(FadeIn(Tb("TPC-TDK DASHBOARD", 32, FontWeights.Bold, Brushes.White, new Thickness(0)), 300));
+        stack.Children.Add(FadeIn(Tb("MADE BY SLIDER ENGRS.", 13, FontWeights.SemiBold, muted, new Thickness(0, 6, 0, 20)), 800));
+        stack.Children.Add(FadeIn(Tb("MAIN SOFTWARE DEVELOPER", 11, FontWeights.Normal, muted, new Thickness(0)), 1300));
+        stack.Children.Add(FadeIn(Tb("CALSE\u00D1A, CERON MATTHEW P.", 15, FontWeights.SemiBold, Brushes.White, new Thickness(0, 4, 0, 0)), 1600));
 
-        var loading = Tb("Loading...", 12, FontWeights.Normal, muted, new Thickness(48, 200, 0, 0));
+        // #4: "Loading." -> "Loading.." -> "Loading..." paulit-ulit (patunay na hindi nag-hang ang app)
+        var loading = Tb("Loading.", 12, FontWeights.Normal, muted, new Thickness(48, 200, 0, 0));
         loading.HorizontalAlignment = HorizontalAlignment.Left;
         loading.VerticalAlignment = VerticalAlignment.Top;
+        animations.Add(() =>
+        {
+            var dotsText = new StringAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(1200), RepeatBehavior = RepeatBehavior.Forever };
+            dotsText.KeyFrames.Add(new DiscreteStringKeyFrame("Loading.", KeyTime.FromTimeSpan(TimeSpan.Zero)));
+            dotsText.KeyFrames.Add(new DiscreteStringKeyFrame("Loading..", KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(400))));
+            dotsText.KeyFrames.Add(new DiscreteStringKeyFrame("Loading...", KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(800))));
+            loading.BeginAnimation(TextBlock.TextProperty, dotsText);
+        });
 
         // tuldok na grid (bawat 20 px, radius 1.5)
         var tile = new DrawingGroup();
@@ -101,12 +130,49 @@ public static class DashSplash
             Viewbox = new Rect(0, 0, 20, 20), ViewboxUnits = BrushMappingMode.Absolute,
         };
 
-        // linya ng chart sa ilalim (640 x 150)
-        var line = new System.Windows.Shapes.Polyline { Stroke = Br(59, 130, 246), StrokeThickness = 3 };
+        // linya ng chart sa ilalim (640 x 150). Ang x ay isinukat (12..614) para hindi maputol ang huling point sa gilid ng window.
+        const double chartWidth = 640, chartHeight = 150;
+        const int drawMs = 3000, drawBeginMs = 300;    // #1: 3 segundo ang pagguhit ng linya, mula kaliwa pakanan
+        var line = new System.Windows.Shapes.Polyline { Stroke = Br(59, 130, 246), StrokeThickness = 3, StrokeLineJoin = PenLineJoin.Round };
+        var pointDots = new Canvas { Width = chartWidth, Height = chartHeight };
         foreach (var (x, y) in new[] { (0, 120), (80, 100), (160, 112), (240, 70), (320, 84), (400, 40), (480, 58), (560, 24), (640, 36) })
-            line.Points.Add(new Point(x, y));
-        var chart = new Canvas { Width = 640, Height = 150, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom };
-        chart.Children.Add(line);
+        {
+            double px = 12 + x * 0.94;
+            line.Points.Add(new Point(px, y));
+
+            // #2: bilog sa bawat sulok; lumalabas (pop) sa sandaling dumaan ang linya
+            var scale = new ScaleTransform(0.3, 0.3);
+            var dot = new System.Windows.Shapes.Ellipse
+            {
+                Width = 9, Height = 9, Fill = Br(147, 197, 253), Stroke = Br(59, 130, 246), StrokeThickness = 2,
+                RenderTransform = scale, RenderTransformOrigin = new Point(0.5, 0.5), Opacity = 0,
+            };
+            Canvas.SetLeft(dot, px - 4.5);
+            Canvas.SetTop(dot, y - 4.5);
+            pointDots.Children.Add(dot);
+            int dotBeginMs = drawBeginMs + (int)(px / chartWidth * drawMs);
+            animations.Add(() =>
+            {
+                var begin = TimeSpan.FromMilliseconds(dotBeginMs);
+                var pop = TimeSpan.FromMilliseconds(250);
+                dot.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, pop) { BeginTime = begin });
+                var ease = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.6 };
+                scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.3, 1, pop) { BeginTime = begin, EasingFunction = ease });
+                scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.3, 1, pop) { BeginTime = begin, EasingFunction = ease });
+            });
+        }
+
+        // #1: ang clip ang lumalapad (0 -> buong lapad), kaya "gumuguhit" ang linya. Linear para tugma ang oras ng mga point.
+        var clip = new RectangleGeometry(new Rect(0, 0, 0, chartHeight));
+        var lineCanvas = new Canvas { Width = chartWidth, Height = chartHeight, Clip = clip };
+        lineCanvas.Children.Add(line);
+        animations.Add(() => clip.BeginAnimation(RectangleGeometry.RectProperty,
+            new RectAnimation(new Rect(0, 0, 0, chartHeight), new Rect(0, 0, chartWidth, chartHeight), TimeSpan.FromMilliseconds(drawMs))
+            { BeginTime = TimeSpan.FromMilliseconds(drawBeginMs) }));
+
+        var chart = new Grid { Width = chartWidth, Height = chartHeight, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom };
+        chart.Children.Add(lineCanvas);
+        chart.Children.Add(pointDots);
 
         var grid = new Grid();
         grid.Children.Add(new Border { Background = dots });
@@ -122,7 +188,15 @@ public static class DashSplash
             Content = new Border { Background = Br(10, 14, 20), BorderBrush = Br(27, 38, 56), BorderThickness = new Thickness(1), Child = grid },
             Opacity = 0,
         };
-        w.Loaded += (_, _) => w.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(450)));
+        w.Loaded += (_, _) =>
+        {
+            w.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(450)));
+            foreach (var start in animations)
+            {
+                try { start(); }
+                catch (Exception ex) { DashLog.Error("Splash animation", ex); }    // palamuti lang; huwag hayaang pumigil sa pagbukas ng Dashboard
+            }
+        };
         return w;
     }
 }

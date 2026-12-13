@@ -272,3 +272,5 @@ Paano naisusulat: Dashboard ay sumusulat ng [Sender folder]\lot_tracking\row_edi
 - BMWW_server_reader.ps1 ay kinokopya na rin ang row_edits.json (i-Update ang BAT).
 - Hindi ginalaw: main table ng Lot tracking, group tables, S4-15, S4-27 (HOLD), S4-14 c / d.
 Mga file: Dashboard\RowEdits.cs (bago; RowEditStore, OperatorWindow), Dashboard\LotShiftView.cs, DashModels.cs, DashLoader.cs, BMWW_server_reader.ps1, LotTracking.cs, LotView.xaml.cs.
+
+BAGO (2026-12-13, Dashboard splash animation): DashSplash.Build lang. (1) gumuguhit ang asul na linya mula kaliwa pakanan (3 segundo, clip na lumalapad), (2) lumalabas (pop) ang bilog sa bawat sulok kasabay ng linya, (3) sunod-sunod na fade-in at pag-angat ng title, "MADE BY SLIDER ENGRS.", "MAIN SOFTWARE DEVELOPER" at pangalan, (4) "Loading." / "Loading.." / "Loading..." na gumagalaw. Hindi ginalaw ang Begin / Reveal at ang 5 segundo. Hindi pa na-build / na-test sa Windows (walang dotnet).
