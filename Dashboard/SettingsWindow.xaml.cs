@@ -67,18 +67,18 @@ public partial class SettingsWindow : Window
 
     // ---------- VW-04: PC role (viewer o main PC) at mga hakbang ng setup ----------
 
-    private TextBlock _roleTitle = null!, _roleText = null!;
+    private System.Windows.Controls.TextBlock _roleTitle = null!, _roleText = null!;
 
     /// <summary>Card sa ilalim ng Server path: sinasabi kung VIEWER PC o MAIN PC ang PC na ito ayon sa mga path sa mga box (nagbabago habang nagta-type) at ang mga hakbang ng setup ng viewer.</summary>
     private void BuildRoleCard()
     {
-        if (ServerBox.Parent is not Grid serverRow || serverRow.Parent is not StackPanel host) return;
-        _roleTitle = new TextBlock { FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap };
-        _roleText = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Palette.Get("MutedBrush") };
-        var inner = new StackPanel();
+        if (ServerBox.Parent is not System.Windows.Controls.Grid serverRow || serverRow.Parent is not System.Windows.Controls.StackPanel host) return;
+        _roleTitle = new System.Windows.Controls.TextBlock { FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap };
+        _roleText = new System.Windows.Controls.TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Palette.Get("MutedBrush") };
+        var inner = new System.Windows.Controls.StackPanel();
         inner.Children.Add(_roleTitle);
         inner.Children.Add(_roleText);
-        var card = new Border
+        var card = new System.Windows.Controls.Border
         {
             Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(12, 8, 12, 10), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
             Background = Palette.Get("SubtleBrush"), BorderBrush = Palette.Get("CardEdgeBrush"), Child = inner,

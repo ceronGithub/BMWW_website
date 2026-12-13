@@ -538,7 +538,7 @@ public partial class SettingsView : UserControl
         if (error != null)
         {
             Reveal(bad!);
-            bad.Focus();
+            bad!.Focus();
             MessageBox.Show(owner, error, "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
             return false;
         }
