@@ -89,7 +89,14 @@ public partial class App : Application
         Clo1aAutoWatcher.EnsureRunning();     // Sheet3 #6: naka-install pero patay (hal. pagkatapos ng update) = simulan ulit
         DashTheme.Apply();
         DarkTitleBar.Register();     // madilim din ang title bar ng bawat window
+        // Splash fix (2026-12-13): ang window ng StartupUri ay ginagawa PAGKATAPOS ng OnStartup, kaya null pa ang MainWindow nang tawagin ang
+        // DashSplash.Begin at tahimik itong lumalabas (walang splash). Ngayon, ang MainWindow ay ginagawa dito mismo (kapareho ng laman ng StartupUri),
+        // itinatago muna ang laman nito ng Begin, at saka Show.
+        StartupUri = null;
         base.OnStartup(e);
-        DashSplash.Begin(this);     // Sheet 4 #5: loading screen + fade-in
+        var main = new Dashboard.MainWindow();
+        MainWindow = main;
+        DashSplash.Begin(this);     // Sheet 4 #5: loading screen + fade-in (itinatago ang laman ng MainWindow hanggang Loaded)
+        main.Show();
     }
 }
