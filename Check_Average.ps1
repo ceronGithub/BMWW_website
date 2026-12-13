@@ -1,8 +1,8 @@
 # Check_Average.ps1 - Finds why AVERAGE is blank (improvement #9: no graph) and fixes what can be fixed.
-# Same rule as BMWW: AVERAGE = cells L18, L19, L20 of the lot DATA file.
+# Same rule as BMWW: AVERAGE = row "Average", column "Mww" of the [Summary] table of the lot DATA file (the real average of the rowbar).
 # DIAGNOSE (always) is READ ONLY. It writes only inside Check_Average_result (next to this script): report.txt + up to 3 sample CSV.
 # FIX (only if you answer Y, or run with -Fix; never with -NoFix): for a DONE lot with no AVERAGE whose DATA file already has
-#   numbers in L18-L20, it clears AverageTries / AverageFileTime in lot_tracking.json so BMWW reads the AVERAGE again.
+#   a number in Summary > Average > Mww, it clears AverageTries / AverageFileTime in lot_tracking.json so BMWW reads the AVERAGE again.
 #   A backup of lot_tracking.json is saved in Check_Average_result first. It never writes an AVERAGE itself and never touches a DATA file.
 #   BMWW must be closed for the fix (a running BMWW would write its own copy over it).
 param([string]$Folder, [switch]$Fix, [switch]$NoFix)
@@ -21,6 +21,9 @@ New-Item -ItemType Directory -Force -Path $out | Out-Null
 $report = New-Object System.Collections.Generic.List[string]
 
 # Kind: MISSING | FOLDER | NUMBERS | NONUMBER | UNREADABLE
+function Split-CsvLine([string]$line) {
+    return [regex]::Split($line, ',(?=(?:[^"]*"[^"]*")*[^"]*$)')
+}
 function Get-DataState([string]$p) {
     $s = @{ Kind = ''; Lines = 0; Numbers = 0; Cells = @(); Error = '' }
     if (-not $p -or -not (Test-Path -LiteralPath $p)) { $s.Kind = 'MISSING'; return $s }
@@ -28,15 +31,28 @@ function Get-DataState([string]$p) {
     try {
         $lines = @(Get-Content -LiteralPath $p)
         $s.Lines = $lines.Count
-        foreach ($n in 18..20) {
-            $cell = ''
-            if ($n -le $lines.Count) {
-                $cells = [regex]::Split($lines[$n - 1], ',(?=(?:[^"]*"[^"]*")*[^"]*$)')
-                if ($cells.Count -ge 12) { $cell = $cells[11].Trim().Trim('"').Trim() }
+        $value = 0.0
+        # [Summary] -> next line is the header (",WRR,Mww,PT,...") -> the row that starts with "Average"; value is in the Mww column
+        for ($i = 0; $i -lt $lines.Count - 1; $i++) {
+            if (-not $lines[$i].Trim().StartsWith('[Summary]', [StringComparison]::OrdinalIgnoreCase)) { continue }
+            $head = Split-CsvLine $lines[$i + 1]
+            $col = -1
+            for ($c = 0; $c -lt $head.Count; $c++) { if ($head[$c].Trim().Trim('"').Trim() -ieq 'Mww') { $col = $c; break } }
+            if ($col -ge 0) {
+                for ($j = $i + 2; $j -lt $lines.Count; $j++) {
+                    $cells = Split-CsvLine $lines[$j]
+                    $first = $cells[0].Trim().Trim('"').Trim()
+                    if ($first -ieq 'Average') {
+                        $cell = ''
+                        if ($col -lt $cells.Count) { $cell = $cells[$col].Trim().Trim('"').Trim() }
+                        if ([double]::TryParse($cell, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$value)) { $s.Numbers++ }
+                        $s.Cells += $cell
+                        break
+                    }
+                    if ($first -like 'Start time*') { break }
+                }
             }
-            $value = 0.0
-            if ([double]::TryParse($cell, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$value)) { $s.Numbers++ }
-            $s.Cells += $cell
+            break
         }
         if ($s.Numbers -gt 0) { $s.Kind = 'NUMBERS' } else { $s.Kind = 'NONUMBER' }
     }
@@ -72,11 +88,10 @@ foreach ($b in $blank) {
         'UNREADABLE' { $report.Add("  RESULT   : cannot read file - $($st.Error)") }
         default {
             $report.Add("  Lines    : $($st.Lines)")
-            $k = 18
-            foreach ($c in $st.Cells) { $report.Add("  L$k      : '$c'"); $k++ }
+            foreach ($c in $st.Cells) { $report.Add("  Summary Average / Mww : '$c'") }
             if ($st.Kind -eq 'NONUMBER') {
-                $report.Add('  RESULT   : no number in L18-L20 (file layout is different)')
-                if ($st.Lines -lt 20) { $report.Add("  NOTE     : the file has only $($st.Lines) line(s): the measurement did not finish, or the file was cut") }
+                $report.Add('  RESULT   : no Average under Mww in the [Summary] table (the measurement did not finish, the file was cut, or the layout is different)')
+                $report.Add("  NOTE     : the file has $($st.Lines) line(s)")
             }
             else { $report.Add("  RESULT   : $($st.Numbers) number(s) found, so BMWW can read an AVERAGE") }
             if ($samples -lt 3) { Copy-Item -LiteralPath $p -Destination $out -Force; $samples++ }

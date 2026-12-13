@@ -29,6 +29,7 @@ public static class LotConfig
     public const string Ds3 = "DS3";
     public const int LookbackDays = 30;       // [ASSUMED] mga file na mas luma rito ay hindi na bagong row
     public const int MaxAverageTries = 3;
+    public const int AverageRule = 2;         // 1 = L18-L20 (luma, mali sa rowbar); 2 = [Summary] > Average > Mww. Ang DONE na row na mas mababa ang AverageRule ay isang beses na kinukuwenta ulit sa scan
     public const int StaleMinutes = 30;       // ONGOING na walang END TIME at hindi na nagbabago ang data file nang ganito katagal = DONE na
     public const string Incomplete = "Incomplete";
     public const int LbSliders = 90;          // BAR TYPE LB
@@ -86,6 +87,7 @@ public class LotRow
     public double? Average { get; set; }
     public int? Sliders { get; set; }                  // Slider count ng DATA file (bar type)
     public int AverageTries { get; set; }
+    public int AverageRule { get; set; }                // aling rule ang gumawa ng Average (LotConfig.AverageRule); 0 = luma na JSON, kukuwentahin ulit nang isang beses
     public DateTime? AverageFileTime { get; set; }      // oras ng data file noong huling subok; nagbago = ulit ang subok ng AVERAGE
     public string DataPath { get; set; } = "";
     public string? TimePath { get; set; }
@@ -404,22 +406,36 @@ public static class LotScanner
         return t.HasValue && (DateTime.Now - t.Value).TotalSeconds < OngoingProbe.ActiveSeconds;
     }
 
-    /// <summary>Lot unit average = average ng L18, L19, L20 ng DATA file. Null kung hindi mabasa.</summary>
+    /// <summary>
+    /// Lot unit average = ang row "Average" sa column "Mww" ng [Summary] table ng DATA file (ang tunay na average ng rowbar).
+    /// Null kung hindi mabasa o wala pa ang Summary (hindi kailanman ginagawa-gawa ang AVERAGE).
+    /// </summary>
     public static double? ReadAverage(string dataPath)
     {
         if (string.IsNullOrWhiteSpace(dataPath) || !File.Exists(dataPath)) return null;
-        try
-        {
-            var rows = MasterCsv.ReadRows(dataPath);
-            var values = new List<double>();
-            for (int i = 0; i < MasterUnitConfig.ValueRows; i++)
-            {
-                var v = MasterCsv.ToNumber(MasterCsv.Cell(rows, MasterUnitConfig.ValueRow1 + i, MasterUnitConfig.ValueColumn));
-                if (v.HasValue) values.Add(v.Value);
-            }
-            return values.Count == 0 ? null : values.Average();
-        }
+        try { return ReadSummaryAverage(MasterCsv.ReadRows(dataPath)); }
         catch { return null; }
+    }
+
+    /// <summary>[Summary] -> header row (",WRR,Mww,PT,...") -> row na nagsisimula sa "Average"; ang value ay nasa column ng "Mww".</summary>
+    internal static double? ReadSummaryAverage(List<string[]> rows)
+    {
+        for (int r = 0; r + 1 < rows.Count; r++)
+        {
+            if (rows[r].Length == 0 || !rows[r][0].Trim().StartsWith("[Summary]", StringComparison.OrdinalIgnoreCase)) continue;
+
+            int col = Array.FindIndex(rows[r + 1], h => h.Trim().Equals("Mww", StringComparison.OrdinalIgnoreCase));
+            if (col < 0) return null;
+
+            for (int i = r + 2; i < rows.Count; i++)
+            {
+                var first = rows[i].Length > 0 ? rows[i][0].Trim() : "";
+                if (first.Equals("Average", StringComparison.OrdinalIgnoreCase)) return MasterCsv.ToNumber(MasterCsv.Cell(rows, i, col));
+                if (first.StartsWith("Start time", StringComparison.OrdinalIgnoreCase)) break;     // dulo na ng Summary
+            }
+            return null;
+        }
+        return null;
     }
 
     /// <summary>Slider count ng DATA file: ang row sa ilalim ng header na "Start time, End time, Rowbar count, Slider count". Null kung wala o hindi mabasa.</summary>
@@ -816,7 +832,7 @@ public static class LotTracker
     /// Kapag nagbago ang data file mula noong huling subok, bumabalik sa 0 ang bilang (dati, 3 palpak habang sinusulat pa = wala nang AVERAGE kailanman).
     /// </summary>
     public static List<LotRow> NeedAverage(LotState st) =>
-        st.Rows.Where(r => r.Status == LotConfig.Done && (r.Average == null || r.Sliders == null || r.SliderLive) && r.DataPath.Length > 0
+        st.Rows.Where(r => r.Status == LotConfig.Done && (r.Average == null || r.Sliders == null || r.SliderLive || r.AverageRule < LotConfig.AverageRule) && r.DataPath.Length > 0
                            && File.Exists(r.DataPath) && CanTryAverage(r)).ToList();
 
     private static bool CanTryAverage(LotRow r)

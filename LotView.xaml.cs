@@ -256,7 +256,7 @@ public partial class LotView : UserControl
                 foreach (var (id, avg, sl) in averages)
                 {
                     if (!byId.TryGetValue(id, out var row)) continue;
-                    if (avg.HasValue) row.Average = avg;
+                    if (avg.HasValue) { row.Average = avg; row.AverageRule = LotConfig.AverageRule; }     // isang beses na recompute ng mga lot na luma ang rule
                     if (sl.HasValue)
                     {
                         row.Sliders = sl;           // pinal na bilang (DONE na)
