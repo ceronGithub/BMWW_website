@@ -36,7 +36,7 @@ public static class Clo1aAutoWatcher
     }
 
     /// <summary>
-    /// Kapag naka-install pero hindi tumatakbo (hal. pinatay ng Update_From_Folder.bat habang nag-a-update), simulan ulit.
+    /// Kapag naka-install pero hindi tumatakbo (hal. pagkatapos ng update), simulan ulit.
     /// Tinatawag pagkabukas ng Dashboard. Walang ginagawa kapag hindi naka-install.
     /// </summary>
     public static void EnsureRunning()

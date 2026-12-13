@@ -102,10 +102,6 @@ public sealed class MachineStatusDetector : IDisposable
             var s = _settings;
             if (string.IsNullOrWhiteSpace(s.SavingPath)) return;
 
-            var kind = OngoingProbe.Detect(s);
-            bool ongoingChanged = kind != _ongoing;
-            if (ongoingChanged) { _ongoing = kind; _ongoingSince = DateTime.Now; }
-
             // ALARM: may bukas na window (Settings > Alarm) na naghihintay ng user input? Hiwalay sa kind: kahit tumigil ang pagsulat ng
             // machine sa file habang naghihintay, tuloy ang heartbeat habang may alarm.
             string alarm = "";
@@ -120,6 +116,14 @@ public sealed class MachineStatusDetector : IDisposable
             catch (Exception ex) { ErrorTrap.Log("Running probe", ex); }
             bool runningChanged = running != _machineRunning;
             _machineRunning = running;
+
+            var kind = OngoingProbe.Detect(s);
+            // Sheet 4 #1: habang may alarm window at ongoing na ang Master / Calibration / Master Unit / Lot,
+            // huminto man ang sulat sa CSV (naghihintay ng user), HINDI nawawala ang ONGOING MEASUREMENT (BMWW overlay at Dashboard).
+            // Nawawala lang ito kapag wala nang alarm at tapos na talaga ang measurement.
+            if (kind == MeasureKind.None && _ongoing != MeasureKind.None && alarm.Length > 0) kind = _ongoing;
+            bool ongoingChanged = kind != _ongoing;
+            if (ongoingChanged) { _ongoing = kind; _ongoingSince = DateTime.Now; }
             LotTracker.MachineBusy = running || alarm.Length > 0;
 
             if (ongoingChanged || alarmChanged || runningChanged || running || alarm.Length > 0 || kind != MeasureKind.None)         // heartbeat habang ongoing, para makita ng Dashboard

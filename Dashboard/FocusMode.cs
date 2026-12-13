@@ -63,6 +63,7 @@ public partial class MainWindow
             if (!ReferenceEquals(_activeBm, target))
             {
                 await SwitchBookmark(target, openRail: false);
+                target.Tab.IsChecked = true;            // Sheet 4 #3: pati ang highlight ng bookmark tab ay sumusunod
                 if (focus == "CLO1A" && FindClo1aNav(target.PanelHost, "dash") is { } dash) dash.IsChecked = true;      // sa Dashboard item
             }
             Activate();

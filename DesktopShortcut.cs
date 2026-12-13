@@ -62,7 +62,7 @@ public static class DesktopShortcut
             var lnk = Path.Combine(desktop, ShortcutName);
             bool lnkExists = File.Exists(lnk);
 
-            // Ang shortcut ay ang exe mismo: bubuksan lang ang app. Ang pag-update ay trabaho ng Update_From_Folder.bat (watcher), hindi ng shortcut.
+            // Ang shortcut ay ang exe mismo: bubuksan lang ang app. Ang shortcut ay hindi nag-a-update ng app.
             var exeDir = Path.GetDirectoryName(exe) ?? "";
             var wantTarget = exe;
             var wantArgs = "";

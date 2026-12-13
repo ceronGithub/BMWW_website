@@ -52,7 +52,6 @@ public static class DashSaving
                 var data = Path.GetDirectoryName(ConfigFile)!;
                 CopyTo("settings", Path.Combine(data, "dashboard_settings.json"));
                 CopyTo("settings", ConfigFile);
-                CopyTo("settings", TdkTpc.Update.UpdateSource.FilePath);
                 if (Directory.Exists(data))
                     foreach (var log in Directory.GetFiles(data, "*.log")) CopyTo("logs", log);
 

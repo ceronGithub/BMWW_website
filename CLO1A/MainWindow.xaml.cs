@@ -36,10 +36,6 @@ public partial class MainWindow : Window
         _lastSettingsChecked = SavingKey();      // ang settings ng kasalukuyang Saving path ay na-load na ng Clo1aSettings.Load()
         _settingsCheckTimer.Tick += async (_, _) => { _settingsCheckTimer.Stop(); await CheckSavingSettingsAsync(); };
         _savingBox.TextChanged += (_, _) => { _settingsCheckTimer.Stop(); _settingsCheckTimer.Start(); };
-        var upd = TdkTpc.Update.UpdateSource.Load();
-        UpdatePathBox.Text = upd.Path;
-        UpdateFolderBox.Text = upd.Folder;
-        UpdateScanBox.Text = upd.Scan.ToString();
         _timer.Tick += (_, _) => UpdateSyncStatus();
         _timer.Start();
         UpdateSyncStatus();
@@ -175,22 +171,12 @@ public partial class MainWindow : Window
             _savingBox.Focus();
             return;
         }
-        var updProblem = TdkTpc.Update.UpdateSource.Problem(UpdatePathBox.Text, UpdateFolderBox.Text, UpdateScanBox.Text, out var updScan);
-        if (updProblem != null)
-        {
-            MessageBox.Show(this, updProblem, "CLO1A", MessageBoxButton.OK, MessageBoxImage.Warning);
-            UpdatePathBox.Focus();
-            return;
-        }
-        try { TdkTpc.Update.UpdateSource.Save(UpdatePathBox.Text, UpdateFolderBox.Text, updScan); }
-        catch (Exception ex) { MessageBox.Show(this, "Cannot save the update path:\n" + ex.Message, "CLO1A", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
         _settings.MachineName = _machineBox.Text.Trim();
         foreach (var f in Clo1aSettings.Fields) _settings.Set(f.Key, ValueOf(f.Key));
         try
         {
             Clo1aSettings.ChangeSavingPath(_savingBox.Text);   // kopya ng mga file + pointer; pagkatapos nito, ang Folder ay ang bagong Saving path
             _settings.Save();
-            MirrorUpdateCfg();
         }
         catch (Exception ex)
         {
@@ -200,25 +186,6 @@ public partial class MainWindow : Window
         _lastSettingsChecked = SavingKey();
         SavedText.Text = "Saved in " + Clo1aSettings.SettingsFolder + ". clo1a_sync will pick it up within " + _settings.IntervalSeconds + " seconds.";
         await CheckAsync();
-    }
-
-    /// <summary>
-    /// Kopya ng update.cfg (Update path / Folder name / Scan) sa Saving path, para kumpleto ang lahat ng settings sa iisang folder.
-    /// Ang orihinal ay nananatili sa %AppData%\BMWW-Update (shared ito ng BMWW, Dashboard at Update_From_Folder.bat), kaya hindi ginagalaw.
-    /// </summary>
-    private static void MirrorUpdateCfg()
-    {
-        try
-        {
-            if (File.Exists(TdkTpc.Update.UpdateSource.FilePath))
-            {
-                Directory.CreateDirectory(Clo1aSettings.SettingsFolder);
-                File.Copy(TdkTpc.Update.UpdateSource.FilePath, Clo1aSettings.UpdateCfgPath, true);
-                var legacy = Path.Combine(Clo1aSettings.Folder, Clo1aSettings.UpdateCfgName);     // lumang kopya (bago ang settings subfolder)
-                if (File.Exists(legacy)) File.Delete(legacy);
-            }
-        }
-        catch { /* kopya lang ito: huwag harangin ang Save */ }
     }
 
     private string SavingKey()
@@ -345,15 +312,6 @@ public partial class MainWindow : Window
         SyncStatus.Text = "Sync: " + (running ? "running" : "not running") + "   |   Auto-start at login: " + (File.Exists(startup) ? "installed" : "not installed");
         SyncStatus.Foreground = running ? OkBrush : MutedBrush;
         UpdateDetectorStatus(running);
-        UpdateWatcherStatus();
-    }
-
-    /// <summary>Status ng update watcher ng CLO1A (Update_From_Folder.bat /clo1a /watch): heartbeat ng BAT + Startup .vbs.</summary>
-    private void UpdateWatcherStatus()
-    {
-        var w = TdkTpc.Update.UpdateSource.WatcherStatus("CLO1A.exe");
-        UpdateStatus.Text = "Update watcher: " + (w.Running ? "running" : "not running") + "   |   Auto-start at login: " + (w.Installed ? "installed" : "not installed");
-        UpdateStatus.Foreground = w.Running ? OkBrush : MutedBrush;
     }
 
     /// <summary>Status ng clo1a_status_detector: tumatakbo ba (detector_heartbeat.txt sa Saving path), at ang huling nakita niyang Sync (status.txt).</summary>
@@ -427,39 +385,4 @@ public partial class MainWindow : Window
             MessageBox.Show(this, ex.Message, "CLO1A", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
-
-    private void BrowseUpdate_Click(object sender, RoutedEventArgs e)
-    {
-        var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Choose the folder that holds the new builds" };
-        if (Directory.Exists(UpdatePathBox.Text.Trim())) dlg.InitialDirectory = UpdatePathBox.Text.Trim();
-        if (dlg.ShowDialog(this) == true) UpdatePathBox.Text = dlg.FolderName;
-    }
-
-    private void RunUpdateBat(string args)
-    {
-        var dir = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
-        var bat = Path.Combine(dir, "Update_From_Folder.bat");
-        if (!File.Exists(bat))
-        {
-            MessageBox.Show(this, "Update_From_Folder.bat was not found next to CLO1A.exe.", "CLO1A", MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-        try
-        {
-            Process.Start(new ProcessStartInfo(bat, args) { UseShellExecute = true, WorkingDirectory = dir });
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(this, ex.Message, "CLO1A", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-    }
-
-    /// <summary>Menu ng Update_From_Folder.bat para sa CLO1A (Install / Uninstall / Start / Stop / Status / Check now). Dati "/clo1a" lang = diretsong check.</summary>
-    private void OpenUpdate_Click(object sender, RoutedEventArgs e) => RunUpdateBat("/clo1a /menu");
-
-    /// <summary>Tuloy-tuloy na pag-scan ng folder name sa path.</summary>
-    private void StartUpdateWatcher_Click(object sender, RoutedEventArgs e) => RunUpdateBat("/clo1a /watch");
-
-    /// <summary>Install BAT: Update_From_Folder.bat /clo1a /install (hidden watcher, start ngayon + sa bawat Windows login).</summary>
-    private void InstallUpdate_Click(object sender, RoutedEventArgs e) => RunUpdateBat("/clo1a /install");
 }

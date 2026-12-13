@@ -270,6 +270,8 @@ public class DashLoader
                     Level = ws.Cell(row, 5).GetString().Trim(),
                 });
             }
+
+            if (string.Equals(kind, "Calibration", StringComparison.OrdinalIgnoreCase)) FillCalibrationStats(r);
         }
         catch (Exception ex)
         {
@@ -278,6 +280,36 @@ public class DashLoader
             DashLog.Error("Read xlsx " + file.FullName, ex);
         }
         return r;
+    }
+
+    /// <summary>
+    /// Sheet 4 #2: ang Calibration file ay walang Mean Offset / Stdev / CV (Master file lang ang meron). Kapag blangko, kinukuwenta mula sa readings:
+    /// Mean Offset = Actual AVG - Master AVG (kapareho ng BMWW > Calibration), Stdev = sample stdev ng Diff, CV = Stdev / Actual AVG x 100.
+    /// Hindi ginagalaw ang value na galing sa file.
+    /// </summary>
+    private static void FillCalibrationStats(DashResult r)
+    {
+        try
+        {
+            var act = r.Rows.Where(x => x.Actual.HasValue).Select(x => x.Actual!.Value).ToList();
+            var mas = r.Rows.Where(x => x.Master.HasValue).Select(x => x.Master!.Value).ToList();
+            double? aAvg = double.TryParse(r.ActualAvg, NumberStyles.Float, Inv, out var a) ? a : act.Count > 0 ? act.Average() : null;
+            double? mAvg = double.TryParse(r.MasterAvg, NumberStyles.Float, Inv, out var m) ? m : mas.Count > 0 ? mas.Average() : null;
+            string F(double v) => v.ToString("0.######", Inv);
+
+            if (string.IsNullOrWhiteSpace(r.MeanOffset) && aAvg.HasValue && mAvg.HasValue)
+                r.MeanOffset = F(aAvg.Value - mAvg.Value);
+
+            var diffs = r.Rows.Where(x => x.Diff.HasValue).Select(x => x.Diff!.Value).ToList();
+            if (diffs.Count >= 2 && (string.IsNullOrWhiteSpace(r.Stdev) || string.IsNullOrWhiteSpace(r.Cv)))
+            {
+                double mean = diffs.Average();
+                double sd = Math.Sqrt(diffs.Sum(d => (d - mean) * (d - mean)) / (diffs.Count - 1));
+                if (string.IsNullOrWhiteSpace(r.Stdev)) r.Stdev = F(sd);
+                if (string.IsNullOrWhiteSpace(r.Cv) && aAvg.HasValue && aAvg.Value != 0) r.Cv = F(sd / aAvg.Value * 100);
+            }
+        }
+        catch { /* iwanan na blangko */ }
     }
 
     private static double? CellNumber(IXLCell cell)

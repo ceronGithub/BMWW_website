@@ -40,10 +40,6 @@ public partial class SettingsWindow : Window
             FillClo1aShiftBoxes(Clo1aShift.Load());
         }
         (SavingBox.Text, ReceiverBox.Text) = DashSaving.Load();
-        var upd = TdkTpc.Update.UpdateSource.Load();
-        UpdatePathBox.Text = upd.Path;
-        UpdateFolderBox.Text = upd.Folder;
-        UpdateScanBox.Text = upd.Scan.ToString();
         ShowGamesBox.IsChecked = current.ShowGames;
         FocusBox.SelectedIndex = current.Focus == "BMWW" ? 1 : current.Focus == "CLO1A" ? 2 : 0;     // FOCUS-01
 
@@ -61,10 +57,9 @@ public partial class SettingsWindow : Window
 
         // Status ng BMWW_server_reader.bat: lokal na file lang ang tinitingnan (magaan), kada 2 segundo habang bukas ang window
         RefreshReaderStatus();
-        RefreshUpdateStatus();
         RefreshClo1aStatus();
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-        timer.Tick += (_, _) => { RefreshReaderStatus(); RefreshUpdateStatus(); RefreshClo1aStatus(); };
+        timer.Tick += (_, _) => { RefreshReaderStatus(); RefreshClo1aStatus(); };
         timer.Start();
         Closed += (_, _) => timer.Stop();
     }
@@ -103,31 +98,6 @@ public partial class SettingsWindow : Window
         }
         ReaderDot.Fill = Palette.Get(brush);
         ReaderStatusText.Text = text;
-    }
-
-    /// <summary>Status ng update watcher ng Dashboard (Update_From_Folder.bat /dashboard /watch): heartbeat ng BAT + Startup .vbs.</summary>
-    private void RefreshUpdateStatus()
-    {
-        string brush, text;
-        try
-        {
-            var w = TdkTpc.Update.UpdateSource.WatcherStatus("BMWW-Dashboard.exe");
-            if (w.Running)
-            {
-                brush = "OkBrush";
-                text = "Watcher running" + (w.LastBeat is DateTime t ? $" (last check {t.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture)})" : "")
-                       + (w.Installed ? ". Starts at every login." : ". Not installed: it will not start at login.");
-            }
-            else if (w.Installed) { brush = "BadBrush"; text = "Installed but NOT running. Press Open BAT and choose [3] Start."; }
-            else { brush = "WarnBrush"; text = "Watcher not installed. Press Open BAT and choose [1] Install."; }
-        }
-        catch (Exception ex)
-        {
-            DashLog.Error("Settings update watcher status", ex);
-            brush = "WarnBrush"; text = "Cannot read the update watcher status: " + ex.Message;
-        }
-        UpdateDot.Fill = Palette.Get(brush);
-        UpdateStatusText.Text = text;
     }
 
     /// <summary>Icon rail: isang page lang ang nakikita (BAT files, About and Paths, Games).</summary>
@@ -239,44 +209,6 @@ public partial class SettingsWindow : Window
         }
     }
 
-    private static string UpdateBat => Path.Combine(AppContext.BaseDirectory, "Update_From_Folder.bat");
-
-    private void RunUpdateBat(string args, string what)
-    {
-        var bat = UpdateBat;
-        try
-        {
-            if (!File.Exists(bat)) { ShowError("Update_From_Folder.bat was not found next to the Dashboard: " + bat); return; }
-            Process.Start(new ProcessStartInfo(bat, args) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(bat)! });
-        }
-        catch (Exception ex)
-        {
-            DashLog.Error(what, ex);
-            ShowError("Cannot open the update BAT: " + ex.Message);
-        }
-    }
-
-    /// <summary>Menu ng Update_From_Folder.bat para sa Dashboard (Install / Uninstall / Start / Stop / Status / Check now).
-    /// Dati "/dashboard" lang = diretsong check (Y/N), kaya walang Install / Uninstall / Start / Stop na lumalabas.</summary>
-    private void OpenUpdateBat_Click(object sender, RoutedEventArgs e) => RunUpdateBat("/dashboard /menu", "Open update bat (settings)");
-
-    /// <summary>Tuloy-tuloy na pag-scan ng folder name sa path (Update_From_Folder.bat /watch).</summary>
-    private void StartUpdateWatcher_Click(object sender, RoutedEventArgs e) => RunUpdateBat("/dashboard /watch", "Start update watcher (settings)");
-
-    private void OpenUpdateLocation_Click(object sender, RoutedEventArgs e)
-    {
-        var bat = UpdateBat;
-        try
-        {
-            if (!File.Exists(bat)) { ShowError("Update_From_Folder.bat was not found next to the Dashboard: " + bat); return; }
-            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{bat}\"") { UseShellExecute = true });
-        }
-        catch (Exception ex)
-        {
-            DashLog.Error("Open update bat location", ex);
-            ShowError("Cannot open the folder: " + ex.Message);
-        }
-    }
 
     private void UpdatePasswordText()
     {
@@ -300,7 +232,6 @@ public partial class SettingsWindow : Window
         if (dlg.ShowDialog(this) == true) box.Text = dlg.FolderName;
     }
 
-    private void BrowseUpdate_Click(object sender, RoutedEventArgs e) => Browse(UpdatePathBox, "Choose the folder that holds the new builds");
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => DialogResult = false;
 
@@ -502,11 +433,6 @@ public partial class SettingsWindow : Window
         { ShowError("Saving path and Receiver path must be different folders."); return; }
         try { DashSaving.Save(saving, receiver); }
         catch (Exception ex) { ShowError("Cannot save the paths: " + ex.Message); return; }
-
-        var updProblem = TdkTpc.Update.UpdateSource.Problem(UpdatePathBox.Text, UpdateFolderBox.Text, UpdateScanBox.Text, out var updScan);
-        if (updProblem != null) { ShowError(updProblem); return; }
-        try { TdkTpc.Update.UpdateSource.Save(UpdatePathBox.Text, UpdateFolderBox.Text, updScan); }
-        catch (Exception ex) { ShowError("Cannot save the update path: " + ex.Message); return; }
 
         if (_clo1a)
         {

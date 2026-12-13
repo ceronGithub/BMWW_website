@@ -1,0 +1,5 @@
+Burahin ang mga file na ito sa repo (hindi kayang ilagay ng zip ang deletion):
+  Update_From_Folder.bat
+  UpdateSource.cs
+
+Git: git rm Update_From_Folder.bat UpdateSource.cs

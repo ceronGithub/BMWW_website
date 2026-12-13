@@ -84,6 +84,8 @@ public partial class MainWindow : Window
             try { BMWW.ButtonIcons.Apply(this); BMWW.PageDepth.Apply(this); }   // S4-29: icon, lalim, fade-in
             catch (Exception ex) { DashLog.Error("Button icons", ex); }
             _ready = true;
+            // Sheet 4 #3: pagbukas ng app, ang bookmark na napili sa Settings > Focus ang agad na naka-select (Off = hindi gagalawin)
+            if (_settings.Focus != "Off") await ApplyFocusAsync();
             // Per shift: itala ang huling kilos ng user para hindi mabura ang ine-edit kapag nag-auto refresh
             foreach (var ev in new[] { UIElement.PreviewMouseDownEvent, UIElement.PreviewKeyDownEvent, UIElement.PreviewTextInputEvent, UIElement.PreviewMouseWheelEvent })
                 LotShiftHost.AddHandler(ev, new RoutedEventHandler((_, _) => _lastShiftInput = DateTime.UtcNow), true);

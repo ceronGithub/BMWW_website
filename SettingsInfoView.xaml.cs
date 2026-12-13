@@ -249,15 +249,6 @@ public partial class SettingsInfoView : UserControl
                 ("Use", "1. Press Open dashboard_excel_restyle.bat location (below).\n2. Double-click dashboard_excel_restyle.bat and choose [1] Restyle now, or [2] Install to run it hidden at every Windows login. BMWW-Dashboard.exe must be in the same folder as the BAT. Do this on the PC where the Dashboard is used."),
                 ("Good to know", "The Server path is the one set in the Dashboard Settings. A file open in Excel is skipped and tried again the next time. Choose [4] Show log in the BAT to see what was updated (%AppData%\\Dashboard\\excel_restyle\\restyle.log). Uninstalling the Dashboard removes it from Windows Startup."),
             }),
-        new("Update From Folder (BAT)", "Update_From_Folder.bat", null, 0, "BMWW Update Watcher.vbs", new[]
-            {
-                ("Purpose", "Update_From_Folder.bat updates BMWW, the Dashboard and CLO1A without internet. It looks for the Folder name you set inside the Update path you set, and copies only the files that are newer. It never deletes anything in the app folder and does not touch the settings."),
-                ("Settings", "You set the Update path and the Folder name yourself: press Change settings and fill in Update from folder (the same fields are in the Dashboard and CLO1A Settings). They are saved on this PC (%AppData%\\BMWW-Update\\update.cfg), and the BAT always reads them from there. The folder name can use * (for example BMWW_*); the newest match is used. Nothing is searched until you set them."),
-                ("Install", "1. Press Open Update_From_Folder.bat location (below).\n2. Double-click Update_From_Folder.bat and choose [1] Install.\nThe update watcher starts now, hidden in the background, and again at every Windows login. It keeps scanning the Folder name in the Update path; when there is a newer file it closes the apps, copies, and opens the app again."),
-                ("Start", "To start the watcher by hand for this session only, choose [3] Start. To stop it, choose [4] Stop. Choose [5] Status to see if it is running, or [6] Check for update now to check once (it asks Y/N)."),
-                ("Uninstall", "Double-click Update_From_Folder.bat and choose [2] Uninstall. It stops the watcher and removes it from Windows Startup. Nothing in the app folder or the Update path is deleted."),
-                ("Good to know", "Each app has its own watcher: BMWW (this one), the Dashboard and CLO1A (Open BAT in their Settings opens the same menu for that app), and Stop or Uninstall here does not stop the others. Update_From_Folder.bat /auto does not ask. The apps are closed while the files are copied, so do not update in the middle of a measurement."),
-            }, () => TdkTpc.Update.UpdateSource.WatcherStatus("BMWW.exe")),
     };
 
     private readonly List<(BatGuide Guide, System.Windows.Shapes.Rectangle Dot, TextBlock Text)> _batStatus = new();
@@ -292,15 +283,6 @@ public partial class SettingsInfoView : UserControl
                 _batStatus.Add((g, dot, txt));
             }
 
-            if (g.File == "Update_From_Folder.bat")
-            {
-                _updPathText = new TextBlock { Style = textStyle };
-                _updFolderText = new TextBlock { Style = textStyle };
-                rows.Add(MakeBatRow(new TextBlock { Text = "Update path", Style = labelStyle }, _updPathText));
-                rows.Add(MakeBatRow(new TextBlock { Text = "Folder name", Style = labelStyle }, _updFolderText));
-                RefreshUpdateSource();
-            }
-
             foreach (var (label, text) in g.Rows)
                 rows.Add(MakeBatRow(new TextBlock { Text = label, Style = labelStyle },
                                     new TextBlock { Text = text, Style = textStyle }));
@@ -322,17 +304,6 @@ public partial class SettingsInfoView : UserControl
         }
     }
 
-    private TextBlock? _updPathText, _updFolderText;
-
-    /// <summary>Ipakita ang kasalukuyang Update path / Folder name na nase-set ng user (Change settings).</summary>
-    private void RefreshUpdateSource()
-    {
-        if (_updPathText == null || _updFolderText == null) return;
-        var u = TdkTpc.Update.UpdateSource.Load();
-        _updPathText.Text = string.IsNullOrWhiteSpace(u.Path) ? "Not set - press Change settings > Update from folder" : u.Path;
-        _updFolderText.Text = string.IsNullOrWhiteSpace(u.Folder) ? "Not set" : u.Folder;
-    }
-
     private Border MakeBatRow(UIElement label, UIElement content)
     {
         var grid = new Grid();
@@ -351,7 +322,6 @@ public partial class SettingsInfoView : UserControl
     /// <summary>Heartbeat check ng detector at dashboard reader (kapareho ng Status [5] ng kanilang BAT).</summary>
     private void RefreshBatStatuses()
     {
-        RefreshUpdateSource();
         foreach (var (g, dot, text) in _batStatus)
         {
             string brush, msg;
