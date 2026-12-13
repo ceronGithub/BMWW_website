@@ -195,6 +195,7 @@ public sealed class RowbarDetailWindow : Window
             foot.Children.Add(img);
         }
         var close = new Button { Content = "CLOSE", Style = (Style)Application.Current.FindResource("PrimaryButton"), MinWidth = 100, IsDefault = true, IsCancel = true };
+        close.Click += (_, _) => Close();                       // modeless ang window (Show): hindi nagsasara ang IsCancel lang
         foot.Children.Add(close);
         Grid.SetRow(foot, 2); root.Children.Add(foot);
         Content = root;
