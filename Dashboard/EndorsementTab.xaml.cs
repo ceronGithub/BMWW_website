@@ -18,7 +18,11 @@ public partial class EndorsementTab : UserControl
     private string _signature = "\u0001";
     private int _count;
 
-    private static bool _magazine = true;         // Magazine ang default; natatandaan habang bukas ang Dashboard
+    private static int _layout;                   // 0 = Sub-tabs (design 09, default), 1 = Magazine, 2 = Classic; natatandaan habang bukas ang Dashboard
+    private static readonly (string Template, string Caption)[] Layouts =
+    {
+        ("TabsTpl", "LAYOUT: SUB-TABS"), ("MagazineTpl", "LAYOUT: MAGAZINE"), ("ClassicTpl", "LAYOUT: CLASSIC"),
+    };
 
     public EndorsementTab()
     {
@@ -50,15 +54,29 @@ public partial class EndorsementTab : UserControl
 
     private void Layout_Click(object sender, RoutedEventArgs e)
     {
-        _magazine = !_magazine;
+        _layout = (_layout + 1) % Layouts.Length;
         ApplyLayout();
     }
 
-    /// <summary>Magazine (EndorsementMagazine.xaml) o Classic (EndorsementPage, ang dati). Ang pagpapalit ng template ay gagawa ulit ng pahina ng napiling machine.</summary>
+    /// <summary>Sub-tabs, Magazine (EndorsementMagazine.xaml) o Classic (EndorsementPage, ang dati). Ang pagpapalit ng template ay gagawa ulit ng pahina ng napiling machine.</summary>
     private void ApplyLayout()
     {
-        MachineTabs.ContentTemplate = (DataTemplate)Resources[_magazine ? "MagazineTpl" : "ClassicTpl"];
-        LayoutButton.Content = _magazine ? "LAYOUT: MAGAZINE" : "LAYOUT: CLASSIC";
+        MachineTabs.ContentTemplate = (DataTemplate)Resources[Layouts[_layout].Template];
+        LayoutButton.Content = Layouts[_layout].Caption;
+    }
+
+    /// <summary>Design 09: machine tabs, sub-tabs (Correl | Repeatability | Trend | Lots), Master reading (kaliwa) | Master chart (kanan, mas malapad).
+    /// Sa screen ng Dashboard lang; hindi ginagalaw ang EndorsementPage na gamit ng BMWW at ng PDF / print.</summary>
+    private void TabsPage_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not BMWW.EndorsementPage { Content: StackPanel root } page || root.Children.Count < 2) return;
+        root.Children[0].Visibility = Visibility.Collapsed;          // header ng machine (nasa machine tab na ang pangalan)
+        root.Children[1].Visibility = Visibility.Collapsed;          // KPI strip
+        if (page.FindName("SecCorrel") is Grid { ColumnDefinitions.Count: 3 } correl)
+        {
+            correl.ColumnDefinitions[0].Width = new GridLength(1, GridUnitType.Star);
+            correl.ColumnDefinitions[2].Width = new GridLength(1.3, GridUnitType.Star);
+        }
     }
 
     /// <summary>Tinatawag sa UI thread. snap at shifts ay nabasa na sa background.</summary>

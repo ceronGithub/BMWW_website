@@ -15,6 +15,7 @@ namespace Dashboard;
 /// </summary>
 public sealed class LotShiftView
 {
+    private const bool TileLayout = true;               // Per shift design #6: KPI tiles + dialog; false = dating Timeline
     private const bool LaneChart = true;                // true = overview + lane kada group (layout 7); false = dating iisang chart ng shift
     private static readonly bool ViewOnly = true;       // improvement #9: basahan lang ang Per shift (walang MODIFY / BAR TYPE / TAG / operator prompt)
     private const int MaxShown = 30;                     // mabigat ang daan-daang DataGrid; ang mas luma ay makikita sa filter
@@ -53,7 +54,7 @@ public sealed class LotShiftView
             foreach (var grp in LotGroupsView.Build(sg.Rows, shifts))      // bukas na dialog ng group = bagong laman
                 groupsView.RefreshDialog(LotGroupsView.WithPrevious(grp, all, shifts), owner, onChanged, gp => BuildGrid(sg, gp.Rows, true));
         }
-        if (groups.Count > 0) host.Children.Add(BuildTimeline(groups, shifts, groupsView, owner, onChanged));          // Layout 7: Timeline
+        if (groups.Count > 0) host.Children.Add(TileLayout ? BuildTiles(groups, shifts, groupsView, owner, onChanged) : BuildTimeline(groups, shifts, groupsView, owner, onChanged));          // Design #6: tiles; dati = Layout 7: Timeline
         var muted = (Brush)Application.Current.FindResource("MutedBrush");
         if (hidden > 0)
             host.Children.Add(new TextBlock { Text = $"Showing the latest {MaxShown} shifts ({hidden} older hidden). Use the filters or Search wafer to find older ones.", Foreground = muted, Margin = new Thickness(4, 0, 0, 8) });
@@ -161,6 +162,421 @@ public sealed class LotShiftView
             root.Children.Add(item);
         }
         return root;
+    }
+
+    // ---------- Design #6: KPI tiles + dialog (read only) ----------
+
+    private static readonly Dictionary<string, TileDialog> TileDialogs = new(StringComparer.OrdinalIgnoreCase);    // isang dialog lang kada shift
+
+    private sealed class TileDialog
+    {
+        public required Window Window;
+        public bool WasNew;                 // NEW noong binuksan (nananatili ang chip kahit na-mark na seen ang tile)
+        public string SelectedKey = "";     // napiling rowbar; blangko = unang OUT, o ang pinakabago
+        public double ListScroll, DetailScroll;
+        public DataGrid? Grid;
+        public ScrollViewer? Detail;
+    }
+
+    private static Brush Res(string key) => (Brush)Application.Current.FindResource(key);
+
+    private static string Num4(double? v) => v.HasValue ? v.Value.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture) : "-";
+
+    private static Border Chip(string text, string brushKey) => new()
+    {
+        Background = Res(brushKey), CornerRadius = new CornerRadius(10), Padding = new Thickness(8, 1, 8, 1), Margin = new Thickness(8, 0, 0, 0),
+        VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left,
+        Child = new TextBlock { Text = text, Foreground = brushKey == "CardEdgeBrush" ? Res("MutedBrush") : Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 11 },
+    };
+
+    private static int MachineCount(ShiftGrp g) => g.Rows.Select(r => r.Machine).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+
+    /// <summary>Isang tile kada SHIFT + PETSA (pinakabago sa unahan). Nire-refresh din dito ang mga bukas na dialog.</summary>
+    private FrameworkElement BuildTiles(List<ShiftGrp> groups, ShiftTimesJson shifts, LotGroupsView groupsView, Window owner, Action onChanged)
+    {
+        var panel = new WrapPanel();
+        for (int i = 0; i < groups.Count; i++)
+        {
+            var g = groups[i];
+            WaferLimitUi.MarkPerWafer(g.Rows);
+            var keys = LotGroupsView.Build(g.Rows, shifts).Select(x => x.Key).ToList();
+            bool isNew = keys.Any(groupsView.IsNew);
+            if (TileDialogs.TryGetValue(g.Key, out var dlg)) FillTileDialog(dlg, g, shifts, isNew);
+
+            var head = new StackPanel { Orientation = Orientation.Horizontal };
+            head.Children.Add(new TextBlock { Text = $"{g.Shift} | {g.Day}", FontWeight = FontWeights.SemiBold, FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
+            if (isNew) head.Children.Add(Chip("NEW", "BadBrush"));
+
+            int done = g.Rows.Count(r => r.Status == "DONE");
+            int ongoing = g.Rows.Count(r => r.Status == "ONGOING");
+            int machines = MachineCount(g);
+            var sum = new TextBlock { Foreground = Res("MutedBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) };
+            sum.Inlines.Add($"{machines} {(machines == 1 ? "machine" : "machines")}  \u00B7  {done} DONE");
+            if (ongoing > 0) sum.Inlines.Add(new System.Windows.Documents.Run($"  \u00B7  {ongoing} ONGOING") { Foreground = Res("WarnBrush") });
+
+            var box = new StackPanel();
+            box.Children.Add(head);
+            box.Children.Add(new TextBlock { Text = g.Rows.Count.ToString(), FontSize = 26, FontWeight = FontWeights.Bold });
+            box.Children.Add(sum);
+            var spark = BuildSparkline(g.Rows);
+            if (spark is StackPanel sp && sp.Children[0] is FrameworkElement line) { line.Margin = new Thickness(0); box.Children.Add(spark); }
+
+            var tile = new Border
+            {
+                Child = box, Width = 230, Margin = new Thickness(0, 0, 10, 10), Padding = new Thickness(12, 10, 12, 10), CornerRadius = new CornerRadius(10),
+                BorderThickness = new Thickness(1), BorderBrush = Res("CardEdgeBrush"), Background = Res("SubtleBrush"), Cursor = System.Windows.Input.Cursors.Hand,
+            };
+            tile.MouseEnter += (_, _) => tile.Background = Res("HoverRowBrush");
+            tile.MouseLeave += (_, _) => tile.Background = Res("SubtleBrush");
+            tile.MouseLeftButtonUp += (_, _) =>
+            {
+                try
+                {
+                    ShowRowbarsDialog(g, shifts, owner, isNew);
+                    int seen = keys.Count(k => groupsView.MarkSeen(k));      // in-click = seen (lokal lang)
+                    if (seen > 0) tile.Dispatcher.BeginInvoke(onChanged);
+                }
+                catch (Exception ex) { DashLog.Error("Rowbars dialog", ex); }
+            };
+            if (_seenShifts.Add(g.Key)) FadeIn(tile, i);
+            panel.Children.Add(tile);
+        }
+        return panel;
+    }
+
+    private static void ShowRowbarsDialog(ShiftGrp g, ShiftTimesJson shifts, Window owner, bool isNew)
+    {
+        if (TileDialogs.TryGetValue(g.Key, out var open))
+        {
+            if (open.Window.WindowState == WindowState.Minimized) open.Window.WindowState = WindowState.Normal;
+            open.Window.Activate();
+            return;
+        }
+        var win = new Window
+        {
+            Title = $"{g.Shift} | {g.Day}", Width = 1100, Height = 700, MinWidth = 760, MinHeight = 460, ResizeMode = ResizeMode.CanResize,
+            ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = owner,
+            Style = (Style)Application.Current.FindResource("AppWindow"),
+        };
+        var dlg = new TileDialog { Window = win };
+        FillTileDialog(dlg, g, shifts, isNew);
+        win.PreviewKeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Escape) { e.Handled = true; win.Close(); } };
+        win.Closed += (_, _) => TileDialogs.Remove(g.Key);
+        TileDialogs[g.Key] = dlg;
+        win.Show();
+    }
+
+    /// <summary>Buuin (o palitan) ang laman ng dialog; nananatili ang napiling row at scroll.</summary>
+    private static void FillTileDialog(TileDialog dlg, ShiftGrp g, ShiftTimesJson shifts, bool isNew)
+    {
+        if (dlg.Grid != null) dlg.ListScroll = FindScroll(dlg.Grid)?.VerticalOffset ?? 0;
+        if (dlg.Detail != null) dlg.DetailScroll = dlg.Detail.VerticalOffset;
+        dlg.WasNew |= isNew;
+
+        WaferLimitUi.MarkPerWafer(g.Rows);
+        var inShift = new HashSet<string>(g.Rows.Select(r => r.Key), StringComparer.OrdinalIgnoreCase);
+        var previous = new Dictionary<string, LotRowVm>(StringComparer.OrdinalIgnoreCase);
+        foreach (var grp in LotGroupsView.Build(g.Rows, shifts).Select(x => LotGroupsView.WithPrevious(x, _allRows, shifts)))
+        {
+            // limit ng machine ng group ang sukatan ng PREVIOUS (kapareho ng group tables)
+            var limit = grp.LotUnit == "UNKNOWN" ? new WaferLimit() : WaferLimitStore.Read(grp.SenderDir, grp.LotUnit);
+            var prevRows = grp.Rows.Where(r => r.IsPrevious && !inShift.Contains(r.Key)).ToList();
+            WaferLimitUi.Mark(prevRows, limit);
+            foreach (var p in prevRows) previous.TryAdd(p.Key, p);
+        }
+        var latest = g.Rows.OrderByDescending(r => r.StartTime).ToList();
+        var older = previous.Values.OrderByDescending(r => r.StartTime).ToList();
+        var rows = latest.Concat(older).ToList();
+
+        // header
+        var close = new Button { Content = "CLOSE", Style = (Style)Application.Current.FindResource("GhostButton"), MinWidth = 90, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0) };
+        close.Click += (_, _) => dlg.Window.Close();
+        var title = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+        title.Children.Add(new TextBlock { Text = $"{g.Shift} | {g.Day}", FontWeight = FontWeights.SemiBold, FontSize = 16, VerticalAlignment = VerticalAlignment.Center });
+        if (dlg.WasNew) title.Children.Add(Chip("NEW", "BadBrush"));
+        int machines = MachineCount(g);
+        title.Children.Add(new TextBlock
+        {
+            Text = $"{g.Rows.Count} rowbars  \u00B7  {machines} {(machines == 1 ? "machine" : "machines")}" + (older.Count > 0 ? $"  \u00B7  {older.Count} previous" : ""),
+            Foreground = Res("MutedBrush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0),
+        });
+        int outN = g.Rows.Count(r => r.AverageOut);
+        if (outN > 0) title.Children.Add(Chip(outN + " OUT", "BadBrush"));
+        var header = new DockPanel { Margin = new Thickness(18, 12, 18, 10) };
+        DockPanel.SetDock(close, Dock.Right);
+        header.Children.Add(close);
+        var spark = BuildSparkline(g.Rows);
+        if (spark != null) { DockPanel.SetDock(spark, Dock.Right); header.Children.Add(spark); }
+        header.Children.Add(title);
+
+        // body: listahan | guhit | detalye
+        var detail = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        var grid = BuildRowbarList(rows, older.Count > 0);
+        grid.SelectionChanged += (_, _) =>
+        {
+            if (grid.SelectedItem is not LotRowVm r) return;
+            if (dlg.SelectedKey != r.Key) detail.ScrollToTop();
+            dlg.SelectedKey = r.Key;
+            detail.Content = BuildRowbarDetail(r, older);
+            foreach (var item in grid.Items)
+                if (grid.ItemContainerGenerator.ContainerFromItem(item) is DataGridRow dr) PaintRow(dr, grid);
+        };
+        var body = new Grid { Margin = new Thickness(18, 0, 18, 18) };
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.5, GridUnitType.Star), MinWidth = 0 });
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1) });
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 0 });
+        var rule = new Border { Background = Res("RuleBrush") };
+        Grid.SetColumn(rule, 1);
+        Grid.SetColumn(detail, 2);
+        body.Children.Add(grid);
+        body.Children.Add(rule);
+        body.Children.Add(detail);
+
+        var root = new DockPanel();
+        DockPanel.SetDock(header, Dock.Top);
+        root.Children.Add(header);
+        root.Children.Add(body);
+        dlg.Grid = grid;
+        dlg.Detail = detail;
+        dlg.Window.Content = root;
+
+        var pick = rows.FirstOrDefault(r => r.Key.Equals(dlg.SelectedKey, StringComparison.OrdinalIgnoreCase))
+                   ?? latest.FirstOrDefault(r => r.AverageOut) ?? latest.FirstOrDefault();
+        dlg.SelectedKey = pick?.Key ?? "";
+        grid.SelectedItem = pick;
+        double listY = dlg.ListScroll, detailY = dlg.DetailScroll;
+        grid.Loaded += (_, _) =>
+        {
+            grid.UpdateLayout();
+            if (listY > 0) FindScroll(grid)?.ScrollToVerticalOffset(listY);
+            else if (pick != null) grid.ScrollIntoView(pick);
+            detail.ScrollToVerticalOffset(detailY);
+        };
+    }
+
+    private static DataGrid BuildRowbarList(List<LotRowVm> rows, bool hasPrevious)
+    {
+        var grid = new DataGrid
+        {
+            AutoGenerateColumns = false, IsReadOnly = true, CanUserAddRows = false, SelectionMode = DataGridSelectionMode.Single,
+            HeadersVisibility = DataGridHeadersVisibility.Column, RowDetailsVisibilityMode = DataGridRowDetailsVisibilityMode.Collapsed,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Margin = new Thickness(0, 0, 10, 0),
+        };
+        void Col(string header, string path, double minWidth, Style? style = null)
+        {
+            var c = new DataGridTextColumn { Header = header, Binding = new Binding(path), MinWidth = minWidth, CanUserSort = false, Width = new DataGridLength(1, DataGridLengthUnitType.Auto) };
+            if (style != null) c.ElementStyle = style;
+            grid.Columns.Add(c);
+        }
+        var avgStyle = new Style(typeof(TextBlock));
+        var outside = new DataTrigger { Binding = new Binding(nameof(LotRowVm.AverageOut)), Value = true };
+        outside.Setters.Add(new Setter(TextBlock.BackgroundProperty, Res("BadBrush")));
+        outside.Setters.Add(new Setter(TextBlock.ForegroundProperty, Brushes.White));
+        outside.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.Bold));
+        avgStyle.Triggers.Add(outside);
+
+        Col("MACHINE", nameof(LotRowVm.Machine), 100);
+        Col("WAFER", nameof(LotRowVm.Wafer), 70);
+        Col("ROWBAR NO.", nameof(LotRowVm.RowbarNo), 90);
+        Col("START MEASURING TIME", nameof(LotRowVm.Start), 170);
+        Col("AVERAGE", nameof(LotRowVm.Average), 90, avgStyle);
+        grid.Columns.Add(new DataGridTemplateColumn
+        {
+            Header = "VS LIMITS", MinWidth = 160, CanUserSort = false, Width = new DataGridLength(1, DataGridLengthUnitType.Auto),
+            CellTemplate = new DataTemplate { VisualTree = new FrameworkElementFactory(typeof(LimitGauge)) },
+        });
+        if (hasPrevious) Col("FROM", nameof(LotRowVm.FromText), 190);
+
+        // STATUS: PREV chip kapag previous, kung hindi ang status ng lot
+        var text = new FrameworkElementFactory(typeof(TextBlock));
+        text.SetBinding(TextBlock.TextProperty, new Binding(nameof(LotRowVm.StatusText)));
+        var normal = new Style(typeof(TextBlock));
+        var hideText = new DataTrigger { Binding = new Binding(nameof(LotRowVm.IsPrevious)), Value = true };
+        hideText.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed));
+        normal.Triggers.Add(hideText);
+        text.SetValue(FrameworkElement.StyleProperty, normal);
+        var prevText = new FrameworkElementFactory(typeof(TextBlock));
+        prevText.SetValue(TextBlock.TextProperty, "PREV");
+        prevText.SetValue(TextBlock.FontSizeProperty, 11.0);
+        prevText.SetValue(TextBlock.FontWeightProperty, FontWeights.SemiBold);
+        var chip = new FrameworkElementFactory(typeof(Border));
+        chip.SetValue(Border.BackgroundProperty, Res("CardEdgeBrush"));
+        chip.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
+        chip.SetValue(Border.PaddingProperty, new Thickness(8, 1, 8, 1));
+        chip.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Left);
+        var showChip = new Style(typeof(Border));
+        showChip.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Collapsed));
+        var isPrev = new DataTrigger { Binding = new Binding(nameof(LotRowVm.IsPrevious)), Value = true };
+        isPrev.Setters.Add(new Setter(UIElement.VisibilityProperty, Visibility.Visible));
+        showChip.Triggers.Add(isPrev);
+        chip.SetValue(FrameworkElement.StyleProperty, showChip);
+        chip.AppendChild(prevText);
+        var cell = new FrameworkElementFactory(typeof(Grid));
+        cell.AppendChild(text);
+        cell.AppendChild(chip);
+        grid.Columns.Add(new DataGridTemplateColumn { Header = "STATUS", MinWidth = 110, CanUserSort = false, CellTemplate = new DataTemplate { VisualTree = cell } });
+
+        grid.LoadingRow += (_, e) => PaintRow(e.Row, grid);
+        grid.ItemsSource = rows;
+        return grid;
+    }
+
+    /// <summary>Kulay ng row (kapareho ng BuildGrid), napiling row, at ang asul na divider bago ang PREVIOUS.</summary>
+    private static void PaintRow(DataGridRow row, DataGrid grid)
+    {
+        if (row.Item is not LotRowVm r) return;
+        row.ClearValue(Control.BackgroundProperty);          // nire-recycle ang row: linisin muna
+        row.ClearValue(Control.BorderBrushProperty);
+        row.ClearValue(Control.BorderThicknessProperty);
+        row.Opacity = 1;
+
+        if (r.Status == "DONE") row.Background = new SolidColorBrush(Color.FromArgb(0x26, 0x2E, 0x7D, 0x4F));
+        else if (r.Status == "ONGOING") row.Background = new SolidColorBrush(Color.FromArgb(0x33, 0xC0, 0x39, 0x2B));
+        if (r.IsPrevious)
+        {
+            if (r.Status == "DONE") row.Background = new SolidColorBrush(Color.FromArgb(0x24, 0x38, 0xBD, 0xF8));
+            row.BorderBrush = Res("MutedBrush");
+            row.BorderThickness = new Thickness(3, 0, 0, 0);
+            row.Opacity = 0.65;
+        }
+        if (r.OverdueShown) row.Background = new SolidColorBrush(Color.FromRgb(0xE6, 0x7E, 0x22));
+        if (r.Tag == "Incomplete") row.Background = new SolidColorBrush(Color.FromRgb(0xC0, 0x39, 0x2B));
+        if (ReferenceEquals(grid.SelectedItem, r))
+        {
+            row.Background = Res("SelectRowBrush");
+            row.BorderBrush = Res("AccentBrush");
+            row.BorderThickness = new Thickness(3, 0, 0, 0);
+        }
+
+        // divider: nasa ilalim ng huling row ng shift = nasa itaas ng unang PREVIOUS
+        int i = grid.Items.IndexOf(r);
+        bool divider = !r.IsPrevious && i + 1 < grid.Items.Count && grid.Items[i + 1] is LotRowVm { IsPrevious: true };
+        if (divider && row.DetailsTemplate == null)
+        {
+            var label = new FrameworkElementFactory(typeof(TextBlock));
+            label.SetValue(TextBlock.TextProperty, "PREVIOUS - same wafer, earlier shift or other machine (locked)");
+            label.SetValue(TextBlock.ForegroundProperty, Brushes.White);
+            label.SetValue(TextBlock.FontWeightProperty, FontWeights.SemiBold);
+            label.SetValue(TextBlock.FontSizeProperty, 11.0);
+            var bar = new FrameworkElementFactory(typeof(Border));
+            bar.SetValue(Border.BackgroundProperty, Res("AccentBrush"));
+            bar.SetValue(Border.PaddingProperty, new Thickness(14, 4, 14, 4));
+            bar.AppendChild(label);
+            row.DetailsTemplate = new DataTemplate { VisualTree = bar };
+        }
+        row.DetailsVisibility = divider ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private static FrameworkElement BuildRowbarDetail(LotRowVm r, List<LotRowVm> older)
+    {
+        var box = new StackPanel { Margin = new Thickness(14, 0, 4, 0) };
+        TextBlock Text(string t, string? brush = null, double size = 13, bool bold = false, double top = 0)
+        {
+            var tb = new TextBlock { Text = t, FontSize = size, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, top, 0, 0), FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal };
+            if (brush != null) tb.Foreground = Res(brush);
+            return tb;
+        }
+        Grid Fields(IEnumerable<(string Label, string Value)> items)
+        {
+            var g = new Grid { Margin = new Thickness(0, 8, 0, 0) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            int i = 0;
+            foreach (var (label, value) in items)
+            {
+                g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                var l = Text(label, "MutedBrush", 11, false, 4);
+                var v = Text(value.Length > 0 ? value : "-", null, 13, false, 2);
+                Grid.SetRow(l, i);
+                Grid.SetRow(v, i);
+                Grid.SetColumn(v, 1);
+                g.Children.Add(l);
+                g.Children.Add(v);
+                i++;
+            }
+            return g;
+        }
+
+        box.Children.Add(Text(r.LotUnit.Length > 0 ? r.LotUnit : "UNKNOWN", null, 15, true));
+        box.Children.Add(Text($"{r.Machine} - rowbar {r.RowbarNo}{r.Block}", "MutedBrush"));
+        var (state, color) = r.IsPrevious ? ("PREVIOUS", "CardEdgeBrush") : r.Status == "ONGOING" ? ("ONGOING", "AccentBrush") : r.AverageOut ? ("OUT", "BadBrush") : ("OK", "OkBrush");
+        var chip = Chip(state, color);
+        chip.Margin = new Thickness(0, 8, 0, 0);
+        box.Children.Add(chip);
+        if (r.IsPrevious)
+            box.Children.Add(new Border
+            {
+                Background = Res("WarnSoftBrush"), BorderBrush = Res("WarnBrush"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(10, 8, 10, 8), Margin = new Thickness(0, 10, 0, 0),
+                Child = Text($"PREVIOUS row: locked (read only). Measured in {r.PrevFrom}. Shown only to compare with the latest rowbar of this wafer."),
+            });
+        if (r.AverageValue.HasValue && r.Limit is { IsEmpty: false } limit)
+            box.Children.Add(new AverageBar(r.AverageValue.Value, limit) { Margin = new Thickness(0, 12, 0, 0) });
+        box.Children.Add(Fields(new (string, string)[]
+        {
+            ("AVERAGE", r.Average), ("BARCODE", r.RawBarcode), ("BLOCK", r.Block), ("MEAS. NO.", r.MeasNoText), ("START", r.Start),
+            ("END", r.End), ("OPERATOR", r.Operator), ("BAR TYPE", r.BarType), ("TAG", r.Tag), ("REMARKS", r.Note),
+        }));
+
+        if (!r.IsPrevious)
+        {
+            box.Children.Add(Text("PREVIOUS of this wafer", null, 13, true, 16));
+            bool Same(LotRowVm x) => r.Wafer.Length > 0 && x.Wafer.Equals(r.Wafer, StringComparison.OrdinalIgnoreCase) && x.StartTime < r.StartTime;
+            var prev = older.FirstOrDefault(Same);            // nakaayos na: pinakabago muna
+            if (prev == null)
+                box.Children.Add(Text(_allRows.Any(Same) ? "none from an earlier shift or other machine" : "none (first time measured)", "MutedBrush", 13, false, 4));
+            else
+            {
+                double? change = r.AverageValue - prev.AverageValue;
+                box.Children.Add(Fields(new (string, string)[]
+                {
+                    ("FROM", prev.PrevFrom), ("AVERAGE", prev.Average),
+                    ("CHANGE", change.HasValue ? change.Value.ToString("+0.####;-0.####;0", System.Globalization.CultureInfo.InvariantCulture) : ""),
+                }));
+                if (change.HasValue && Math.Abs(change.Value) > 0.03 + 1e-9 && box.Children[^1] is Grid fg && fg.Children[^1] is TextBlock value)
+                {
+                    value.Foreground = Res("BadBrush");
+                    value.FontWeight = FontWeights.Bold;
+                }
+            }
+        }
+        box.Children.Add(Text("Read-only: edit Operator / Bar type / Tag in BMWW (main PC).", "MutedBrush", 11, false, 18));
+        return box;
+    }
+
+    /// <summary>Malaking gauge sa detalye: LCL | CL | UCL (pula sa labas, berde sa loob) at puting marker sa AVERAGE.</summary>
+    private sealed class AverageBar : FrameworkElement
+    {
+        private readonly double _value;
+        private readonly WaferLimit _limit;
+
+        public AverageBar(double value, WaferLimit limit)
+        {
+            _value = value;
+            _limit = limit;
+            Height = 40;
+        }
+
+        protected override void OnRender(DrawingContext dc)
+        {
+            if (_limit.Ucl is not double u || _limit.Lcl is not double l || u <= l) return;
+            double w = ActualWidth, span = (u - l) * 1.6, lo = (u + l) / 2 - span / 2;
+            double X(double v) => Math.Max(2, Math.Min(w - 2, (v - lo) / span * w));
+            dc.DrawRoundedRectangle(Res("BadBrush"), null, new Rect(0, 6, w, 10), 4, 4);
+            dc.DrawRectangle(Res("OkBrush"), null, new Rect(X(l), 6, Math.Max(1, X(u) - X(l)), 10));
+            if (_limit.Cl is double c) dc.DrawRectangle(Res("PlateBrush"), null, new Rect(X(c) - 1, 6, 2, 10));
+            dc.DrawRectangle(Brushes.White, null, new Rect(X(_value) - 2, 1, 4, 20));
+            double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+            void Label(string s, double x)
+            {
+                var ft = new FormattedText(s, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 11, Res("MutedBrush"), dpi);
+                dc.DrawText(ft, new Point(Math.Max(0, Math.Min(w - ft.Width, x - ft.Width / 2)), 24));
+            }
+            Label("LCL " + Num4(l), X(l));
+            if (_limit.Cl is double cl) Label("CL " + Num4(cl), X(cl));
+            Label("UCL " + Num4(u), X(u));
+        }
     }
 
     /// <summary>Animation: lumilitaw (fade) at umaangat nang bahagya. Ang sunod-sunod na item ay may kaunting delay.</summary>
