@@ -37,6 +37,8 @@ Desktop  : (DC-01) kusang ginagawa at ina-update ng Dashboard ang Desktop\all_ma
            Sumusulat lang kapag may nagbago (hindi mas madalas sa 60 segundo); kapag bukas sa Excel, nilalaktawan at susubukan ulit. Patayin: "DesktopLotCopy": false sa %APPDATA%\Dashboard\dashboard_settings.json.
 Focus    : (FOCUS-01) Settings > About and Paths > Focus (BMWW at CLO1A Settings): Off / Focus only on BMWW / Focus only on CLO1A. Kapag may bagong ongoing measurement (BMWW o CLO1A), lilipat ang Dashboard sa napiling bookmark (CLO1A = Dashboard item) at hindi na lilipat ng tab sa BMWW kapag naka-CLO1A. Puwede pa ring pumunta sa ibang bookmark ang user.
            Ang CLO1A ongoing ay tinitingnan kada 15 segundo sa lokal na kopya ng CLO1A_server_reader (kailangang tumatakbo ang reader). Naka-save sa dashboard_settings.json ("Focus").
+Lot track.: (LOT-LAYOUT-01) CLO1A > Lot tracking ay kapareho na ng layout ng BMWW > Lot tracking: filter bar (Machine, Status, Date, Shift, Search wafer, bilang), KPI cards (LOTS / ONGOING / DONE / NEEDS ATTENTION),
+           sub-tabs Rowbar (board ONGOING | DONE | NEEDS ATTENTION, o TABLE VIEW; click ang card / double-click ang row = detalye) at Per shift (card kada petsa at shift). Read-only; hindi ginalaw ang pagbasa ng DAT.
 Log      : %APPDATA%\Dashboard\dashboard.log
 Design   : ginagamit ang ..\Theme.xaml ng BMWW (naka-link, hindi kinopya).
 Run      : dotnet run --project Dashboard\Dashboard.csproj   (o buksan ang BMWW.sln sa Visual Studio, startup project = Dashboard)
