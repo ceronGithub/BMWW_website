@@ -138,4 +138,4 @@ Legend:  [SAGOT NI CERON] = sinabi mo  |  [CODE NGAYON] = ano ang ginagawa ng co
 Master Unit na walang Calibration. 5. Isang badge column sa Lot tracking; standard average na existing sa BMWW ang CL.
 [NAGAWA] Item 4: hinaharang lang ang Master Unit kapag FAIL ang pinakabagong BUONG Calibration. Kapag wala pang nakitang
 buong Calibration, tuloy ang Master Unit (MachineStatusData.CalibrationAllowsMasterUnit).
-[TANONG] Kapag walang Calibration na nasukat ngayon / kahapon pero may lumang PASS o FAIL, ang huling kilalang resulta pa rin ang batayan. OK ba?
+[SAGOT NI CERON] Hindi na gagamitin ang lumang resulta. Kapag walang buong Calibration ngayon / kahapon, hindi hinaharang ang Master Unit.

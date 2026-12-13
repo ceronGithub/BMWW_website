@@ -292,8 +292,9 @@ public sealed class MachineStatusDetector : IDisposable
                 // Daily Check (Before lang) ay hindi kumpletong calibration: hindi ito ang batayan ng Master unit (5.2)
                 var newestFull = list.Options.Where(o => o.Source == ActualSource.After).OrderByDescending(o => o.Date).FirstOrDefault();
                 if (newestFull != null) { status.LastFullCalibrationPass = newestFull.Status == "PASS"; status.LastFullCalibrationSeen = true; }
+                else status.LastFullCalibrationSeen = false;       // walang buong Calibration ngayon / kahapon: hindi hinaharang ang Master unit
             }
-            catch (CalibrationError) { /* walang Calibration record pa */ }
+            catch (CalibrationError) { status.LastFullCalibrationSeen = false; /* walang Calibration record ngayon / kahapon: hindi hinaharang ang Master unit */ }
             catch (Exception ex) { ErrorTrap.Log("Detector: Calibration", ex); }
 
             // --- S4-06a: Lunes, kumpleto na ang Master at Calibration ng shift -> auto Master / Calibration Repeatability ---
