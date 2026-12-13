@@ -76,7 +76,7 @@ Legend:  [SAGOT NI CERON] = sinabi mo  |  [CODE NGAYON] = ano ang ginagawa ng co
 - LCL = standard reading - 2
 - Ang 2 ay field sa Settings (default 2), hindi hardcoded.
 - Statistical na paraan (mean +- 3 sigma ng history) ay puwede sa susunod, kapag marami nang naipon na compute.
-[TANONG] Ang +-2 ba ay sa mismong unit ng reading? Halimbawa, standard 25.0 -> 23.0 hanggang 27.0.
+[SAGOT NI CERON] +-2 sa standard average.
 
 ==================================================
 7. PROPOSED - MARKA SA BAWAT ROWBAR MEASUREMENT
@@ -119,15 +119,23 @@ Legend:  [SAGOT NI CERON] = sinabi mo  |  [CODE NGAYON] = ano ang ginagawa ng co
 - Column na MASTER UNIT sa BMWW Lot tracking (pati Previous measurements) at sa mga Lot tracking table ng Dashboard.
 - PASS / FAIL / NO MU / NO STD; ang value at UCL, CL, LCL ay nasa tooltip.
 - Pagpapares: unang Master Unit run na may value pagkalabas ng lote at bago ang susunod na lote.
-- CL = STANDARD READING ng master slider na iyon (master_unit.json); UCL = CL + 2, LCL = CL - 2.
-  (SAGOT NI CERON: ang standard reading ng BMWW ang CL.) Kapag wala pang standard reading ang master slider: NO STD,
-  at susubukan ulit kapag nagkaroon na.
-- Kapag may PASS / FAIL na, hindi na nagbabago.
-[BABALA] Ang standard reading ay may kasamang run na hinuhusgahan kapag ito ang pinakabago, kaya madalas PASS.
-[SAGOT NA] Standard reading ang CL.
+- CL = STANDARD READING ng BMWW (master_unit.json, ang existing); UCL = CL + 2, LCL = CL - 2.
+  Kapag wala pang standard reading: NO STD, susubukan ulit kapag nagkaroon na. Kapag may PASS / FAIL na, hindi na nagbabago.
+[BABALA] Kapag ang pinakabagong run ang bumuo ng standard reading, malapit ito sa CL kaya madalas PASS.
+[BABALA] Kung may higit sa isang master slider na magkaiba ang average, ang standard reading ay average nilang lahat,
+         kaya ang slider na malayo (> 2) sa average ay FAIL.
 
 ==================================================
 11. HINDI PA NAGAGAWA
 ==================================================
 - UCL / LCL sa AVERAGE TREND chart at Master Unit page sa Dashboard (section 8).
 - MASTER UNIT sa group Excel at CSV.
+==================================================
+12. SAGOT NI CERON (2026-12-13) AT NAGAWA
+==================================================
+1. +-2 ay sa standard average. 2. Kapag FAILED ang iteration, gumagawa pa rin ng data file at _Time file (walang value).
+3. Shift error = failed pa rin pagkatapos ng 3 iteration. 4. Kailangan ang PASS Calibration, PERO minsan nag-me-measure ng
+Master Unit na walang Calibration. 5. Isang badge column sa Lot tracking; standard average na existing sa BMWW ang CL.
+[NAGAWA] Item 4: hinaharang lang ang Master Unit kapag FAIL ang pinakabagong BUONG Calibration. Kapag wala pang nakitang
+buong Calibration, tuloy ang Master Unit (MachineStatusData.CalibrationAllowsMasterUnit).
+[TANONG] Kapag walang Calibration na nasukat ngayon / kahapon pero may lumang PASS o FAIL, ang huling kilalang resulta pa rin ang batayan. OK ba?

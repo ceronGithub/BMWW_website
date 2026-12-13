@@ -31,6 +31,11 @@ public class MachineStatusData
     public bool LastCalibrationPass { get; set; }
     /// <summary>Ang pinakabagong BUONG Calibration (After, hindi Daily Check) ay PASS: ito ang kondisyon 5.2 ng Master unit.</summary>
     public bool LastFullCalibrationPass { get; set; }
+    /// <summary>May BUONG Calibration na nakita na ng detector (PASS o FAIL). Kapag wala pa, hindi hinaharang ang Master unit.</summary>
+    public bool LastFullCalibrationSeen { get; set; }
+    /// <summary>Master unit: hinaharang lang kapag FAIL ang pinakabagong buong Calibration; kapag walang nasukat na Calibration, tuloy ang Master unit.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool CalibrationAllowsMasterUnit => !LastFullCalibrationSeen || LastFullCalibrationPass;
 
     public DateTime UpdatedAt { get; set; }
 }

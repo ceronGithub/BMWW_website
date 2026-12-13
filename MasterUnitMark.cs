@@ -9,7 +9,7 @@ public record MasterUnitReading(string Barcode, DateTime Time, double Value);
 /// <summary>
 /// PASS / FAIL ng Master Unit sa bawat rowbar (Lot tracking).
 /// Kapares ng lote = unang Data source 4 run na may value pagkalabas ng file sa Data source 2 / 3 at bago ang susunod na lote.
-/// CL = standard reading ng BMWW (master_unit.json) ng master slider na iyon. UCL = CL + 2, LCL = CL - 2.
+/// CL = standard reading ng BMWW (master_unit.json). UCL = CL + 2, LCL = CL - 2.
 /// Kung wala pang standard reading ang master slider: NO STD (susubukan ulit kapag nagkaroon na).
 /// </summary>
 public static class MasterUnitMark
@@ -56,8 +56,8 @@ public static class MasterUnitMark
             var unit = byTime.FirstOrDefault(r => r.Time >= row.Start && r.Time < next);
             if (unit == null) continue;                 // NO MU
 
-            // CL = standard reading ng master slider na ito (kung iisa lang ang master slider, kapareho ito ng standard reading ng BMWW)
-            double? cl = standard.Items.FirstOrDefault(it => string.Equals(it.Barcode, unit.Barcode, StringComparison.OrdinalIgnoreCase))?.Average;
+            // CL = ang standard reading ng BMWW (master_unit.json): average ng average ng bawat master slider
+            double? cl = standard.StandardReading;
             bool hadValue = row.MuValue == unit.Value;
             if (!hadValue) row.MuValue = unit.Value;
             if (!cl.HasValue)

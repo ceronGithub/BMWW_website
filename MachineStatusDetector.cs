@@ -240,7 +240,7 @@ public sealed class MachineStatusDetector : IDisposable
     {
         _lastUnitCheck = DateTime.Now;
         var status = MachineStatusStore.Load(s);
-        var outcome = MasterUnitProcessor.Process(s, status.LastFullCalibrationPass);
+        var outcome = MasterUnitProcessor.Process(s, status.CalibrationAllowsMasterUnit);
         MasterUnitProcessor.WriteProgress(s);
         if (outcome.Computed) Detected?.Invoke(new DetectorEvent { Status = status, NewMasterUnit = true });
     }
@@ -291,7 +291,7 @@ public sealed class MachineStatusDetector : IDisposable
                 status.LastCalibrationPass = newest.Status == "PASS";
                 // Daily Check (Before lang) ay hindi kumpletong calibration: hindi ito ang batayan ng Master unit (5.2)
                 var newestFull = list.Options.Where(o => o.Source == ActualSource.After).OrderByDescending(o => o.Date).FirstOrDefault();
-                if (newestFull != null) status.LastFullCalibrationPass = newestFull.Status == "PASS";
+                if (newestFull != null) { status.LastFullCalibrationPass = newestFull.Status == "PASS"; status.LastFullCalibrationSeen = true; }
             }
             catch (CalibrationError) { /* walang Calibration record pa */ }
             catch (Exception ex) { ErrorTrap.Log("Detector: Calibration", ex); }
@@ -306,7 +306,7 @@ public sealed class MachineStatusDetector : IDisposable
             try
             {
                 _lastUnitCheck = DateTime.Now;
-                var outcome = MasterUnitProcessor.Process(s, status.LastFullCalibrationPass);
+                var outcome = MasterUnitProcessor.Process(s, status.CalibrationAllowsMasterUnit);
                 if (outcome.Computed) ev.NewMasterUnit = true;
                 MasterUnitProcessor.WriteProgress(s);       // progress bar ng machine card sa Dashboard
             }
