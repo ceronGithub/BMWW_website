@@ -159,6 +159,21 @@ public class DashLoader
             MasterTrendSeries = trendXlsx.Exists ? DashTrendReader.Read(trendXlsx.FullName) : null,
             LatestTrendSeries = latestXlsx.Exists ? DashTrendReader.Read(latestXlsx.FullName) : null,
         };
+        // Totoong chart lang (data points), hindi picture: kung walang mabasang trend_latest.xlsx, ang data ng master_trend.xlsx ang gagamitin.
+        // Kung wala talaga, nakasulat ang dahilan at ang file na hinanap (para alam kung ano ang kulang).
+        if (m.LatestTrendSeries is not { Points.Count: > 0 } && m.MasterTrendSeries is { Points.Count: > 0 })
+        {
+            m.LatestTrendSeries = m.MasterTrendSeries;
+            m.LatestTrendFromMaster = true;
+        }
+        if (m.LatestTrendSeries is not { Points.Count: > 0 })
+            m.LatestTrendNote = !latestXlsx.Exists
+                ? $"No trend data on the Server yet: trend_latest.xlsx (or trend-*.xlsx) is not in {Path.Combine(trendDir, "trend")} and there is no readable master_trend.xlsx. Run Trend in BMWW once."
+                : $"Cannot read any data point from {latestXlsx.FullName} (see dashboard.log).";
+        if (m.MasterTrendSeries is not { Points.Count: > 0 })
+            m.MasterTrendNote = !trendXlsx.Exists
+                ? $"No master_trend.xlsx on the Server yet ({trendXlsx.FullName}). Update master_trend in BMWW once."
+                : $"Cannot read any data point from {trendXlsx.FullName} (see dashboard.log).";
         foreach (var (caption, file) in imageFiles)
             if (file != null && file.Exists) m.Images.Add(DashImageLoader.Read(caption, file.FullName));
         // Sheet 3 #7: kapag hindi nabasa ang Master / Calibration xlsx (naka-lock habang sinusulat), huwag itong i-cache bilang "walang laman":

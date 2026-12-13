@@ -181,6 +181,9 @@ public class DashMachine
     public string MasterTrendFile { get; set; } = "";        // trend\master_trend.xlsx (blangko kung wala)
     public DashTrendSeries? MasterTrendSeries { get; set; }  // S4-11: data ng master_trend.xlsx para sa native chart (null = wala pa; png ang gagamitin)
     public DashTrendSeries? LatestTrendSeries { get; set; }  // S4-11: data ng trend_latest.xlsx (isinusulat ng BMWW sa server tuwing Run Trend)
+    public bool LatestTrendFromMaster { get; set; }          // walang trend_latest.xlsx: ang totoong data ng master_trend.xlsx ang ginamit sa Trend chart
+    public string LatestTrendNote { get; set; } = "";        // dahilan kung bakit walang Trend chart (blangko kung may chart)
+    public string MasterTrendNote { get; set; } = "";        // dahilan kung bakit walang Master trend chart
 
     /// <summary>Pangalan + oras ng mga file; kapag nagbago, nagbago ang laman sa server.</summary>
     public string Signature { get; set; } = "";

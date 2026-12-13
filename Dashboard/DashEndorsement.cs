@@ -299,7 +299,7 @@ public static class DashEndorsement
             var senderName = string.IsNullOrWhiteSpace(m.Sender) ? "" : m.Sender.Trim() + "  -  ";
             if (m.LatestTrendSeries is { Points.Count: > 0 } latestSeries)
             {
-                var cap = "One chart per parameter  -  latest run, updated " + Time(latestSeries.Updated) + (InShift(latestSeries.Updated) ? "" : NotThisShift);
+                var cap = (m.LatestTrendFromMaster ? "Real data points from master_trend.xlsx (trend_latest.xlsx is not on the Server yet), updated " : "One chart per parameter  -  latest run, updated ") + Time(latestSeries.Updated) + (InShift(latestSeries.Updated) ? "" : NotThisShift);
                 card.TrendNativeFactory = () => DashTrendChart.BuildAll(latestSeries, cap, senderName);
                 card.TrendMetrics = new(); card.TrendLatestImage = null; card.TrendLatestNote = "";
             }
@@ -310,18 +310,16 @@ public static class DashEndorsement
                 card.MasterTrendNativeFactory = () => DashTrendChart.BuildAll(masterSeries, cap, "Master trend  -  ");
                 card.MasterTrendMetrics = new(); card.TrendImage = null; card.MasterTrendNote = "";
             }
-            // PNG pa rin ang ipinapakita: sabihin kung bakit (walang xlsx / walang mabasang point), para alam kung ano ang kulang
+            // Walang picture: kung walang data, ang dahilan lang ang ipinapakita
             if (card.TrendNativeFactory == null)
             {
-                const string why = "  -  PNG only: no readable trend data (trend_latest.xlsx) on the Server yet. Run Trend in BMWW once (see dashboard.log if it still shows this).";
-                if (card.TrendMetrics.Count > 0) card.TrendMetricsCaption += why;
-                else if (card.TrendLatestCaption.Length > 0) card.TrendLatestCaption += why;
+                card.TrendMetrics = new(); card.TrendMetricsCaption = ""; card.TrendLatestImage = null; card.TrendLatestCaption = "";
+                card.TrendLatestNote = m.LatestTrendNote;
             }
             if (card.MasterTrendNativeFactory == null)
             {
-                const string why = "  -  PNG only: no readable master_trend.xlsx on the Server yet (see dashboard.log if it still shows this).";
-                if (card.MasterTrendMetrics.Count > 0) card.MasterTrendMetricsCaption += why;
-                else if (card.TrendImageCaption.Length > 0) card.TrendImageCaption += why;
+                card.MasterTrendMetrics = new(); card.MasterTrendMetricsCaption = ""; card.TrendImage = null; card.TrendImageCaption = "";
+                card.MasterTrendNote = m.MasterTrendNote;
             }
         }
         catch (Exception ex) { DashLog.Error("Native endorsement trend " + m.Pc, ex); }
