@@ -5,6 +5,7 @@
 # Written (every cycle, only when something changed or every 15 seconds):
 #   <Saving path>\status.txt                         local copy (the Saving path is set by the user in CLO1A.exe)
 #   <Server>\CLO1A\_status\<PC>.detect.txt           read by the Dashboard CLO1A tab (shows running / stopped)
+#   <Server>\CLO1A\_saving\<PC>\status.txt          SRV-02: copy of status.txt (Saving path -> Server). It is copied here, not by clo1a_sync, because only the detector knows when the sender is stopped.
 # Own files (detector_heartbeat.txt, detector.log) are also in the Saving path (default %APPDATA%\CLO1A).
 # It only reads clo1a_sync's files; it never changes or deletes the sources and never touches sent files.
 param([int]$Interval = 5)
@@ -53,6 +54,31 @@ if (-not $mutex.WaitOne(0)) { exit 0 }
 function Write-Log([string]$text) {
     Add-Content -LiteralPath $logFile -Value ("{0}  {1}" -f (Get-Date -Format 'yyyy-MM-dd hh:mm:ss tt'), $text)
     if ((Get-Item -LiteralPath $logFile).Length -gt 500KB) { Set-Content -LiteralPath $logFile -Value '' }
+}
+
+# SRV-02: copy of status.txt on the Server: <Server>\CLO1A\_saving\<PC>\status.txt. Temporary .part name first, then rename; only if changed; nothing is deleted on the Server.
+$lastMirrorWarn = [datetime]::MinValue
+function Copy-StatusToServerSaving([string]$src, [string]$server) {
+    $tmp = $null
+    try {
+        $dir = Join-Path (Join-Path (Join-Path $server 'CLO1A') '_saving') $pc
+        New-Item -ItemType Directory -Force -Path $dir -ErrorAction Stop | Out-Null
+        $dest = Join-Path $dir 'status.txt'
+        $si = Get-Item -LiteralPath $src -ErrorAction Stop
+        if (Test-Path -LiteralPath $dest) {
+            $di = Get-Item -LiteralPath $dest -ErrorAction Stop
+            if ($di.Length -eq $si.Length -and [math]::Abs(($di.LastWriteTimeUtc - $si.LastWriteTimeUtc).TotalSeconds) -le 2) { return }
+        }
+        $tmp = $dest + '.' + [guid]::NewGuid().ToString('N').Substring(0, 6) + '.part'
+        Copy-Item -LiteralPath $src -Destination $tmp -ErrorAction Stop
+        (Get-Item -LiteralPath $tmp -ErrorAction Stop).LastWriteTimeUtc = $si.LastWriteTimeUtc
+        Move-Item -LiteralPath $tmp -Destination $dest -Force -ErrorAction Stop
+        $tmp = $null
+    } catch {
+        if (((Get-Date) - $script:lastMirrorWarn).TotalMinutes -gt 10) { $script:lastMirrorWarn = Get-Date; Write-Log ('Could not copy status.txt to the server Saving folder: ' + $_.Exception.Message) }
+    } finally {
+        if ($tmp) { try { if ([System.IO.File]::Exists($tmp)) { [System.IO.File]::Delete($tmp) } } catch { } }
+    }
 }
 
 Write-Log "Started. Checking every $Interval seconds. Saving path: $appData"
@@ -116,6 +142,7 @@ while ($true) {
                 Set-Content -LiteralPath $tmp -Value $lines -Encoding UTF8 -ErrorAction Stop
                 Move-Item -LiteralPath $tmp -Destination $dest -Force -ErrorAction Stop
                 $lastServerWrite = Get-Date
+                Copy-StatusToServerSaving $statusFile $server       # SRV-02
             } catch {
                 if (((Get-Date) - $lastServerWarn).TotalMinutes -gt 10) { $lastServerWarn = Get-Date; Write-Log ('Could not write the status to the server: ' + $_.Exception.Message) }
             }

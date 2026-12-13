@@ -44,6 +44,12 @@ SERVER LAYOUT
           (sa CLO1A path, nananatili ang mga subfolder sa loob ng date folder)
   <Server>\CLO1A\_log\<PC>.csv                                 ano ang naipasa, kailan, MACHINE, at SENT BY (binabasa ng Dashboard)
   <Server>\CLO1A\_status\<PC>.txt                              heartbeat ng sender (para makita kung tumatakbo pa)
+  <Server>\CLO1A\_saving\<PC>\                                 SRV-02: kopya ng Saving path ng main PC na ito (Saving -> Server lang, walang binubura sa Server):
+      settings\CLO1A_settings.json, settings\update.cfg, sync.log   (kokopyahin ng clo1a_sync, kada 15 segundo kung nagbago)
+      status.txt                                                    (kokopyahin ng clo1a_status_detector, kaya makikita ang "Stopped" kahit patay ang sync)
+      master_standard\ at correlation\[petsa]\                      (galing sa Dashboard CLO1A, SRV-01)
+    VIEWER PC (SRV-03): Server path lang ang itinakda (walang CLO1A Saving path); binabasa ng Dashboard CLO1A ang correlation\[petsa]\_data sa folder na ito at hindi nagko-correlate.
+    Temp (.part) muna saka rename. Hindi kasama: sent_state.txt, heartbeat.txt, detector_heartbeat.txt, detector.log (panloob / lokal lang).
 
 MACHINE NAME
   Hinihingi sa CLO1A.exe (required, hal. AP07; hindi puwede ang \ / : * ? " < > |). Ito ang subfolder ng lahat ng ipapasa ng PC na ito,

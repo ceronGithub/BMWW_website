@@ -38,10 +38,11 @@ public partial class App : Application
                 System.IO.Directory.CreateDirectory(dir);
                 System.IO.File.WriteAllText(beat, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
                 var server = Clo1aReader.GetServerPath(DashSettings.Load().ServerPath);
-                if (server.Length > 0)
+                if (server.Length > 0 && Clo1aSaving.Load().Length > 0)      // SRV-03: viewer PC (walang CLO1A Saving path) ay hindi nagko-correlate
                 {
                     var (root, rows) = Clo1aPage.ReadForAuto(server);
                     if (root.Length > 0) Clo1aMaster.RunAutoOnce(root, server, rows);
+                    Clo1aServerSaving.Run(server);        // SRV-01: kopya ng master_standard at correlation papunta sa [Server]\CLO1A\_saving\[PC]
                 }
             }
             catch (Exception ex) { DashLog.Error("CLO1A auto correlation (watcher)", ex); }

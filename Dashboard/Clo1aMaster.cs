@@ -71,6 +71,13 @@ public static class Clo1aMaster
     private static int _seq;
     private static string _root = "", _server = "", _lastSig = "", _currentPath = "";
     private static bool _lastOk;
+
+    // SRV-03: VIEWER PC (Server path lang, walang CLO1A Saving path) = binabasa ang correlation na nasa Server; walang sariling correlation
+    private static bool _viewer;
+    private static bool _vBusy;
+    private static DateTime _vLastScan = DateTime.MinValue;
+    private static string _vSig = "";
+    private const int ViewerScanSeconds = 10;
     // CM-3: ang X ng correl ay ang master standard (Excel) sa [Saving path]\master_standard; kada position, null = over-range / walang halaga.
     private sealed class Ref { public List<double?> Values = new(); public string Label = "", Axis = "", Key = "", Error = "", FileName = ""; public bool IsStandard; public DateTime WriteUtc; }
     private static Ref? _ref;
@@ -114,6 +121,7 @@ public static class Clo1aMaster
         var use = Btn("USE THIS RECORD", (_, _) =>
         {
             if (_combo.SelectedItem is ComboBoxItem { Tag: Clo1aPage.Row row }) { _manual = true; _ = ShowAsync(row); }
+            else if (_combo.SelectedItem is ComboBoxItem { Tag: Clo1aServerCorrel.Entry en }) { _manual = true; _ = ShowServerAsync(en); }      // SRV-03: viewer
         });
         if (Application.Current?.TryFindResource("PrimaryButton") is Style ps2) use.Style = ps2;
         use.Margin = new Thickness(0, 8, 0, 0);
@@ -183,10 +191,20 @@ public static class Clo1aMaster
         _root = root ?? "";
         _server = server ?? "";
 
+        // SRV-03: viewer PC = babasahin lang ang correlation sa Server (walang correlate, walang auto-save, walang kopya)
+        bool viewer = Clo1aServerCorrel.IsViewer(_server);
+        if (viewer != _viewer) { _viewer = viewer; _vSig = ""; _lastSig = ""; _lastOk = false; _manual = false; HidePicker(); }
+        if (_viewer)
+        {
+            if (!_vBusy && (DateTime.Now - _vLastScan).TotalSeconds >= ViewerScanSeconds) _ = ViewerRefreshAsync(_server);
+            return;
+        }
+
         _all = rows.Where(r => string.Equals(r.Kind, "MASTER", StringComparison.OrdinalIgnoreCase))
                    .OrderByDescending(r => r.Time, StringComparer.Ordinal).ToList();
         var masters = _all.Take(MaxChoices).ToList();
         _ = AutoSaveAsync(masters, _root, _server);          // CM-3f / CM-7: awtomatiko, kapag may bagong MASTER file lang (kahit iba ang napili)
+        Clo1aServerSaving.RunInBackground(_server);          // SRV-01: kopya ng master_standard at correlation sa [Server]\CLO1A\_saving\[PC] (walang ginagawa kung walang Saving path)
 
         var sig = StandardKey() + "#" + string.Join("|", masters.Select(m => m.Machine + "/" + m.RelPath + "/" + m.Time));
         if (sig == _lastSig && _lastOk) return;
@@ -215,6 +233,140 @@ public static class Clo1aMaster
         _ = ShowAsync(masters[0], false);                     // CM-7: display lang; ang auto ay sa AutoSaveAsync (bagong file lang)
     }
 
+    // ---------- SRV-03: VIEWER PC (basa lang mula sa Server) ----------
+
+    /// <summary>Kunin ang pinakabagong correlation sa Server tuwing ViewerScanSeconds, at ipakita ang pinakabago maliban kung ang user ang pumili ng petsa.</summary>
+    private static async Task ViewerRefreshAsync(string server)
+    {
+        _vBusy = true;
+        _vLastScan = DateTime.Now;
+        try
+        {
+            var entries = await Task.Run(() => Clo1aServerCorrel.ListRecent(server));
+            if (!_viewer) return;
+            if (entries.Count == 0)
+            {
+                _lastOk = false;
+                _vSig = "";
+                _currentPath = "";
+                _excelPath = "";
+                _chips.Children.Clear();
+                _chartHost.Child = null;
+                _grid.ItemsSource = null;
+                _bar.Visibility = Visibility.Collapsed;
+                HidePicker();
+                _info.Foreground = Res("MutedBrush", "#8B98A8");
+                _info.Text = "No correlation on the Server yet. The main PC of CLO1A (Saving path set, Dashboard CLO1A or CLO1A_auto_correlate.bat running) creates it and copies it to the Server.";
+                return;
+            }
+            _bar.Visibility = Visibility.Visible;
+            _date.DisplayDateEnd = DateTime.Today;
+            if (_manual) return;                              // ang user ang pumili ng petsa / record: huwag nang sundan ang pinakabago
+            var latest = entries[0];
+            if (latest.Signature == _vSig && _lastOk) return;        // walang bago
+            _vSig = latest.Signature;
+            if (DateTime.TryParseExact(latest.Day, "yyyy-MM-dd", Inv, DateTimeStyles.None, out var d)) _date.SelectedDate = d;
+            await ShowServerAsync(latest);
+        }
+        catch (Exception ex) { DashLog.Error("CLO1A server correlation", ex); }
+        finally { _vBusy = false; }
+    }
+
+    /// <summary>MASTER CORREL sa viewer: hanapin sa Server ang correlation ng napiling petsa (at shift). Isa = ipakita; higit sa isa = pipili ang user.</summary>
+    private static async Task ViewerCorrelClickAsync()
+    {
+        HidePicker();
+        if (_date.SelectedDate is not DateTime date)
+        {
+            _info.Foreground = Res("WarnBrush", "#F59E0B");
+            _info.Text = "Choose a valid date.";
+            return;
+        }
+        _manual = true;
+        string shift = (_shift.SelectedItem as ComboBoxItem)?.Tag as string ?? "All";
+        string abbr = shift == "All" ? "" : ShiftFolder.Abbrev(shift);
+        string day = date.ToString("yyyy-MM-dd", Inv);
+        string server = _server;
+        _info.Foreground = Res("MutedBrush", "#8B98A8");
+        _info.Text = "Looking for the correlation of " + day + " on the Server ...";
+        List<Clo1aServerCorrel.Entry> hits;
+        try
+        {
+            hits = (await Task.Run(() => Clo1aServerCorrel.ListDay(server, day)))
+                   .Where(x => abbr.Length == 0 || string.Equals(x.Shift, abbr, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        catch (Exception ex)
+        {
+            DashLog.Error("CLO1A server correlation (find)", ex);
+            _info.Foreground = Res("WarnBrush", "#F59E0B");
+            _info.Text = "Cannot read the Server: " + ex.Message;
+            return;
+        }
+
+        if (hits.Count == 0)
+        {
+            _seq++;
+            _currentPath = "";
+            _excelPath = "";
+            _lastOk = false;
+            _chips.Children.Clear();
+            _chartHost.Child = null;
+            _grid.ItemsSource = null;
+            _info.Foreground = Res("WarnBrush", "#F59E0B");
+            _info.Text = "No correlation found on the Server for " + day + (shift == "All" ? "" : " (" + shift + " shift)") + ".";
+            return;
+        }
+        if (hits.Count == 1) { await ShowServerAsync(hits[0]); return; }
+
+        _filling = true;
+        try
+        {
+            foreach (var h in hits) _combo.Items.Add(new ComboBoxItem { Content = h.Label, Tag = h });
+            _combo.SelectedIndex = 0;                         // ang pinakabago ang nakapili
+        }
+        finally { _filling = false; }
+        _pickNote.Text = hits.Count + " correlation results found on the Server for " + day + (shift == "All" ? "" : " (" + shift + " shift)") + ". Choose one; the latest is selected.";
+        _pickPanel.Visibility = Visibility.Visible;
+        _info.Text = "";
+    }
+
+    /// <summary>Basahin ang resulta sa Server at ipakita (parehong 3 chart at chips ng Dashboard). Walang correlation dito; walang sinusulat.</summary>
+    private static async Task ShowServerAsync(Clo1aServerCorrel.Entry e)
+    {
+        int token = ++_seq;
+        _info.Foreground = Res("MutedBrush", "#8B98A8");
+        _info.Text = "Reading the correlation of " + e.Machine + " from the Server ...";
+        try
+        {
+            var data = await Task.Run(() => Clo1aServerCorrel.Load(e));
+            if (token != _seq) return;                        // may mas bago nang pinili
+            if (data == null || data.Points.Count == 0)
+            {
+                _lastOk = false;
+                _vSig = "";                                    // ulitin sa susunod na refresh
+                _info.Foreground = Res("WarnBrush", "#F59E0B");
+                _info.Text = e.Machine + ": the correlation data on the Server cannot be read right now. It will be tried again.";
+                return;
+            }
+            Render(new Result
+            {
+                Machine = data.Machine, FileName = data.FileBarcode, Path = e.JsonPath, Date = data.MasterFileDate,
+                RefLabel = "master standard " + data.StandardName, RefAxis = "Master standard (ELG-RESISTANCE)",
+                Count = data.Points.Count, Used = data.Used, Saturated = data.Saturated, Spikes = data.Spikes, Missing = data.Missing,
+                Slope = data.Slope, Intercept = data.Intercept, R2 = data.R2, Sigma = data.Sigma,
+                HasFit = true, Status = data.Status, Points = data.Points
+            });
+            _excelPath = e.ExcelPath;
+            _info.Text += "     Server copy from " + e.Pc + ", " + e.WriteUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", Inv) + " (read only; this PC does not correlate)";
+        }
+        catch (Exception ex)
+        {
+            DashLog.Error("CLO1A server correlation (show)", ex);
+            _info.Foreground = Res("WarnBrush", "#F59E0B");
+            _info.Text = "Cannot show the correlation from the Server: " + ex.Message;
+        }
+    }
+
     // ---------- Date + Shift (kapareho ng Master Correl ng BMWW) ----------
 
     private static void HidePicker()
@@ -239,6 +391,7 @@ public static class Clo1aMaster
     /// <summary>MASTER CORREL: hanapin ang MASTER file ng napiling petsa (at shift). Isa = i-correlate agad; higit sa isa = pipili ang user; wala = sabihin.</summary>
     private static void CorrelClick()
     {
+        if (_viewer) { _ = ViewerCorrelClickAsync(); return; }
         HidePicker();
         if (_date.SelectedDate is not DateTime date)
         {
@@ -1053,11 +1206,11 @@ public static class Clo1aMaster
             // ang bubuksan ay ang Excel na nagawa / na-update ng MASTER CORREL (hindi ang MASTER txt)
             if (_excelPath.Length == 0 || !File.Exists(_excelPath))
             {
-                MessageBox.Show("The correlation Excel has not been created yet. Press MASTER CORREL first.", "CLO1A", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(_viewer ? "The correlation Excel is not on the Server yet." : "The correlation Excel has not been created yet. Press MASTER CORREL first.", "CLO1A", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
             if (folder) Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + _excelPath + "\"") { UseShellExecute = true });
-            else Process.Start(new ProcessStartInfo(_excelPath) { UseShellExecute = true });
+            else Process.Start(new ProcessStartInfo(_viewer ? Clo1aServerCorrel.LocalViewCopy(_excelPath) : _excelPath) { UseShellExecute = true });   // viewer: kopya sa %TEMP%, hindi ang file sa Server
         }
         catch (Exception ex)
         {

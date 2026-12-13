@@ -229,6 +229,9 @@ public static class Clo1aCorrelExcel
 
     private static readonly JsonSerializerOptions JsonOpts = new() { IncludeFields = true };
 
+    /// <summary>SRV-03: basahin ang naka-save na resulta (correlation\[petsa]\_data\[DS|NS]\[machine].json), hal. sa kopya sa Server. null kung wala o hindi mabasa.</summary>
+    public static Data? ReadStored(string file) => LoadData(file);
+
     private static Data? LoadData(string file)
     {
         try { return File.Exists(file) ? JsonSerializer.Deserialize<Data>(File.ReadAllText(file, Utf8), JsonOpts) : null; }

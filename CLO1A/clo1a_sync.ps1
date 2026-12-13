@@ -14,6 +14,8 @@
 # What was sent (with Machine and Sender PC) is logged in   <Server>\CLO1A\_log\<PC>.csv   (the Dashboard CLO1A tab reads it).
 # Each cycle also writes   <Server>\CLO1A\_status\<PC>.txt   so the Dashboard can show the sender is alive.
 # First run for a path: files already there are remembered (not sent); only the newest file is sent.
+# SRV-02: also copies (one direction, Saving path -> Server) the settings and sync.log to   <Server>\CLO1A\_saving\<PC>\settings\*   and   <Server>\CLO1A\_saving\<PC>\sync.log
+#   (status.txt is copied by clo1a_status_detector.ps1). Temporary .part name first, then rename; only new or changed files; nothing is deleted on the Server.
 param([int]$DefaultInterval = 2)
 
 $ErrorActionPreference = 'SilentlyContinue'
@@ -69,6 +71,38 @@ function Warn-Once([string]$key, [string]$text) {
     if (-not $lastWarn.ContainsKey($key) -or ($now - $lastWarn[$key]).TotalMinutes -gt 10) {
         $lastWarn[$key] = $now
         Write-Log $text
+    }
+}
+
+# ---------- SRV-02: copy of the Saving path files on the Server (Saving path -> Server only; the Saving path is never changed) ----------
+# <Server>\CLO1A\_saving\<PC>\<rel>   Copy to a temporary .part name first, then rename. Only new or changed files (size + date modified).
+# Nothing is deleted on the Server. A failure is logged (once per 10 minutes per file) and tried again on the next round.
+$lastMirror = [datetime]::MinValue
+function Copy-ToServerSaving([string]$src, [string]$serverRoot, [string]$rel) {
+    $dest = Join-Path (Join-Path (Join-Path $serverRoot '_saving') $pc) $rel
+    $tmp = $null
+    try {
+        $si = Get-Item -LiteralPath $src -ErrorAction Stop
+        if (Test-Path -LiteralPath $dest) {
+            $di = Get-Item -LiteralPath $dest -ErrorAction Stop
+            if ($di.Length -eq $si.Length -and [math]::Abs(($di.LastWriteTimeUtc - $si.LastWriteTimeUtc).TotalSeconds) -le 2) { return $false }
+        }
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) -ErrorAction Stop | Out-Null
+        $tmp = $dest + '.' + [guid]::NewGuid().ToString('N').Substring(0, 6) + '.part'
+        $in = New-Object System.IO.FileStream($src, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+        try {
+            $out = New-Object System.IO.FileStream($tmp, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+            try { $in.CopyTo($out) } finally { $out.Close() }
+        } finally { $in.Close() }
+        (Get-Item -LiteralPath $tmp -ErrorAction Stop).LastWriteTimeUtc = $si.LastWriteTimeUtc
+        Move-Item -LiteralPath $tmp -Destination $dest -Force -ErrorAction Stop
+        $tmp = $null
+        return $true
+    } catch {
+        Warn-Once ('mirror:' + $rel) ('Could not copy ' + $rel + ' to the server Saving folder: ' + $_.Exception.Message)
+        return $false
+    } finally {
+        if ($tmp) { try { if ([System.IO.File]::Exists($tmp)) { [System.IO.File]::Delete($tmp) } } catch { } }
     }
 }
 
@@ -316,6 +350,20 @@ while ($true) {
             New-Item -ItemType Directory -Force -Path $sd | Out-Null
             Set-Content -LiteralPath (Join-Path $sd ($pc + '.txt')) -Value @(('Interval=' + $interval), ('Kinds=' + ($active -join ',')), ('Machine=' + $machineName)) -Encoding UTF8
         } catch { }
+
+        # SRV-02: settings (settings\CLO1A_settings.json, update.cfg) and sync.log -> <Server>\CLO1A\_saving\<PC>\ (at most every 15 seconds)
+        if (((Get-Date) - $lastMirror).TotalSeconds -ge 15) {
+            $lastMirror = Get-Date
+            if (Test-Path -LiteralPath $settingsFile) { [void](Copy-ToServerSaving $settingsFile $serverRoot 'settings\CLO1A_settings.json') }
+            $settingsDir = Join-Path $appData 'settings'
+            if (Test-Path -LiteralPath $settingsDir) {
+                foreach ($sf in @(Get-ChildItem -LiteralPath $settingsDir -File)) {
+                    if ($sf.Name -ieq 'CLO1A_settings.json' -or $sf.Name -like '~$*' -or $sf.Name -like '*.tmp' -or $sf.Name -like '*.part') { continue }
+                    [void](Copy-ToServerSaving $sf.FullName $serverRoot ('settings\' + $sf.Name))
+                }
+            }
+            if (Test-Path -LiteralPath $logFile) { [void](Copy-ToServerSaving $logFile $serverRoot 'sync.log') }
+        }
     }
 
     Start-Sleep -Seconds $interval
