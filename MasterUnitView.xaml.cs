@@ -143,24 +143,56 @@ public partial class MasterUnitView : UserControl
         else
         {
             var used = new HashSet<string>(MasterUnitProcessor.LoadState(s).UsedRuns, StringComparer.OrdinalIgnoreCase);
-            var waiting = MasterUnitProcessor.Scan(ds4).Where(r => r.Complete && !used.Contains(r.Key)).ToList();
-            snap.PendingRuns = waiting.Count;
-            foreach (var g in waiting.GroupBy(r => r.Barcode, StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
-            {
-                int n = g.Count();
-                int missing = MasterUnitConfig.RunsNeeded - n;
+            var waiting = MasterUnitProcessor.Scan(ds4).Where(r => !used.Contains(r.Key)).ToList();
+            snap.PendingRuns = waiting.Count(r => r.Complete);
+            bool passed = MachineStatusStore.Load(s).LastFullCalibrationPass;
+            var sessions = MasterUnitProcessor.Sessions(waiting, DateTime.Now);
+            foreach (var x in sessions.OrderByDescending(x => x.Latest))
                 snap.Pending.Add(new MasterUnitPendingRow
                 {
-                    Barcode = g.Key,
-                    RunsText = n + " / " + MasterUnitConfig.RunsNeeded,
-                    LatestText = g.Max(r => r.Time).ToString("yyyy-MM-dd hh:mm:ss tt", CultureInfo.InvariantCulture),
-                    Note = missing > 0 ? $"{missing} more complete run(s) needed" : "Ready; computes after a PASS Calibration",
+                    Barcode = x.Barcode,
+                    RunsText = x.Good.Count + " / " + MasterUnitConfig.RunsNeeded,
+                    LatestText = Stamp(x.Latest),
+                    Note = Reason(x, passed),
                 });
-            }
-            snap.Signature += "ds4:" + waiting.Count + ":" + string.Join(",", waiting.Select(r => r.Key)) + ";";
         }
+
+        // naka-record na INCOMPLETE na wala na sa mga naghihintay
+        var shown = new HashSet<string>(snap.Pending.Select(p => p.Barcode + p.LatestText), StringComparer.OrdinalIgnoreCase);
+        foreach (var x in (snap.Data?.Incomplete ?? new()).OrderByDescending(x => x.Latest).Take(10))
+            if (!shown.Contains(x.Barcode + Stamp(x.Latest)))
+                snap.Pending.Add(new MasterUnitPendingRow
+                {
+                    Barcode = x.Barcode,
+                    RunsText = x.Runs + " / " + MasterUnitConfig.RunsNeeded,
+                    LatestText = Stamp(x.Latest),
+                    Note = "INCOMPLETE (not used in the standard reading)" + NoValueText(x.Runs, x.NoValueRuns),
+                });
+
+        foreach (var p in snap.Pending) snap.Signature += p.Barcode + p.RunsText + p.LatestText + p.Note + ";";
+        snap.Signature += "ds4:" + snap.PendingRuns + snap.Ds4Message + ";";
         return snap;
     }
+
+    private static string Stamp(DateTime t) => t.ToString("yyyy-MM-dd hh:mm:ss tt", CultureInfo.InvariantCulture);
+
+    /// <summary>Bakit wala pang record ang test session na ito.</summary>
+    private static string Reason(MasterUnitSession x, bool calibrationPassed)
+    {
+        int missing = MasterUnitConfig.RunsNeeded - x.Good.Count;
+        string text =
+            x.Unreadable ? "A file could not be read; will retry" :
+            !calibrationPassed ? "Waiting for a PASS Calibration" :
+            x.Ongoing ? "Run ongoing" :
+            missing <= 0 ? "Ready; computing" :
+            x.Idle ? $"INCOMPLETE; {missing} more complete run(s) needed" :
+            $"{missing} more complete run(s) needed";
+        return text + NoValueText(x.Good.Count, x.NoValue.Count);
+    }
+
+    private static string NoValueText(int good, int noValue) =>
+        noValue == 0 ? "" :
+        $"; {noValue} run(s) with no value (failed)" + (good == 0 && noValue >= 3 ? " - possible shift error" : "");
 
     private void Show(Snapshot snap)
     {

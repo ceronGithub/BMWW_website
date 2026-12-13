@@ -209,7 +209,12 @@ public sealed class MachineStatusDetector : IDisposable
             // ONGOING MEASUREMENT: nasa ScanOngoing na (hiwalay na timer), para hindi maantala ng mabigat na pagbasa ng mga record sa ibaba
 
             bool force = _force;
-            if (!force && fp1 == _fp1 && fp4 == _fp4) return;
+            if (!force && fp1 == _fp1 && fp4 == _fp4)
+            {
+                // Master unit: ang INCOMPLETE ay nakabatay sa oras, kaya sinusuri kahit walang bagong file
+                if (fp4.Length > 0 && DateTime.Now - _lastUnitCheck >= UnitCheckEvery) CheckMasterUnit(s);
+                return;
+            }
 
             _force = false;
             _fp1 = fp1;
@@ -226,6 +231,18 @@ public sealed class MachineStatusDetector : IDisposable
         {
             Interlocked.Exchange(ref _running, 0);
         }
+    }
+
+    private static readonly TimeSpan UnitCheckEvery = TimeSpan.FromSeconds(30);
+    private DateTime _lastUnitCheck = DateTime.MinValue;
+
+    private void CheckMasterUnit(AppSettings s)
+    {
+        _lastUnitCheck = DateTime.Now;
+        var status = MachineStatusStore.Load(s);
+        var outcome = MasterUnitProcessor.Process(s, status.LastFullCalibrationPass);
+        MasterUnitProcessor.WriteProgress(s);
+        if (outcome.Computed) Detected?.Invoke(new DetectorEvent { Status = status, NewMasterUnit = true });
     }
 
     private DetectorEvent Evaluate(AppSettings s, string ds1, bool hasDs1, bool hasDs4)
@@ -288,6 +305,7 @@ public sealed class MachineStatusDetector : IDisposable
         {
             try
             {
+                _lastUnitCheck = DateTime.Now;
                 var outcome = MasterUnitProcessor.Process(s, status.LastFullCalibrationPass);
                 if (outcome.Computed) ev.NewMasterUnit = true;
                 MasterUnitProcessor.WriteProgress(s);       // progress bar ng machine card sa Dashboard

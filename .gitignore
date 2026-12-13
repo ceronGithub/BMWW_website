@@ -32,3 +32,6 @@ publish/
 /dashboard_reader.bat
 /dashboard_reader.ps1
 /MachineRowbarStrip.cs
+
+# temp project file ng WPF build (nagdudulot ng MSB1011)
+*_wpftmp.csproj

@@ -24,7 +24,7 @@
         <StackPanel Margin="32,26,32,22">
 
             <TextBlock Text="Master Unit" Style="{StaticResource PageTitle}"/>
-            <TextBlock Text="Data source 4. Automatic: after a PASS Calibration, every 5 new complete runs of a master slider update the standard reading in the Saving path and the Server path (master_unit folder)."
+            <TextBlock Text="Data source 4. Automatic: after a PASS Calibration, every 5 new complete runs of one master slider test update the standard reading in the Saving path and the Server path (master_unit folder)."
                        Style="{StaticResource Caption}" Margin="0,4,0,0"/>
             <TextBlock x:Name="InfoText" Style="{StaticResource Caption}" Margin="0,2,0,16"/>
 
@@ -97,7 +97,7 @@
             </Border>
 
             <!-- Naghihintay -->
-            <TextBlock Text="WAITING (complete runs not yet used; 5 are needed per master slider)" Style="{StaticResource FieldLabel}" Margin="0,18,0,6"/>
+            <TextBlock Text="WAITING / INCOMPLETE (5 runs of one test are needed per master slider)" Style="{StaticResource FieldLabel}" Margin="0,18,0,6"/>
             <Border Style="{StaticResource Card}" Padding="0,0,0,6">
                 <DataGrid x:Name="PendingGrid" Style="{StaticResource MGrid}" RowStyle="{StaticResource MRow}"
                           ColumnHeaderStyle="{StaticResource MHeader}" CellStyle="{StaticResource MCell}" Height="170">

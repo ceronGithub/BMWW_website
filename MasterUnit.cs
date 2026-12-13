@@ -9,6 +9,9 @@ namespace BMWW;
 /// <summary>
 /// Sec 5 - Master unit monitoring (Data source 4).
 /// Bawat run ay gumagawa ng 2 file: [BARCODE]_[yyMMddHHmmss].csv (data) at [BARCODE]_[yyMMddHHmmss]_Time.csv (may end time).
+/// Ang mga run ng isang barcode na wala pang 60 minuto ang pagitan ay IISANG test session (hindi naghahalo ang magkaibang test).
+/// Kapag kulang sa 5 at 10 minuto nang walang bagong run: nire-record na INCOMPLETE (hindi kasama sa standard reading).
+/// Ang run na walang value sa L18-L20 (failed iteration) ay hindi binibilang.
 /// Kapag 5 kumpletong run (10 files) ng isang master_slider (barcode): buksan ang 5 DATA file (walang _Time), kunin ang
 /// L18, L19, L20 ng bawat isa = 15 values; trimmed average = (sum - max - min) / (N - 2) = / 13; ang standard reading ay ang
 /// average ng lahat ng average ng bawat master_slider. Ina-update ang master_unit monitoring sa saving at server.
@@ -16,6 +19,9 @@ namespace BMWW;
 public static class MasterUnitConfig
 {
     public const int RunsNeeded = 5;
+    public const int SessionGapMinutes = 60;   // mas mahaba rito ang pagitan = bagong test session
+    public const int IdleMinutes = 10;         // walang bagong run nang ganito katagal = i-record na INCOMPLETE
+    public const int IncompleteMax = 50;
     public const int ValueRow1 = 17;          // L18 (0-based row)
     public const int ValueRows = 3;           // L18, L19, L20
     public const int ValueColumn = 11;        // column L (0-based)
@@ -62,11 +68,39 @@ public class MasterUnitHistory
     public List<MasterUnitHistoryEntry> Entries { get; set; } = new();
 }
 
+/// <summary>Test session na kulang sa 5 run. Nire-record lang; HINDI kasama sa standard reading.</summary>
+public class MasterUnitIncomplete
+{
+    public string Barcode { get; set; } = "";
+    public string FirstStamp { get; set; } = "";   // unang run ng session (pagkakakilanlan)
+    public DateTime Latest { get; set; }
+    public int Runs { get; set; }                  // run na may value
+    public int NoValueRuns { get; set; }           // failed: walang value
+    public int ValueCount { get; set; }
+    public double? Average { get; set; }           // pang-tingin lang
+}
+
+/// <summary>Isang test session ng isang master slider (mga run na hindi pa nagagamit).</summary>
+public class MasterUnitSession
+{
+    public string Barcode { get; set; } = "";
+    public List<MasterUnitRun> Runs { get; set; } = new();
+    public List<(MasterUnitRun Run, List<double> Values)> Good { get; set; } = new();
+    public List<MasterUnitRun> NoValue { get; set; } = new();
+    public bool Unreadable { get; set; }
+    public bool Ongoing { get; set; }
+    public bool Idle { get; set; }                 // 10 minuto nang walang bago
+    public bool Closed { get; set; }               // lampas na sa session gap: wala nang sasali
+    public string FirstStamp => Runs[0].Stamp;
+    public DateTime Latest => Runs[^1].Time;
+}
+
 public class MasterUnitData
 {
     public DateTime UpdatedAt { get; set; }
     public double? StandardReading { get; set; }
     public List<MasterUnitItem> Items { get; set; } = new();
+    public List<MasterUnitIncomplete> Incomplete { get; set; } = new();
 }
 
 /// <summary>Progress ng bawat master slider sa Data source 4 (para sa machine card ng Dashboard): ilang run na ang tapos sa 5.</summary>
@@ -201,6 +235,55 @@ public static class MasterUnitProcessor
         return null;
     }
 
+    // ---------- test session ----------
+
+    private static DateTime LastWrite(MasterUnitRun r)
+    {
+        try
+        {
+            var t = File.GetLastWriteTime(r.TimePath ?? r.DataPath);
+            return t > r.Time ? t : r.Time;
+        }
+        catch { return r.Time; }
+    }
+
+    /// <summary>I-group ang mga hindi pa nagagamit na run kada barcode at kada test session, pinakaluma muna.</summary>
+    public static List<MasterUnitSession> Sessions(IEnumerable<MasterUnitRun> runs, DateTime now)
+    {
+        var sessions = new List<MasterUnitSession>();
+        var gap = TimeSpan.FromMinutes(MasterUnitConfig.SessionGapMinutes);
+
+        foreach (var group in runs.GroupBy(r => r.Barcode, StringComparer.OrdinalIgnoreCase))
+        {
+            MasterUnitSession? cur = null;
+            foreach (var run in group.OrderBy(r => r.Time).ThenBy(r => r.Stamp))
+            {
+                if (cur == null || run.Time - cur.Latest > gap)
+                {
+                    cur = new MasterUnitSession { Barcode = group.Key };
+                    sessions.Add(cur);
+                }
+                cur.Runs.Add(run);
+            }
+        }
+
+        foreach (var session in sessions)
+        {
+            foreach (var run in session.Runs.Where(r => r.Complete))
+            {
+                var v = ReadValues(run.DataPath);
+                if (v == null) session.Unreadable = true;
+                else if (v.Count == 0) session.NoValue.Add(run);
+                else session.Good.Add((run, v));
+            }
+            var last = session.Runs.Max(LastWrite);
+            session.Ongoing = session.Runs.Any(r => !r.Complete && now - LastWrite(r) <= gap);
+            session.Idle = !session.Ongoing && now - last >= TimeSpan.FromMinutes(MasterUnitConfig.IdleMinutes);
+            session.Closed = !session.Ongoing && now - session.Latest > gap;
+        }
+        return sessions.OrderBy(s => s.Runs[0].Time).ToList();
+    }
+
     // ---------- proseso ----------
 
     private static string? StatePath(AppSettings s)
@@ -269,55 +352,79 @@ public static class MasterUnitProcessor
         var changed = false;
         var newHistory = new List<MasterUnitHistoryEntry>();
 
-        var byBarcode = Scan(folder).Where(r => r.Complete && !used.Contains(r.Key))
-            .GroupBy(r => r.Barcode, StringComparer.OrdinalIgnoreCase);
+        var incompleteChanged = false;
 
-        foreach (var group in byBarcode)
+        foreach (var session in Sessions(Scan(folder).Where(r => !used.Contains(r.Key)), DateTime.Now))
         {
-            var pending = group.OrderBy(r => r.Time).ThenBy(r => r.Stamp).ToList();
-            while (pending.Count >= MasterUnitConfig.RunsNeeded)
+            var bc = session.Barcode;
+            if (session.Unreadable)
             {
-                var set = pending.Take(MasterUnitConfig.RunsNeeded).ToList();
+                outcome.Message = $"A file of {bc} could not be read; will retry.";
+                continue;                   // hindi minarkahan na nagamit: susubukan ulit
+            }
 
-                var values = new List<double>();
-                bool unreadable = false;
-                foreach (var run in set)
-                {
-                    var v = ReadValues(run.DataPath);
-                    if (v == null) { unreadable = true; break; }
-                    values.AddRange(v);
-                }
-                if (unreadable)
-                {
-                    outcome.Message = $"A file of {group.Key} could not be read; will retry.";
-                    break;                  // hindi minarkahan na nagamit: susubukan ulit
-                }
+            var good = session.Good.ToList();
+            var noValue = session.NoValue.ToList();
+            while (good.Count >= MasterUnitConfig.RunsNeeded)
+            {
+                var set = good.Take(MasterUnitConfig.RunsNeeded).ToList();
+                var values = set.SelectMany(g => g.Values).ToList();
+                var avg = TrimmedAverage(values)!.Value;    // 5 run na may value: laging >= 5 value
 
-                var avg = TrimmedAverage(values);
-                if (avg == null)
-                {
-                    outcome.Message = $"{group.Key}: not enough values to compute.";
-                    foreach (var run in set) used.Add(run.Key);     // hindi na uulitin ang sirang set
-                    pending.RemoveRange(0, MasterUnitConfig.RunsNeeded);
-                    continue;
-                }
-
-                var item = data.Items.FirstOrDefault(i => string.Equals(i.Barcode, group.Key, StringComparison.OrdinalIgnoreCase));
-                if (item == null) { item = new MasterUnitItem { Barcode = group.Key }; data.Items.Add(item); }
-                item.Average = avg.Value;
+                var item = data.Items.FirstOrDefault(i => string.Equals(i.Barcode, bc, StringComparison.OrdinalIgnoreCase));
+                if (item == null) { item = new MasterUnitItem { Barcode = bc }; data.Items.Add(item); }
+                item.Average = avg;
                 item.ValueCount = values.Count;
-                item.Files = set.Select(r => Path.GetFileName(r.DataPath)).ToList();
+                item.Files = set.Select(g => Path.GetFileName(g.Run.DataPath)).ToList();
                 item.ComputedAt = DateTime.Now;
-                newHistory.Add(new MasterUnitHistoryEntry { Barcode = group.Key, Average = avg.Value, At = item.ComputedAt });
+                newHistory.Add(new MasterUnitHistoryEntry { Barcode = bc, Average = avg, At = item.ComputedAt });
 
-                foreach (var run in set) used.Add(run.Key);
-                pending.RemoveRange(0, MasterUnitConfig.RunsNeeded);
-                if (!outcome.Barcodes.Contains(group.Key)) outcome.Barcodes.Add(group.Key);
+                var lastTime = set[^1].Run.Time;
+                foreach (var g in set) used.Add(g.Run.Key);
+                foreach (var run in noValue.Where(r => r.Time <= lastTime)) used.Add(run.Key);
+                noValue.RemoveAll(r => r.Time <= lastTime);
+                good.RemoveRange(0, MasterUnitConfig.RunsNeeded);
+                data.Incomplete.RemoveAll(x => SameSession(x, bc, session.FirstStamp));
+                if (!outcome.Barcodes.Contains(bc)) outcome.Barcodes.Add(bc);
                 changed = true;
+            }
+
+            // kulang sa 5: i-record na INCOMPLETE kapag tumigil na ang pagdating ng run
+            if (!session.Idle || good.Count + noValue.Count == 0) continue;
+
+            var first = good.Select(g => g.Run).Concat(noValue).OrderBy(r => r.Time).First().Stamp;
+            var left = good.SelectMany(g => g.Values).ToList();
+            var entry = new MasterUnitIncomplete
+            {
+                Barcode = bc, FirstStamp = first, Latest = session.Latest,
+                Runs = good.Count, NoValueRuns = noValue.Count,
+                ValueCount = left.Count, Average = TrimmedAverage(left),
+            };
+            var old = data.Incomplete.FirstOrDefault(x => SameSession(x, bc, first));
+            if (old == null || old.Runs != entry.Runs || old.NoValueRuns != entry.NoValueRuns || old.ValueCount != entry.ValueCount)
+            {
+                if (old != null) data.Incomplete.Remove(old);
+                data.Incomplete.Add(entry);
+                incompleteChanged = true;
+            }
+            if (session.Closed)             // wala nang sasali: huwag nang ihalo sa susunod na test
+            {
+                foreach (var g in good) used.Add(g.Run.Key);
+                foreach (var run in noValue) used.Add(run.Key);
+                incompleteChanged = true;
             }
         }
 
-        if (!changed) return outcome;
+        if (!changed && !incompleteChanged) return outcome;
+
+        data.Incomplete = data.Incomplete.OrderBy(x => x.Latest).TakeLast(MasterUnitConfig.IncompleteMax).ToList();
+        if (!changed)                       // INCOMPLETE lang: hindi gagalawin ang standard reading at Last update
+        {
+            Write(s, data);
+            state.UsedRuns = used.ToList();
+            SaveState(s, state);
+            return outcome;
+        }
 
         data.StandardReading = StandardReading(data.Items);
         data.UpdatedAt = DateTime.Now;
@@ -349,15 +456,17 @@ public static class MasterUnitProcessor
 
             var used = new HashSet<string>(LoadState(s).UsedRuns, StringComparer.OrdinalIgnoreCase);
             var items = new List<MasterUnitProgressItem>();
-            foreach (var g in Scan(folder).Where(r => !used.Contains(r.Key)).GroupBy(r => r.Barcode, StringComparer.OrdinalIgnoreCase))
+            foreach (var g in Sessions(Scan(folder).Where(r => !used.Contains(r.Key)), DateTime.Now)
+                         .GroupBy(x => x.Barcode, StringComparer.OrdinalIgnoreCase))
             {
-                var list = g.ToList();
+                var cur = g.Last();         // pinakabagong test session lang ng barcode
+                if (cur.Closed) continue;
                 items.Add(new MasterUnitProgressItem
                 {
                     Barcode = g.Key,
-                    Complete = list.Count(r => r.Complete),
-                    Ongoing = list.Any(r => !r.Complete),
-                    Latest = list.Max(r => r.Time),
+                    Complete = cur.Good.Count,
+                    Ongoing = cur.Ongoing,
+                    Latest = cur.Latest,
                 });
             }
             var json = JsonSerializer.Serialize(new MasterUnitProgress { Items = items.OrderByDescending(i => i.Latest).Take(20).ToList() }, Opt);
@@ -400,6 +509,9 @@ public static class MasterUnitProcessor
         return new MasterUnitHistory();
     }
 
+    private static bool SameSession(MasterUnitIncomplete x, string barcode, string firstStamp) =>
+        x.FirstStamp == firstStamp && string.Equals(x.Barcode, barcode, StringComparison.OrdinalIgnoreCase);
+
     public static MirrorResult Write(AppSettings s, MasterUnitData data)
     {
         var json = Mirror.Write(s, MasterUnitConfig.Folder, MasterUnitConfig.JsonFile, JsonSerializer.Serialize(data, Opt));
@@ -411,6 +523,10 @@ public static class MasterUnitProcessor
                 i.ComputedAt.ToString("yyyy-MM-dd hh:mm:ss tt", Inv), Csv(string.Join(" | ", i.Files))));
         sb.AppendLine(string.Join(",", "STANDARD READING",
             data.StandardReading?.ToString("0.######", Inv) ?? "", "", "Last update: " + data.UpdatedAt.ToString("yyyy-MM-dd hh:mm:ss tt", Inv), ""));
+        foreach (var x in data.Incomplete)
+            sb.AppendLine(string.Join(",", Csv(x.Barcode), x.Average?.ToString("0.######", Inv) ?? "", x.ValueCount,
+                x.Latest.ToString("yyyy-MM-dd hh:mm:ss tt", Inv),
+                $"INCOMPLETE {x.Runs}/{MasterUnitConfig.RunsNeeded} runs; no value: {x.NoValueRuns}"));
         var csv = Mirror.Write(s, MasterUnitConfig.Folder, MasterUnitConfig.CsvFile, sb.ToString());
 
         return new MirrorResult(json.SavingOk && csv.SavingOk, json.ServerOk && csv.ServerOk, json.Error ?? csv.Error);
