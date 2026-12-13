@@ -36,7 +36,6 @@ public partial class App : Application
         {
             _restyleMutex = new Mutex(true, @"Local\BMWW.ExcelRestyle", out bool createdRestyle);
             if (!createdRestyle) { Environment.Exit(0); return; }
-            StartupUri = null;                      // huwag buksan ang MainWindow
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             new Thread(RunRestyle) { IsBackground = false, Name = "ExcelRestyle" }.Start();
             return;
@@ -48,7 +47,6 @@ public partial class App : Application
         {
             _monitorMutex = new Mutex(true, @"Local\BMWW.Monitor", out bool created);
             if (!created) { Environment.Exit(0); return; }
-            StartupUri = null;                      // huwag buksan ang MainWindow
         }
 
         // "--endorsement-updater" = walang window; binabantayan ang mga data source at ina-update ang Endorsement xlsx (endorsement_updater.bat)
@@ -57,7 +55,6 @@ public partial class App : Application
         {
             _updaterMutex = new Mutex(true, @"Local\BMWW.EndorsementUpdater", out bool createdUpdater);
             if (!createdUpdater) { Environment.Exit(0); return; }
-            StartupUri = null;                      // huwag buksan ang MainWindow
         }
 
         // isang instance lang: kung may tumatakbo na, ilabas iyon sa harap at lumabas dito
@@ -95,6 +92,15 @@ public partial class App : Application
             MainWindow.Show();
         }
         if (updater) EndorsementUpdater.Start();
+        else if (!monitor)
+        {
+            // Splash (2026-12-13): walang StartupUri na sa App.xaml. Ang window ng StartupUri ay ginagawa PAGKATAPOS ng OnStartup, kaya walang MainWindow
+            // na maitatago ang splash. Ginagawa dito mismo ang MainWindow; itinatago muna ng Begin ang laman nito, saka Show.
+            var main = new MainWindow();
+            MainWindow = main;
+            BmwwSplash.Begin(this);
+            main.Show();
+        }
     }
 
     /// <summary>
