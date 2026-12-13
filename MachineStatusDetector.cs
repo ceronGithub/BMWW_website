@@ -50,6 +50,10 @@ public sealed class MachineStatusDetector : IDisposable
     public event Action<MeasureKind>? OngoingChanged;
     private MeasureKind _ongoing = MeasureKind.None;
     private DateTime _ongoingSince = DateTime.Now;
+    private DateTime _lastDataActive = DateTime.MinValue;     // huling beses na may aktibong sulat ang file ng measurement
+    private const int OngoingRunningHoldMinutes = 20;
+    private static bool HoldsWhileRunning(MeasureKind k) =>
+        k == MeasureKind.Master || k == MeasureKind.Calibration || k == MeasureKind.MasterOrCalibration || k == MeasureKind.MasterUnit;
 
     public void Start(AppSettings s)
     {
@@ -124,6 +128,13 @@ public sealed class MachineStatusDetector : IDisposable
             // huminto man ang sulat sa CSV (naghihintay ng user), HINDI nawawala ang ONGOING MEASUREMENT (BMWW overlay at Dashboard).
             // Nawawala lang ito kapag wala nang alarm at tapos na talaga ang measurement.
             if (kind == MeasureKind.None && _ongoing != MeasureKind.None && alarm.Length > 0) kind = _ongoing;
+            // Sheet 4 #1 (dagdag): kahit hindi nasa listahan ng Alarm ang window na lumabas, o tahimik ang CSV nang higit sa 75 segundo
+            // habang naghihintay ng user, hawak pa rin ang ongoing hangga't tumatakbo ang machine (enabled ang Stop ng Production Mode).
+            // Hanggang OngoingRunningHoldMinutes lang mula sa huling sulat ng file, para hindi ma-stuck kapag nagkamali ang probe.
+            if (kind != MeasureKind.None) _lastDataActive = DateTime.Now;
+            else if (_ongoing != MeasureKind.None && running && HoldsWhileRunning(_ongoing) &&
+                     (DateTime.Now - _lastDataActive).TotalMinutes < OngoingRunningHoldMinutes)
+                kind = _ongoing;
             bool ongoingChanged = kind != _ongoing;
             if (ongoingChanged) { _ongoing = kind; _ongoingSince = DateTime.Now; }
             LotTracker.MachineBusy = running || alarm.Length > 0;
