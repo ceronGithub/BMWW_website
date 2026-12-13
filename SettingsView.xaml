@@ -254,6 +254,29 @@
                     </Border>
                 </Border>
 
+                <!-- Sheet 4 #4: Auto continue -->
+                <TextBlock Text="Auto continue" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
+                <TextBlock Text="Windows that BMWW presses a button on by itself, a few seconds after they open, so the measurement continues without an operator. Type the title (or part of it) of the window, one per line or separated with a semicolon. Leave it BLANK to keep this OFF. Only type windows that are safe to continue by themselves; the windows in the Alarm list above are only watched, not pressed."
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <Border Style="{StaticResource Sheet}">
+                    <StackPanel>
+                        <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,12">
+                            <TextBox x:Name="AutoContinueWindowsBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="140"
+                                     VerticalScrollBarVisibility="Auto" MaxLength="1000"/>
+                        </Border>
+                        <Border Padding="16,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Button text" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBox x:Name="AutoContinueButtonsBox" Grid.Column="1" MaxLength="200"/>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
                 <!-- Lot tags (T15) -->
                 <TextBlock Text="Lot tags" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
                 <TextBlock Text="The tags you can pick in Lot tracking (SET TAG). One per line, or separate with a semicolon. Add a tag by typing it; remove a tag by deleting its line. &quot;Incomplete&quot; is automatic and is always there. Removing a tag: NEW lots only = lots that already have it keep it, but it can no longer be picked; ALL lots = it is also taken off every lot of this PC that has it (they go back to automatic)."

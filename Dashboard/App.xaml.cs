@@ -90,5 +90,6 @@ public partial class App : Application
         DashTheme.Apply();
         DarkTitleBar.Register();     // madilim din ang title bar ng bawat window
         base.OnStartup(e);
+        DashSplash.Begin(this);     // Sheet 4 #5: loading screen + fade-in
     }
 }

@@ -109,6 +109,8 @@ public sealed class MachineStatusDetector : IDisposable
             catch (Exception ex) { ErrorTrap.Log("Alarm window", ex); }
             bool alarmChanged = !string.Equals(alarm, _alarm, StringComparison.Ordinal);
             _alarm = alarm;
+            try { AutoContinue(s); }
+            catch (Exception ex) { ErrorTrap.Log("Auto continue", ex); }
 
             // S6-06: tumatakbo na ba ang machine (Stop button ng Production Mode)? Mas maaga ito kaysa sa unang sulat ng CSV.
             bool running = false;
@@ -140,6 +142,33 @@ public sealed class MachineStatusDetector : IDisposable
         finally
         {
             Interlocked.Exchange(ref _ongoingRunning, 0);
+        }
+    }
+
+    // ---------- Sheet 4 #4: AUTO CONTINUE ----------
+
+    /// <summary>Ilang segundo muna bago pindutin ang button (para makita ang window at may pagkakataon pang pigilan).</summary>
+    private const int AutoContinueDelaySeconds = 3;
+    private const int AutoContinueMaxTries = 3;
+    private readonly Dictionary<IntPtr, (DateTime First, DateTime LastTry, int Tries)> _autoSeen = new();
+
+    /// <summary>
+    /// Window na nasa Settings > Auto continue (blangko = OFF) at may button na tugma: pagkalipas ng AutoContinueDelaySeconds, pipindutin
+    /// (hanggang AutoContinueMaxTries, may 3 segundong pagitan). Ang window na nawala na ay tinatanggal sa listahan.
+    /// </summary>
+    private void AutoContinue(AppSettings s)
+    {
+        var wins = UserInputProbe.FindAutoContinue(s.AutoContinueWindows, s.AutoContinueButtons);
+        var now = DateTime.Now;
+        foreach (var gone in _autoSeen.Keys.Where(k => !wins.Any(w => w.Window == k)).ToList()) _autoSeen.Remove(gone);
+        foreach (var (win, title, btn) in wins)
+        {
+            if (!_autoSeen.TryGetValue(win, out var st)) { _autoSeen[win] = (now, DateTime.MinValue, 0); continue; }
+            if ((now - st.First).TotalSeconds < AutoContinueDelaySeconds) continue;
+            if (st.Tries >= AutoContinueMaxTries || (now - st.LastTry).TotalSeconds < AutoContinueDelaySeconds) continue;
+            UserInputProbe.Click(btn);
+            _autoSeen[win] = (st.First, now, st.Tries + 1);
+            ErrorTrap.Log("Auto continue", new Exception("Pressed the button on: " + title + " (try " + (st.Tries + 1) + ")"));
         }
     }
 

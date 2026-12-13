@@ -31,6 +31,16 @@ public class AppSettings
     /// </summary>
     public string AlarmWindows { get; set; } = "";
 
+    /// <summary>
+    /// Sheet 4 #4: AUTO CONTINUE. Mga title (o bahagi ng title) ng window na kusang pipindutan ng BMWW ng button (AutoContinueButtons)
+    /// pagkalipas ng ilang segundo, para magpatuloy ang measurement nang walang tao. Paghiwalayin ng ; o bagong linya. BLANGKO = OFF (default).
+    /// Mag-type lang dito ng window na ligtas na kusang ituloy; ang ibang nasa Alarm ay binabantayan lang.
+    /// </summary>
+    public string AutoContinueWindows { get; set; } = "";
+
+    /// <summary>Text ng button na pipindutin (hal. Continue; OK). Hindi sensitive sa laki ng letra; hindi binibilang ang &amp; ng hotkey.</summary>
+    public string AutoContinueButtons { get; set; } = "Continue;OK";
+
     /// <summary>S4-04: ang dalawang kumpirmadong title ng window ng Production Mode app (sagot ni Ceron) na ilalagay sa Alarm.</summary>
     public const string DefaultAlarmWindows = "Move Adjust (Rowbar)\nCantilever Position Adjust\nRecv Process";
 
@@ -89,6 +99,8 @@ public class AppSettings
             : TrendMetrics.Defaults();
 
         AlarmWindows ??= "";
+        AutoContinueWindows ??= "";
+        if (string.IsNullOrWhiteSpace(AutoContinueButtons)) AutoContinueButtons = "Continue;OK";
         if (!AlarmDefaultsApplied)
         {
             if (string.IsNullOrWhiteSpace(AlarmWindows)) AlarmWindows = DefaultAlarmWindows;
