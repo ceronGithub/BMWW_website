@@ -1,6 +1,6 @@
 cd <path ng repo>
 git checkout slider_lapping
 git pull origin slider_lapping
-git add Dashboard/Clo1aLotPage.cs Dashboard/README.txt
-git commit -m "feat(dashboard): CLO1A Lot tracking uses the BMWW Lot tracking layout" -m "- filter bar (Machine, Status, Date, Shift, Search wafer), KPI cards, sub-tabs Rowbar (board / table) and Per shift" -m "- DAT reading and ongoing detection unchanged"
+git add Dashboard/DashSplash.cs TASKS.md docs/TASKS.md
+git commit -m "feat(dashboard): animate the splash screen" -m "- chart line draws left to right, data points pop in as the line reaches them" -m "- title, credits and developer name fade in one by one; Loading dots cycle"
 git push origin slider_lapping

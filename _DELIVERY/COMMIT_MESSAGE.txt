@@ -1,1 +1,5 @@
-feat(dashboard): CLO1A Lot tracking uses the BMWW Lot tracking layout
+feat(dashboard): animate the splash screen
+
+- chart line draws left to right, data points pop in as the line reaches them
+- title, credits and developer name fade in one by one
+- "Loading" text cycles its dots
