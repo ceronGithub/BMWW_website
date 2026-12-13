@@ -72,7 +72,7 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <StackPanel Margin="24,26,16,22">
+                <StackPanel x:Name="BrandPanel" Margin="24,26,16,22">
                     <TextBlock Text="BMWW" FontSize="22" FontWeight="SemiBold" Foreground="White"/>
                     <TextBlock Text="BMWW" FontSize="11" Foreground="{StaticResource BarMutedBrush}" Margin="0,2,0,0"/>
                 </StackPanel>

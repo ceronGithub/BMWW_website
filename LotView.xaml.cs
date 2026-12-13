@@ -116,6 +116,8 @@ public partial class LotView : UserControl
         if (_started) _ = TickAsync();
     }
 
+    private DateTime _lastExtSync = DateTime.MinValue;       // Sheet 4 #6
+
     private async Task TickAsync()
     {
         try
@@ -127,6 +129,13 @@ public partial class LotView : UserControl
                 await SaveAsync();
             }
             await RefreshAsync();
+            // Sheet 4 #6: isama ang EXTENDED ng PC na ito sa Server (para sa Dashboard) at kunin ang sa iba; may retry kapag hindi maabot ang server
+            if (DateTime.Now - _lastExtSync > TimeSpan.FromSeconds(30))
+            {
+                _lastExtSync = DateTime.Now;
+                var sp = _settings.ServerPath;
+                await Task.Run(() => ShiftExtensions.Sync(sp));
+            }
             // nabura ang lot_tracking.json (Saving o Server)? gawin ulit mula sa laman ng memory; kapag meron na, normal na update lang
             if (!_serverPending && DateTime.Now - _lastJsonCheck > TimeSpan.FromSeconds(30))
             {
@@ -497,10 +506,14 @@ public partial class LotView : UserControl
         if (MessageBox.Show($"Extend the shift by {hours} hour(s) after its end time?", "EXTEND SHIFT",
                 MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
 
-        var item = ShiftExtensions.Start(_settings.Shifts, hours, DateTime.Now);
-        MessageBox.Show(item == null ? "The extension could not be saved."
-                : $"{item.Name} shift {item.DayKey} is EXTENDED until {item.Until:hh:mm tt}.",
-            "EXTEND SHIFT", MessageBoxButton.OK, item == null ? MessageBoxImage.Warning : MessageBoxImage.Information);
+        var item = ShiftExtensions.Start(_settings.Shifts, hours, DateTime.Now, _settings.ServerPath);
+        var msg = item == null ? "The extension could not be saved."
+                : $"{item.Name} shift {item.DayKey} is EXTENDED until {item.Until:hh:mm tt}.";
+        if (item != null && item.Until < item.From.AddHours(hours))
+            msg += $"\n\nShortened: the next shift starts at {item.Until:hh:mm tt}, so the extension stops there.";
+        if (item != null && !string.IsNullOrWhiteSpace(_settings.ServerPath) && ShiftExtensions.LastSyncError != null)
+            msg += "\n\nSaved on this PC only: the Server path could not be written (" + ShiftExtensions.LastSyncError + "). It will be retried automatically.";
+        MessageBox.Show(msg, "EXTEND SHIFT", MessageBoxButton.OK, item == null ? MessageBoxImage.Warning : MessageBoxImage.Information);
         _ = TickAsync();
     }
 

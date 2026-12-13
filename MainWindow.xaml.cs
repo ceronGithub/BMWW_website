@@ -423,8 +423,34 @@ public partial class MainWindow : Window
     }
 
     // bagong shift = linisin ang result sa screen (ang mga file ay hindi binubura)
+    private System.Windows.Controls.Border? _extBadge;      // Sheet 4 #6 (3)
+    private System.Windows.Controls.TextBlock? _extBadgeText;
+
+    /// <summary>Sheet 4 #6 (3): habang EXTENDED ang shift, may badge sa ilalim ng brand sa sidebar (hal. "MORNING EXTENDED until 07:30 PM").</summary>
+    private void UpdateExtendBadge()
+    {
+        var ext = ShiftExtensions.Find(DateTime.Now);
+        if (ext == null && _extBadge == null) return;
+        if (_extBadge == null)
+        {
+            _extBadgeText = new System.Windows.Controls.TextBlock { Foreground = System.Windows.Media.Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 11 };
+            _extBadge = new System.Windows.Controls.Border
+            {
+                Background = TryFindResource("WarnBrush") as System.Windows.Media.Brush ?? System.Windows.Media.Brushes.DarkOrange,
+                CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(0, 8, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Left, Visibility = Visibility.Collapsed, Child = _extBadgeText,
+                ToolTip = "This shift was extended with EXTEND SHIFT (Lot tracking). Records until this time still count in this shift."
+            };
+            BrandPanel.Children.Add(_extBadge);
+        }
+        if (ext == null) { _extBadge.Visibility = Visibility.Collapsed; return; }
+        _extBadgeText!.Text = $"{ext.Name.ToUpperInvariant()} EXTENDED until {ext.Until:hh:mm tt}";
+        _extBadge.Visibility = Visibility.Visible;
+    }
+
     private void CheckNewShift()
     {
+        try { UpdateExtendBadge(); } catch (Exception ex) { ErrorTrap.Log("Extend badge", ex); }
         var key = ShiftClock.KeyNow(_settings.Shifts);
         if (key == _shiftKey) return;
         if (Master.IsBusy || Calibration.IsBusy || Trend.IsBusy) return;     // subukan ulit sa susunod na segundo
