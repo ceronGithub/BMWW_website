@@ -572,6 +572,19 @@
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="MASTER UNIT" Binding="{Binding MuText}" Width="Auto" MinWidth="120" CanUserSort="False">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="ToolTip" Value="{Binding MuTip}"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                                <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding MuText}" Value="PASS"><Setter Property="Foreground" Value="{StaticResource OkBrush}"/></DataTrigger>
+                                                    <DataTrigger Binding="{Binding MuText}" Value="FAIL"><Setter Property="Foreground" Value="{StaticResource BadBrush}"/></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
                                     <DataGridTextColumn Header="TAG" Binding="{Binding Tag}" Width="Auto" MinWidth="130" CanUserSort="False"/>
                                     <DataGridTextColumn Header="GROUP" Binding="{Binding Group}" Width="Auto" MinWidth="120" CanUserSort="False"/>
                                     <DataGridTemplateColumn Header="ACTIONS" Width="100" CanUserSort="False" Visibility="Collapsed">

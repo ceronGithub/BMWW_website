@@ -130,6 +130,16 @@ public class LotRow
     [JsonIgnore] public string BarTypeText => BarType.Length > 0 ? BarType
         : Sliders == LotConfig.LbSliders ? "LB" : Sliders == LotConfig.MbSliders ? "MB" : SliderText;
     public bool Extended { get; set; }                   // sinukat habang EXTENDED ang shift
+    // Master Unit ng lote (MasterUnitMark): PASS / FAIL; blangko = walang pamantayan pa
+    public string MuResult { get; set; } = "";
+    public double? MuValue { get; set; }             // null = walang Master Unit na kapares (NO MU)
+    public double? MuCl { get; set; }
+    public double? MuUcl { get; set; }
+    public double? MuLcl { get; set; }
+    [JsonIgnore] public string MuText => MuResult.Length > 0 ? MuResult : MuValue.HasValue ? "NO STD" : "NO MU";
+    [JsonIgnore] public string MuTip => !MuValue.HasValue ? "No Master Unit measurement for this lot"
+        : !MuCl.HasValue ? $"Value {MuValue:0.####} - no earlier Master Unit run to compare with"
+        : $"Value {MuValue:0.####}   UCL {MuUcl:0.####}   CL {MuCl:0.####}   LCL {MuLcl:0.####}";
     [JsonIgnore] public string StatusText => (IsOngoing ? "ONGOING MEASURE" : Status) + (Extended ? " \u00B7 EXTENDED" : "");
     [JsonIgnore] public string TagText => Tag.Length == 0 ? "NO TAG" : Tag;
 

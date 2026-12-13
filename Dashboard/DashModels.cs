@@ -59,6 +59,11 @@ public class LotRowJson
     public string RowbarEdit { get; set; } = "";
     public string BlockEdit { get; set; } = "";
     public int? MeasNoEdit { get; set; }
+    public string MuResult { get; set; } = "";       // Master Unit PASS / FAIL (galing sa BMWW)
+    public double? MuValue { get; set; }
+    public double? MuCl { get; set; }
+    public double? MuUcl { get; set; }
+    public double? MuLcl { get; set; }
 }
 
 public class LotStateJson
@@ -421,6 +426,8 @@ public class LotRowVm
     public bool AverageOut { get; set; }                  // S4-15: labas sa UCL / LCL ng wafer (pula sa table)
     public WaferLimit? Limit { get; set; }                // limit ng wafer ng row (para sa VS LIMITS gauge)
     public string Note { get; set; } = "";
+    public string MuText { get; set; } = "";
+    public string MuTip { get; set; } = "";
     public bool Extended { get; set; }
     public DateTime StartTime { get; set; }
 
@@ -557,6 +564,10 @@ public class LotRowVm
             AverageValue = r.Average,
             Note = edit?.Remarks ?? r.Note,
             Extended = r.Extended,
+            MuText = r.MuResult.Length > 0 ? r.MuResult : r.MuValue.HasValue ? "NO STD" : "NO MU",
+            MuTip = !r.MuValue.HasValue ? "No Master Unit measurement for this lot"
+                : !r.MuCl.HasValue ? $"Value {r.MuValue:0.####} - no earlier Master Unit run to compare with"
+                : $"Value {r.MuValue:0.####}   UCL {r.MuUcl:0.####}   CL {r.MuCl:0.####}   LCL {r.MuLcl:0.####}",
             StartTime = r.Start,
             EndTime = r.End,
             Date = r.Start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
@@ -675,7 +686,7 @@ public class MachineCardVm
                 vm.HasProgress = true;
                 vm.Progress = done * 100.0 / up.Needed;
                 vm.ProgressText = $"{done} / {up.Needed} runs done  ({vm.Progress:0}%)";
-                if (done >= up.Needed - 1)
+                if (up.Needed > 1 && done >= up.Needed - 1)
                 {
                     vm.StatusText = "ALMOST DONE";
                     vm.StatusBrush = Palette.Get("WarnBrush");

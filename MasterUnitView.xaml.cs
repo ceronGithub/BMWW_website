@@ -192,7 +192,7 @@ public partial class MasterUnitView : UserControl
 
     private static string NoValueText(int good, int noValue) =>
         noValue == 0 ? "" :
-        $"; {noValue} run(s) with no value (failed)" + (good == 0 && noValue >= 3 ? " - possible shift error" : "");
+        $"; {noValue} run(s) with no value (failed)" + (good == 0 && noValue >= MasterUnitConfig.ShiftErrorRuns ? " - possible shift error" : "");
 
     private void Show(Snapshot snap)
     {
@@ -215,7 +215,7 @@ public partial class MasterUnitView : UserControl
         PendingGrid.ItemsSource = snap.Pending;
 
         InfoText.Text = snap.Data == null
-            ? "No master unit result yet. It is created automatically once 5 complete runs of a master slider are read after a PASS Calibration."
+            ? "No master unit result yet. It is created automatically once a complete run with values is read after a PASS Calibration."
             : "Result file - " + snap.Source;
         StatusText.Text = snap.Ds4Message;
         _chartData = snap.Data; _chartHistory = snap.History;

@@ -406,6 +406,25 @@ public sealed class LotGroupsView
         return body;
     }
 
+    /// <summary>MASTER UNIT ng lote: PASS / FAIL; ang value at UCL / CL / LCL ay nasa tooltip.</summary>
+    public static DataGridTextColumn MasterUnitColumn()
+    {
+        var style = new Style(typeof(TextBlock));
+        style.Setters.Add(new Setter(FrameworkElement.ToolTipProperty, new Binding(nameof(LotRowVm.MuTip))));
+        style.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.SemiBold));
+        foreach (var (text, brush) in new[] { ("PASS", "OkBrush"), ("FAIL", "BadBrush") })
+        {
+            var t = new DataTrigger { Binding = new Binding(nameof(LotRowVm.MuText)), Value = text };
+            t.Setters.Add(new Setter(TextBlock.ForegroundProperty, Application.Current.FindResource(brush)));
+            style.Triggers.Add(t);
+        }
+        return new DataGridTextColumn
+        {
+            Header = "MASTER UNIT", Binding = new Binding(nameof(LotRowVm.MuText)), ElementStyle = style, MinWidth = 120, CanUserSort = false,
+            Width = new DataGridLength(1, DataGridLengthUnitType.Auto),
+        };
+    }
+
     private static DataGrid BuildGrid(Grp g)
     {
         var grid = new DataGrid
@@ -438,6 +457,7 @@ public sealed class LotGroupsView
             Header = "AVERAGE", Binding = new Binding(nameof(LotRowVm.Average)), ElementStyle = avgStyle, MinWidth = 100, CanUserSort = false,
             Width = new DataGridLength(1, DataGridLengthUnitType.Auto),
         });
+        grid.Columns.Add(LotGroupsView.MasterUnitColumn());
         Col("OPERATOR", nameof(LotRowVm.Operator), 120);
         Col("BAR TYPE", nameof(LotRowVm.BarType), 100);
         Col("REMARKS", nameof(LotRowVm.Note), 160, fill: true);

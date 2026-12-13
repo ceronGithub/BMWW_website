@@ -888,6 +888,7 @@ public sealed class LotShiftView
                 Width = new DataGridLength(1, DataGridLengthUnitType.Auto),
             });
         }
+        grid.Columns.Add(LotGroupsView.MasterUnitColumn());
         grid.Columns.Add(new DataGridTemplateColumn      // VS LIMITS (gauge laban sa UCL / CL / LCL ng wafer)
         {
             Header = "VS LIMITS", MinWidth = 160, CanUserSort = false, Width = new DataGridLength(1, DataGridLengthUnitType.Auto),

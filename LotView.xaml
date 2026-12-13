@@ -202,6 +202,19 @@
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="MASTER UNIT" Binding="{Binding MuText}" Width="Auto" MinWidth="120" CanUserSort="False">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="ToolTip" Value="{Binding MuTip}"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                    <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding MuText}" Value="PASS"><Setter Property="Foreground" Value="{StaticResource OkBrush}"/></DataTrigger>
+                                        <DataTrigger Binding="{Binding MuText}" Value="FAIL"><Setter Property="Foreground" Value="{StaticResource BadBrush}"/></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
                         <DataGridTextColumn Header="TAG" Binding="{Binding TagText}" Width="*" MinWidth="80" CanUserSort="False"/>
                     </DataGrid.Columns>
                 </DataGrid>
@@ -230,6 +243,19 @@
                         <DataGridTextColumn Header="OPERATOR" Binding="{Binding Operator}" Width="*" MinWidth="100" CanUserSort="False"/>
                         <DataGridTextColumn Header="BAR TYPE" Binding="{Binding BarTypeText}" Width="Auto" MinWidth="90" CanUserSort="False"/>
                         <DataGridTextColumn Header="AVERAGE" Binding="{Binding AverageText}" Width="Auto" MinWidth="90" CanUserSort="False"/>
+                        <DataGridTextColumn Header="MASTER UNIT" Binding="{Binding MuText}" Width="Auto" MinWidth="120" CanUserSort="False">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="ToolTip" Value="{Binding MuTip}"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                    <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding MuText}" Value="PASS"><Setter Property="Foreground" Value="{StaticResource OkBrush}"/></DataTrigger>
+                                        <DataTrigger Binding="{Binding MuText}" Value="FAIL"><Setter Property="Foreground" Value="{StaticResource BadBrush}"/></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
                         <DataGridTextColumn Header="TAG" Binding="{Binding TagText}" Width="*" MinWidth="80" CanUserSort="False"/>
                     </DataGrid.Columns>
                 </DataGrid>

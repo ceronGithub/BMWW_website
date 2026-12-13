@@ -178,6 +178,7 @@ public partial class LotView : UserControl
             var s = _settings;
             var ds2 = (s.DataSource2 ?? "").Trim();
             var ds3 = (s.DataSource3 ?? "").Trim();
+            var ds4 = (s.DataSource4 ?? "").Trim();
 
             // mga row na hindi pa DONE at may _Time file: kailangan ding basahin ang END TIME
             var pending = _state.Rows
@@ -214,13 +215,15 @@ public partial class LotView : UserControl
                 var rowEdits = LotTracker.ReadRowEdits(s);                 // S4-16: Operator / Bar type / Tag galing sa Dashboard (null = hindi maabot)
                 var shiftOps = LotTracker.ReadShiftOperators(s);
                 var fileEdits = LotFileSync.ReadChanges();                  // manual na edit sa Excel / CSV (Operator, Bar type, Remarks, Tag, Status)
-                return (list, ok2, ok3, ends, liveInfo, groupOver, rowEdits, shiftOps, fileEdits);
+                var units = MasterUnitMark.Load(ds4);                      // Master Unit (Data source 4) para sa PASS / FAIL
+                return (list, ok2, ok3, ends, liveInfo, groupOver, rowEdits, shiftOps, fileEdits, units);
             });
 
             if (!ReferenceEquals(s, _settings)) return;         // nagbago ang settings habang nagbabasa
 
             bool changed = LotTracker.Merge(_state, scan.list, scan.ok2, scan.ok3, scan.ends);
             changed |= LotTracker.ApplyGroupOverrides(_state, scan.groupOver);
+            changed |= MasterUnitMark.Apply(_state.Rows, scan.units);
             var appliedEdits = new List<string>();
             changed |= LotTracker.ApplyRowEdits(_state, scan.rowEdits, appliedEdits);
             changed |= LotFileSync.Apply(_state, scan.fileEdits);           // manual na edit sa Excel / CSV = update sa app at Dashboard

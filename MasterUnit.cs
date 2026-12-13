@@ -10,15 +10,16 @@ namespace BMWW;
 /// Sec 5 - Master unit monitoring (Data source 4).
 /// Bawat run ay gumagawa ng 2 file: [BARCODE]_[yyMMddHHmmss].csv (data) at [BARCODE]_[yyMMddHHmmss]_Time.csv (may end time).
 /// Ang mga run ng isang barcode na wala pang 60 minuto ang pagitan ay IISANG test session (hindi naghahalo ang magkaibang test).
-/// Kapag kulang sa 5 at 10 minuto nang walang bagong run: nire-record na INCOMPLETE (hindi kasama sa standard reading).
-/// Ang run na walang value sa L18-L20 (failed iteration) ay hindi binibilang.
-/// Kapag 5 kumpletong run (10 files) ng isang master_slider (barcode): buksan ang 5 DATA file (walang _Time), kunin ang
-/// L18, L19, L20 ng bawat isa = 15 values; trimmed average = (sum - max - min) / (N - 2) = / 13; ang standard reading ay ang
-/// average ng lahat ng average ng bawat master_slider. Ina-update ang master_unit monitoring sa saving at server.
+/// Kada lote: 1 Master Unit test na may 1-3 iteration; 3 slider kada iteration (L18, L19, L20 ng data file).
+/// Ang run na walang value (failed iteration) ay hindi binibilang; ang unang run na may value ang resulta ng lote.
+/// Trimmed average = (sum - max - min) / (N - 2); sa 3 value, ito ang gitnang value.
+/// Kapag walang run na may value at 10 minuto nang tahimik: nire-record na INCOMPLETE (hindi kasama sa standard reading).
+/// Ang standard reading ay ang average ng lahat ng average ng bawat master_slider.
 /// </summary>
 public static class MasterUnitConfig
 {
-    public const int RunsNeeded = 5;
+    public const int RunsNeeded = 1;
+    public const int ShiftErrorRuns = 3;       // 3 iteration na walang value = shift error
     public const int SessionGapMinutes = 60;   // mas mahaba rito ang pagitan = bagong test session
     public const int IdleMinutes = 10;         // walang bagong run nang ganito katagal = i-record na INCOMPLETE
     public const int IncompleteMax = 50;
@@ -215,7 +216,7 @@ public static class MasterUnitProcessor
     }
 
     /// <summary>L18, L19, L20 ng isang data file. Null kung hindi mabasa pagkatapos ng ilang retry.</summary>
-    private static List<double>? ReadValues(string path)
+    internal static List<double>? ReadValues(string path)
     {
         for (int attempt = 0; attempt < MasterUnitConfig.ReadRetries; attempt++)
         {
@@ -369,7 +370,7 @@ public static class MasterUnitProcessor
             {
                 var set = good.Take(MasterUnitConfig.RunsNeeded).ToList();
                 var values = set.SelectMany(g => g.Values).ToList();
-                var avg = TrimmedAverage(values)!.Value;    // 5 run na may value: laging >= 5 value
+                var avg = TrimmedAverage(values) ?? values.Average();   // kulang sa 3 value: karaniwang average
 
                 var item = data.Items.FirstOrDefault(i => string.Equals(i.Barcode, bc, StringComparison.OrdinalIgnoreCase));
                 if (item == null) { item = new MasterUnitItem { Barcode = bc }; data.Items.Add(item); }
@@ -381,10 +382,15 @@ public static class MasterUnitProcessor
 
                 var lastTime = set[^1].Run.Time;
                 foreach (var g in set) used.Add(g.Run.Key);
-                foreach (var run in noValue.Where(r => r.Time <= lastTime)) used.Add(run.Key);
+                var failed = noValue.Where(r => r.Time <= lastTime).ToList();
+                foreach (var run in failed) used.Add(run.Key);
+                // shift error bago ang run na may value: itira ang record nito
+                if (failed.Count >= MasterUnitConfig.ShiftErrorRuns && !data.Incomplete.Any(x => SameSession(x, bc, failed[0].Stamp)))
+                    data.Incomplete.Add(new MasterUnitIncomplete
+                        { Barcode = bc, FirstStamp = failed[0].Stamp, Latest = failed[^1].Time, NoValueRuns = failed.Count });
                 noValue.RemoveAll(r => r.Time <= lastTime);
                 good.RemoveRange(0, MasterUnitConfig.RunsNeeded);
-                data.Incomplete.RemoveAll(x => SameSession(x, bc, session.FirstStamp));
+                data.Incomplete.RemoveAll(x => SameSession(x, bc, session.FirstStamp) && x.NoValueRuns < MasterUnitConfig.ShiftErrorRuns);
                 if (!outcome.Barcodes.Contains(bc)) outcome.Barcodes.Add(bc);
                 changed = true;
             }
