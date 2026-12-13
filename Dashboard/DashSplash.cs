@@ -15,7 +15,7 @@ namespace Dashboard;
 
 public static class DashSplash
 {
-    private const int MinMs = 2200;      // pinakamaikling pagpapakita
+    private const int MinMs = 5000;      // pinakamaikling pagpapakita (5 segundo, 2026-12-13)
     private const int MaxMs = 9000;      // kapag hindi pa Loaded ang MainWindow pagkalipas nito, ilalabas na rin ang Dashboard
 
     /// <summary>Tawagin pagkatapos ng base.OnStartup (nandiyan na ang MainWindow). Hindi nagta-throw.</summary>
