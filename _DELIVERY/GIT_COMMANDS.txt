@@ -1,6 +1,6 @@
 cd <path ng repo>
 git checkout slider_lapping
 git pull origin slider_lapping
-git add Dashboard/DashSplash.cs TASKS.md docs/TASKS.md
-git commit -m "feat(dashboard): animate the splash screen" -m "- chart line draws left to right, data points pop in as the line reaches them" -m "- title, credits and developer name fade in one by one; Loading dots cycle"
+git add BmwwSplash.cs App.xaml App.xaml.cs TASKS.md docs/TASKS.md
+git commit -m "feat(app): add the BMWW splash screen" -m "- slider track splash (7 seconds) with leaders and co-creators credits, title sweep and pulsing handle" -m "- create MainWindow in OnStartup so the splash can hide it (StartupUri removed)"
 git push origin slider_lapping

@@ -1,5 +1,4 @@
-feat(dashboard): animate the splash screen
+feat(app): add the BMWW splash screen
 
-- chart line draws left to right, data points pop in as the line reaches them
-- title, credits and developer name fade in one by one
-- "Loading" text cycles its dots
+- slider track splash (7 seconds) with leaders and co-creators credits, title sweep and pulsing handle
+- create MainWindow in OnStartup so the splash can hide it (StartupUri removed)
