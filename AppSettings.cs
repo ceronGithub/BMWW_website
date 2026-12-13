@@ -24,6 +24,12 @@ public class AppSettings
     /// </summary>
     public bool ManualUnderMaint { get; set; }
 
+    /// <summary>Sheet4 #10: dahilan ng manual under-maint (halimbawa "replace spindle"). Lumalabas sa status, sa Dashboard at sa log.</summary>
+    public string ManualMaintReason { get; set; } = "";
+
+    /// <summary>Sheet4 #10: kailan itinakda ang manual under-maint (timestamp). Hindi nagbabago habang naka-on pa rin.</summary>
+    public DateTime? ManualMaintSince { get; set; }
+
     /// <summary>
     /// ALARM (Lot tracking sa Dashboard): mga pangalan (title) ng window na humihingi ng user input bago magpatuloy ang measurement.
     /// Ang user ang nagta-type sa Settings; paghiwalayin ng ; o bagong linya. Kapag may bukas na window na may title na naglalaman

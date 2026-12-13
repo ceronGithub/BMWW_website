@@ -239,7 +239,18 @@
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                 <Border Style="{StaticResource Sheet}">
                     <Border Padding="16,12">
-                        <CheckBox x:Name="ManualMaintBox" Content="Set this machine to under-maint (manual)" VerticalAlignment="Center"/>
+                        <StackPanel>
+                            <CheckBox x:Name="ManualMaintBox" Content="Set this machine to under-maint (manual)" VerticalAlignment="Center"/>
+                            <TextBlock Text="Reason (for example: replace spindle). Shown in the Dashboard and saved in the log together with the time."
+                                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,10,0,4"/>
+                            <TextBox x:Name="ManualMaintReasonBox" MaxLength="200"/>
+                            <TextBlock x:Name="ManualMaintSinceText" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0"/>
+                            <TextBlock Text="Under-maint because of 2 failed Masters in a row (automatic) can be cleared here after the repair, even if the Master has not passed yet. You will be asked to confirm."
+                                       Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,14,0,6"/>
+                            <Button x:Name="ClearAutoMaintBtn" Content="CLEAR UNDER-MAINT" Style="{StaticResource GhostButton}"
+                                    HorizontalAlignment="Left" Padding="14,6" Click="ClearAutoMaint_Click"/>
+                            <TextBlock x:Name="ClearAutoMaintText" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        </StackPanel>
                     </Border>
                 </Border>
 

@@ -449,7 +449,7 @@ public class LotRowVm
     // S5: lot na matagal nang ONGOING (lampas sa karaniwang oras ng machine x Factor; tingnan ang LotTiming)
     public double TypicalMinutes { get; set; }           // 0 = hindi pa alam (kulang ang DONE na lot)
     public bool OverdueShown { get; set; }
-    public bool Overdue => Status == "ONGOING" && TypicalMinutes > 0 && (DateTime.Now - StartTime).TotalMinutes > TypicalMinutes * LotTiming.Factor;
+    public bool Overdue => Status == "ONGOING" && TypicalMinutes > 0 && !LotTiming.IsUnderMaint(Machine) && (DateTime.Now - StartTime).TotalMinutes > TypicalMinutes * LotTiming.Factor;
 
     public string StatusLabel() => (Status == "ONGOING" ? (Updating ? "ONGOING \u00B7 UPDATING" : "ONGOING MEASURE") : Status) + (OverdueShown ? " \u00B7 OVER TIME" : "") + (Extended ? " \u00B7 EXTENDED" : "");
 

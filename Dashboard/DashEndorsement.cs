@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using System.Windows.Media;
 using System.Text.RegularExpressions;
 using BMWW;
@@ -22,18 +21,6 @@ public class ShiftTimesJson
     public string DayEnd { get; set; } = "18:30:00";
     public string NightStart { get; set; } = "18:50:00";
     public string NightEnd { get; set; } = "06:30:00";
-
-    /// <summary>Sheet 4 #6: EXTENDED na shift (galing sa [Server path]\\settings\\shift_extensions.json, isinulat ng BMWW). Hindi bahagi ng shift_times.json.</summary>
-    [JsonIgnore] public List<ShiftExtJson> Extensions { get; set; } = new();
-}
-
-/// <summary>Isang EXTENDED: ang shift (Name + DayKey) ay tuloy mula sa takdang wakas (From) hanggang Until. Kapareho ng ShiftExtension ng BMWW.</summary>
-public class ShiftExtJson
-{
-    public string Name { get; set; } = "";
-    public string DayKey { get; set; } = "";
-    public DateTime From { get; set; }
-    public DateTime Until { get; set; }
 }
 
 public static class DashShift
@@ -42,46 +29,8 @@ public static class DashShift
 
     public static string FilePath(string serverPath) => Path.Combine(serverPath.Trim(), "settings", "shift_times.json");
 
-    public static string ExtensionsPath(string serverPath) => Path.Combine(serverPath.Trim(), "settings", "shift_extensions.json");
-
-    /// <summary>Basahin ang shift times at ang EXTENDED na shift (Sheet 4 #6). found = false kung wala pang shift_times.json (default ang gagamitin: Morning 06:50 AM-06:30 PM).</summary>
+    /// <summary>Basahin ang shift times. found = false kung wala pang file (default ang gagamitin: Morning 06:50 AM-06:30 PM).</summary>
     public static ShiftTimesJson Load(string serverPath, out bool found)
-    {
-        var t = LoadTimes(serverPath, out found);
-        t.Extensions = LoadExtensions(serverPath);
-        return t;
-    }
-
-    private static List<ShiftExtJson> LoadExtensions(string serverPath)
-    {
-        try
-        {
-            var path = ExtensionsPath(serverPath);
-            if (!File.Exists(path)) return new();
-            using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            return JsonSerializer.Deserialize<List<ShiftExtJson>>(fs, Opt) ?? new();
-        }
-        catch (Exception ex)
-        {
-            DashLog.Error("Shift extensions", ex);
-            return new();
-        }
-    }
-
-    /// <summary>Ang EXTENDED na sakop ng oras na ito (From &lt; oras &lt; Until), o null.</summary>
-    public static ShiftExtJson? ActiveExtension(DateTime date, ShiftTimesJson t) =>
-        t.Extensions.FirstOrDefault(x => date > x.From && date < x.Until);
-
-    /// <summary>Sheet 4 #6 (5): "  |  EXTENDED until 07:20 PM" para sa label ng shift ng Endorsement; blangko kung hindi na-extend o nakansela.</summary>
-    public static string ExtensionSuffix(string shiftKey, ShiftTimesJson t)
-    {
-        var p = (shiftKey ?? "").Split('|');
-        if (p.Length != 2) return "";
-        var x = t.Extensions.Where(e => e.DayKey == p[0] && e.Name == p[1] && e.Until > e.From).OrderByDescending(e => e.Until).FirstOrDefault();
-        return x == null ? "" : "  |  EXTENDED until " + x.Until.ToString("hh:mm tt", CultureInfo.InvariantCulture);
-    }
-
-    private static ShiftTimesJson LoadTimes(string serverPath, out bool found)
     {
         found = false;
         try
@@ -113,10 +62,6 @@ public static class DashShift
     /// <summary>Kapareho ng MasterAnalysis.GetShiftOf ng BMWW.</summary>
     public static (string Name, string DayKey)? ShiftOf(DateTime date, ShiftTimesJson t)
     {
-        // Sheet 4 #6: EXTENDED na shift = bilang pa rin sa in-extend na shift (kapareho ng ShiftExtensions ng BMWW)
-        var ext = ActiveExtension(date, t);
-        if (ext != null) return (ext.Name, ext.DayKey);
-
         int second = date.Hour * 3600 + date.Minute * 60 + date.Second;
         int dayStart = Seconds(t.DayStart, 24600) ?? 24600;
         int dayEnd = Seconds(t.DayEnd, 66600) ?? 66600;
@@ -223,7 +168,7 @@ public static class DashEndorsement
             Title = $"{m.Pc}  -  {m.Sender}",
             Key = m.Pc + "|" + m.Sender,
             ShowActions = true,                        // sa screen: 1 png kada row na may scroll bar; may Open Path Directory
-            ShiftLabel = DashShift.Label(shiftKey) + DashShift.ExtensionSuffix(shiftKey, shifts),      // Sheet 4 #6 (5)
+            ShiftLabel = DashShift.Label(shiftKey),
             GeneratedText = "Updated " + Time(DateTime.Now)
         };
 

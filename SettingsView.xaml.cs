@@ -151,6 +151,13 @@ public partial class SettingsView : UserControl
         ClearShiftErrors();
 
         ManualMaintBox.IsChecked = s.ManualUnderMaint;
+        ManualMaintReasonBox.Text = s.ManualMaintReason ?? "";                 // Sheet4 #10
+        _loadedManual = s.ManualUnderMaint;
+        _loadedMaintSince = s.ManualMaintSince;
+        _loadedSettings = s;
+        ManualMaintSinceText.Text = s.ManualUnderMaint && s.ManualMaintSince.HasValue
+            ? "Under-maint since " + s.ManualMaintSince.Value.ToString("yyyy-MM-dd hh:mm tt", System.Globalization.CultureInfo.InvariantCulture) : "";
+        RefreshClearAutoMaint(s);
         AlarmWindowsBox.Text = s.AlarmWindows ?? "";
         AutoContinueWindowsBox.Text = s.AutoContinueWindows ?? "";
         AutoContinueButtonsBox.Text = s.AutoContinueButtons ?? "";
@@ -203,6 +210,41 @@ public partial class SettingsView : UserControl
         // pag may tinype ulit ang user, mawawala ang pulang frame ng box na iyon
         if (((FrameworkElement)sender).Parent is Border frame)
             frame.BorderBrush = Brushes.Transparent;
+    }
+
+    // ---------- Sheet4 #10: manual under-maint (reason + oras) at CLEAR UNDER-MAINT (2 FAIL) ----------
+    private bool _loadedManual;
+    private DateTime? _loadedMaintSince;
+    private AppSettings? _loadedSettings;
+
+    private void RefreshClearAutoMaint(AppSettings s)
+    {
+        var d = MachineStatusStore.Load(s);
+        bool auto = d.State == MachineStatusRules.UnderMaint && !d.Manual && d.FailCount >= MachineStatusRules.FailsForUnderMaint;
+        ClearAutoMaintBtn.IsEnabled = auto;
+        ClearAutoMaintText.Text = auto ? "Now under-maint: " + d.Reason
+            : d.State == MachineStatusRules.UnderMaint ? "Under-maint is manual: turn off the checkbox above and Save." : "This machine is not under-maint because of failed Masters.";
+    }
+
+    private void ClearAutoMaint_Click(object sender, RoutedEventArgs e)
+    {
+        var s = _loadedSettings;
+        if (s == null) return;
+        var owner = Window.GetWindow(this);
+        var ask = MessageBox.Show(owner,
+            "Clear the under-maint of this machine?\n\nThe machine goes back to OPERATIONAL even if no Master has passed yet. Do this only after the repair is done.",
+            "CLEAR UNDER-MAINT", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (ask != MessageBoxResult.Yes) return;
+        try
+        {
+            MachineStatusStore.ClearAuto(s);
+            RefreshClearAutoMaint(s);
+        }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Clear under-maint", ex);
+            MessageBox.Show(owner, "Cannot clear the under-maint:\n" + ex.Message, "CLEAR UNDER-MAINT", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void ResetShift_Click(object sender, RoutedEventArgs e)
@@ -538,7 +580,7 @@ public partial class SettingsView : UserControl
         if (error != null)
         {
             Reveal(bad!);
-            bad!.Focus();
+            bad.Focus();
             MessageBox.Show(owner, error, "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
             return false;
         }
@@ -638,6 +680,8 @@ public partial class SettingsView : UserControl
             TrendLimits = trendLimits,
             Shifts      = shiftTimes,
             ManualUnderMaint = ManualMaintBox.IsChecked == true,
+            ManualMaintReason = ManualMaintBox.IsChecked == true ? ManualMaintReasonBox.Text.Trim() : "",
+            ManualMaintSince = ManualMaintBox.IsChecked == true ? (_loadedManual && _loadedMaintSince.HasValue ? _loadedMaintSince : DateTime.Now) : null,
             AlarmWindows = AlarmWindowsBox.Text.Trim(),
             AlarmDefaultsApplied = true,                    // blangko pagkatapos ng Save = sinadyang walang bantay
             AutoContinueWindows = AutoContinueWindowsBox.Text.Trim(),

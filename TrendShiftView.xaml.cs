@@ -49,7 +49,7 @@ public partial class TrendShiftView : UserControl
 
         var status = new List<InfoRowVm>
         {
-            new() { Label = "Under-maint (manual)", Value = s.ManualUnderMaint ? "ON: this machine is set to under-maint" : "OFF" },
+            new() { Label = "Under-maint (manual)", Value = s.ManualUnderMaint ? "ON: this machine is set to under-maint" + (string.IsNullOrWhiteSpace(s.ManualMaintReason) ? "" : " (" + s.ManualMaintReason.Trim() + ")") : "OFF" },
         };
 
         Motion.Reload(TrendList, trend, baseDelayMs);

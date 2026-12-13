@@ -295,7 +295,7 @@ public sealed class MachineStatusDetector : IDisposable
             catch (Exception ex) { ErrorTrap.Log("Detector: Master unit", ex); }
         }
 
-        MachineStatusRules.Resolve(status, s.ManualUnderMaint);
+        MachineStatusRules.Resolve(status, s.ManualUnderMaint, s.ManualMaintReason, s.ManualMaintSince);
         ev.StatusChanged = before.State != status.State || before.Reason != status.Reason || firstRun;
 
         var res = MachineStatusStore.Save(s, status);

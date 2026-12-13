@@ -15,6 +15,9 @@ public class MachineStatusData
     public string State { get; set; } = MachineStatusRules.Operational;
     public string Reason { get; set; } = "";
     public bool Manual { get; set; }
+    /// <summary>Sheet4 #10: pinindot ng user ang CLEAR UNDER-MAINT (2 FAIL). Nawawala kapag may bagong Master result.</summary>
+    public bool ClearedByUser { get; set; }
+    public DateTime? ClearedAt { get; set; }
 
     /// <summary>Shift kung saan binibilang ang FailCount ("yyyy-MM-dd|Morning").</summary>
     public string ShiftKey { get; set; } = "";
@@ -52,21 +55,25 @@ public static class MachineStatusRules
         }
 
         d.FailCount = masterStatus == "FAIL" ? d.FailCount + 1 : 0;
+        d.ClearedByUser = false;                        // bagong Master result: ito na ulit ang batayan
         d.LastMasterStatus = masterStatus;
         d.LastMasterDate = masterDate;
         d.LastMasterOutsideShift = shift.Outside;
     }
 
     /// <summary>Itakda ang State at Reason mula sa bilang ng fail at sa manual under-maint ng Settings.</summary>
-    public static void Resolve(MachineStatusData d, bool manualUnderMaint)
+    public static void Resolve(MachineStatusData d, bool manualUnderMaint, string manualReason = "", DateTime? manualSince = null)
     {
         d.Manual = manualUnderMaint;
         if (manualUnderMaint)
         {
             d.State = UnderMaint;
-            d.Reason = "Manual under-maint (Settings)";
+            // Sheet4 #10: dahilan at oras ng manual under-maint
+            var why = (manualReason ?? "").Trim();
+            var at = manualSince.HasValue ? " (since " + manualSince.Value.ToString("yyyy-MM-dd hh:mm tt", System.Globalization.CultureInfo.InvariantCulture) + ")" : "";
+            d.Reason = why.Length > 0 ? "Manual under-maint: " + why + at : "Manual under-maint (Settings)" + at;
         }
-        else if (d.FailCount >= FailsForUnderMaint)
+        else if (d.FailCount >= FailsForUnderMaint && !d.ClearedByUser)
         {
             d.State = UnderMaint;
             d.Reason = $"Master failed {d.FailCount} times in a row";
@@ -74,7 +81,8 @@ public static class MachineStatusRules
         else
         {
             d.State = Operational;
-            d.Reason = d.FailCount == 1 ? "Master failed once (still operational)"
+            d.Reason = d.ClearedByUser ? "Under-maint cleared by user" + (d.ClearedAt.HasValue ? " (" + d.ClearedAt.Value.ToString("yyyy-MM-dd hh:mm tt", System.Globalization.CultureInfo.InvariantCulture) + ")" : "")
+                : d.FailCount == 1 ? "Master failed once (still operational)"
                 : d.LastMasterStatus == "" ? "No Master result yet"
                 : "Master " + d.LastMasterStatus;
         }
@@ -121,9 +129,26 @@ public static class MachineStatusStore
     {
         var dir = Mirror.SavingDir(s, Folder);
         bool needHeader = dir == null || !System.IO.File.Exists(Path.Combine(dir, LogFile));
-        if (needHeader) Mirror.AppendLine(s, Folder, LogFile, "Time,Machine,Status,Reason");
+        if (needHeader) Mirror.AppendLine(s, Folder, LogFile, "Time,Machine,Status,Reason,Mode");
         var reason = "\"" + d.Reason.Replace("\"", "\"\"") + "\"";
         Mirror.AppendLine(s, Folder, LogFile,
-            $"{DateTime.Now:yyyy-MM-dd hh:mm:ss tt},{d.Machine},{d.State},{reason}");
+            $"{DateTime.Now:yyyy-MM-dd hh:mm:ss tt},{d.Machine},{d.State},{reason},{(d.Manual || d.ClearedByUser ? "Manual" : "Auto")}");
+    }
+
+    /// <summary>
+    /// Sheet4 #10: CLEAR UNDER-MAINT para sa auto under-maint (2 FAIL). Ginagawang 0 ang bilang ng fail at nilolog ang pagbabalik sa OPERATIONAL.
+    /// Hindi ito ginagalaw ang manual under-maint (patayin iyon sa checkbox). Ibinabalik kung may nagbago.
+    /// </summary>
+    public static bool ClearAuto(AppSettings s)
+    {
+        var d = Load(s);
+        if (d.State != MachineStatusRules.UnderMaint || d.Manual || d.FailCount < MachineStatusRules.FailsForUnderMaint) return false;
+        d.FailCount = 0;
+        d.ClearedByUser = true;
+        d.ClearedAt = DateTime.Now;
+        MachineStatusRules.Resolve(d, false);
+        Save(s, d);
+        Log(s, d);
+        return true;
     }
 }

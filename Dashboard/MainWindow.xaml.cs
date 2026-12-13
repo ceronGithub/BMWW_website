@@ -303,7 +303,6 @@ public partial class MainWindow : Window
 
             LastRefreshText.Text = "Last refresh " + DateTime.Now.ToString("hh:mm:ss tt", Inv);
             _shiftTimes = work.Shifts;
-            UpdateExtendBadge(work.Shifts);       // Sheet 4 #6 (3)
             ApplyReader(work.Reader, server);
             ApplyServer(work.Snap, server, manual, work.Reader);
             _alerts.CheckMachines(work.Snap);             // S5: nakabase sa oras, kaya kada refresh kahit walang bagong file
@@ -1119,35 +1118,6 @@ public partial class MainWindow : Window
             titleHost.Children.Insert(titleHost.Children.IndexOf(PageTitle) + 1, _viewerBadge);
         }
         if (_viewerBadge != null) _viewerBadge.Visibility = ViewerMode.BmwwViewer ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private Border? _extBadge;
-    private TextBlock? _extBadgeText;
-
-    /// <summary>Sheet 4 #6 (3): habang EXTENDED ang shift (galing sa shift_extensions.json ng BMWW), may badge sa ilalim ng title sa header.</summary>
-    private void UpdateExtendBadge(ShiftTimesJson shifts)
-    {
-        try
-        {
-            var ext = DashShift.ActiveExtension(DateTime.Now, shifts);
-            if (ext == null && _extBadge == null) return;
-            if (_extBadge == null)
-            {
-                if (PageTitle.Parent is not StackPanel titleHost) return;
-                _extBadgeText = new TextBlock { Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, FontSize = 11 };
-                _extBadge = new Border
-                {
-                    Background = Palette.Get("WarnBrush"), CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(0, 4, 0, 0),
-                    HorizontalAlignment = HorizontalAlignment.Left, Visibility = Visibility.Collapsed, Child = _extBadgeText,
-                    ToolTip = "This shift was extended in BMWW (EXTEND SHIFT). Lots and records until this time still count in this shift."
-                };
-                titleHost.Children.Insert(titleHost.Children.IndexOf(PageTitle) + 1, _extBadge);
-            }
-            if (ext == null) { _extBadge.Visibility = Visibility.Collapsed; return; }
-            _extBadgeText!.Text = ext.Name.ToUpperInvariant() + " EXTENDED until " + ext.Until.ToString("hh:mm tt", Inv);
-            _extBadge.Visibility = Visibility.Visible;
-        }
-        catch (Exception ex) { DashLog.Error("Extend badge", ex); }
     }
 
     /// <summary>Berdeng "Data updated hh:mm:ss" sa header; nawawala pagkalipas ng ilang segundo.</summary>

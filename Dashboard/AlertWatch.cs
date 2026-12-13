@@ -109,6 +109,7 @@ public sealed class AlertWatch
         {
             var staleAfter = TimeSpan.FromMinutes(_settings.StaleMinutes);
             var live = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            LotTiming.SetUnderMaint(snap.Machines.Where(x => string.Equals(x.Status?.State?.Trim(), "UNDER-MAINT", StringComparison.OrdinalIgnoreCase)).Select(x => x.Name));
             foreach (var m in snap.Machines)
             {
                 live.Add(m.Name);
@@ -153,6 +154,11 @@ public sealed class AlertWatch
 /// </summary>
 public static class LotTiming
 {
+    // Sheet4 #10: habang UNDER-MAINT ang machine, walang OVER TIME na highlight (hindi naman ito tumatakbo).
+    private static HashSet<string> _underMaint = new(StringComparer.OrdinalIgnoreCase);
+    public static void SetUnderMaint(IEnumerable<string> machines) => _underMaint = new HashSet<string>(machines, StringComparer.OrdinalIgnoreCase);
+    public static bool IsUnderMaint(string? machine) => !string.IsNullOrEmpty(machine) && _underMaint.Contains(machine);
+
     public const int MinSamples = 3;
     public const int MaxSamples = 30;
     public static double Factor { get; set; } = 1.5;
