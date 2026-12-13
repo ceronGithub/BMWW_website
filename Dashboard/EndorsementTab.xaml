@@ -4,17 +4,11 @@
              xmlns:sl="clr-namespace:BMWW"
              xmlns:local="clr-namespace:Dashboard">
 
-    <!-- Tatlong layout ng pahina ng machine: Sub-tabs (design 09, default), Magazine, at Classic (ang dati, EndorsementPage). Ang LAYOUT button ang nagpapalit. -->
+    <!-- Isang layout na lang ang pahina ng machine: Sub-tabs (design 09). Inalis ang Magazine, Classic at ang LAYOUT button. -->
     <UserControl.Resources>
         <!-- Design 09: parehong EndorsementPage; itinatago lang ang header at KPI strip (TabsPage_Loaded) -->
         <DataTemplate x:Key="TabsTpl">
             <sl:EndorsementPage Loaded="TabsPage_Loaded"/>
-        </DataTemplate>
-        <DataTemplate x:Key="MagazineTpl">
-            <local:EndorsementMagazine/>
-        </DataTemplate>
-        <DataTemplate x:Key="ClassicTpl">
-            <sl:EndorsementPage/>
         </DataTemplate>
     </UserControl.Resources>
 
@@ -34,9 +28,6 @@
                     <TextBlock x:Name="ActionText" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal">
-                    <Button x:Name="LayoutButton" Content="LAYOUT: SUB-TABS" Style="{StaticResource GhostButton}"
-                            Padding="14,7" Margin="0,0,8,0" Click="Layout_Click"
-                            ToolTip="Switch the machine page: Sub-tabs, Magazine, Classic. Sub-tabs and Classic have the Master reading table, Repeatability and the Correl / Trend / Lots tabs."/>
                     <Button x:Name="FolderButton" Content="Reports folder" Style="{StaticResource GhostButton}"
                             Padding="14,7" Margin="0,0,8,0" Click="Folder_Click"
                             ToolTip="Open the folder of the saved shift reports (PDF) in the Server path."/>
