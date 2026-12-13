@@ -45,6 +45,7 @@ public static class GroupOverrideStore
     /// <summary>Ilagay (group = pangalan) o alisin (group = null / blangko) ang mga row sa group. Mga row ay ng iisang machine (senderDir).</summary>
     public static void Set(string senderDir, IEnumerable<string> rowIds, string? group)
     {
+        ViewerMode.ThrowIfViewer();                         // VW-03
         var map = Read(senderDir);
         foreach (var id in rowIds)
         {
@@ -85,6 +86,7 @@ public static class GroupOverrideStore
     /// <summary>Idagdag ang bagong group title. False kung pareho na ang pangalan.</summary>
     public static bool AddTitle(string serverPath, string title)
     {
+        ViewerMode.ThrowIfViewer();                         // VW-03
         var titles = ReadTitles(serverPath);
         if (titles.Any(t => string.Equals(t, title, StringComparison.OrdinalIgnoreCase))) return false;
         titles.Add(title);

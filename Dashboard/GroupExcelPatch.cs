@@ -42,6 +42,7 @@ public static class GroupExcelPatch
     /// <summary>NAME row ng group Excel (blangko = alisin). Walang Excel pa = walang gagawin.</summary>
     public static void RenameAsync(string senderDir, string key, string name)
     {
+        if (ViewerMode.BmwwViewer) return;                  // VW-02: viewer PC = walang sinusulat sa group Excel sa Server
         if (string.IsNullOrWhiteSpace(senderDir)) return;
         lock (Gate) Renames[senderDir + "|" + key] = new RenameJob { SenderDir = senderDir, Key = key, Name = name };
         _ = Task.Run(Pump);
@@ -50,6 +51,7 @@ public static class GroupExcelPatch
     /// <summary>I-patch ang row (kilala sa BAR CODE + START) sa lahat ng group Excel ng machine na iyon (kasama ang PREVIOUS). null = walang pagbabago sa field.</summary>
     public static void PatchRowAsync(string senderDir, string barcode, string start, string? op, string? barType, string? tag)
     {
+        if (ViewerMode.BmwwViewer) return;                  // VW-02: viewer PC = walang sinusulat sa group Excel sa Server
         if (string.IsNullOrWhiteSpace(senderDir) || string.IsNullOrWhiteSpace(barcode)) return;
         lock (Gate)
         {
@@ -65,6 +67,11 @@ public static class GroupExcelPatch
 
     private static void Pump()
     {
+        if (ViewerMode.BmwwViewer)                          // VW-02: naging viewer ang PC habang may nakabinbin: itapon ang pila, walang isusulat
+        {
+            lock (Gate) { Renames.Clear(); Rows.Clear(); }
+            return;
+        }
         if (System.Threading.Interlocked.Exchange(ref _pumping, 1) == 1) return;
         try
         {

@@ -53,6 +53,61 @@ public static class Clo1aPage
         public List<Row> Rows = new();
         public List<SenderInfo> Senders = new();
         public List<string> RootMachines = new();   // mga machine folder sa <Server>\CLO1A (hindi kasama ang _log / _status), para sa machine cards
+        public Dictionary<string, LastR2Info> LastR2 = new(StringComparer.OrdinalIgnoreCase);   // SRV-04: huling R2 kada machine (galing sa _saving\[PC]\correlation sa Server)
+    }
+
+    /// <summary>SRV-04: huling resulta ng correlation ng isang machine (binasa mula sa Server, read only).</summary>
+    private sealed class LastR2Info
+    {
+        public double R2;
+        public string Day = "", Shift = "", Pc = "", Status = "";
+        public DateTime WriteLocal;
+    }
+
+    private static readonly object R2Lock = new();
+    private static DateTime _r2At = DateTime.MinValue;
+    private static string _r2Server = "";
+    private static Dictionary<string, LastR2Info> _r2Cache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, LastR2Info> _r2BySig = new();     // signature ng resulta -> nabasa na (hindi binabasa ulit ang JSON kapag walang nagbago)
+    private const int R2RefreshSeconds = 30;
+
+    /// <summary>
+    /// SRV-04: ang huling R2 ng bawat machine mula sa [Server]\CLO1A\_saving\[PC]\correlation (kinokopya ng main PC, SRV-01).
+    /// Read only; kada 30 segundo lang sinusuri ang Server, at JSON lang ng pinakabagong resulta kada machine ang binabasa. Hindi nagtatapon ng exception.
+    /// </summary>
+    private static Dictionary<string, LastR2Info> ReadLastR2(string server)
+    {
+        lock (R2Lock)
+        {
+            if (string.Equals(_r2Server, server, StringComparison.OrdinalIgnoreCase) && (DateTime.Now - _r2At).TotalSeconds < R2RefreshSeconds)
+                return _r2Cache;
+            var result = new Dictionary<string, LastR2Info>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                // pinakabago muna; ang una kada machine ang huling resulta
+                foreach (var e in Clo1aServerCorrel.ListRecent(server))
+                {
+                    if (e.Machine.Length == 0 || result.ContainsKey(e.Machine)) continue;
+                    if (!_r2BySig.TryGetValue(e.Signature, out var item))
+                    {
+                        var d = Clo1aServerCorrel.Load(e);
+                        if (d == null) continue;                       // hindi pa mabasa (kinokopya pa): susunod na refresh
+                        item = new LastR2Info { R2 = d.R2, Day = e.Day, Shift = e.Shift, Pc = e.Pc, Status = d.Status ?? "", WriteLocal = e.WriteUtc.ToLocalTime() };
+                        _r2BySig[e.Signature] = item;
+                    }
+                    result[e.Machine] = item;
+                }
+            }
+            catch (Exception ex)
+            {
+                DashLog.Error("CLO1A last R2 (SRV-04)", ex);
+                return _r2Cache;                                       // ipakita ang huling nakuha
+            }
+            _r2Cache = result;
+            _r2Server = server;
+            _r2At = DateTime.Now;
+            return result;
+        }
     }
 
     private const string NoMachine = "(no machine in name)";
@@ -208,6 +263,8 @@ public static class Clo1aPage
                     if (!d.Name.StartsWith("_", StringComparison.Ordinal)) s.RootMachines.Add(d.Name);
             }
             catch { /* hindi mabasa ngayon: sa susunod na refresh */ }
+
+            s.LastR2 = ReadLastR2(server);                  // SRV-04: huling R2 kada machine
 
             var logDir = Path.Combine(root, "_log");
             if (Directory.Exists(logDir))
@@ -384,6 +441,12 @@ public static class Clo1aPage
                                 .Select(g => g.Key + " " + g.Count().ToString(CultureInfo.InvariantCulture));
                 details = "Last file " + last.RelPath + "\nSent " + when + "  |  " + rows.Count.ToString(CultureInfo.InvariantCulture) + " files\n" + string.Join("  |  ", kinds);
             }
+            if (s.LastR2.TryGetValue(name, out var lr))
+                details += "\nLast R2 " + lr.R2.ToString("0.0000", CultureInfo.InvariantCulture)
+                           + (lr.Status.Length > 0 ? " (" + lr.Status + ")" : "")
+                           + "  |  " + lr.Day + " " + lr.Shift + "  |  " + lr.WriteLocal.ToString("HH:mm", CultureInfo.InvariantCulture) + "  |  " + lr.Pc;
+            else if (s.LastR2.Count > 0 || s.Senders.Count > 0)
+                details += "\nLast R2: no correlation on the Server yet.";
             _cards.Children.Add(MachineCard(name, pill, state, details, brush));
         }
     }

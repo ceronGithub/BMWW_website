@@ -130,6 +130,7 @@ public sealed class LotGroupsView
     /// <summary>Isulat ang display name (blangko = alisin, balik sa apat na header). Temp muna saka palitan. Ibabalik ang null kung ok.</summary>
     public static string? WriteName(string senderDir, string key, string name)
     {
+        if (ViewerMode.BmwwViewer) return ViewerMode.ReadOnlyMessage;       // VW-03
         try
         {
             var path = NamesPath(senderDir);
@@ -219,6 +220,7 @@ public sealed class LotGroupsView
     /// <summary>Palitan ang pangalan ng group (kapareho ng RENAME sa group card); tinatawag ng shift card.</summary>
     public void Rename(Grp g, Window owner, Action onChanged)
     {
+        if (ViewerMode.BmwwViewer) { MessageBox.Show(owner, ViewerMode.ReadOnlyMessage, "Rename group"); return; }       // VW-03
         ReadNames(g.SenderDir).TryGetValue(g.Key, out var display);
         var dlg = new RenameWindow(display ?? "") { Owner = owner };
         if (dlg.ShowDialog() != true) return;
@@ -285,6 +287,7 @@ public sealed class LotGroupsView
         var rename = new Button { Content = "RENAME", Style = (Style)Application.Current.FindResource("GhostButton"), Height = 26, Padding = new Thickness(10, 0, 10, 0), Margin = new Thickness(12, 0, 0, 0) };
         rename.Click += (_, _) =>
         {
+            if (ViewerMode.BmwwViewer) { MessageBox.Show(owner, ViewerMode.ReadOnlyMessage, "Rename group"); return; }       // VW-03
             var dlg = new RenameWindow(display ?? "") { Owner = owner };
             if (dlg.ShowDialog() != true) return;
             var err = WriteName(g.SenderDir, g.Key, dlg.NewName);

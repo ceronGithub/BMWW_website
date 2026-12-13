@@ -20,6 +20,7 @@ public partial class MainWindow
     private RotateTransform _c1Spin = null!;
     private Button _c1RefreshBtn = null!;
     private CheckBox _c1Auto = null!;
+    private Border _c1ViewerBadge = null!;       // VW-01
     private readonly DispatcherTimer _c1Timer = new() { Interval = TimeSpan.FromSeconds(2) };
     // Sheet3 #6: habang HINDI nakikita ang CLO1A (hal. nasa BMWW), binabasa pa rin ang CLO1A kada 30 segundo para ma-auto correlate ang bagong MASTER
     private readonly DispatcherTimer _c1BgTimer = new() { Interval = TimeSpan.FromSeconds(30) };
@@ -45,6 +46,8 @@ public partial class MainWindow
         // ---- kaliwa: title, SERVER PATH, Refresh + Auto-refresh ----
         var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         left.Children.Add(new TextBlock { Text = "CLO1A", FontSize = 22, FontWeight = FontWeights.Bold });
+        _c1ViewerBadge = ViewerMode.CreateBadge(true);       // VW-01: VIEWER PC (read only)
+        left.Children.Add(_c1ViewerBadge);
 
         _c1Path = new TextBlock
         {
@@ -136,6 +139,7 @@ public partial class MainWindow
         {
             var server = Clo1aReader.GetServerPath(_settings.ServerPath);       // CLO1A Settings > Server path; kung blangko, ang Dashboard Settings
             _c1Path.Text = server.Length == 0 ? "No Server path set" : server;
+            _c1ViewerBadge.Visibility = ViewerMode.IsClo1aViewer(server) ? Visibility.Visible : Visibility.Collapsed;       // VW-01
 
             var info = Clo1aReader.Check();
             var st = info.Status;

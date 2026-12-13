@@ -70,3 +70,9 @@ DASHBOARD: CLO1A READER (BAT)
   Kasama rin sa kopya ang MASTER files (huling 3 date folder kada machine) para sa CLO1A tab > MASTER correlation.
   Read-only sa server. Ang status (berde / amber / pula) ay nasa Dashboard Settings at nagre-refresh kada 2 segundo.
 
+
+VIEWER PC (kung gusto lang makita ang status ng CLO1A)
+  Hindi kailangang mag-install ng CLO1A.exe o ng alinmang BAT ng CLO1A ang taong nanonood lang. Sa Dashboard ng viewer PC: Server path LANG ang itakda (Settings > About and Paths), BLANGKO ang CLO1A Saving path.
+  Ang Dashboard CLO1A ng viewer ay binabasa ang status (Running / Stopped), huling naipasa at ang correlation (R2 at 3 chart) mula sa Server ([Server]\CLO1A\_saving\[PC]); hindi ito nagko-correlate.
+  Ang MAIN PC ng CLO1A (may CLO1A.exe, clo1a_sync, clo1a_status_detector, Dashboard CLO1A at CLO1A_auto_correlate) ang nagkokopya papunta sa _saving\[PC]\ (master_standard, correlation, settings, sync.log, status.txt).
+  Buong hakbang: Dashboard\README.txt > VIEWER PC.

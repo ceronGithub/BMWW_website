@@ -671,7 +671,7 @@ public partial class MainWindow : Window
         LotRowVm.ApplyMeasNo(lots);
         LotTiming.Apply(lots);                                        // S5: karaniwang oras ng pagsukat; OVER TIME kapag lumampas
         _allLots = lots;
-        DesktopLotCopy.Update(lots, _settings.DesktopLotCopy);        // DC-01: kopya ng lahat ng measured lot sa Desktop (kusang gawa / update, background)
+        DesktopLotCopy.Update(lots, _settings.DesktopLotCopy && !ViewerMode.BmwwViewer);        // DC-01: kopya ng lahat ng measured lot sa Desktop (kusang gawa / update, background); VW-02: patay sa viewer PC
         _alerts.CheckLots(lots, snap.Reachable);                      // S5: bagong AVERAGE labas sa UCL / LCL; TAG na pinalitan ng iba
         _tagsSig = TagsPage.Render(TagsHost, _allLots, _tagsSig);      // S4-22: Tags page (nagre-render lang kapag may nagbago)
         TargetingPage.Update(_allLots);                               // S4-28: Targeting: LOTS column / lot ng wafer (konektado sa Lot tracking)
@@ -1047,6 +1047,7 @@ public partial class MainWindow : Window
 
     private void LotCreateGroup_Click(object sender, RoutedEventArgs e)
     {
+        if (ViewerMode.BmwwViewer) { LotActionMessage(ViewerMode.ReadOnlyMessage); return; }       // VW-03
         var server = (_settings.ServerPath ?? "").Trim();
         if (server.Length == 0 || !System.IO.Directory.Exists(server)) { LotActionMessage("The Server path was not found."); return; }
         var dlg = new GroupTitleWindow { Owner = this };
@@ -1085,6 +1086,7 @@ public partial class MainWindow : Window
     /// <summary>Isulat ang group (o alisin kapag group = null) sa group_overrides.json ng bawat machine ng mga napiling row. Kusang nilalapat ito ng BMWW.</summary>
     private void ApplyGroup(List<LotRowVm> rows, string? group)
     {
+        if (ViewerMode.BmwwViewer) { LotActionMessage(ViewerMode.ReadOnlyMessage); return; }       // VW-03
         try
         {
             foreach (var byMachine in rows.GroupBy(r => r.SenderDir))
@@ -1102,10 +1104,20 @@ public partial class MainWindow : Window
 
     // ---------- header helpers ----------
 
+    private Border? _viewerBadge;       // VW-01
+
     private void UpdatePathText()
     {
         var p = (_settings.ServerPath ?? "").Trim();
         ServerPathText.Text = p.Length == 0 ? "No Server path set" : p;
+        ViewerMode.BmwwViewer = ViewerMode.IsBmwwViewer(p);                                                    // VW-02
+        // VW-01: ang badge ay ginagawa sa code (sa ilalim ng PageTitle), kapareho ng sa CLO1A; walang x:Name sa XAML
+        if (_viewerBadge == null && PageTitle.Parent is StackPanel titleHost)
+        {
+            _viewerBadge = ViewerMode.CreateBadge(false);
+            titleHost.Children.Insert(titleHost.Children.IndexOf(PageTitle) + 1, _viewerBadge);
+        }
+        if (_viewerBadge != null) _viewerBadge.Visibility = ViewerMode.BmwwViewer ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Berdeng "Data updated hh:mm:ss" sa header; nawawala pagkalipas ng ilang segundo.</summary>

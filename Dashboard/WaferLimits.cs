@@ -61,6 +61,7 @@ public static class WaferLimitStore
     /// <summary>Isulat ang limit (blangko lahat = alisin). Ibabalik ang null kung ok, o ang mensahe ng error.</summary>
     public static string? Write(string senderDir, string wafer, WaferLimit limit)
     {
+        if (ViewerMode.BmwwViewer) return ViewerMode.ReadOnlyMessage;       // VW-03
         try
         {
             if (string.IsNullOrWhiteSpace(senderDir)) return "No server folder for this machine.";
@@ -148,6 +149,7 @@ public static class WaferLimitUi
         };
         panel.Children.Add(save);
         try { BMWW.ButtonIcons.Apply(panel); } catch { /* icon lang; ligtas laktawan */ }     // S4-29
+        if (ViewerMode.BmwwViewer) { panel.IsEnabled = false; panel.ToolTip = ViewerMode.ReadOnlyMessage; }      // VW-03: viewer PC = basa lang
         return panel;
     }
 

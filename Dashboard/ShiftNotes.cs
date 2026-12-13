@@ -51,6 +51,7 @@ public static class ShiftNoteStore
     /// <summary>Isulat ang note ng shift na ito (pinapalitan ang dating note ng parehong shift). Ibabalik ang error text, blangko kung ok.</summary>
     public static string Save(string server, string key, string text)
     {
+        if (ViewerMode.BmwwViewer) return ViewerMode.ReadOnlyMessage;       // VW-03
         try
         {
             if (string.IsNullOrWhiteSpace(server)) return "Set the Server path in Settings first.";

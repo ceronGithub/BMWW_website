@@ -42,3 +42,23 @@ Lot track.: (LOT-LAYOUT-01) CLO1A > Lot tracking ay kapareho na ng layout ng BMW
 Log      : %APPDATA%\Dashboard\dashboard.log
 Design   : ginagamit ang ..\Theme.xaml ng BMWW (naka-link, hindi kinopya).
 Run      : dotnet run --project Dashboard\Dashboard.csproj   (o buksan ang BMWW.sln sa Visual Studio, startup project = Dashboard)
+
+VIEWER PC (VW-01 hanggang VW-04): ang PC na may Server path at WALANG Saving path ay VIEWER (nanonood lang). Ang PC na may Saving path ay MAIN PC.
+  Badge     : "VIEWER PC (read only)" sa header ng BMWW at ng CLO1A. May card din sa Settings > About and Paths (VIEWER o MAIN PC, at ang mga hakbang).
+  Hindi gagawin ng viewer: Desktop\all_machines_lot_monitoring.xlsx (DesktopLotCopy), kusang sulat sa group Excel sa Server (GroupExcelPatch), kopya sa Saving path, at lahat ng edit
+           (group rename / title / add / remove, operator, bar type, tag, remarks, shift notes, Targeting, wafer limits). Ang CLO1A ay hindi nagko-correlate sa viewer: binabasa lang ang resulta sa Server.
+  Setup ng BMWW Dashboard (viewer):
+           1. Ilagay o i-update ang BMWW-Dashboard.exe sa PC.
+           2. Settings... > About and Paths > Server path: Browse, piliin ang folder na may "sender" folder sa loob. Save.
+           3. Iwanang BLANGKO ang Saving path at Receiver path.
+           4. Optional: Settings > BAT files > Server reader (BAT) > Open BAT > [1] Install (BMWW_server_reader.bat). Lokal na kopya sa %APPDATA%\Dashboard\ServerCache para hindi mag-lag.
+           5. Tingnan: "Reader running" (berde) sa header at may machine sa tab na Machines; may badge na VIEWER PC (read only).
+  Setup ng Dashboard CLO1A (viewer):
+           1. Gawin ang hakbang 1 hanggang 3 sa itaas (ang Server path ng CLO1A ay sumusunod sa Dashboard Settings kapag blangko).
+           2. Dapat BLANGKO ang CLO1A Saving path: CLO1A bookmark > Settings > Saving path (CLO1A), burahin ang laman, Save.
+           3. Huwag mag-upload ng master standard. Huwag i-install ang CLO1A.exe, clo1a_sync.bat, clo1a_status_detector.bat at CLO1A_auto_correlate.bat (kung naka-install na, i-Uninstall sa menu ng BAT).
+           4. Optional: CLO1A_server_reader.bat (kailangan lang para sa Focus sa CLO1A ongoing).
+           5. Tingnan: CLO1A > About machine/s ay nagpapakita ng huling correlation, 3 chart, at "Server copy from [PC]". Ang machine card ay may Running / Stopped, huling naipasa at Last R2.
+  Kailangan sa MAIN PC ng CLO1A para may makita ang viewer: naka-set ang CLO1A Saving path at na-upload ang master standard; tumatakbo ang Dashboard CLO1A o ang CLO1A_auto_correlate.bat; naka-set ang Server path (sa CLO1A.exe at sa Dashboard);
+           naka-restart ang clo1a_sync at clo1a_status_detector pagkatapos ng update. Ang main PC ang kumokopya ng master_standard, correlation, settings, sync.log at status.txt sa [Server]\CLO1A\_saving\[PC]\.
+  BABALA   : ang PC na may Dashboard na walang Saving path ay viewer (read-only) na. Ang PC na dapat makapag-edit ay kailangang magtakda ng Saving path (main PC).

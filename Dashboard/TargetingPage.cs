@@ -89,6 +89,7 @@ public static class TargetingPage
     {
         _lots = lots;
         if (!_built) return;
+        _recGrid.IsReadOnly = _abGrid.IsReadOnly = ViewerMode.BmwwViewer;       // VW-03: viewer PC = basa lang
         foreach (var r in _data.Records) r.LotsText = LotsLabel(r.WaferNo);
         foreach (var a in _data.Abnormal) a.LotsText = LotsLabel(a.WaferNo);
         foreach (var d in _ref.PpcsDeltaH) d.LotsText = LotsLabel(d.Wafer);
@@ -115,6 +116,14 @@ public static class TargetingPage
             c.EditingElementStyle = es;
         }
         return c;
+    }
+
+    /// <summary>VW-03: sa viewer PC, ipinapakita ang mensahe sa status at hindi ginagawa ang edit.</summary>
+    private static bool ViewerBlocked(TextBlock status)
+    {
+        if (!ViewerMode.BmwwViewer) return false;
+        status.Text = ViewerMode.ReadOnlyMessage;
+        return true;
     }
 
     private static DataGrid DGrid(bool readOnly)
@@ -239,11 +248,13 @@ public static class TargetingPage
         bar.Children.Add(SearchBox(s => { _recFilter = s; view.Refresh(); }));
         bar.Children.Add(Btn("ADD", "GreenButton", (_, _) =>
         {
+            if (ViewerBlocked(_recStatus)) return;
             var r = new TargetRecord { Wk = IsoWeek(), Date = DateTime.Today.ToString("yyyy-MM-dd") };
             _data.Records.Add(r); view.Refresh(); _recGrid.SelectedItem = r; _recGrid.ScrollIntoView(r);
         }));
         bar.Children.Add(Btn("DELETE SELECTED", "GhostButton", (_, _) =>
         {
+            if (ViewerBlocked(_recStatus)) return;
             var sel = _recGrid.SelectedItems.OfType<TargetRecord>().ToList();
             if (sel.Count == 0) return;
             if (MessageBox.Show("Delete " + sel.Count + " record(s)?", "Targeting", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
@@ -260,6 +271,7 @@ public static class TargetingPage
 
     private static void SaveAll(TextBlock status)
     {
+        if (ViewerBlocked(status)) return;
         _recGrid.CommitEdit(DataGridEditingUnit.Row, true);
         _abGrid.CommitEdit(DataGridEditingUnit.Row, true);
         status.Text = TargetingStore.Save(_settings, _data) ? "Saved  \u00B7  " + TargetingStore.PathOf(_settings) : "Save failed (see dashboard.log)";
@@ -296,11 +308,13 @@ public static class TargetingPage
         bar.Children.Add(SearchBox(s => { _abFilter = s; view.Refresh(); }));
         bar.Children.Add(Btn("ADD", "GreenButton", (_, _) =>
         {
+            if (ViewerBlocked(_abStatus)) return;
             var r = new AbnormalRecord { Wk = IsoWeek(), Date = DateTime.Today.ToString("yyyy-MM-dd") };
             _data.Abnormal.Add(r); view.Refresh(); _abGrid.SelectedItem = r; _abGrid.ScrollIntoView(r);
         }));
         bar.Children.Add(Btn("DELETE SELECTED", "GhostButton", (_, _) =>
         {
+            if (ViewerBlocked(_abStatus)) return;
             var sel = _abGrid.SelectedItems.OfType<AbnormalRecord>().ToList();
             if (sel.Count == 0) return;
             if (MessageBox.Show("Delete " + sel.Count + " record(s)?", "Targeting", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;

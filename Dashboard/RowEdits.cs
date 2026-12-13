@@ -81,6 +81,7 @@ public static class RowEditStore
     /// <summary>Basahin, baguhin, at isulat ulit (atomic). Mga row ay ng iisang machine (senderDir).</summary>
     public static void Update(string senderDir, Action<RowEditData> change)
     {
+        ViewerMode.ThrowIfViewer();                         // VW-03
         var data = Read(senderDir);
         change(data);
         var body = JsonSerializer.Serialize(data, Opt);
@@ -108,6 +109,7 @@ public static class RowEditStore
     /// <summary>Tulad ng Update, pero isinusulat lang kapag true ang ibinalik ng change (walang sinusulat kapag may conflict).</summary>
     private static void UpdateIf(string senderDir, Func<RowEditData, bool> change)
     {
+        ViewerMode.ThrowIfViewer();                         // VW-03
         var data = Read(senderDir);
         if (!change(data)) return;
         var body = JsonSerializer.Serialize(data, Opt);

@@ -149,6 +149,7 @@ public static class TargetingStore
     /// <summary>True kung na-save; ang error ay nasa log.</summary>
     public static bool Save(DashSettings s, TargetingData d)
     {
+        if (ViewerMode.BmwwViewer) return false;            // VW-03: viewer PC = walang sinusulat sa Server
         try
         {
             var p = PathOf(s);

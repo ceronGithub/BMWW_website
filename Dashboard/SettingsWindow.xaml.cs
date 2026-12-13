@@ -53,6 +53,7 @@ public partial class SettingsWindow : Window
             GamesPasswordHash = current.GamesPasswordHash,
         };
         UpdatePasswordText();
+        BuildRoleCard();                                                // VW-04
         if (clo1a) _ = RefreshMasterStdAsync();
 
         // Status ng BMWW_server_reader.bat: lokal na file lang ang tinitingnan (magaan), kada 2 segundo habang bukas ang window
@@ -62,6 +63,61 @@ public partial class SettingsWindow : Window
         timer.Tick += (_, _) => { RefreshReaderStatus(); RefreshClo1aStatus(); };
         timer.Start();
         Closed += (_, _) => timer.Stop();
+    }
+
+    // ---------- VW-04: PC role (viewer o main PC) at mga hakbang ng setup ----------
+
+    private TextBlock _roleTitle = null!, _roleText = null!;
+
+    /// <summary>Card sa ilalim ng Server path: sinasabi kung VIEWER PC o MAIN PC ang PC na ito ayon sa mga path sa mga box (nagbabago habang nagta-type) at ang mga hakbang ng setup ng viewer.</summary>
+    private void BuildRoleCard()
+    {
+        if (ServerBox.Parent is not Grid serverRow || serverRow.Parent is not StackPanel host) return;
+        _roleTitle = new TextBlock { FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap };
+        _roleText = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Palette.Get("MutedBrush") };
+        var inner = new StackPanel();
+        inner.Children.Add(_roleTitle);
+        inner.Children.Add(_roleText);
+        var card = new Border
+        {
+            Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(12, 8, 12, 10), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
+            Background = Palette.Get("SubtleBrush"), BorderBrush = Palette.Get("CardEdgeBrush"), Child = inner,
+        };
+        host.Children.Insert(host.Children.IndexOf(serverRow) + 1, card);
+        ServerBox.TextChanged += (_, _) => UpdateRoleCard();
+        SavingBox.TextChanged += (_, _) => UpdateRoleCard();
+        Clo1aSavingPathBox.TextChanged += (_, _) => UpdateRoleCard();
+        UpdateRoleCard();
+    }
+
+    private void UpdateRoleCard()
+    {
+        if (_roleTitle == null) return;
+        var server = ServerBox.Text.Trim();
+        var saving = (_clo1a ? Clo1aSavingPathBox.Text : SavingBox.Text).Trim().Trim('"');
+        if (server.Length == 0)
+        {
+            _roleTitle.Text = "PC role: not set up yet";
+            _roleText.Text = "Set the Server path first. A PC with only a Server path (no Saving path) is a VIEWER PC: it only reads from the Server.";
+        }
+        else if (saving.Length == 0)
+        {
+            _roleTitle.Text = "PC role: VIEWER PC (read only)";
+            _roleText.Text = _clo1a
+                ? "This PC only reads from the Server: it shows the status and the correlation made by the main PC of CLO1A. It does not correlate and cannot upload a master standard.\n"
+                  + "Viewer setup: 1) Server path: Browse, choose the folder that has the \"sender\" folder, then Save. 2) Leave the CLO1A Saving path blank. "
+                  + "3) Do not install CLO1A.exe, clo1a_sync.bat, clo1a_status_detector.bat or CLO1A_auto_correlate.bat on this PC. "
+                  + "4) Optional: CLO1A_server_reader.bat (only needed for Focus on CLO1A ongoing).\n"
+                  + "The main PC of CLO1A must have the Saving path set, the master standard uploaded, and the Dashboard CLO1A or CLO1A_auto_correlate.bat running."
+                : "This PC only reads from the Server. It does not write the Desktop lot Excel or the group Excel, and the edits (rename, operator, bar type, tag, notes, targeting, wafer limits) are turned off.\n"
+                  + "Viewer setup: 1) Server path: Browse, choose the folder that has the \"sender\" folder, then Save. 2) Leave the Saving path and Receiver path blank. "
+                  + "3) Optional: BAT files > Server reader (BAT) > Open BAT > [1] Install (a local copy so the Dashboard does not lag).";
+        }
+        else
+        {
+            _roleTitle.Text = "PC role: MAIN PC (can edit and writes to the Server)";
+            _roleText.Text = "This PC has a Saving path. To make it a viewer PC (read only), leave the Saving path blank and press Save.";
+        }
     }
 
     /// <summary>Berde = tumatakbo ang reader; amber = naghihintay / walang abot sa server; pula = hindi tumatakbo o hindi naka-install.</summary>

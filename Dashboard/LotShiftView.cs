@@ -468,7 +468,7 @@ public sealed class LotShiftView
     /// <summary>Isang beses lang: kapag may napiling row at wala pang operator ang shift + machine na iyon, hihingin ito. Kapag nakuha na, hindi na hihingin ulit.</summary>
     private static void PromptOperator(DataGrid grid, ShiftGrp g, LotRowVm row)
     {
-        if (_prompting || row.SenderDir.Length == 0) return;
+        if (_prompting || row.SenderDir.Length == 0 || ViewerMode.BmwwViewer) return;       // VW-03: viewer PC = hindi hihingan / hindi magsusulat ng operator
         if (g.Rows.Any(r => r.SenderDir == row.SenderDir && r.Operator.Length > 0)) return;
         _prompting = true;
         try
@@ -739,9 +739,9 @@ public sealed class LotShiftView
             tagBox.ItemsSource = tags; tagBox.SelectedItem = r.Tag.Length == 0 ? "NO TAG" : r.Tag;
             }
             finally { loading = false; }
-            fields.IsEnabled = !r.IsPrevious;
+            fields.IsEnabled = !r.IsPrevious && !ViewerMode.BmwwViewer;       // VW-03: viewer PC = naka-disable ang MODIFY
             status.Text = "";
-            hint.Text = r.IsPrevious ? "This is a PREVIOUS row (earlier shift or machine): locked. Click a latest row to modify it." : "Bar type and Tag save when you pick; Operator and Remarks save with SAVE (or Enter / click away).";
+            hint.Text = ViewerMode.BmwwViewer ? ViewerMode.ReadOnlyMessage : r.IsPrevious ? "This is a PREVIOUS row (earlier shift or machine): locked. Click a latest row to modify it." : "Bar type and Tag save when you pick; Operator and Remarks save with SAVE (or Enter / click away).";
         }
 
         var box = new StackPanel();
@@ -893,7 +893,7 @@ public sealed class LotShiftView
             Header = "VS LIMITS", MinWidth = 160, CanUserSort = false, Width = new DataGridLength(1, DataGridLengthUnitType.Auto),
             CellTemplate = new DataTemplate { VisualTree = new FrameworkElementFactory(typeof(LimitGauge)) },
         });
-        if (modify && !dialogEdit)          // dialogEdit (MODIFY window): read-only ang table; double-click = dialog ng pag-edit
+        if (modify && !dialogEdit && !ViewerMode.BmwwViewer)          // dialogEdit (MODIFY window): read-only ang table; double-click = dialog ng pag-edit; VW-03: viewer = read-only
             grid.Columns.Add(TextColumn("OPERATOR", 120, r => r.Operator, (r, v) =>
             {
                 RowEditStore.Update(r.SenderDir, d => d.Row(r.Id).Operator = v);
@@ -901,14 +901,14 @@ public sealed class LotShiftView
                 GroupExcelPatch.PatchRowAsync(r.SenderDir, r.Barcode, r.Start, v, null, null);
             }));
         else Col("OPERATOR", nameof(LotRowVm.Operator), 120);
-        if (!ViewOnly && onPick == null && !dialogEdit) grid.Columns.Add(ComboColumn("BAR TYPE", 110, _ => BarTypes, r => r.BarType, (r, v) =>
+        if (!ViewOnly && onPick == null && !dialogEdit && !ViewerMode.BmwwViewer) grid.Columns.Add(ComboColumn("BAR TYPE", 110, _ => BarTypes, r => r.BarType, (r, v) =>
         {
             RowEditStore.Update(r.SenderDir, d => d.Row(r.Id).BarType = v);
             r.BarType = v;
             GroupExcelPatch.PatchRowAsync(r.SenderDir, r.Barcode, r.Start, null, v, null);     // S5-03d
         }, modify));
         else Col("BAR TYPE", nameof(LotRowVm.BarType), 110);          // layout 25: sa shift card, MODIFY panel lang ang nag-eedit
-        if (modify && !dialogEdit)
+        if (modify && !dialogEdit && !ViewerMode.BmwwViewer)
             grid.Columns.Add(TextColumn("REMARKS", 160, r => r.Note, (r, v) =>
             {
                 RowEditStore.Update(r.SenderDir, d => d.Row(r.Id).Remarks = v);          // ilalapat ng BMWW sa lot_tracking.json (Note)
@@ -918,7 +918,7 @@ public sealed class LotShiftView
         Col("STATUS", nameof(LotRowVm.StatusText), 170);
         grid.Columns.Add(AlarmColumn());          // S6-04: ALARM (FOR CONTINUE / CONTINUE RUNNING) kapareho ng Rowbar table
         var tagOptions = BaseTags.Concat(g.Rows.Select(r => r.Tag)).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (!ViewOnly && onPick == null && !dialogEdit) grid.Columns.Add(ComboColumn("TAG", 190, _ => tagOptions, r => r.Tag, (r, v) => SetTagWithConflict(grid, r, v), modify));
+        if (!ViewOnly && onPick == null && !dialogEdit && !ViewerMode.BmwwViewer) grid.Columns.Add(ComboColumn("TAG", 190, _ => tagOptions, r => r.Tag, (r, v) => SetTagWithConflict(grid, r, v), modify));
         else Col("TAG", nameof(LotRowVm.Tag), 190);                   // layout 25: read-only sa table; MODIFY panel lang ang nag-eedit
         // S4-16: pagpili ng row = hihingin ang operator ng shift (isang beses lang)
         grid.SelectionChanged += (_, _) =>
