@@ -282,6 +282,7 @@ public partial class MainWindow : Window
 
         // tab indication
         if (NavFor(kind) is { } nav) nav.Content = nav.Content + "  \u25CF";
+        if (kind == MeasureKind.MasterOrCalibration) NavCalibration.Content = NavCalibration.Content + "  \u25CF";
 
         // Endorsement indication
         if (_endorsementBanner == null)
@@ -302,16 +303,19 @@ public partial class MainWindow : Window
 
         if (!OngoingProbe.Locks(kind)) return;
 
-        // lock ang tab page + dialog
-        var host = HostFor(kind)!;
-        if (!_overlays.TryGetValue(host, out var overlay))
+        // lock ang tab page + dialog (Master o Calibration pa lang ang hindi alam: parehong tab ang naka-lock)
+        var hosts = kind == MeasureKind.MasterOrCalibration ? new[] { MasterHost, CalibrationHost } : new[] { HostFor(kind)! };
+        foreach (var host in hosts)
         {
-            overlay = BuildOverlay(name);
-            _overlays[host] = overlay;
-            host.Children.Add(overlay);
+            if (!_overlays.TryGetValue(host, out var overlay))
+            {
+                overlay = BuildOverlay(name);
+                _overlays[host] = overlay;
+                host.Children.Add(overlay);
+            }
+            overlay.Visibility = Visibility.Visible;
+            if (host.Children[0] is FrameworkElement view) view.IsEnabled = false;
         }
-        overlay.Visibility = Visibility.Visible;
-        if (host.Children[0] is FrameworkElement view) view.IsEnabled = false;
 
         // X disabled, taskbar icon nagiging pula (puwede pa ring i-minimize)
         SetCloseEnabled(false);

@@ -101,6 +101,8 @@
                         <ComboBoxItem Content="ONGOING" Tag="ONGOING"/>
                         <ComboBoxItem Content="DONE" Tag="DONE"/>
                     </ComboBox>
+                    <TextBlock Text="SEARCH LOT UNIT" Style="{StaticResource FieldLabel}" Margin="0,0,10,0"/>
+                    <TextBox x:Name="LotSearch" Style="{StaticResource UnderlineBox}" Width="150" Margin="0,0,24,0" CharacterCasing="Upper" TextChanged="Search_Changed" ToolTip="Type part or all of a lot unit (e.g. 4A25C20A or 4A25C). Barcodes are matched too. Empty the box to show all rows."/>
                     <TextBlock Text="START DATE" Style="{StaticResource FieldLabel}" Margin="0,0,10,0"/>
                     <DatePicker x:Name="LotStart" Width="140" VerticalAlignment="Center" Margin="0,0,18,0" SelectedDateChanged="Date_Changed"/>
                     <TextBlock Text="END DATE" Style="{StaticResource FieldLabel}" Margin="0,0,10,0"/>
@@ -281,7 +283,7 @@
 
                     <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,20,14">
                         <TextBlock Text="BARCODE" Style="{StaticResource FieldLabel}" Margin="0,0,0,2"/>
-                        <TextBox x:Name="BarcodeBox" Style="{StaticResource UnderlineBox}" TextChanged="Field_Changed" ToolTip="Scan the barcode here or type it, then press Enter (sets the barcode right away) or APPLY." KeyDown="BarcodeBox_KeyDown"/>
+                        <TextBox x:Name="BarcodeBox" Style="{StaticResource UnderlineBox}" CharacterCasing="Upper" TextChanged="Field_Changed" ToolTip="Scan the barcode here or type it, then press Enter (sets the barcode right away) or APPLY." KeyDown="BarcodeBox_KeyDown"/>
                     </StackPanel>
                     <StackPanel Grid.Row="0" Grid.Column="1" Margin="0,0,20,14">
                         <TextBlock Text="LOT UNIT" Style="{StaticResource FieldLabel}" Margin="0,0,0,2"/>

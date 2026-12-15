@@ -367,19 +367,25 @@ public partial class LotView : UserControl
         var dFrom = LotStart.SelectedDate?.Date;
         var dTo = LotEnd.SelectedDate?.Date;
         if (dFrom.HasValue && dTo.HasValue && dFrom > dTo) (dFrom, dTo) = (dTo, dFrom);     // baligtad ang start/end: ayusin
+        var search = LotSearch.Text.Trim();
+        bool Matches(LotRow r) => search.Length == 0
+            || r.LotUnit.Contains(search, StringComparison.OrdinalIgnoreCase)
+            || r.Barcode.Contains(search, StringComparison.OrdinalIgnoreCase);
         bool InRange(LotRow r) => (!dFrom.HasValue || r.Start.Date >= dFrom.Value) && (!dTo.HasValue || r.Start.Date <= dTo.Value);
 
         var rows = _state.Rows
             .Where(r => source == "All" || r.Source == source)
             .Where(r => status == "All" || r.Status == status)
             .Where(InRange)
+            .Where(Matches)
             .OrderByDescending(r => r.Start).ThenBy(r => r.Id).ToList();
 
         LotFormat.ApplyMeasNo(_state.Rows);  // MEAS. NO.: kinukuwenta sa lahat ng rows, hindi sa naka-filter
         LotFormat.ApplyMerge(rows);          // DATE / WAFER / BARCODE / OPERATOR: naka-merge sa unang row ng magkakasunod na pareho
         LotGrid.ItemsSource = rows;
-        foreach (var r in rows)
-            if (selected.Contains(r.Id)) LotGrid.SelectedItems.Add(r);
+        _rendering = true;       // ang kusang pag-isalang ng rows ay hindi galing sa user: huwag mag-prompt ng barcode
+        try { foreach (var r in rows) if (selected.Contains(r.Id)) LotGrid.SelectedItems.Add(r); }
+        finally { _rendering = false; }
 
         // Previous measurements: ang talagang na-measure lang (DONE at hindi Incomplete) sa DS ng araw na ito; sumusunod sa Source filter.
         // Night shift: ang DS ng parehong petsa ng shift (kahit lampas na ng hatinggabi).
@@ -387,6 +393,7 @@ public partial class LotView : UserControl
         var prev = _state.Rows
             .Where(r => source == "All" || r.Source == source)
             .Where(r => r.Status == LotConfig.Done && !(r.Sliders < LotConfig.IncompleteBelow))
+            .Where(Matches)
             .Where(r => ShiftAssigner.Assign(r.Start, _settings.Shifts).Key == dsDay + "|Morning")
             .OrderByDescending(r => r.End ?? r.Start).ThenBy(r => r.Id).ToList();
         PrevGrid.ItemsSource = prev;
@@ -474,6 +481,12 @@ public partial class LotView : UserControl
 
     // ---------- filter / refresh ----------
 
+    private void Search_Changed(object sender, TextChangedEventArgs e)
+    {
+        if (!_started) return;
+        Render();
+    }
+
     private void Filter_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (!_started || e.OriginalSource != sender) return;
@@ -538,6 +551,22 @@ public partial class LotView : UserControl
         var one = LotGrid.SelectedItems.Count == 1 ? LotGrid.SelectedItem as LotRow : null;
         if (one == null) return;
         FillFields(one);
+        if (!_rendering) PromptBarcodeIfMissing(one);
+    }
+
+    private bool _rendering;                 // true habang ibinabalik ng Render() ang napiling rows
+    private string _promptedBarcodeId = "";  // huling row na pinag-prompt ng barcode (para hindi paulit-ulit)
+
+    /// <summary>Walang valid na barcode ang row (UNKNOWN-n / blangko): hingin ang barcode (scan o manual) at ituon agad ang BARCODE box.</summary>
+    private static bool NeedsBarcode(LotRow r) => r.Unknown || r.Barcode.Trim().Length == 0 || LotFormat.Part(r.Barcode, "w").Length == 0;
+
+    private void PromptBarcodeIfMissing(LotRow row, bool force = false)
+    {
+        if (!NeedsBarcode(row)) { _promptedBarcodeId = ""; return; }
+        if (!force && string.Equals(_promptedBarcodeId, row.Id, StringComparison.OrdinalIgnoreCase)) return;
+        _promptedBarcodeId = row.Id;
+        ShowEdit("Barcode needed: scan the barcode or type it, then press Enter.", false);
+        Dispatcher.BeginInvoke(new Action(() => { BarcodeBox.Focus(); BarcodeBox.SelectAll(); }), System.Windows.Threading.DispatcherPriority.Input);
     }
 
     private void FillFields(LotRow one)
@@ -747,6 +776,10 @@ public partial class LotView : UserControl
         ShowEdit($"Applied {string.Join(", ", done)} on {rows.Count} row(s).", true);
         await AfterEditAsync();
         if (rows.Count == 1) FillFields(rows[0]);
+
+        // may na-detect / na-type na Wafer, Rowbar No., Block o Lot unit pero walang barcode ang row: hingin ang barcode (scan o manual)
+        bool partsEdited = done.Contains("lot unit") || done.Contains("wafer") || done.Contains("rowbar no.") || done.Contains("block");
+        if (rows.Count == 1 && partsEdited && NeedsBarcode(rows[0])) PromptBarcodeIfMissing(rows[0], true);
     }
 
     private async void AttachImage_Click(object sender, RoutedEventArgs e)

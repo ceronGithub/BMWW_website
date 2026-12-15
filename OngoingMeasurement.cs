@@ -92,7 +92,7 @@ public static class OngoingProbe
         var f1 = NewestActiveCsv((s.DataSource1 ?? "").Trim(), MeasureHoldSeconds);
         if (f1 != null)
         {
-            var kind1 = LooksLikeCalibration(f1.FullName) ? MeasureKind.Calibration : MeasureKind.Master;
+            var kind1 = ClassifyFile(f1.FullName);
             bool quiet = (DateTime.UtcNow - f1.LastWriteTimeUtc).TotalSeconds >= MasterQuietSeconds;
             // kumpleto na ang 15 reading ng Master at huminto na ang sulat = tapos na (hindi na hihintayin ang buong MeasureHoldSeconds)
             bool finished = kind1 == MeasureKind.Master && quiet && LastRowComplete(f1.FullName);
@@ -142,7 +142,7 @@ public static class OngoingProbe
             foreach (var f in csvs) if (f.LastWriteTimeUtc > stampUtc) stampUtc = f.LastWriteTimeUtc;
             if (csvs.Count < 2) return MeasureKind.MasterOrCalibration;
             var first = csvs.FirstOrDefault(f => f.Name.Contains("_time", StringComparison.OrdinalIgnoreCase)) ?? csvs[0];
-            return LooksLikeCalibration(first.FullName) ? MeasureKind.Calibration : MeasureKind.Master;
+            return ClassifyFile(first.FullName);
         }
         catch { return null; }
     }
@@ -221,10 +221,14 @@ public static class OngoingProbe
         f.LastWriteTimeUtc >= limitUtc && !Path.GetFileNameWithoutExtension(f.Name).EndsWith("_Time", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Ang Master at Calibration ay parehong "Calibration Status List" (parehong title sa unang linya),
-    /// kaya ang bilang ng barcode sa header ang batayan: 15 = Master, iba (27 hanggang 30) = Calibration.
+    /// Ang Master at Calibration ay parehong "Calibration Status List" (parehong title sa unang linya), kaya ang bilang ng barcode
+    /// sa header ang batayan: 15 = Master, 27 hanggang 30 = Calibration. Isinusulat nang paunti-unti ang header, kaya habang tumatakbo pa:
+    ///   mas marami sa 15 = Calibration na (hindi na puwedeng Master, kahit hindi pa umaabot sa 27);
+    ///   eksaktong 15 = Master;
+    ///   mas kaunti sa 15 = hindi pa alam (MasterOrCalibration: parehong tab ay naka-lock hanggang malaman).
+    /// Hindi "Calibration Status List" o hindi mabasa = Master (gaya ng dati).
     /// </summary>
-    private static bool LooksLikeCalibration(string path)
+    private static MeasureKind ClassifyFile(string path)
     {
         try
         {
@@ -234,12 +238,11 @@ public static class OngoingProbe
             int n = 0, got;
             while (n < buf.Length && (got = sr.Read(buf, n, buf.Length - n)) > 0) n += got;
             var rows = MasterCsv.Parse(new string(buf, 0, n));
-            if (!CalibrationAnalysis.IsCalibrationFile(rows)) return false;
+            if (!CalibrationAnalysis.IsCalibrationFile(rows)) return MeasureKind.Master;
             int count = CalibrationAnalysis.HeaderBarcodeCount(rows);
-            // Sheet 3 (A416): ang Master na kasusulat pa lang ay kulang pa ang barcode sa header, kaya dating napagkakamalang Calibration.
-            // Calibration lang kapag umabot na sa minimum ng Calibration (27); mas kaunti doon = Master.
-            return count >= CalibrationConfig.BarcodeMin;
+            if (count > MasterConfig.PointCount) return MeasureKind.Calibration;
+            return count == MasterConfig.PointCount ? MeasureKind.Master : MeasureKind.MasterOrCalibration;
         }
-        catch { return false; }
+        catch { return MeasureKind.Master; }
     }
 }

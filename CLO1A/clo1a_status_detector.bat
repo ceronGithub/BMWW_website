@@ -19,6 +19,11 @@ rem  Saving path: if the user set one in CLO1A.exe it is in saving_path.txt (alw
 if exist "%APPDIR%\saving_path.txt" for /f "usebackq delims=" %%L in ("%APPDIR%\saving_path.txt") do if not "%%L"=="" set "APPDIR=%%~L"
 set "STARTUP=%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup"
 set "VBS=%STARTUP%\CLO1A Status Detector.vbs"
+rem  Installed copy: Install copies this BAT and its .ps1 into [Saving path]\installed_bat and Startup runs that copy (not the folder next to the exe).
+rem  Uninstall removes the Startup entry and that installed copy. The original files next to the exe are never touched.
+set "INSTDIR=%APPDIR%\installed_bat"
+set "INSTBAT=%INSTDIR%\clo1a_status_detector.bat"
+set "INSTPS1=%INSTDIR%\clo1a_status_detector.ps1"
 set "BEAT=%APPDIR%\detector_heartbeat.txt"
 set "STATUS=%APPDIR%\status.txt"
 
@@ -50,8 +55,17 @@ goto menu
 
 :install
 if not exist "%PS1%" goto missing
-> "%VBS%" echo CreateObject("WScript.Shell").Run "cmd /c """"%~f0"""" hidden", 0, False
-echo Installed. It will start hidden at every Windows login.
+if not exist "%INSTDIR%\" mkdir "%INSTDIR%"
+if /i "%~dp0"=="%INSTDIR%\" goto copied
+copy /y "%~f0" "%INSTBAT%" >nul
+copy /y "%PS1%" "%INSTPS1%" >nul
+:copied
+if not exist "%INSTBAT%" goto copyfail
+if not exist "%INSTPS1%" goto copyfail
+> "%VBS%" echo CreateObject("WScript.Shell").Run "cmd /c """"%INSTBAT%"""" hidden", 0, False
+echo Installed in the Saving path: %INSTDIR%
+echo It will start hidden at every Windows login.
+set "PS1=%INSTPS1%"
 call :launch
 pause
 if defined ONESHOT exit /b 0
@@ -60,7 +74,8 @@ goto menu
 :uninstall
 if exist "%VBS%" del /q "%VBS%"
 call :kill
-echo Uninstalled and stopped.
+call :removecopy
+echo Uninstalled and stopped. Startup entry and the installed copy in the Saving path were removed.
 pause
 goto menu
 
@@ -106,6 +121,23 @@ exit /b 0
 :kill
 powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*clo1a_status_detector.ps1*' -and $_.ProcessId -ne $PID } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"
 exit /b 0
+
+:removecopy
+if not exist "%INSTDIR%\" exit /b 0
+if /i "%~dp0"=="%INSTDIR%\" goto removelater
+if exist "%INSTBAT%" del /q "%INSTBAT%"
+if exist "%INSTPS1%" del /q "%INSTPS1%"
+rd "%INSTDIR%" 2>nul
+exit /b 0
+:removelater
+rem  this BAT is the installed copy itself: remove the files a moment later, after it has exited
+powershell -NoProfile -Command "Start-Process -WindowStyle Hidden -FilePath powershell -ArgumentList '-NoProfile','-Command','Start-Sleep 3; Remove-Item -LiteralPath ''%INSTBAT%'',''%INSTPS1%'' -ErrorAction SilentlyContinue; Remove-Item -LiteralPath ''%INSTDIR%'' -ErrorAction SilentlyContinue'"
+exit /b 0
+
+:copyfail
+echo Could not copy the BAT into the Saving path: %INSTDIR%
+pause
+goto menu
 
 :missing
 echo clo1a_status_detector.ps1 was not found next to this file.
