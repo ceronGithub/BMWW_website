@@ -25,6 +25,9 @@ public static class LotMonitoringExport
         "BARCODE", "OPERATOR", "BAR TYPE", "REMARKS", "STATUS", "TAG", "MASTER UNIT",
     };
 
+    /// <summary>True kapag may lot_monitoring file na hindi naisulat sa huling Save (hal. nakabukas sa Excel): uulitin ng LotView.</summary>
+    public static volatile bool Pending;
+
     /// <summary>PASS = berde, FAIL = pula (kapareho ng Lot tracking); ang iba ay hindi kinukulayan.</summary>
     internal static void MuColor(IXLCell cell, string text)
     {
@@ -41,6 +44,7 @@ public static class LotMonitoringExport
     /// <summary>Isulat sa Saving path at Server path. Ang rows ay kopya (snapshot) na galing sa UI thread.</summary>
     public static void Save(AppSettings s, IReadOnlyList<LotRow> rows)
     {
+        Pending = false;
         try
         {
             var ordered = rows.OrderByDescending(r => r.Start).ToList();
@@ -58,10 +62,10 @@ public static class LotMonitoringExport
                     WriteFile(Path.Combine(dir, CsvFile), csv);
                     LotFileSync.Wrote(Path.Combine(dir, CsvFile), ordered);
                 }
-                catch (Exception ex) { ErrorTrap.Log("Lot monitoring save " + dir, ex); }     // hal. nakabukas ang file sa Excel: susubukan ulit sa susunod na save
+                catch (Exception ex) { Pending = true; ErrorTrap.Log("Lot monitoring save " + dir, ex); }     // hal. nakabukas ang file sa Excel: uulitin ng LotView
             }
         }
-        catch (Exception ex) { ErrorTrap.Log("Lot monitoring export", ex); }
+        catch (Exception ex) { Pending = true; ErrorTrap.Log("Lot monitoring export", ex); }
 
         GroupLotMonitoringExport.Save(s, rows);         // Sheet 3: isang table / Excel file kada group (hiwalay; hindi ginagalaw ang nasa itaas)
     }

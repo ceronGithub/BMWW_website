@@ -968,7 +968,7 @@ public static class LotTracker
         {
             var name = new string(g.Key.Select(c => invalid.Contains(c) ? '_' : c).ToArray());
             var csv = ToCsv(g);
-            var sig = csv + "\u0001" + string.Join("|", g.Select(operatorOf));     // kasama ang napunang operator ng shift
+            var sig = csv + "\u0001" + string.Join("|", g.Select(r => operatorOf(r) + "/" + r.MuText));   // pati Master Unit (nasa xlsx, wala sa csv)
             lock (_groupCsvCache)
             {
                 if (_groupCsvCache.TryGetValue(name, out var old) && old == sig) continue;

@@ -31,6 +31,8 @@ public partial class LotView : UserControl
     private bool _started;
     private int _busy;                              // 1 = may tumatakbong refresh
     private bool _serverPending;                    // hindi umabot sa server ang huling save
+    private bool _filePending;                      // may CSV / Excel na hindi naisulat (hal. nakabukas sa Excel)
+    private DateTime _lastFileRetry = DateTime.MinValue;
     private DateTime _lastJsonCheck = DateTime.MinValue;   // huling tingin kung nabura ang lot_tracking.json (kada 30 segundo lang)
     private readonly SemaphoreSlim _saveGate = new(1, 1);
     private DispatcherTimer? _timer;
@@ -127,6 +129,12 @@ public partial class LotView : UserControl
                 await SaveAsync();
             }
             await RefreshAsync();
+            // may file na hindi naisulat: ulitin kada 15 segundo (pagkatapos ng RefreshAsync, para nabasa muna ang manual na edit)
+            if (_filePending && DateTime.Now - _lastFileRetry > TimeSpan.FromSeconds(15))
+            {
+                _lastFileRetry = DateTime.Now;
+                await SaveAsync();
+            }
             // nabura ang lot_tracking.json (Saving o Server)? gawin ulit mula sa laman ng memory; kapag meron na, normal na update lang
             if (!_serverPending && DateTime.Now - _lastJsonCheck > TimeSpan.FromSeconds(30))
             {
@@ -334,17 +342,19 @@ public partial class LotView : UserControl
             LotFileSync.WroteMirror(s, LotConfig.Folder, LotConfig.CsvFile, _state.Rows.ToList(), res);
             var monitorRows = _state.Rows.ToList();                 // T14: Lot Monitoring sa sariling subfolder (lot_monitoring)
             await Task.Run(() => LotMonitoringExport.Save(s, monitorRows));
-            await Task.Run(() => LotTracker.SaveGroups(s, monitorRows));        // CSV kada wafer (group), sariling subfolder
+            var groups = await Task.Run(() => LotTracker.SaveGroups(s, monitorRows));        // CSV kada wafer (group), sariling subfolder
             _serverPending = !res.ServerOk;
+            _filePending = !res.AllOk || !groups.AllOk || LotMonitoringExport.Pending;
 
             var time = DateTime.Now.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture);
-            SaveStatus.Text = res.AllOk
+            SaveStatus.Text = !_filePending
                 ? $"Saved to Saving path and Server path at {time}. {GroupLotMonitoringExport.WrittenText()}".TrimEnd()
-                : $"Saved at {time}, but not everywhere: {res.Error}. It will be retried automatically.";
+                : $"Saved at {time}, but not everywhere: {res.Error ?? groups.Error ?? "a Lot Monitoring file is open or not reachable"}. It will be retried automatically.";
         }
         catch (Exception ex)
         {
             _serverPending = true;
+            _filePending = true;
             ErrorTrap.Log("Lot tracking save", ex);
         }
         finally
