@@ -278,11 +278,13 @@ public partial class MainWindow : Window
         ClearOngoingUi();
         if (kind == MeasureKind.None) return;
 
-        var name = KindName(kind);
+        // Master at Calibration: iisang lock (parehong tab), dahil puwedeng ma-detect na Master ang tumatakbong Calibration
+        bool pair = kind is MeasureKind.Master or MeasureKind.Calibration or MeasureKind.MasterOrCalibration;
+        var name = KindName(pair ? MeasureKind.MasterOrCalibration : kind);
 
         // tab indication
-        if (NavFor(kind) is { } nav) nav.Content = nav.Content + "  \u25CF";
-        if (kind == MeasureKind.MasterOrCalibration) NavCalibration.Content = NavCalibration.Content + "  \u25CF";
+        foreach (var nav in pair ? new[] { NavMaster, NavCalibration } : new[] { NavFor(kind)! })
+            if (nav != null) nav.Content = nav.Content + "  \u25CF";
 
         // Endorsement indication
         if (_endorsementBanner == null)
@@ -303,8 +305,8 @@ public partial class MainWindow : Window
 
         if (!OngoingProbe.Locks(kind)) return;
 
-        // lock ang tab page + dialog (Master o Calibration pa lang ang hindi alam: parehong tab ang naka-lock)
-        var hosts = kind == MeasureKind.MasterOrCalibration ? new[] { MasterHost, CalibrationHost } : new[] { HostFor(kind)! };
+        // lock ang tab page + dialog (Master o Calibration: parehong tab ang naka-lock)
+        var hosts = pair ? new[] { MasterHost, CalibrationHost } : new[] { HostFor(kind)! };
         foreach (var host in hosts)
         {
             if (!_overlays.TryGetValue(host, out var overlay))
