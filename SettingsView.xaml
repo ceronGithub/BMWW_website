@@ -290,7 +290,7 @@
 
                 <!-- Sheet 5: Auto capture -->
                 <TextBlock Text="Auto capture" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
-                <TextBlock Text="Windows that BMWW takes a picture of each time they open. Type the title (or part of it) of the window, one per line or separated with a semicolon. The pictures are saved in the auto_capture folder of the Saving path. Leave it BLANK to keep this OFF."
+                <TextBlock Text="Windows that BMWW takes a picture of each time they open. Type the title (or part of it) of the window, one per line or separated with a semicolon. The pictures are saved in endorsement\auto_capture of the Saving path and the Server path. Leave it BLANK to keep this OFF."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                 <Border Style="{StaticResource Sheet}">
                     <Border Padding="16,12">

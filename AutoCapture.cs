@@ -9,7 +9,7 @@ namespace BMWW;
 
 /// <summary>
 /// Sheet 5: AUTO CAPTURE. Window na ang title ay nasa Settings > Auto capture (blangko = OFF) ay kinukunan ng picture nang isang beses
-/// sa bawat pagbukas, at sine-save sa [Saving path]\auto_capture. Walang pinipindot o binabago sa window.
+/// sa bawat pagbukas, at sine-save sa endorsement\auto_capture ng Saving path at ng Server path. Walang pinipindot o binabago sa window.
 /// </summary>
 public sealed class AutoCapture
 {
@@ -51,7 +51,7 @@ public sealed class AutoCapture
             if (!_seen.TryGetValue(window, out var st)) { _seen[window] = (now, 0, false); continue; }
             if (st.Done || st.Tries >= MaxTries || (now - st.First).TotalSeconds < DelaySeconds || IsIconic(window)) continue;
             _seen[window] = (st.First, st.Tries + 1, false);
-            Save(window, title, Path.Combine(s.SavingPath, Folder), now);
+            Save(window, title, s, st.First);                // iisang pangalan kahit umulit dahil pumalya
             _seen[window] = (st.First, st.Tries + 1, true);
         }
     }
@@ -74,7 +74,7 @@ public sealed class AutoCapture
         return list;
     }
 
-    private static void Save(IntPtr window, string title, string folder, DateTime at)
+    private static void Save(IntPtr window, string title, AppSettings s, DateTime at)
     {
         if (!GetWindowRect(window, out var r)) throw new IOException("Window size not available: " + title);
         int width = r.Right - r.Left, height = r.Bottom - r.Top;
@@ -94,11 +94,11 @@ public sealed class AutoCapture
             var encoder = new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(image));
 
-            Directory.CreateDirectory(folder);
             var safe = string.Concat(title.Split(Path.GetInvalidFileNameChars())).Trim();
             if (safe.Length > 60) safe = safe[..60];
-            using var file = File.Create(Path.Combine(folder, $"{at:yyyyMMdd_HHmmss}_{safe}.png"));
-            encoder.Save(file);
+            using var png = new MemoryStream();
+            encoder.Save(png);
+            Write(s, $"{at:yyyyMMdd_HHmmss}_{SettingsRules.MachineFolderName}_{safe}.png", png.ToArray());
         }
         finally
         {
@@ -106,5 +106,23 @@ public sealed class AutoCapture
             if (memory != IntPtr.Zero) DeleteDC(memory);
             ReleaseDC(IntPtr.Zero, screen);
         }
+    }
+
+    /// <summary>Isulat sa Saving at sa Server; kahit pumalya ang isa, sinusubukan pa rin ang isa.</summary>
+    private static void Write(AppSettings s, string fileName, byte[] bytes)
+    {
+        var errors = new List<string>();
+        foreach (var root in new[] { EndorsementReport.SavingRoot(s), EndorsementReport.ServerRoot(s) })
+        {
+            if (root == null) continue;              // walang naka-set na path
+            try
+            {
+                var folder = Path.Combine(root, Folder);
+                Directory.CreateDirectory(folder);
+                File.WriteAllBytes(Path.Combine(folder, fileName), bytes);
+            }
+            catch (Exception ex) { errors.Add(root + ": " + ex.Message); }
+        }
+        if (errors.Count > 0) throw new IOException(string.Join(" | ", errors));
     }
 }
