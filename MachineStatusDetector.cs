@@ -113,6 +113,8 @@ public sealed class MachineStatusDetector : IDisposable
             catch (Exception ex) { ErrorTrap.Log("Alarm window", ex); }
             bool alarmChanged = !string.Equals(alarm, _alarm, StringComparison.Ordinal);
             _alarm = alarm;
+            try { _autoCapture.Run(s); }                 // una ang capture bago pindutin ng Auto continue
+            catch (Exception ex) { ErrorTrap.Log("Auto capture", ex); }
             try { AutoContinue(s); }
             catch (Exception ex) { ErrorTrap.Log("Auto continue", ex); }
 
@@ -161,6 +163,7 @@ public sealed class MachineStatusDetector : IDisposable
     /// <summary>Ilang segundo muna bago pindutin ang button (para makita ang window at may pagkakataon pang pigilan).</summary>
     private const int AutoContinueDelaySeconds = 3;
     private const int AutoContinueMaxTries = 3;
+    private readonly AutoCapture _autoCapture = new();
     private readonly Dictionary<IntPtr, (DateTime First, DateTime LastTry, int Tries)> _autoSeen = new();
 
     /// <summary>

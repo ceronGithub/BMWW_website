@@ -47,6 +47,9 @@ public class AppSettings
     /// <summary>Text ng button na pipindutin (hal. Continue; OK). Hindi sensitive sa laki ng letra; hindi binibilang ang &amp; ng hotkey.</summary>
     public string AutoContinueButtons { get; set; } = "Continue;OK";
 
+    /// <summary>Sheet 5: AUTO CAPTURE. Title (o bahagi) ng window na kukunan ng picture; ; o bagong linya. BLANGKO = OFF (default).</summary>
+    public string AutoCaptureWindows { get; set; } = "";
+
     /// <summary>S4-04: ang dalawang kumpirmadong title ng window ng Production Mode app (sagot ni Ceron) na ilalagay sa Alarm.</summary>
     public const string DefaultAlarmWindows = "Move Adjust (Rowbar)\nCantilever Position Adjust\nRecv Process";
 
@@ -106,6 +109,7 @@ public class AppSettings
 
         AlarmWindows ??= "";
         AutoContinueWindows ??= "";
+        AutoCaptureWindows ??= "";
         if (string.IsNullOrWhiteSpace(AutoContinueButtons)) AutoContinueButtons = "Continue;OK";
         if (!AlarmDefaultsApplied)
         {

@@ -288,6 +288,17 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Sheet 5: Auto capture -->
+                <TextBlock Text="Auto capture" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
+                <TextBlock Text="Windows that BMWW takes a picture of each time they open. Type the title (or part of it) of the window, one per line or separated with a semicolon. The pictures are saved in the auto_capture folder of the Saving path. Leave it BLANK to keep this OFF."
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <Border Style="{StaticResource Sheet}">
+                    <Border Padding="16,12">
+                        <TextBox x:Name="AutoCaptureWindowsBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="140"
+                                 VerticalScrollBarVisibility="Auto" MaxLength="1000"/>
+                    </Border>
+                </Border>
+
                 <!-- Lot tags (T15) -->
                 <TextBlock Text="Lot tags" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
                 <TextBlock Text="The tags you can pick in Lot tracking (SET TAG). One per line, or separate with a semicolon. Add a tag by typing it; remove a tag by deleting its line. &quot;Incomplete&quot; is automatic and is always there. Removing a tag: NEW lots only = lots that already have it keep it, but it can no longer be picked; ALL lots = it is also taken off every lot of this PC that has it (they go back to automatic)."

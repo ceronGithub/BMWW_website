@@ -161,6 +161,7 @@ public partial class SettingsView : UserControl
         AlarmWindowsBox.Text = s.AlarmWindows ?? "";
         AutoContinueWindowsBox.Text = s.AutoContinueWindows ?? "";
         AutoContinueButtonsBox.Text = s.AutoContinueButtons ?? "";
+        AutoCaptureWindowsBox.Text = s.AutoCaptureWindows ?? "";
         TagListBox.Text = s.TagListApplied ? (s.TagList ?? "") : string.Join("\n", LotConfig.DefaultExtraTags);       // T15
         TagModeAllBox.IsChecked = string.Equals(s.TagMode, "ALL", StringComparison.OrdinalIgnoreCase);
         TagModeNewBox.IsChecked = TagModeAllBox.IsChecked != true;
@@ -686,6 +687,7 @@ public partial class SettingsView : UserControl
             AlarmDefaultsApplied = true,                    // blangko pagkatapos ng Save = sinadyang walang bantay
             AutoContinueWindows = AutoContinueWindowsBox.Text.Trim(),
             AutoContinueButtons = AutoContinueButtonsBox.Text.Trim(),
+            AutoCaptureWindows = AutoCaptureWindowsBox.Text.Trim(),
             TagList = string.Join("\n", newTags),            // T15
             TagListApplied = true,
             TagMode = tagAll ? "ALL" : "NEW",
