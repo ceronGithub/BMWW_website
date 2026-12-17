@@ -162,6 +162,7 @@ public partial class SettingsView : UserControl
         AutoContinueWindowsBox.Text = s.AutoContinueWindows ?? "";
         AutoContinueButtonsBox.Text = s.AutoContinueButtons ?? "";
         AutoCaptureWindowsBox.Text = s.AutoCaptureWindows ?? "";
+        AutoMaintWindowsBox.Text = s.AutoMaintWindows ?? "";
         TagListBox.Text = s.TagListApplied ? (s.TagList ?? "") : string.Join("\n", LotConfig.DefaultExtraTags);       // T15
         TagModeAllBox.IsChecked = string.Equals(s.TagMode, "ALL", StringComparison.OrdinalIgnoreCase);
         TagModeNewBox.IsChecked = TagModeAllBox.IsChecked != true;
@@ -224,6 +225,7 @@ public partial class SettingsView : UserControl
         bool auto = d.State == MachineStatusRules.UnderMaint && !d.Manual && d.FailCount >= MachineStatusRules.FailsForUnderMaint;
         ClearAutoMaintBtn.IsEnabled = auto;
         ClearAutoMaintText.Text = auto ? "Now under-maint: " + d.Reason
+            : d.State == MachineStatusRules.UnderMaint && !d.Manual ? "Now under-maint: " + d.Reason
             : d.State == MachineStatusRules.UnderMaint ? "Under-maint is manual: turn off the checkbox above and Save." : "This machine is not under-maint because of failed Masters.";
     }
 
@@ -688,6 +690,7 @@ public partial class SettingsView : UserControl
             AutoContinueWindows = AutoContinueWindowsBox.Text.Trim(),
             AutoContinueButtons = AutoContinueButtonsBox.Text.Trim(),
             AutoCaptureWindows = AutoCaptureWindowsBox.Text.Trim(),
+            AutoMaintWindows = AutoMaintWindowsBox.Text.Trim(),
             TagList = string.Join("\n", newTags),            // T15
             TagListApplied = true,
             TagMode = tagAll ? "ALL" : "NEW",

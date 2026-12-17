@@ -15,6 +15,8 @@ public class MachineStatusData
     public string State { get; set; } = MachineStatusRules.Operational;
     public string Reason { get; set; } = "";
     public bool Manual { get; set; }
+    /// <summary>Sheet 5: title ng bukas na maintenance window (blangko = wala).</summary>
+    public string MaintWindow { get; set; } = "";
     /// <summary>Sheet4 #10: pinindot ng user ang CLEAR UNDER-MAINT (2 FAIL). Nawawala kapag may bagong Master result.</summary>
     public bool ClearedByUser { get; set; }
     public DateTime? ClearedAt { get; set; }
@@ -77,6 +79,11 @@ public static class MachineStatusRules
             var why = (manualReason ?? "").Trim();
             var at = manualSince.HasValue ? " (since " + manualSince.Value.ToString("yyyy-MM-dd hh:mm tt", System.Globalization.CultureInfo.InvariantCulture) + ")" : "";
             d.Reason = why.Length > 0 ? "Manual under-maint: " + why + at : "Manual under-maint (Settings)" + at;
+        }
+        else if (d.MaintWindow.Length > 0)
+        {
+            d.State = UnderMaint;
+            d.Reason = "Maintenance window open: " + d.MaintWindow;
         }
         else if (d.FailCount >= FailsForUnderMaint && !d.ClearedByUser)
         {

@@ -36,6 +36,7 @@ public sealed class MachineStatusDetector : IDisposable
     private Timer? _ongoingTimer;               // Sheet 3 (CT356, FD357): hiwalay na bantay sa ongoing, hindi naaantala ng mabigat na Evaluate
     private int _ongoingRunning;
     private string _alarm = "";                 // title ng window na naghihintay ng user input (blangko = wala)
+    private volatile string _maintWindow = "";  // Sheet 5: bukas na maintenance window (blangko = wala)
     private bool _machineRunning;               // S6-06: naka-enable ang Stop button ng Production Mode
     private const int OngoingIntervalMs = 1_000;     // BG541: mas mabilis (dati 2 segundo)
     private int _running;                       // 1 = may tumatakbong scan
@@ -113,6 +114,12 @@ public sealed class MachineStatusDetector : IDisposable
             catch (Exception ex) { ErrorTrap.Log("Alarm window", ex); }
             bool alarmChanged = !string.Equals(alarm, _alarm, StringComparison.Ordinal);
             _alarm = alarm;
+            try
+            {
+                var maint = UserInputProbe.Find(s.AutoMaintWindows);
+                if (maint != _maintWindow) { _maintWindow = maint; _force = true; }     // i-update agad ang status
+            }
+            catch (Exception ex) { ErrorTrap.Log("Auto maintenance", ex); }
             try { _autoCapture.Run(s); }                 // una ang capture bago pindutin ng Auto continue
             catch (Exception ex) { ErrorTrap.Log("Auto capture", ex); }
             try { AutoContinue(s); }
@@ -317,6 +324,7 @@ public sealed class MachineStatusDetector : IDisposable
             catch (Exception ex) { ErrorTrap.Log("Detector: Master unit", ex); }
         }
 
+        status.MaintWindow = _maintWindow;
         MachineStatusRules.Resolve(status, s.ManualUnderMaint, s.ManualMaintReason, s.ManualMaintSince);
         ev.StatusChanged = before.State != status.State || before.Reason != status.Reason || firstRun;
 

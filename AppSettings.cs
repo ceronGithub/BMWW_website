@@ -47,6 +47,9 @@ public class AppSettings
     /// <summary>Text ng button na pipindutin (hal. Continue; OK). Hindi sensitive sa laki ng letra; hindi binibilang ang &amp; ng hotkey.</summary>
     public string AutoContinueButtons { get; set; } = "Continue;OK";
 
+    /// <summary>Sheet 5: AUTO MAINTENANCE. UNDER-MAINT ang machine habang bukas ang window na may ganitong title. BLANGKO = OFF.</summary>
+    public string AutoMaintWindows { get; set; } = "BM Maintenance Mode";
+
     /// <summary>Sheet 5: AUTO CAPTURE. Title (o bahagi) ng window na kukunan ng picture; ; o bagong linya. BLANGKO = OFF (default).</summary>
     public string AutoCaptureWindows { get; set; } = "";
 
@@ -110,6 +113,7 @@ public class AppSettings
         AlarmWindows ??= "";
         AutoContinueWindows ??= "";
         AutoCaptureWindows ??= "";
+        AutoMaintWindows ??= "";
         if (string.IsNullOrWhiteSpace(AutoContinueButtons)) AutoContinueButtons = "Continue;OK";
         if (!AlarmDefaultsApplied)
         {
