@@ -9,16 +9,17 @@ public record MasterUnitReading(string Barcode, DateTime Time, double Value);
 /// <summary>
 /// PASS / FAIL ng Master Unit sa bawat rowbar (Lot tracking).
 /// Kapares ng lote = unang Data source 4 run na may value pagkalabas ng file sa Data source 2 / 3 at bago ang susunod na lote.
-/// CL = standard reading ng BMWW (master_unit.json). UCL = CL + 2, LCL = CL - 2.
-/// Kung wala pang standard reading ang master slider: NO STD (susubukan ulit kapag nagkaroon na).
+/// PASS kapag ang average ay nasa LCL 55 hanggang UCL 70.
 /// </summary>
 public static class MasterUnitMark
 {
-    public const double Tolerance = 2.0;
+    public const double Tolerance = 2.0;    // chart ng Master Unit tab lang
+    public const double Ucl = 70.0;         // Lot tracking PASS / FAIL
+    public const double Lcl = 55.0;
 
     private static readonly ConcurrentDictionary<string, (DateTime Written, double? Value)> Cache = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Lahat ng kumpletong run na may value (L18-L20). Naka-cache kada file. Sa background thread tawagin.</summary>
+    /// <summary>Lahat ng kumpletong run na may value ([Summary] average). Naka-cache kada file. Sa background thread tawagin.</summary>
     public static List<MasterUnitReading> Load(string folder)
     {
         var list = new List<MasterUnitReading>();
@@ -29,9 +30,8 @@ public static class MasterUnitMark
                 var written = File.GetLastWriteTimeUtc(run.DataPath);
                 if (!Cache.TryGetValue(run.DataPath, out var c) || c.Written != written)
                 {
-                    var v = MasterUnitProcessor.ReadValues(run.DataPath);
-                    if (v == null) continue;            // ginagamit pa: susubukan ulit
-                    c = (written, v.Count == 0 ? null : MasterUnitProcessor.TrimmedAverage(v) ?? v.Average());
+                    // [Summary] > Average > Mww: lumalabas lang kapag tapos na ang run (hindi kalahating file)
+                    c = (written, LotScanner.ReadAverage(run.DataPath));
                     Cache[run.DataPath] = c;
                 }
                 if (c.Value.HasValue) list.Add(new MasterUnitReading(run.Barcode, run.Time, c.Value.Value));
@@ -41,7 +41,7 @@ public static class MasterUnitMark
         return list;
     }
 
-    /// <summary>Lagyan ng marka ang mga row na wala pa. Ang may PASS / FAIL na ay hindi na binabago; ang NO STD ay susubukan ulit. True kung may nagbago.</summary>
+    /// <summary>Lagyan o itama ang marka ng bawat row ayon sa UCL / LCL. True kung may nagbago.</summary>
     public static bool Apply(IEnumerable<LotRow> rows, IReadOnlyList<MasterUnitReading> readings, MasterUnitData standard)
     {
         bool changed = false;
@@ -51,24 +51,20 @@ public static class MasterUnitMark
         for (int i = 0; i < ordered.Count; i++)
         {
             var row = ordered[i];
-            if (row.MuResult.Length > 0) continue;       // may PASS / FAIL na
             var next = ordered.Skip(i + 1).FirstOrDefault(r => r.Start > row.Start)?.Start ?? DateTime.MaxValue;
             var unit = byTime.FirstOrDefault(r => r.Time >= row.Start && r.Time < next);
-            if (unit == null) continue;                 // NO MU
+            double? value = unit?.Value ?? row.MuValue;  // wala na ang file: ang naka-save na value
+            if (!value.HasValue) continue;               // NO MU
 
-            // CL = ang standard reading ng BMWW (master_unit.json): average ng average ng bawat master slider
-            double? cl = standard.StandardReading;
-            bool hadValue = row.MuValue == unit.Value;
-            if (!hadValue) row.MuValue = unit.Value;
-            if (!cl.HasValue)
-            {
-                if (!hadValue) changed = true;          // NO STD: susubukan ulit kapag may standard reading na
-                continue;
-            }
-            row.MuCl = cl;
-            row.MuUcl = cl + Tolerance;
-            row.MuLcl = cl - Tolerance;
-            row.MuResult = Math.Abs(unit.Value - cl.Value) <= Tolerance + 1e-9 ? "PASS" : "FAIL";
+            // Fixed na limit (UCL 70 / LCL 55). Ang CL (standard reading) ay pang-impormasyon lang.
+            var result = value.Value >= Lcl && value.Value <= Ucl ? "PASS" : "FAIL";
+            if (row.MuResult == result && row.MuValue == value && row.MuUcl == Ucl && row.MuLcl == Lcl) continue;
+
+            row.MuValue = value;
+            row.MuCl = standard.StandardReading;
+            row.MuUcl = Ucl;
+            row.MuLcl = Lcl;
+            row.MuResult = result;
             changed = true;
         }
         return changed;

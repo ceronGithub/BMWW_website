@@ -138,7 +138,7 @@ public class LotRow
     public double? MuLcl { get; set; }
     [JsonIgnore] public string MuText => MuResult.Length > 0 ? MuResult : MuValue.HasValue ? "NO STD" : "NO MU";
     [JsonIgnore] public string MuTip => !MuValue.HasValue ? "No Master Unit measurement for this lot"
-        : !MuCl.HasValue ? $"Value {MuValue:0.####} - no earlier Master Unit run to compare with"
+        : !MuUcl.HasValue ? $"Value {MuValue:0.####} - no earlier Master Unit run to compare with"
         : $"Value {MuValue:0.####}   UCL {MuUcl:0.####}   CL {MuCl:0.####}   LCL {MuLcl:0.####}";
     [JsonIgnore] public string StatusText => (IsOngoing ? "ONGOING MEASURE" : Status) + (Extended ? " \u00B7 EXTENDED" : "");
     [JsonIgnore] public string TagText => Tag.Length == 0 ? "NO TAG" : Tag;
@@ -292,6 +292,9 @@ public static class LotScanner
                         if (Path.GetFileNameWithoutExtension(f).EndsWith("_Time", StringComparison.OrdinalIgnoreCase)) time ??= f;
                         else data ??= f;
                     }
+
+                    // Folder na walang sariling CSV pero may kapangalang .csv file: ang file ang DataPath (doon ang [Summary] / AVERAGE)
+                    if (data == null && map.TryGetValue(name, out var flat) && flat.DataPath.Length > 0) continue;
 
                     list.Add(new LotEntry
                     {
@@ -511,6 +514,13 @@ public static class LotTracker
         }
 
         foreach (var r in st.Rows) changed |= AutoGroup(r);            // existing rows
+        // Mga lumang row (lampas sa lookback) na folder ang na-save na DataPath: ibalik sa kapangalang .csv file
+        foreach (var r in st.Rows)
+            if (r.DataPath.Length > 0 && Directory.Exists(r.DataPath) && File.Exists(r.DataPath + ".csv"))
+            {
+                r.DataPath += ".csv";
+                changed = true;
+            }
         // Sheet 3 (C673): ang DONE na row na mali ang END TIME (mas maaga sa Start o lampas MaxMeasureHours) ay itinatama kapag may tamang nabasa
         foreach (var r in st.Rows)
             if (r.Status == LotConfig.Done && !r.StatusManual && r.End.HasValue && LotScanner.Plausible(r.End, r.Start) == null

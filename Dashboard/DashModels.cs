@@ -569,7 +569,7 @@ public class LotRowVm
             Extended = r.Extended,
             MuText = r.MuResult.Length > 0 ? r.MuResult : r.MuValue.HasValue ? "NO STD" : "NO MU",
             MuTip = !r.MuValue.HasValue ? "No Master Unit measurement for this lot"
-                : !r.MuCl.HasValue ? $"Value {r.MuValue:0.####} - no earlier Master Unit run to compare with"
+                : !r.MuUcl.HasValue ? $"Value {r.MuValue:0.####} - no earlier Master Unit run to compare with"
                 : $"Value {r.MuValue:0.####}   UCL {r.MuUcl:0.####}   CL {r.MuCl:0.####}   LCL {r.MuLcl:0.####}",
             StartTime = r.Start,
             EndTime = r.End,
