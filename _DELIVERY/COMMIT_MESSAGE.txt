@@ -1,4 +1,4 @@
-Sheet5 #173-175: Master Unit average = average ng 3 slider (L18, L19, L20), hindi gitnang value
+feat(lot): require barcode or override reason for ongoing lots
 
-- MasterUnitProcessor.SliderAverage ang gamit sa compute at INCOMPLETE
-- MASTER_UNIT_SPEC.txt at TASKS.md updated
+- BMWW popup for ongoing lots without barcode (set barcode or override with reason)
+- Dashboard NO BARCODE alert; excluded from group Excel and Endorsement until fixed
