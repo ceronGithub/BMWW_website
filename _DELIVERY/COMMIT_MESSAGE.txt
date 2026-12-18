@@ -1,4 +1,5 @@
-feat(lot): require barcode or override reason for ongoing lots
+feat(lot): require barcode or override reason for new ongoing lots
 
 - BMWW popup for ongoing lots without barcode (set barcode or override with reason)
 - Dashboard NO BARCODE alert; excluded from group Excel and Endorsement until fixed
+- Existing UNKNOWN lots are exempt (one-time migration), so old data is unchanged

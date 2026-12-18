@@ -61,7 +61,7 @@ public partial class LotView : UserControl
         _state = LotTracker.Load(s);
         _started = true;
         RefreshTagBox();
-        var tagsChanged = ApplyTagClear();
+        var tagsChanged = ApplyTagClear() | LotTracker.EnableBarcodeRule(_state);      // BARCODE-02: lumang UNKNOWN = BarcodeExempt (isang beses)
         Render();
         if (tagsChanged) _ = SaveAsync();
 
@@ -79,7 +79,7 @@ public partial class LotView : UserControl
         _settings = s;
         _state = LotTracker.Load(s);
         RefreshTagBox();
-        var tagsChanged = ApplyTagClear();
+        var tagsChanged = ApplyTagClear() | LotTracker.EnableBarcodeRule(_state);      // BARCODE-02: lumang UNKNOWN = BarcodeExempt (isang beses)
         Render();
         if (tagsChanged) _ = SaveAsync();
         _ = TickAsync();

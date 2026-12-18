@@ -329,10 +329,10 @@ public static class DashEndorsement
         // lots: ONGOING na lahat, ang DONE na natapos sa shift na ito, at sa NS: ang lot na nagsimula sa DS ng parehong araw
         var lotRows = m.Lots == null
             ? new List<LotRowJson>()
-            : m.Lots.Rows.Where(r => !(r.Unknown && string.IsNullOrWhiteSpace(r.OverrideReason))     // BARCODE-01: NO BARCODE (walang override) = hindi kasama
+            : m.Lots.Rows.Where(r => !m.Lots.NeedsBarcode(r)     // BARCODE-01: NO BARCODE (walang override) = hindi kasama
                 && (r.Status == "ONGOING" || InShift(r.End ?? r.Start)
                 || DashShift.IsCombinedDayLot(r.Start, shifts, shiftKey))).ToList();
-        int noBarcodeExcluded = m.Lots == null ? 0 : m.Lots.Rows.Count(r => r.Unknown && string.IsNullOrWhiteSpace(r.OverrideReason)
+        int noBarcodeExcluded = m.Lots == null ? 0 : m.Lots.Rows.Count(r => m.Lots.NeedsBarcode(r)
             && (r.Status == "ONGOING" || InShift(r.End ?? r.Start)));
         bool combinedDayLots = lotRows.Any(r => DashShift.IsCombinedDayLot(r.Start, shifts, shiftKey));
         if (m.Lots == null)

@@ -43,6 +43,7 @@ public class LotRowJson
     public string Barcode { get; set; } = "";
     public bool Unknown { get; set; }
     public string OverrideReason { get; set; } = "";   // BARCODE-01: dahilan ng OVERRIDE galing sa BMWW (blangko = walang override)
+    public bool BarcodeExempt { get; set; }            // BARCODE-02: lumang UNKNOWN na lot (bago ang rule)
     public DateTime? OverrideAt { get; set; }
     public string OverrideBy { get; set; } = "";
     public DateTime Start { get; set; }
@@ -77,6 +78,10 @@ public class LotRowJson
 public class LotStateJson
 {
     public DateTime UpdatedAt { get; set; }
+    public bool BarcodeRuleOn { get; set; }            // BARCODE-02: false = hindi pa naka-update ang BMWW ng machine; walang hihinging barcode
+
+    /// <summary>NO BARCODE: walang barcode, walang override, hindi lumang lot, at naipatupad na ng BMWW ng machine ang rule.</summary>
+    public bool NeedsBarcode(LotRowJson r) => BarcodeRuleOn && r.Unknown && !r.BarcodeExempt && string.IsNullOrWhiteSpace(r.OverrideReason);
     public List<LotRowJson> Rows { get; set; } = new();
 }
 
@@ -566,7 +571,7 @@ public class LotRowVm
             Source = r.Source,
             Barcode = r.Unknown ? r.Barcode + (string.IsNullOrWhiteSpace(r.OverrideReason) ? "  (no barcode)" : "  (override)") : r.Barcode ?? "",
             RawBarcode = r.Barcode ?? "",
-            NeedsBarcode = r.Unknown && string.IsNullOrWhiteSpace(r.OverrideReason),
+            NeedsBarcode = m.Lots?.NeedsBarcode(r) == true,
             OverrideReason = (r.OverrideReason ?? "").Trim(),
             OverrideInfo = string.IsNullOrWhiteSpace(r.OverrideReason) ? "" : (r.OverrideReason ?? "").Trim() + (string.IsNullOrWhiteSpace(r.OverrideBy) ? "" : "  (" + r.OverrideBy + ")"),
             Status = status,

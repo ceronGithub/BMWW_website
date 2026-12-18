@@ -78,6 +78,7 @@ public class LotRow
     public bool Unknown { get; set; }                  // UNKNOWN-n: walang barcode (naka-flag)
     // BARCODE-01: dahilan ng OVERRIDE (walang barcode pero pinayagan ng user). Blangko = hindi nag-override.
     public string OverrideReason { get; set; } = "";
+    public bool BarcodeExempt { get; set; }             // BARCODE-02: lumang UNKNOWN na lot (bago ang rule); hindi hinihingan ng barcode at kasama pa rin sa output
     public DateTime? OverrideAt { get; set; }
     public string OverrideBy { get; set; } = "";        // "[PC] / [Windows user]"
     public DateTime Start { get; set; }
@@ -123,7 +124,7 @@ public class LotRow
     public int? MeasNoEdit { get; set; }
 
     /// <summary>BARCODE-01: walang barcode at walang override = "NO BARCODE"; hindi isinasama sa group Excel at Endorsement hangga't hindi naaayos.</summary>
-    [JsonIgnore] public bool NeedsBarcode => Unknown && OverrideReason.Trim().Length == 0;
+    [JsonIgnore] public bool NeedsBarcode => Unknown && !BarcodeExempt && OverrideReason.Trim().Length == 0;
     [JsonIgnore] public bool HasOverride => Unknown && OverrideReason.Trim().Length > 0;
     [JsonIgnore] public string BarcodeText => !Unknown ? Barcode : HasOverride ? Barcode + "  (override)" : Barcode + "  (no barcode)";
     /// <summary>Remarks para sa Excel: ang Note ng user + ang dahilan ng override (kung mayroon).</summary>
@@ -175,6 +176,7 @@ public class LotState
 {
     public DateTime UpdatedAt { get; set; }
     public int NextUnknown { get; set; }
+    public bool BarcodeRuleOn { get; set; }              // BARCODE-02: true = naipatupad na ang barcode rule (ang mga lumang UNKNOWN ay BarcodeExempt na)
     public List<string> Groups { get; set; } = new();
     public List<LotRow> Rows { get; set; } = new();
 }
@@ -928,6 +930,20 @@ public static class LotTracker
             catch (Exception ex) { ErrorTrap.Log("Lot tracking load", ex); }
         }
         return new LotState();
+    }
+
+    /// <summary>
+    /// BARCODE-02: sa unang pagkakataong mabasa ng bagong bersyon, ang lahat ng UNKNOWN na lot na umiiral na ay BarcodeExempt
+    /// (hindi hihingan ng barcode, kasama pa rin sa Excel at Endorsement). Ang bagong UNKNOWN pagkatapos nito ang sakop ng rule.
+    /// Ibabalik ang true kung may binago (kailangang i-save). Ligtas ulit-ulitin.
+    /// </summary>
+    public static bool EnableBarcodeRule(LotState st)
+    {
+        if (st.BarcodeRuleOn) return false;
+        foreach (var r in st.Rows)
+            if (r.Unknown) r.BarcodeExempt = true;
+        st.BarcodeRuleOn = true;
+        return true;
     }
 
     public static string ToJson(LotState st) => JsonSerializer.Serialize(st, Opt);
