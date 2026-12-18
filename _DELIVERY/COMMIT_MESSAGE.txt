@@ -1,5 +1,6 @@
-Sheet5 #182: Dashboard recipe dropdown (About machines, Endorsement) at Lot tracking recipe filter
+Sheet5 #182 (2): recipe dropdown sa Repeatability at Trend, recipe label sa Correl records at Compare
 
-- Dashboard: RECIPE dropdown; Master / Calibration / Trend / Master trend read per chosen recipe
-- BMWW_server_reader.ps1: sync newest Master / Calibration per recipe and recipe trend subfolders
-- BMWW and Dashboard Lot tracking: Recipe filter (PROJECT NAME)
+- add RecipeBox (recipe dropdown: Latest recipe + recorded recipes)
+- Master / Calibration Repeatability and Trend: Recipe dropdown; Master trend on screen follows the chosen recipe; auto runs always use the latest recipe
+- Trend export: old location only updated for the current recipe, chosen older recipe goes to its own recipe folder
+- Correl: Recipe stat and recipe in the Records of the day list; Compare: Recipe stat (same as previous)
