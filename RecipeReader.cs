@@ -58,6 +58,9 @@ public static class RecipeReader
     /// <summary>Patakaran ng paghahati na ginamit sa huling Refresh (galing sa Settings).</summary>
     public static volatile RecipeRules Rules = RecipeRules.Default;
 
+    // Sheet5 butas #3: ang Settings na huling ginamit sa Refresh, para magamit ng Stamp sa RecipeHistory.At (talaan ng recipe kada oras)
+    private static volatile AppSettings? _settings;
+
     private static string _cachePath = "";
     private static DateTime _cacheTime;
     private static long _cacheLen;
@@ -89,6 +92,7 @@ public static class RecipeReader
     {
         try
         {
+            _settings = s;
             var rules = RecipeRules.From(s);
             Rules = rules;
             var file = ResolveFile(s.DataSource5);
@@ -191,8 +195,9 @@ public static class RecipeReader
     }
 
     /// <summary>
-    /// Ilagay ang recipe sa row na ONGOING pa at walang recipe, kung nagsimula ito pagkatapos magbago ang Current.ini
-    /// (para ang mga lumang lote na sinukat sa ibang recipe ay hindi mamarkahan ng kasalukuyang recipe).
+    /// Ilagay ang recipe sa row na walang recipe, ayon sa RecipeHistory.At(Start): ang recipe na ginagamit nang magsimula ang row (iisang pinagkukunan
+    /// kasama ng Master / Calibration / Trend). Kasama na ang DONE na row at ang mga row na nasimulan habang sarado ang BMWW (backfill), at tama
+    /// ang row na nagsimula bago magpalit ng recipe. Row na mas maaga sa unang nakitang recipe = blangko (hindi hinuhulaan).
     /// Ang row na may recipe na ay hindi na nagpapalit ng recipe; ang hati lang (Project, Model, Bar type) ang kinukuwenta ulit kapag nagbago ang patakaran sa Settings.
     /// </summary>
     public static bool Stamp(LotRow row)
@@ -205,15 +210,16 @@ public static class RecipeReader
             row.Project = p; row.ProjectModel = m; row.ProjectName = n; row.RecipeBar = b;
             return true;
         }
-        var info = Latest;
-        if (info == null || !info.HasRecipe) return false;
-        if (row.Status != LotConfig.Ongoing) return false;
-        if (row.Start < info.FileTime.AddMinutes(-2)) return false;
-        row.Recipe = info.HostRecipe;
-        row.Project = info.Project;
-        row.ProjectModel = info.ProjectModel;
-        row.ProjectName = info.ProjectName;
-        row.RecipeBar = info.BarType;
+        var s = _settings;
+        if (s == null || row.Start == default) return false;
+        var recipe = RecipeHistory.At(s, row.Start);
+        if (recipe.Length == 0) return false;
+        var (project, model, name, bar) = Split(recipe, rules);
+        row.Recipe = recipe;
+        row.Project = project;
+        row.ProjectModel = model;
+        row.ProjectName = name;
+        row.RecipeBar = bar;
         return true;
     }
 }

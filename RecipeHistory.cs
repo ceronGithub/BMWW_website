@@ -8,8 +8,10 @@ namespace BMWW;
 /// ang recipe ng bawat Master / Calibration na nasukat (ayon sa oras ng record niya).
 ///   [Saving path]\recipe\recipe_history.json
 ///   [Server path]\sender\[PC]\[Sender]\recipe\recipe_history.json
-/// Ang unang nakita (wala pang talaan) ay itinatala na Time = MinValue (hindi alam kung kailan nagsimula), kaya ang lahat ng naunang
-/// record ay kumukuha ng recipe na iyon. Ang mga susunod na pagbabago ay itinatala ayon sa oras ng Current.ini.
+/// Ang unang nakita (wala pang talaan) ay itinatala sa oras ng Current.ini (hindi lalampas sa ngayon): ang mga record na NAUNA doon ay
+/// BLANGKO ang recipe (dating daloy), hindi inaangkin ng kasalukuyang recipe (Recipe butas #2). Ang mga susunod na pagbabago ay itinatala ayon sa oras ng Current.ini.
+/// Proteksyon (Recipe butas #1): atomic ang sulat (temp file, tapos palit), may kopyang .bak, ang laman ng file na nasa disk ay isinasama bago isulat
+/// (para walang mawala kung may ibang process / PC na sumulat), at kapag hindi mabasa ang file hindi ito ino-overwrite (ang sirang file ay itinatabi bilang .corrupt-[oras]).
 /// Walang sinusulat sa Current.ini; ang tinatalaan lang ay ang sariling folder na "recipe" sa Saving path at Server path.
 /// </summary>
 public static class RecipeHistory
@@ -23,10 +25,13 @@ public static class RecipeHistory
         public string Recipe { get; set; } = "";
     }
 
+    private enum ReadStatus { Missing, Ok, Corrupt, Locked }
+
     private static readonly object Gate = new();
     private static readonly JsonSerializerOptions Opt = new() { WriteIndented = true, PropertyNameCaseInsensitive = true };
     private static List<Entry>? _list;
     private static string _loadedKey = "";
+    private static bool _loadFailed;      // may file na umiiral pero hindi mabasa (naka-lock) at wala tayong ibang nabasa: huwag munang magsulat
 
     /// <summary>Mga file ng talaan: Saving path at ang sender folder ng Server path (walang blangko, walang doble).</summary>
     private static List<string> Files(AppSettings s)
@@ -44,30 +49,71 @@ public static class RecipeHistory
         return files;
     }
 
+    private static bool Same(Entry a, Entry b) => a.Time == b.Time && string.Equals(a.Recipe, b.Recipe, StringComparison.Ordinal);
+
+    /// <summary>Basahin ang isang file ng talaan. Missing = wala; Corrupt = hindi valid na JSON; Locked = hindi mabuksan (naka-lock / hindi maabot).</summary>
+    private static ReadStatus ReadFile(string f, out List<Entry> items)
+    {
+        items = new List<Entry>();
+        try
+        {
+            if (!File.Exists(f)) return ReadStatus.Missing;
+            using var fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var read = JsonSerializer.Deserialize<List<Entry>>(fs, Opt);
+            if (read == null) return ReadStatus.Corrupt;
+            items = read;
+            return ReadStatus.Ok;
+        }
+        catch (JsonException ex) { ErrorTrap.Log("Recipe history corrupt " + f, ex); return ReadStatus.Corrupt; }
+        catch (Exception ex) { ErrorTrap.Log("Recipe history read " + f, ex); return ReadStatus.Locked; }
+    }
+
     private static void EnsureLoaded(AppSettings s)
     {
         var files = Files(s);
         var key = string.Join("|", files);
-        if (_list != null && _loadedKey == key) return;
+        if (_list != null && _loadedKey == key && !_loadFailed) return;
 
         var merged = new List<Entry>();
+        bool lockedAny = false;
+        DateTime? firstSeen = null;                       // pinakamaagang gawa ng file ng talaan = kailan unang nakita ng BMWW ang recipe
         foreach (var f in files)
         {
-            try
+            var st = ReadFile(f, out var items);
+            if (st == ReadStatus.Corrupt)
             {
-                if (!File.Exists(f)) continue;
-                using var fs = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                var items = JsonSerializer.Deserialize<List<Entry>>(fs, Opt);
-                if (items == null) continue;
-                foreach (var e in items)
-                    if (!merged.Any(x => x.Time == e.Time && string.Equals(x.Recipe, e.Recipe, StringComparison.Ordinal)))
-                        merged.Add(e);
+                st = ReadFile(f + ".bak", out items);                       // subukan ang kopya
+                if (st != ReadStatus.Ok)
+                {
+                    try { File.Move(f, f + ".corrupt-" + DateTime.Now.ToString("yyyyMMddHHmmss"), true); }   // itabi ang sira para hindi ma-overwrite nang walang bakas
+                    catch (Exception ex) { ErrorTrap.Log("Recipe history set aside " + f, ex); lockedAny = true; }
+                    items = new List<Entry>();
+                }
             }
-            catch (Exception ex) { ErrorTrap.Log("Recipe history read " + f, ex); }
+            else if (st == ReadStatus.Locked) lockedAny = true;
+
+            foreach (var e in items)
+                if (!merged.Any(x => Same(x, e))) merged.Add(e);
+            try { if (File.Exists(f)) { var c = File.GetCreationTime(f); if (firstSeen == null || c < firstSeen) firstSeen = c; } } catch { }
         }
         merged.Sort((a, b) => a.Time.CompareTo(b.Time));
+
+        // Lumang talaan na may Time = MinValue (dating gawi): ang unang recipe ay hindi dapat umangkin ng lahat ng nauna.
+        // Itakda ang simula sa kailan unang nakita (gawa ng file), hindi lalampas sa susunod na pagbabago o sa ngayon.
+        bool migrated = false;
+        if (merged.Count > 0 && merged[0].Time == DateTime.MinValue)
+        {
+            var seen = firstSeen ?? DateTime.Now;
+            if (seen > DateTime.Now) seen = DateTime.Now;
+            if (merged.Count > 1 && merged[1].Time < seen) seen = merged[1].Time;
+            merged[0].Time = seen;
+            migrated = true;
+        }
+
         _list = merged;
         _loadedKey = key;
+        _loadFailed = lockedAny && merged.Count == 0;
+        if (migrated && !_loadFailed) Save(s, merged);
     }
 
     /// <summary>
@@ -82,13 +128,16 @@ public static class RecipeHistory
             lock (Gate)
             {
                 EnsureLoaded(s);
+                if (_loadFailed) return;                                          // hindi mabasa ang file: huwag mag-overwrite ng hindi nakikita
                 var list = _list!;
                 var last = list.Count > 0 ? list[^1] : null;
                 if (last != null && string.Equals(last.Recipe, info.HostRecipe, StringComparison.Ordinal)) return;
 
+                var now = DateTime.Now;
+                var fileTime = info.FileTime < now ? info.FileTime : now;
                 DateTime time;
-                if (last == null) time = DateTime.MinValue;                                  // unang nakita: hindi alam kung kailan nagsimula
-                else time = info.FileTime > last.Time ? info.FileTime : DateTime.Now;        // oras ng pagbabago ng Current.ini
+                if (last == null) time = fileTime;                                // unang nakita: ang mga record na nauna rito ay blangko ang recipe
+                else time = fileTime > last.Time ? fileTime : now;                // oras ng pagbabago ng Current.ini
                 list.Add(new Entry { Time = time, Recipe = info.HostRecipe });
                 Save(s, list);
             }
@@ -103,7 +152,24 @@ public static class RecipeHistory
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(f)!);
-                File.WriteAllText(f, JsonSerializer.Serialize(list, Opt));
+
+                // isama ang nasa disk (ibang process / PC) para walang mawala
+                var st = ReadFile(f, out var onDisk);
+                if (st == ReadStatus.Locked) continue;                            // hindi nabasa: huwag ipalit; susubukan ulit sa susunod na pagbabago
+                var all = new List<Entry>(list);
+                if (st == ReadStatus.Ok)
+                    foreach (var e in onDisk)
+                        if (e.Time != DateTime.MinValue && !all.Any(x => Same(x, e))) all.Add(e);       // ang lumang MinValue ay napalitan na ng migration
+                all.Sort((a, b) => a.Time.CompareTo(b.Time));
+
+                var tmp = f + ".tmp";
+                File.WriteAllText(tmp, JsonSerializer.Serialize(all, Opt));
+                if (st == ReadStatus.Ok)
+                {
+                    try { File.Copy(f, f + ".bak", true); }                       // kopya ng huling magandang file
+                    catch (Exception ex) { ErrorTrap.Log("Recipe history backup " + f, ex); }
+                }
+                File.Move(tmp, f, true);                                          // atomic na palit
             }
             catch (Exception ex) { ErrorTrap.Log("Recipe history save " + f, ex); }          // hal. offline ang server; susubukan ulit sa susunod na pagbabago
         }
@@ -130,7 +196,7 @@ public static class RecipeHistory
         }
     }
 
-    /// <summary>Ang recipe na ginagamit sa oras na ito. Blangko kung wala pang talaan (hal. walang Data source 5).</summary>
+    /// <summary>Ang recipe na ginagamit sa oras na ito. Blangko kung wala pang talaan, o kung mas maaga ito kaysa sa unang nakita (dating daloy).</summary>
     public static string At(AppSettings s, DateTime time)
     {
         try

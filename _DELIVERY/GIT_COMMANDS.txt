@@ -1,4 +1,4 @@
 cd <path ng BMWW_website>
-git add LotMonitoring.cs EndorsementView.xaml.cs EndorsementXlsx.cs Dashboard/GroupExcelExport.cs Dashboard/DesktopLotCopy.cs TASKS.md docs/TASKS.md _DELIVERY/COMMIT_MESSAGE.txt _DELIVERY/GIT_COMMANDS.txt
-git commit -m "Eto muna: Sheet5 #182 at #189-192 (per recipe) - Endorsement PDF / print / Email kada recipe; PROJECT columns sa Dashboard group Excel"
+git add RecipeHistory.cs RecipeReader.cs TASKS.md docs/TASKS.md _DELIVERY/COMMIT_MESSAGE.txt _DELIVERY/GIT_COMMANDS.txt
+git commit -m "1-3: Recipe butas #1, #2, #3 - recipe_history atomic at may backup, hindi na MinValue ang unang recipe, recipe ng lot galing sa history"
 git push origin slider_lapping

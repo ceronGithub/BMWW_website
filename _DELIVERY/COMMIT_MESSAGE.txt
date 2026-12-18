@@ -1,4 +1,5 @@
-Eto muna: Sheet5 #182 at #189-192 (per recipe) - Endorsement PDF / print / Email kada recipe; PROJECT columns sa Dashboard group Excel
+1-3: Recipe butas #1, #2, #3 - recipe_history atomic at may backup, hindi na MinValue ang unang recipe, recipe ng lot galing sa history
 
-- group_lot_monitoring (BMWW), Dashboard EXPORT TO EXCEL at Desktop copy: dagdag na PROJECT, PROJECT MODEL, PROJECT NAME sa dulo
-- Endorsement PDF / print / Email: machine na may 2+ recipe sa shift = may dagdag na pahina kada recipe (Master at Calibration ng recipe); isang recipe lang = walang pagbabago
+- RecipeHistory: atomic na sulat, .bak, merge sa disk, hindi nag-o-overwrite kapag hindi mabasa, sirang file itinatabi
+- Unang recipe = oras ng Current.ini; mas maaga = blangko; migration ng lumang MinValue
+- RecipeReader.Stamp: recipe ng lot = RecipeHistory.At(Start), kasama ang DONE at backfill
