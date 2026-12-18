@@ -1,6 +1,6 @@
 cd <path ng repo>
 git checkout slider_lapping
 git pull origin slider_lapping
-git add Dashboard/DashRecipe.cs Dashboard/DashLoader.cs Dashboard/DashModels.cs Dashboard/MainWindow.xaml Dashboard/MainWindow.xaml.cs Dashboard/BMWW_server_reader.ps1 LotView.xaml LotView.xaml.cs TASKS.md docs/TASKS.md _DELIVERY/COMMIT_MESSAGE.txt _DELIVERY/GIT_COMMANDS.txt
-git commit -m "Sheet5 #182: Dashboard recipe dropdown (About machines, Endorsement) at Lot tracking recipe filter"
+git add MasterUnit.cs MASTER_UNIT_SPEC.txt TASKS.md docs/TASKS.md _DELIVERY/COMMIT_MESSAGE.txt _DELIVERY/GIT_COMMANDS.txt
+git commit -m "Sheet5 #173-175: Master Unit average = average ng 3 slider"
 git push origin slider_lapping

@@ -1,5 +1,4 @@
-Sheet5 #182: Dashboard recipe dropdown (About machines, Endorsement) at Lot tracking recipe filter
+Sheet5 #173-175: Master Unit average = average ng 3 slider (L18, L19, L20), hindi gitnang value
 
-- Dashboard: RECIPE dropdown; Master / Calibration / Trend / Master trend read per chosen recipe
-- BMWW_server_reader.ps1: sync newest Master / Calibration per recipe and recipe trend subfolders
-- BMWW and Dashboard Lot tracking: Recipe filter (PROJECT NAME)
+- MasterUnitProcessor.SliderAverage ang gamit sa compute at INCOMPLETE
+- MASTER_UNIT_SPEC.txt at TASKS.md updated
