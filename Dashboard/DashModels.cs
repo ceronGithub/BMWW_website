@@ -518,6 +518,8 @@ public class LotRowVm
     public bool NeedsBarcode { get; set; }             // BARCODE-01: walang barcode at walang override (NO BARCODE)
     public string OverrideReason { get; set; } = "";   // BARCODE-01: dahilan ng override (blangko = wala)
     public string OverrideInfo { get; set; } = "";     // dahilan + PC / user na nag-override
+    public DateTime? OverrideAt { get; set; }          // BARCODE-06: kailan nag-override (para sa Override report)
+    public string OverrideBy { get; set; } = "";       // BARCODE-06: PC / user na nag-override
 
     // Naka-merge na cell: ipinapakita lang sa unang row ng magkakasunod na pareho (ApplyMerge)
     public string DateShow { get; set; } = "";
@@ -573,6 +575,8 @@ public class LotRowVm
             RawBarcode = r.Barcode ?? "",
             NeedsBarcode = m.Lots?.NeedsBarcode(r) == true && string.IsNullOrWhiteSpace(edit?.Barcode) && string.IsNullOrWhiteSpace(edit?.OverrideReason),      // BARCODE-05 (#3): ang Fix na hindi pa nailalapat ng BMWW ay bilang naayos na
             OverrideReason = (r.OverrideReason ?? "").Trim(),
+            OverrideAt = r.OverrideAt,
+            OverrideBy = r.OverrideBy ?? "",
             OverrideInfo = string.IsNullOrWhiteSpace(r.OverrideReason) ? "" : (r.OverrideReason ?? "").Trim() + (string.IsNullOrWhiteSpace(r.OverrideBy) ? "" : "  (" + r.OverrideBy + ")"),
             Status = status,
             StatusText = status == "ONGOING" ? "ONGOING MEASURE" : status,

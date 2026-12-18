@@ -27,6 +27,7 @@ public sealed class LotOverviewView
         int ongoing = shown.Count(r => r.Status == "ONGOING");
         int done = shown.Count(r => r.Status == "DONE");
         int outLimit = shown.Count(r => r.AverageOut);
+        int overrides = shown.Count(r => r.OverrideReason.Length > 0);      // BARCODE-01: lot na walang barcode pero may override
 
         var items = new List<Item>();
         foreach (var r in shown.OrderByDescending(x => x.StartTime))
@@ -38,17 +39,26 @@ public sealed class LotOverviewView
             if (why.Count > 0 && r.Status != "ONGOING") items.Add(new Item(r, why));      // kapareho ng board: ang ongoing ay hindi bilang NEEDS ATTENTION
         }
 
-        var sig = $"{shown.Count}|{ongoing}|{done}|{outLimit}|" + string.Join(";", items.Select(i => i.Row.Key + ":" + string.Join(",", i.Why)));
+        var sig = $"{shown.Count}|{ongoing}|{done}|{outLimit}|{overrides}|" + string.Join(";", items.Select(i => i.Row.Key + ":" + string.Join(",", i.Why)));
         if (sig == _sig) return;
         _sig = sig;
 
         host.Children.Clear();
-        var kpis = new UniformGrid { Rows = 1, Columns = 5, Margin = new Thickness(0, 0, -8, 10) };
+        var kpis = new UniformGrid { Rows = 1, Columns = 6, Margin = new Thickness(0, 0, -8, 10) };
         kpis.Children.Add(Kpi("LOTS", shown.Count, null));
         kpis.Children.Add(Kpi("ONGOING", ongoing, "AccentBrush"));
         kpis.Children.Add(Kpi("DONE", done, "OkBrush"));
         kpis.Children.Add(Kpi("OUT OF LIMIT", outLimit, outLimit > 0 ? "BadBrush" : null));
         kpis.Children.Add(Kpi("NEEDS ATTENTION", items.Count, items.Count > 0 ? "BadBrush" : null));
+        var overrideCard = Kpi("OVERRIDE", overrides, overrides > 0 ? "WarnBrush" : null);
+        if (overrides > 0)          // BARCODE-06: i-click para makita ang ulat (sino, kailan, dahilan)
+        {
+            var overridden = shown.Where(r => r.OverrideReason.Length > 0).ToList();
+            overrideCard.Cursor = System.Windows.Input.Cursors.Hand;
+            overrideCard.ToolTip = "Click to see who overrode, when, and why";
+            overrideCard.MouseLeftButtonUp += (_, _) => OverrideReportWindow.Open(Window.GetWindow(host), overridden);
+        }
+        kpis.Children.Add(overrideCard);
         host.Children.Add(kpis);
 
     }
