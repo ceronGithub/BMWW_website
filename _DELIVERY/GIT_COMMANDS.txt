@@ -1,6 +1,6 @@
 cd <path ng repo>
 git checkout slider_lapping
 git pull origin slider_lapping
-git add RecipeHistory.cs RecipeReader.cs ExportService.cs Endorsement.cs EndorsementXlsx.cs TASKS.md docs/TASKS.md _DELIVERY/COMMIT_MESSAGE.txt _DELIVERY/GIT_COMMANDS.txt
-git commit -m "feat(endorsement): Master & Calibration per recipe in one Endorsement Excel" -m "- add RecipeHistory (recipe log from Data source 5 / Current.ini) so each Master / Calibration gets the recipe active at its record time" -m "- Master / Calibration export: add Recipe line and name files [date]-[Shift]-[Sender]@[Recipe] so different recipes in one shift do not overwrite each other" -m "- Endorsement loader: latest Master and Calibration per recipe (EndorsementMachine.Runs)" -m "- Endorsement Excel: RECIPES column and MASTER & CALIBRATION BY RECIPE table in Summary; one Correl / Compare block per recipe; single recipe looks the same as before"
+git add MasterAnalysis.cs CalibrationAnalysis.cs MasterView.xaml.cs CalibrationView.xaml.cs ExportService.cs TrendAnalysis.cs TrendExport.cs TrendView.xaml.cs TASKS.md docs/TASKS.md _DELIVERY/COMMIT_MESSAGE.txt _DELIVERY/GIT_COMMANDS.txt
+git commit -m "Sheet5 #182 (1): Trend, Master Trend, Repeatability at Compare kada recipe"
 git push origin slider_lapping

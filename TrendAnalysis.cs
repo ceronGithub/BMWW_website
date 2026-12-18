@@ -211,6 +211,42 @@ public static class TrendAnalysis
     public static List<TrendPoint> PickAllPoints(IEnumerable<TrendRecord> records, IDictionary<string, string> overrides) =>
         PickPoints(records, overrides, DateTime.MinValue, DateTime.MaxValue);
 
+    /// <summary>
+    /// Sheet5 #182: ang point ng bawat shift ng lahat ng petsa, KADA RECIPE (ang recipe ayon sa oras ng record, RecipeHistory). Ang slot na may record ng
+    /// dalawang recipe ay may sariling point sa bawat recipe. Walang recipe (walang Data source 5) = PickAllPoints.
+    /// </summary>
+    public static List<TrendPoint> PickAllPointsByRecipe(AppSettings s, IEnumerable<TrendRecord> records, IDictionary<string, string> overrides)
+    {
+        var list = records.ToList();
+        var groups = list.GroupBy(r => ExportService.RecipeKey(RecipeHistory.At(s, r.Time))).ToList();
+        if (groups.Count == 1 && groups[0].Key.Length == 0) return PickAllPoints(list, overrides);
+        var all = new List<TrendPoint>();
+        foreach (var g in groups) all.AddRange(PickAllPoints(g, overrides));
+        return all;
+    }
+
+    /// <summary>
+    /// Sheet5 #182: Trend kada RECIPE. Iisang recipe lang ang laman ng Run Trend: ang recipe ng pinakabagong record sa saklaw; ang ibang recipe ay hindi
+    /// hinahalo. Ibinabalik ang recipe (blangko = walang Data source 5, walang binago) at ang paalala kung may naiwan.
+    /// </summary>
+    public static string KeepLatestRecipe(AppSettings s, TrendRun run, out string note)
+    {
+        note = "";
+        if (run.Records.Count == 0) return "";
+        var tagged = run.Records.Select(r => (Rec: r, Recipe: (RecipeHistory.At(s, r.Time) ?? "").Trim())).ToList();
+        var latest = tagged.OrderBy(x => x.Rec.Time).Last();
+        var key = ExportService.RecipeKey(latest.Recipe);
+        if (key.Length == 0) return "";
+
+        var others = tagged.Where(x => ExportService.RecipeKey(x.Recipe) != key).Select(x => x.Recipe.Length == 0 ? "(no recipe)" : x.Recipe).Distinct().ToList();
+        if (others.Count > 0)
+        {
+            run.Records = tagged.Where(x => ExportService.RecipeKey(x.Recipe) == key).Select(x => x.Rec).ToList();
+            note = "Other recipes in the range (not included): " + string.Join(", ", others);
+        }
+        return latest.Recipe;
+    }
+
     /// <summary>Ang point ng bawat shift kada petsa: ang Set ng user kung meron, kung wala ang pinakahuling record.</summary>
     public static List<TrendPoint> PickPoints(IEnumerable<TrendRecord> records, IDictionary<string, string> overrides, DateTime start, DateTime end)
     {

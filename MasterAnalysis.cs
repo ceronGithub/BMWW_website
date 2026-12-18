@@ -74,6 +74,10 @@ public class RangeResult
     public int RecordCount { get; set; }
     public int UnreadableCount { get; set; }
     public bool ByShift { get; set; }
+    /// <summary>Sheet5 #182: recipe ng Repeatability na ito (blangko = walang Data source 5). Iisang recipe lang ang laman ng bawat Repeatability.</summary>
+    public string Recipe { get; set; } = "";
+    /// <summary>Kapag may ibang recipe sa saklaw na hindi isinama (hal. "Other recipes in the range (not included): X").</summary>
+    public string RecipeNote { get; set; } = "";
 }
 
 public class WorstSlider
@@ -891,6 +895,53 @@ public static class MasterAnalysis
         {
             throw NoRecordError(shift, previous: true);
         }
+    }
+
+    /// <summary>
+    /// Sheet5 #182: Compare vs previous na kaparehong RECIPE lang. Ang naunang record ay yung pinakabago na ang recipe (recipeAt) ay kapareho ng
+    /// recipe ng kasalukuyang record. Blangko ang recipe (walang Data source 5) = dating daloy.
+    /// </summary>
+    public static LatestResult FindPrevious(string folder, DateTime selected, string shift, ShiftTimes shifts, IProgress<string>? progress,
+        Func<DateTime, string>? recipeAt, string? recipe)
+    {
+        if (recipeAt == null || ExportService.RecipeKey(recipe).Length == 0) return FindPrevious(folder, selected, shift, shifts, progress);
+        var want = ExportService.RecipeKey(recipe);
+        try
+        {
+            var list = ListRecords(folder, selected.Date.AddDays(-MasterConfig.CompareLookbackDays), selected.Date.AddDays(-1), shift, shifts, progress);
+            var pick = list.Options.FirstOrDefault(o => ExportService.RecipeKey(recipeAt(o.Date)) == want);
+            if (pick == null)
+                throw new MasterError("noPreviousRecord", $"No earlier record with the same recipe ({recipe}) in the last {MasterConfig.CompareLookbackDays} days before the selected date.");
+            return BuildLatest(pick, list.CheckedFiles, list.UnreadableCount);
+        }
+        catch (MasterError e) when (e.Code == "noRecordInShift" || e.Code == "noRecordToday" || e.Code == "noMasterFile")
+        {
+            throw new MasterError("noPreviousRecord");
+        }
+    }
+
+    /// <summary>
+    /// Sheet5 #182: Repeatability kada RECIPE. Iisang recipe lang ang kinukuwenta (ang recipe ng pinakabagong record sa saklaw); ang ibang recipe
+    /// ay hindi hinahalo. Walang recipe info (walang Data source 5) = walang pagbabago. Tawagin bago ang ApplyShiftMode.
+    /// </summary>
+    public static RangeResult ApplyRecipeFilter(RangeResult result, Func<DateTime, string> recipeAt)
+    {
+        var tagged = result.Columns.Select(c => (Col: c, Recipe: (recipeAt(c.Time) ?? "").Trim())).ToList();
+        if (tagged.Count == 0) return result;
+        var latest = tagged.OrderBy(x => x.Col.Time).Last();
+        var key = ExportService.RecipeKey(latest.Recipe);
+        if (key.Length == 0) return result;
+
+        result.Recipe = latest.Recipe;
+        var others = tagged.Where(x => ExportService.RecipeKey(x.Recipe) != key).Select(x => x.Recipe.Length == 0 ? "(no recipe)" : x.Recipe).Distinct().ToList();
+        if (others.Count == 0) return result;
+
+        var cols = tagged.Where(x => ExportService.RecipeKey(x.Recipe) == key).Select(x => x.Col).ToList();
+        result.RecipeNote = "Other recipes in the range (not included): " + string.Join(", ", others);
+        result.Columns = cols;
+        result.RecordCount = cols.Count;
+        result.Stats = ComputeRepeatability(cols, result.Master, result.Barcodes);
+        return result;
     }
 
     /// <summary>Repeatability: Morning o Night lang ang itira (All = walang pagbabago). Kinakalkula ulit ang stats.</summary>

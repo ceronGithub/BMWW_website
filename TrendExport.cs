@@ -125,7 +125,7 @@ public static class TrendExport
     // =====================================================================
 
     public static ExportResult Export(AppSettings s, TrendRun run, IList<TrendPoint> points, IList<TrendChange> changes, byte[]? chartsPng,
-        IList<byte[]?>? metricPngs = null)
+        IList<byte[]?>? metricPngs = null, string recipe = "")
     {
         var result = new ExportResult();
         var targets = ExportService.Targets(s, result);
@@ -136,51 +136,59 @@ public static class TrendExport
         }
 
         var name = $"trend-{Clean(SettingsRules.MachineFolderName)}-{run.Start:yyyyMMdd}-{run.End:yyyyMMdd}.xlsx";
+        var rk = ExportService.RecipeKey(recipe);
+        var title = $"Trend {run.Start:yyyy-MM-dd} to {run.End:yyyy-MM-dd}" + (rk.Length > 0 ? $" (recipe {recipe.Trim()})" : "");
         foreach (var target in targets)
         {
             try
             {
                 MigrateLegacy(MachineFolder(target));
-                // S4-31: ang Excel ng saklaw (may bagong folder kada petsa) ay sa Saving path AT sa Server path na (dating Saving lang)
+
+                // Sheet5 #182: kada RECIPE ang trend. Ang dating lugar ay nananatiling kopya ng pinakabagong recipe (binabasa ng Dashboard / Endorsement),
+                // at may sarili ring subfolder [trend]\[recipe]\ ang recipe para hindi mapalitan ng ibang recipe.
+                var folders = new List<string> { TrendFolder(target) };
+                if (rk.Length > 0) folders.Add(Path.Combine(TrendFolder(target), rk));
+
+                foreach (var tf in folders)
                 {
-                    var dir = Path.Combine(TrendFolder(target), DateTime.Today.ToString("yyyy-MM-dd"));
-                    Directory.CreateDirectory(dir);
-                    var path = Path.Combine(dir, name);
-                    WriteWorkbook(path, s, points.ToList(), $"Trend {run.Start:yyyy-MM-dd} to {run.End:yyyy-MM-dd}", false);
-                    result.Files.Add(path);
-                }
-                if (target.IsServer && points.Count > 0)
-                {
-                    // S4-11: ang data ng huling Run Trend, para ang Dashboard ay makaguhit ng native chart (hindi png). Pinapalitan lang ang iisang file.
-                    try
+                    // S4-31: ang Excel ng saklaw (may bagong folder kada petsa) ay sa Saving path AT sa Server path na (dating Saving lang)
                     {
-                        var folder = TrendFolder(target);
-                        Directory.CreateDirectory(folder);
-                        var latest = Path.Combine(folder, LatestDataName);
-                        var temp = Path.Combine(folder, "~trend_latest_tmp.xlsx");
-                        WriteWorkbook(temp, s, points.ToList(), $"Trend {run.Start:yyyy-MM-dd} to {run.End:yyyy-MM-dd}", false);
-                        File.Move(temp, latest, true);
-                        result.Files.Add(latest);
+                        var dir = Path.Combine(tf, DateTime.Today.ToString("yyyy-MM-dd"));
+                        Directory.CreateDirectory(dir);
+                        var path = Path.Combine(dir, name);
+                        WriteWorkbook(path, s, points.ToList(), title, false);
+                        result.Files.Add(path);
                     }
-                    catch (Exception ex) { result.Errors.Add($"{target.Base}: {LatestDataName}: {ex.Message}"); }
-                }
+                    if (target.IsServer && points.Count > 0)
+                    {
+                        // S4-11: ang data ng huling Run Trend, para ang Dashboard ay makaguhit ng native chart (hindi png). Pinapalitan lang ang iisang file.
+                        try
+                        {
+                            Directory.CreateDirectory(tf);
+                            var latest = Path.Combine(tf, LatestDataName);
+                            var temp = Path.Combine(tf, "~trend_latest_tmp.xlsx");
+                            WriteWorkbook(temp, s, points.ToList(), title, false);
+                            File.Move(temp, latest, true);
+                            result.Files.Add(latest);
+                        }
+                        catch (Exception ex) { result.Errors.Add($"{target.Base}: {LatestDataName}: {ex.Message}"); }
+                    }
 
-                if (chartsPng != null)
-                {
-                    var folder = TrendFolder(target);
-                    Directory.CreateDirectory(folder);
-                    var p = Path.Combine(folder, PictureName);
-                    File.WriteAllBytes(p, chartsPng);
-                    result.Files.Add(p);
-                }
+                    if (chartsPng != null)
+                    {
+                        Directory.CreateDirectory(tf);
+                        var p = Path.Combine(tf, PictureName);
+                        File.WriteAllBytes(p, chartsPng);
+                        result.Files.Add(p);
+                    }
 
-                // isang PNG kada parameter (trend_MeanOffset.png, ...)
-                if (metricPngs != null)
-                {
-                    var folder = TrendFolder(target);
-                    Directory.CreateDirectory(folder);
-                    for (int m = 0; m < metricPngs.Count && m < TrendMetrics.List.Count; m++)
-                        if (metricPngs[m] != null) WritePicture(folder, MetricPictureName("trend", m), metricPngs[m]!, result);
+                    // isang PNG kada parameter (trend_MeanOffset.png, ...)
+                    if (metricPngs != null)
+                    {
+                        Directory.CreateDirectory(tf);
+                        for (int m = 0; m < metricPngs.Count && m < TrendMetrics.List.Count; m++)
+                            if (metricPngs[m] != null) WritePicture(tf, MetricPictureName("trend", m), metricPngs[m]!, result);
+                    }
                 }
             }
             catch (Exception ex) { result.Errors.Add($"{target.Base}: {ex.Message}"); }
@@ -209,66 +217,120 @@ public static class TrendExport
             return result;
         }
 
+        // Sheet5 #182: hiwalay na master_trend kada RECIPE ([master_trend]\[recipe]\). Ang dating lugar ([master_trend]\master_trend.xlsx / .png)
+        // ay nananatiling kopya ng pinakabagong recipe, kaya gumagana pa rin ang Dashboard at Endorsement. Walang recipe (walang Data source 5) = dating daloy.
+        var groups = allPoints.GroupBy(p => ExportService.RecipeKey(RecipeHistory.At(s, p.Record.Time))).Where(g => g.Key.Length > 0).ToList();
+        if (groups.Count == 0)
+        {
+            foreach (var target in targets)
+            {
+                var list = WriteMasterTrendDir(s, target, MasterTrendFolder(target), allPoints.ToList(), true, renderPicture, renderMetricPictures, null, result);
+                if (list != null) result.Merged[target.Base] = list;
+            }
+            return result;
+        }
+
+        var primary = groups.OrderBy(g => g.Max(p => p.Record.Time)).Last();
         foreach (var target in targets)
         {
-            var root = target.Base;
-            try
+            string? primaryDir = null;
+            List<TrendPoint>? primaryList = null;
+            foreach (var g in groups)
             {
-                MigrateLegacy(MachineFolder(target));
-                var dir = MasterTrendFolder(target);
-                Directory.CreateDirectory(dir);
-                var path = Path.Combine(dir, MasterTrendName);
-
-                // hindi na-overwrite kung hindi mabasa ang lumang file (hal. nakabukas sa Excel)
-                var merged = new Dictionary<string, TrendPoint>();
-                if (File.Exists(path))
-                    foreach (var p in ReadExisting(path)) merged[p.SlotKey] = p;
-                foreach (var p in allPoints) merged[p.SlotKey] = p;
-
-                var list = merged.Values
-                    .OrderBy(p => p.ShiftDay, StringComparer.Ordinal)
-                    .ThenBy(p => p.Shift == "Morning" ? 0 : 1)
-                    .ToList();
-
-                var temp = Path.Combine(dir, "~master_trend_tmp.xlsx");
-                WriteWorkbook(temp, s, list, "master_trend (all data of Data source 1, updated on every export)", true);
-                File.Move(temp, path, true);
-                result.Files.Add($"{path}  ({list.Count} points)");
-                result.Merged[root] = list;
-
-                // picture ng mga chart (iisang file, pinapalitan lang)
-                if (renderPicture != null && list.Count > 0)
-                {
-                    try
-                    {
-                        var png = renderPicture(list);
-                        if (png != null)
-                        {
-                            var pngPath = Path.Combine(dir, MasterPictureName);
-                            var pngTemp = Path.Combine(dir, "~master_trend_tmp.png");
-                            File.WriteAllBytes(pngTemp, png);
-                            File.Move(pngTemp, pngPath, true);
-                            result.Files.Add(pngPath);
-                        }
-                    }
-                    catch (Exception ex) { result.Errors.Add($"{root}: master_trend.png: {ex.Message}"); }
-                }
-
-                // isang PNG kada parameter (master_trend_MeanOffset.png, ...)
-                if (renderMetricPictures != null && list.Count > 0)
-                {
-                    try
-                    {
-                        var pngs = renderMetricPictures(list);
-                        for (int m = 0; m < pngs.Count && m < TrendMetrics.List.Count; m++)
-                            if (pngs[m] != null) WritePicture(dir, MetricPictureName("master_trend", m), pngs[m]!, result);
-                    }
-                    catch (Exception ex) { result.Errors.Add($"{root}: master_trend parameter pictures: {ex.Message}"); }
-                }
+                var dir = Path.Combine(MasterTrendFolder(target), g.Key);
+                var list = WriteMasterTrendDir(s, target, dir, g.ToList(), true, renderPicture, renderMetricPictures, null, result);
+                if (ReferenceEquals(g, primary)) { primaryDir = dir; primaryList = list; }
             }
-            catch (Exception ex) { result.Errors.Add($"{root}: master_trend: {ex.Message}"); }
+            if (primaryList != null && primaryDir != null)
+            {
+                // kopya ng pinakabagong recipe sa dating lugar (hindi na hinahalo sa lumang laman; kinokopya ang png, hindi ginuguhit ulit)
+                var legacy = WriteMasterTrendDir(s, target, MasterTrendFolder(target), primaryList, false, null, null, primaryDir, result);
+                result.Merged[target.Base] = legacy ?? primaryList;
+            }
         }
         return result;
+    }
+
+    /// <summary>
+    /// Isulat ang master_trend.xlsx (at png) sa isang folder. mergeExisting = isama ang umiiral na file sa folder na iyon.
+    /// copyPicturesFrom = kopyahin ang mga png mula sa ibang folder sa halip na iguhit ulit. Ibinabalik ang pinal na listahan (null kung nabigo).
+    /// </summary>
+    private static List<TrendPoint>? WriteMasterTrendDir(AppSettings s, ExportTarget target, string dir, List<TrendPoint> points, bool mergeExisting,
+        Func<IList<TrendPoint>, byte[]?>? renderPicture, Func<IList<TrendPoint>, IList<byte[]?>>? renderMetricPictures,
+        string? copyPicturesFrom, MasterTrendResult result)
+    {
+        var root = target.Base;
+        try
+        {
+            MigrateLegacy(MachineFolder(target));
+            Directory.CreateDirectory(dir);
+            var path = Path.Combine(dir, MasterTrendName);
+
+            // hindi na-overwrite kung hindi mabasa ang lumang file (hal. nakabukas sa Excel)
+            var merged = new Dictionary<string, TrendPoint>();
+            if (mergeExisting && File.Exists(path))
+                foreach (var p in ReadExisting(path)) merged[p.SlotKey] = p;
+            foreach (var p in points) merged[p.SlotKey] = p;
+
+            var list = merged.Values
+                .OrderBy(p => p.ShiftDay, StringComparer.Ordinal)
+                .ThenBy(p => p.Shift == "Morning" ? 0 : 1)
+                .ToList();
+
+            var temp = Path.Combine(dir, "~master_trend_tmp.xlsx");
+            WriteWorkbook(temp, s, list, "master_trend (all data of Data source 1, updated on every export)", true);
+            File.Move(temp, path, true);
+            result.Files.Add($"{path}  ({list.Count} points)");
+
+            if (copyPicturesFrom != null)
+            {
+                try
+                {
+                    foreach (var f in Directory.EnumerateFiles(copyPicturesFrom, "master_trend*.png"))
+                    {
+                        var dest = Path.Combine(dir, Path.GetFileName(f));
+                        var tmp = Path.Combine(dir, "~" + Path.GetFileName(f));
+                        File.Copy(f, tmp, true);
+                        File.Move(tmp, dest, true);
+                        result.Files.Add(dest);
+                    }
+                }
+                catch (Exception ex) { result.Errors.Add($"{root}: master_trend pictures copy: {ex.Message}"); }
+                return list;
+            }
+
+            // picture ng mga chart (iisang file, pinapalitan lang)
+            if (renderPicture != null && list.Count > 0)
+            {
+                try
+                {
+                    var png = renderPicture(list);
+                    if (png != null)
+                    {
+                        var pngPath = Path.Combine(dir, MasterPictureName);
+                        var pngTemp = Path.Combine(dir, "~master_trend_tmp.png");
+                        File.WriteAllBytes(pngTemp, png);
+                        File.Move(pngTemp, pngPath, true);
+                        result.Files.Add(pngPath);
+                    }
+                }
+                catch (Exception ex) { result.Errors.Add($"{root}: master_trend.png: {ex.Message}"); }
+            }
+
+            // isang PNG kada parameter (master_trend_MeanOffset.png, ...)
+            if (renderMetricPictures != null && list.Count > 0)
+            {
+                try
+                {
+                    var pngs = renderMetricPictures(list);
+                    for (int m = 0; m < pngs.Count && m < TrendMetrics.List.Count; m++)
+                        if (pngs[m] != null) WritePicture(dir, MetricPictureName("master_trend", m), pngs[m]!, result);
+                }
+                catch (Exception ex) { result.Errors.Add($"{root}: master_trend parameter pictures: {ex.Message}"); }
+            }
+            return list;
+        }
+        catch (Exception ex) { result.Errors.Add($"{root}: master_trend: {ex.Message}"); return null; }
     }
 
     /// <summary>
@@ -284,6 +346,13 @@ public static class TrendExport
             try
             {
                 var path = Path.Combine(MasterTrendFolder(target), MasterTrendName);
+                // Sheet5 #182: ang master_trend ng recipe na ginagamit ngayon (kung meron na), kung wala ang dating lugar
+                var rk = ExportService.RecipeKey(RecipeHistory.At(s, DateTime.Now));
+                if (rk.Length > 0)
+                {
+                    var byRecipe = Path.Combine(MasterTrendFolder(target), rk, MasterTrendName);
+                    if (File.Exists(byRecipe)) path = byRecipe;
+                }
                 if (!File.Exists(path)) path = Path.Combine(MachineFolder(target), MasterTrendName);   // lumang lugar (hindi pa nalilipat)
                 if (!File.Exists(path)) continue;
 

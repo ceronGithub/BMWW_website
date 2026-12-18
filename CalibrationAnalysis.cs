@@ -647,6 +647,47 @@ public static class CalibrationAnalysis
         }
     }
 
+    /// <summary>Sheet5 #182: Repeatability kada RECIPE (tingnan ang MasterAnalysis.ApplyRecipeFilter). Tawagin bago ang ApplyShiftMode.</summary>
+    public static RangeResult ApplyRecipeFilter(RangeResult result, Func<DateTime, string> recipeAt)
+    {
+        var tagged = result.Columns.Select(c => (Col: c, Recipe: (recipeAt(c.Time) ?? "").Trim())).ToList();
+        if (tagged.Count == 0) return result;
+        var latest = tagged.OrderBy(x => x.Col.Time).Last();
+        var key = ExportService.RecipeKey(latest.Recipe);
+        if (key.Length == 0) return result;
+
+        result.Recipe = latest.Recipe;
+        var others = tagged.Where(x => ExportService.RecipeKey(x.Recipe) != key).Select(x => x.Recipe.Length == 0 ? "(no recipe)" : x.Recipe).Distinct().ToList();
+        if (others.Count == 0) return result;
+
+        var cols = tagged.Where(x => ExportService.RecipeKey(x.Recipe) == key).Select(x => x.Col).ToList();
+        result.RecipeNote = "Other recipes in the range (not included): " + string.Join(", ", others);
+        result.Columns = cols;
+        result.RecordCount = cols.Count;
+        result.Stats = ComputeOwnMasterStats(cols, result.Master, result.Barcodes);
+        return result;
+    }
+
+    /// <summary>Sheet5 #182: Compare vs previous na kaparehong RECIPE lang (tingnan ang MasterAnalysis.FindPrevious na may recipe).</summary>
+    public static LatestResult FindPrevious(string folder, DateTime selected, string shift, ShiftTimes shifts, IProgress<string>? progress,
+        Func<DateTime, string>? recipeAt, string? recipe)
+    {
+        if (recipeAt == null || ExportService.RecipeKey(recipe).Length == 0) return FindPrevious(folder, selected, shift, shifts, progress);
+        var want = ExportService.RecipeKey(recipe);
+        try
+        {
+            var list = ListRecords(folder, selected.Date.AddDays(-MasterConfig.CompareLookbackDays), selected.Date.AddDays(-1), shift, shifts, progress);
+            var pick = list.Options.FirstOrDefault(o => ExportService.RecipeKey(recipeAt(o.Date)) == want);
+            if (pick == null)
+                throw new CalibrationError("noPreviousRecord", $"No earlier Calibration record with the same recipe ({recipe}) in the last {MasterConfig.CompareLookbackDays} days before the selected date.");
+            return BuildLatest(pick, list.CheckedFiles, list.UnreadableCount);
+        }
+        catch (CalibrationError e) when (e.Code == "noRecordInShift" || e.Code == "noRecordToday" || e.Code == "noCalibrationFile")
+        {
+            throw new CalibrationError("noPreviousRecord");
+        }
+    }
+
     /// <summary>Repeatability: Morning o Night lang ang itira (All = walang pagbabago). Kinakalkula ulit ang stats (kasama ang sariling Master ng record).</summary>
     public static RangeResult ApplyShiftFilter(RangeResult result, string shift, ShiftTimes shifts)
     {

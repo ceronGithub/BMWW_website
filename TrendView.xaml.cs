@@ -39,6 +39,7 @@ public partial class TrendView : UserControl
     private bool _datesReady;
 
     private TrendRun? _run;
+    private string _trendRecipe = "";      // Sheet5 #182: recipe ng Run Trend (blangko = walang Data source 5)
     private List<TrendPoint> _points = new();
     private List<TrendChange> _changes = new();
     private Dictionary<string, string> _overrides = TrendOverrides.Load();
@@ -110,6 +111,7 @@ public partial class TrendView : UserControl
         ViewStateStore.Delete(_settings, StateName);
 
         _run = null;
+        _trendRecipe = "";
         _points = new();
         _changes = new();
         TrendPanel.Visibility = Visibility.Collapsed;
@@ -279,8 +281,9 @@ public partial class TrendView : UserControl
             }
 
             _run = run.Value!;
+            _trendRecipe = TrendAnalysis.KeepLatestRecipe(_settings, _run, out var recipeNote);      // Sheet5 #182: iisang recipe kada Trend
             _overrides = TrendOverrides.Load();
-            ShowStatus(TrendStatus, "");
+            ShowStatus(TrendStatus, recipeNote, recipeNote.Length > 0 ? Res("MutedBrush") : null);
             ShowStatus(ExportStatus, "");
             Rebuild();
             TrendPanel.Visibility = Visibility.Visible;
@@ -345,6 +348,7 @@ public partial class TrendView : UserControl
             for (int m = 0; m < TrendMetrics.List.Count; m++)
                 if (TrendAnalysis.StateOf(p.Record.Values[m], LimitOf(m)) != LimitState.Ok) outCount++;
 
+        if (_trendRecipe.Length > 0) AddStat(TrendStatPanel, "Recipe", _trendRecipe);      // Sheet5 #182
         AddStat(TrendStatPanel, "Points", _points.Count.ToString());
         AddStat(TrendStatPanel, "Records", _run.Records.Count.ToString());
         AddStat(TrendStatPanel, "Master files", _run.MasterFileCount.ToString());
@@ -763,7 +767,7 @@ public partial class TrendView : UserControl
                     r.Errors.Add("master_trend: " + all.Error);
                     return r;
                 }
-                return TrendExport.UpdateMasterTrend(settings, TrendAnalysis.PickAllPoints(all.Value!.Records, overrides),
+                return TrendExport.UpdateMasterTrend(settings, TrendAnalysis.PickAllPointsByRecipe(settings, all.Value!.Records, overrides),
                     pts => RenderMasterPicture(settings, pts), pts => RenderMasterMetricPictures(settings, pts));
             });
             ShowExportResult(res, MasterStatus);
@@ -826,6 +830,7 @@ public partial class TrendView : UserControl
             var points = _points.ToList();
             var changes = _changes.ToList();
             var overrides = new Dictionary<string, string>(_overrides);
+            var recipe = _trendRecipe;
             var folder = SourceFolder;
             var shifts = Shifts;
             var progress = new Progress<string>(text => ShowStatus(ExportStatus, text));
@@ -834,14 +839,14 @@ public partial class TrendView : UserControl
             MasterTrendResult? master = null;
             var res = await Task.Run(() =>
             {
-                var r = TrendExport.Export(settings, run, points, changes, png, metricPngs);
+                var r = TrendExport.Export(settings, run, points, changes, png, metricPngs, recipe);
                 var all = ErrorTrap.Run("Trend", () => TrendAnalysis.ReadAll(folder, shifts, progress));
                 if (!all.Ok)
                 {
                     r.Errors.Add("master_trend: " + all.Error);
                     return r;
                 }
-                var m = TrendExport.UpdateMasterTrend(settings, TrendAnalysis.PickAllPoints(all.Value!.Records, overrides),
+                var m = TrendExport.UpdateMasterTrend(settings, TrendAnalysis.PickAllPointsByRecipe(settings, all.Value!.Records, overrides),
                     pts => RenderMasterPicture(settings, pts), pts => RenderMasterMetricPictures(settings, pts));
                 master = m;
                 r.Files.AddRange(m.Files);

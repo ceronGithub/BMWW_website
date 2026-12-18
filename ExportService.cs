@@ -82,7 +82,7 @@ public static class ExportService
 
         using (workbook)
         {
-            return Write(s, RepeatFolder, kind, endDate, shiftName, workbook, chartPng, null);
+            return Write(s, RepeatFolder, kind, endDate, shiftName, workbook, chartPng, null, r.Recipe);      // Sheet5 #182: kada recipe, hiwalay na file
         }
     }
 
@@ -341,6 +341,7 @@ public static class ExportService
         sheet.Line("Sender", s.SenderName ?? "");
         sheet.Line("Range", $"{r.StartDate:yyyy-MM-dd} to {r.EndDate:yyyy-MM-dd}");
         sheet.Line("Mode", r.ByShift ? "Latest per shift" : "All data points");
+        if (r.Recipe.Length > 0) sheet.Line("Recipe", r.Recipe);       // Sheet5 #182
         sheet.Line("Records", r.RecordCount);
         sheet.Line("Status", st.Status);
         sheet.Line("Repeatability %", Num(st.Score, 2));

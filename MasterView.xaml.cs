@@ -599,7 +599,8 @@ public partial class MasterView : UserControl
             var progress = new Progress<string>(m => ShowStatus(CompareStatus, m, Res("MutedBrush")));
 
             // walang naunang record = hindi error: worst slider lang ang ipapakita. Ang ibang error = mensahe.
-            var prev = await Task.Run(() => ErrorTrap.Run("Master Compare", () => MasterAnalysis.FindPrevious(folder, date, shift, shifts, progress)));
+            var prev = await Task.Run(() => ErrorTrap.Run("Master Compare", () => MasterAnalysis.FindPrevious(folder, date, shift, shifts, progress,
+                d => RecipeHistory.At(_settings, d), RecipeHistory.At(_settings, current.RecordDate))));
             if (!prev.Ok && prev.Code != "noPreviousRecord")
             {
                 ShowStatus(CompareStatus, prev.Error!, Res("BadBrush"));
@@ -786,6 +787,7 @@ public partial class MasterView : UserControl
             {
                 var r = MasterAnalysis.AnalyzeRange(folder, start, end, progress);
                 r = MasterAnalysis.ApplyShiftFilter(r, shiftFilter, shifts);
+                r = MasterAnalysis.ApplyRecipeFilter(r, d => RecipeHistory.At(_settings, d));      // Sheet5 #182
                 return byShift ? MasterAnalysis.ApplyShiftMode(r, shifts) : r;
             }));
             if (!run.Ok)
@@ -798,7 +800,8 @@ public partial class MasterView : UserControl
             _rangeEnd = end;
             ShowRange(run.Value!);
             AddStat(RangeStatPanel, "Shift", ShiftLabel(shiftFilter));
-            ShowStatus(RangeStatus, "", null);
+            if (run.Value!.Recipe.Length > 0) AddStat(RangeStatPanel, "Recipe", run.Value.Recipe);      // Sheet5 #182
+            ShowStatus(RangeStatus, run.Value.RecipeNote, run.Value.RecipeNote.Length > 0 ? Res("MutedBrush") : null);
 
             _state.RangeActive = true;
             _state.RangeStart = start;
