@@ -50,7 +50,7 @@ Legend:  [SAGOT NI CERON] = sinabi mo  |  [CODE NGAYON] = ano ang ginagawa ng co
 [NAGAWA]
 - 1 run na may value = 1 resulta (dati 5 runs). Ang 3 value ay L18, L19, L20 (palagay: ito ang 3 slider).
 - Sa 3 value, ang trimmed average ay ang GITNANG value.
-[SAGOT NI CERON 2026-12-19] Average ng 3 slider (hindi ang gitnang value). NAGAWA: MasterUnitProcessor.SliderAverage = karaniwang average ng L18, L19, L20 (dati trimmed average = gitnang value).
+[TANONG] Gitnang value ba, o average ng 3 slider?
 
 ==================================================
 5. PAGAYOS NG PAG-RECORD

@@ -12,7 +12,7 @@ namespace BMWW;
 /// Ang mga run ng isang barcode na wala pang 60 minuto ang pagitan ay IISANG test session (hindi naghahalo ang magkaibang test).
 /// Kada lote: 1 Master Unit test na may 1-3 iteration; 3 slider kada iteration (L18, L19, L20 ng data file).
 /// Ang run na walang value (failed iteration) ay hindi binibilang; ang unang run na may value ang resulta ng lote.
-/// Average ng run = karaniwang average ng 3 slider (L18, L19, L20), 2026-12-19 (dati trimmed average = gitnang value).
+/// Trimmed average = (sum - max - min) / (N - 2); sa 3 value, ito ang gitnang value.
 /// Kapag walang run na may value at 10 minuto nang tahimik: nire-record na INCOMPLETE (hindi kasama sa standard reading).
 /// Ang standard reading ay ang average ng lahat ng average ng bawat master_slider.
 /// </summary>
@@ -208,9 +208,6 @@ public static class MasterUnitProcessor
         return (sum - max - min) / (values.Count - 2);
     }
 
-    /// <summary>Sheet5 #173-175: average ng 3 slider (L18, L19, L20), hindi ang gitnang value. Null kung walang value.</summary>
-    public static double? SliderAverage(IList<double> values) => values.Count == 0 ? null : values.Average();
-
     /// <summary>Standard reading = average ng lahat ng average ng bawat master_slider.</summary>
     public static double? StandardReading(IEnumerable<MasterUnitItem> items)
     {
@@ -373,7 +370,7 @@ public static class MasterUnitProcessor
             {
                 var set = good.Take(MasterUnitConfig.RunsNeeded).ToList();
                 var values = set.SelectMany(g => g.Values).ToList();
-                var avg = SliderAverage(values) ?? values.Average();      // average ng 3 slider (sagot ni Ceron); ang values ay hindi walang laman dito
+                var avg = TrimmedAverage(values) ?? values.Average();   // kulang sa 3 value: karaniwang average
 
                 var item = data.Items.FirstOrDefault(i => string.Equals(i.Barcode, bc, StringComparison.OrdinalIgnoreCase));
                 if (item == null) { item = new MasterUnitItem { Barcode = bc }; data.Items.Add(item); }
@@ -407,7 +404,7 @@ public static class MasterUnitProcessor
             {
                 Barcode = bc, FirstStamp = first, Latest = session.Latest,
                 Runs = good.Count, NoValueRuns = noValue.Count,
-                ValueCount = left.Count, Average = SliderAverage(left),
+                ValueCount = left.Count, Average = TrimmedAverage(left),
             };
             var old = data.Incomplete.FirstOrDefault(x => SameSession(x, bc, first));
             if (old == null || old.Runs != entry.Runs || old.NoValueRuns != entry.NoValueRuns || old.ValueCount != entry.ValueCount)
