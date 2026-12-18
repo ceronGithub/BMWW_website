@@ -1,11 +1,17 @@
 // FILE: BarcodeRequiredWindow.cs
 // PURPOSE: BARCODE-01 - popup na lumalabas kapag may ONGOING na lot na walang barcode (UNKNOWN-n). Hindi maisasara
 //          hangga't walang barcode (scan / type + Enter) o OVERRIDE na may dahilan. Gawa sa code, walang XAML.
+//          Hindi ito nagnanakaw ng focus (ShowActivated = false): ang tina-type o sina-scan sa ibang window ay hindi mapupunta rito.
+//          Tunog at kislap ng taskbar ang paalala; ang operator ang magki-click dito bago mag-scan.
 // DEPENDS: LotTracking.cs (LotRow, LotFormat), Theme.xaml (brushes at button styles)
 // VERSION: v1 | 2026-12-19 | bago
+//          v2 | 2026-12-19 | BARCODE-04: walang focus steal (ShowActivated false), sa kanang-itaas ng screen, may tunog at kislap
+using System.Media;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 
 namespace BMWW;
@@ -55,9 +61,12 @@ public sealed class BarcodeRequiredWindow : Window
         Width = 520;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
-        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        WindowStartupLocation = WindowStartupLocation.Manual;     // kanang-itaas ng screen, hindi sa gitna para hindi matakpan ang machine software
+        Left = Math.Max(0, SystemParameters.WorkArea.Right - Width - EdgeGap);
+        Top = SystemParameters.WorkArea.Top + EdgeGap;
         Topmost = true;
         ShowInTaskbar = true;
+        ShowActivated = false;                                    // BARCODE-04: huwag kunin ang keyboard focus (mapupunta rito ang tina-type sa machine software)
         Background = Res("PanelBrush", Brushes.White);
 
         var root = new StackPanel { Margin = new Thickness(20) };
@@ -78,7 +87,7 @@ public sealed class BarcodeRequiredWindow : Window
         });
 
         // --- barcode ---
-        _barcodePanel.Children.Add(new TextBlock { Text = "Scan the barcode, or type it and press Enter:", Foreground = Res("MutedBrush", Brushes.Gray), Margin = new Thickness(0, 0, 0, 4) });
+        _barcodePanel.Children.Add(new TextBlock { Text = "Click this window first, then scan the barcode (or type it and press Enter):", Foreground = Res("MutedBrush", Brushes.Gray), Margin = new Thickness(0, 0, 0, 4) });
         _barcodeBox.FontSize = 16;
         _barcodeBox.Padding = new Thickness(6, 4, 6, 4);
         _barcodeBox.MinHeight = 36;
@@ -134,7 +143,32 @@ public sealed class BarcodeRequiredWindow : Window
 
         Content = root;
         Closing += (_, e) => { if (!_allowClose) e.Cancel = true; };      // walang paraan para isara nang hindi naaayos
-        Loaded += (_, _) => { Activate(); _barcodeBox.Focus(); };
+        Loaded += (_, _) => { SystemSounds.Exclamation.Play(); Flash(); };        // paalala lang; walang Activate()
+        Activated += (_, _) => _barcodeBox.Focus();                                // ang operator mismo ang nag-click: ngayon lang kukunin ang focus
+    }
+
+    private const double EdgeGap = 20;     // layo sa gilid ng screen
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FLASHWINFO
+    {
+        public uint cbSize;
+        public IntPtr hwnd;
+        public uint dwFlags;
+        public uint uCount;
+        public uint dwTimeout;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool FlashWindowEx(ref FLASHWINFO pwfi);
+
+    /// <summary>Kumikislap ang taskbar button hanggang i-click ng user ang popup (FLASHW_ALL | FLASHW_TIMERNOFG).</summary>
+    private void Flash()
+    {
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        var fi = new FLASHWINFO { cbSize = (uint)Marshal.SizeOf<FLASHWINFO>(), hwnd = hwnd, dwFlags = 3 | 12, uCount = uint.MaxValue, dwTimeout = 0 };
+        FlashWindowEx(ref fi);
     }
 
     /// <summary>Isara kahit hindi naaayos (naayos na sa ibang paraan, o isinasara ang app).</summary>

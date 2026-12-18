@@ -90,6 +90,7 @@ public static class EndorsementXlsx
         var allLots = new List<(EndorsementMachine M, LotRow R)>();
         var details = new List<(EndorsementMachine M, string State, XLColor Color)>();
         var lotsByMachine = new Dictionary<EndorsementMachine, List<LotRow>>();
+        int totalExcluded = 0;                                   // BARCODE-01: bilang ng lot na NO BARCODE na hindi isinama
         foreach (var m in machines)
         {
             var state = m.Status == null || string.IsNullOrWhiteSpace(m.Status.State) ? "NO DATA" : m.Status.State.Trim().ToUpperInvariant();
@@ -97,12 +98,14 @@ public static class EndorsementXlsx
             var masterIn = InShift(m.Status?.LastMasterDate);
             var calIn = InShift(m.Status?.LastCalibrationDate);
             var lots = LotsOf(m, InLotScope);
+            int excluded = m.Lots == null ? 0 : m.Lots.Rows.Count(r => r.NeedsBarcode && InLotScope(r.Start));      // BARCODE-01
+            totalExcluded += excluded;
             allLots.AddRange(lots.Select(r => (m, r)));
             lotsByMachine[m] = lots;
             details.Add((m, state, stateColor));
 
             var sheet = wb.Worksheets.Add(UniqueSheetName(wb, m.Sender.Length > 0 ? m.Sender : m.Pc));
-            BuildMachineSheet(s, sheet, m, state, stateColor, shiftLabel, shiftKey, InShift, lots, images);
+            BuildMachineSheet(s, sheet, m, state, stateColor, shiftLabel, shiftKey, InShift, lots, excluded, images);
 
             // Summary row
             summary.Cell(sumRow, 1).Value = m.Pc + " / " + m.Sender;
@@ -148,11 +151,13 @@ public static class EndorsementXlsx
             {
                 summary.Cell(combo, 1).Value = "No lots in this shift.";
                 summary.Cell(combo, 1).Style.Font.FontColor = Gray;
+                NoBarcodeNote(summary, combo + 1, totalExcluded);
             }
             else
             {
                 lotHeaderRow = combo;
                 lotLastRow = LotTable(summary, combo, allLots, false) - 1;
+                NoBarcodeNote(summary, lotLastRow + 2, totalExcluded);
             }
             statusLastRow = sumRow - 1;
         }
@@ -197,7 +202,7 @@ public static class EndorsementXlsx
     }
 
     private static void BuildMachineSheet(AppSettings s, IXLWorksheet ws, EndorsementMachine m, string state, XLColor stateColor,
-        string shiftLabel, string shiftKey, Func<DateTime?, bool> inShift, List<LotRow> lots,
+        string shiftLabel, string shiftKey, Func<DateTime?, bool> inShift, List<LotRow> lots, int noBarcodeExcluded,
         IReadOnlyDictionary<string, (byte[]? Data, string Error)> images)
     {
         ws.Columns(1, Cols).Width = ColWidth;
@@ -249,9 +254,11 @@ public static class EndorsementXlsx
         {
             ws.Cell(row, 1).Value = m.Lots == null ? "No data" : "No lots in this shift.";
             ws.Cell(row, 1).Style.Font.FontColor = Gray;
+            NoBarcodeNote(ws, row + 1, noBarcodeExcluded);
             return;
         }
-        LotTable(ws, row, lots.Select(r => (m, r)).ToList(), true);
+        int afterLots = LotTable(ws, row, lots.Select(r => (m, r)).ToList(), true);
+        NoBarcodeNote(ws, afterLots + 1, noBarcodeExcluded);
     }
 
     // ---------- mga bahagi ----------
@@ -1040,6 +1047,15 @@ public static class EndorsementXlsx
         if (!v.HasValue) return;
         cell.Value = v.Value;
         cell.Style.NumberFormat.Format = "0.0000";
+    }
+
+    /// <summary>BARCODE-01: linya sa ilalim ng lot table kapag may lot na NO BARCODE na hindi isinama (walang isinusulat kung 0).</summary>
+    private static void NoBarcodeNote(IXLWorksheet ws, int row, int count)
+    {
+        if (count <= 0) return;
+        ws.Cell(row, 1).Value = $"{count} lot(s) with NO BARCODE are not included in this list. Enter the barcode (or an override reason) in BMWW > Lot tracking.";
+        ws.Cell(row, 1).Style.Font.FontColor = XLColor.FromHtml("#C0392B");
+        ws.Cell(row, 1).Style.Font.Bold = true;
     }
 
     private static void Section(IXLWorksheet ws, int row, string title)

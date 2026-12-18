@@ -577,7 +577,7 @@ public partial class EndorsementView : UserControl
         }
         else if (lotRows.Count == 0)
         {
-            card.LotText = "No lots in this shift.";
+            card.LotText = "No lots in this shift." + (noBarcodeExcluded > 0 ? $"  ({noBarcodeExcluded} NO BARCODE not included)" : "");
             card.LotUpdated = "Updated " + Time(m.Lots.UpdatedAt);
         }
         else
