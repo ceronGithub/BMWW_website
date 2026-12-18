@@ -89,6 +89,7 @@ public static class EndorsementXlsx
         int sumRow = 5, lotHeaderRow = 0, lotLastRow = 0, statusLastRow = 4;
         var allLots = new List<(EndorsementMachine M, LotRow R)>();
         var details = new List<(EndorsementMachine M, string State, XLColor Color)>();
+        var lotsByMachine = new Dictionary<EndorsementMachine, List<LotRow>>();
         foreach (var m in machines)
         {
             var state = m.Status == null || string.IsNullOrWhiteSpace(m.Status.State) ? "NO DATA" : m.Status.State.Trim().ToUpperInvariant();
@@ -97,6 +98,7 @@ public static class EndorsementXlsx
             var calIn = InShift(m.Status?.LastCalibrationDate);
             var lots = LotsOf(m, InLotScope);
             allLots.AddRange(lots.Select(r => (m, r)));
+            lotsByMachine[m] = lots;
             details.Add((m, state, stateColor));
 
             var sheet = wb.Worksheets.Add(UniqueSheetName(wb, m.Sender.Length > 0 ? m.Sender : m.Pc));
@@ -117,6 +119,7 @@ public static class EndorsementXlsx
                 ? (m.Status.LastCalibrationPass ? "PASS" : "FAIL") + "   " + Time(m.Status.LastCalibrationDate) : "No Calibration in this shift";
             summary.Cell(sumRow, 6).Value = lots.Count(r => r.Status == LotConfig.Ongoing);
             summary.Cell(sumRow, 7).Value = lots.Count(r => r.Status == LotConfig.Done);
+            summary.Cell(sumRow, 8).Value = RecipesText(m, InShift);                    // Sheet5: recipe ng Master / Calibration sa shift (sa dulo para hindi magalaw ang ibang column)
             sumRow++;
         }
         if (machines.Count == 0) summary.Cell(sumRow, 1).Value = "No machines found in the Server path.";
@@ -124,6 +127,7 @@ public static class EndorsementXlsx
         {
             // Summary sheet: bawat grupo ay may bloke kada machine (kapareho ng laman ng sheet ng machine)
             int detailRow = sumRow + 1;
+            detailRow = RecipeSummary(summary, detailRow, details, InShift, lotsByMachine);     // Sheet5: lalabas lang kung may machine na 2 o higit pang recipe sa shift
             detailRow = SummaryGroup(summary, detailRow, "MASTER & CALIBRATION CORREL", details,
                 (row, d) => CorrelBlocks(s, summary, row, d.M, InShift, images));
             detailRow = SummaryGroup(summary, detailRow, "MASTER & CALIBRATION REPEATABILITY", details, (row, d) =>
@@ -154,7 +158,7 @@ public static class EndorsementXlsx
         }
 
         // machine status table ng Summary: header may kulay, center + wrap, Dark 10 (blangko ang header ng bilog kaya Dark 10 look)
-        XlStyle.Table(summary, 4, sumRow - 1, 1, 7, "MachineStatus");
+        XlStyle.Table(summary, 4, sumRow - 1, 1, 8, "MachineStatus");
 
         // lapad ng column: sa table ng machine status at sa lot table lang (ang mahahabang tala at ang mga chart ay hindi nagpapalapad)
         for (int c = 1; c <= LotHeads.Length; c++)
@@ -168,6 +172,7 @@ public static class EndorsementXlsx
         // 6 lang dati: ang column B ay may Actual / Master values sa Master Correl, kaya ######. Hindi bababa sa 11 para kasya ang 0.0000
         if (allLots.Count == 0) summary.Column(2).Width = Math.Max(summary.Column(2).Width, 11);
         summary.Column(1).Width = Math.Max(summary.Column(1).Width, 28);
+        if (summary.Column(8).Width > 30) summary.Column(8).Width = 30;       // RECIPES: mahabang pangalan, nagra-wrap sa loob ng cell
 
         foreach (var w in wb.Worksheets) { XlStyle.CenterAll(w); XlStyle.Finish(w); }      // S6-12: center / wrap sa lahat ng cell; Finish = puting background at taas ng merged cell
 
@@ -186,7 +191,7 @@ public static class EndorsementXlsx
         ws.Cell(3, 1).Value = "Generated " + DateTime.Now.ToString("yyyy-MM-dd hh:mm:ss tt", Inv);
         ws.Cell(3, 1).Style.Font.FontColor = Gray;
 
-        var heads = new[] { "MACHINE NAME", "", "STATUS", "LAST MASTER", "LAST CALIBRATION", "LOTS ONGOING", "LOTS DONE" };
+        var heads = new[] { "MACHINE NAME", "", "STATUS", "LAST MASTER", "LAST CALIBRATION", "LOTS ONGOING", "LOTS DONE", "RECIPES" };
         for (int i = 0; i < heads.Length; i++) ws.Cell(4, i + 1).Value = heads[i];
         Header(ws.Range(4, 1, 4, heads.Length));
     }
@@ -251,8 +256,113 @@ public static class EndorsementXlsx
 
     // ---------- mga bahagi ----------
 
-    /// <summary>MASTER CORREL at CALIBRATION CORREL (table + chart). Ginagamit ng sheet ng machine at ng Summary.</summary>
+    // ---------- Sheet5 #189-192: Master / Calibration kada recipe ----------
+
+    private static string RecipeLabel(string recipe) => recipe.Length == 0 ? "(no recipe)" : recipe;
+
+    private static bool RunMasterIn(EndorsementMachine m, RecipeRun r, Func<DateTime?, bool> inShift) =>
+        r.MasterImage != null && (inShift(r.MasterTime) || (r.Recipe.Length == 0 && inShift(m.Status?.LastMasterDate)));
+
+    private static bool RunCalIn(EndorsementMachine m, RecipeRun r, Func<DateTime?, bool> inShift) =>
+        r.CalImage != null && (inShift(r.CalTime) || (r.Recipe.Length == 0 && inShift(m.Status?.LastCalibrationDate)));
+
+    /// <summary>Mga recipe ng machine na may Master o Calibration sa shift na ito. Walang laman = walang recipe file (dating daloy ang gamit).</summary>
+    private static List<RecipeRun> RunsInShift(EndorsementMachine m, Func<DateTime?, bool> inShift) =>
+        m.Runs.Where(r => RunMasterIn(m, r, inShift) || RunCalIn(m, r, inShift)).ToList();
+
+    private static string RecipesText(EndorsementMachine m, Func<DateTime?, bool> inShift) =>
+        string.Join("; ", RunsInShift(m, inShift).Where(r => r.Recipe.Length > 0).Select(r => r.Recipe));
+
+    private static byte[]? PngBytes(IReadOnlyDictionary<string, (byte[]? Data, string Error)> images, string? path)
+    {
+        if (string.IsNullOrEmpty(path)) return null;
+        if (images.TryGetValue(path, out var known) && known.Data != null) return known.Data;
+        return ImageLoader.ReadBytes(path).Data;
+    }
+
+    private static int RecipeBanner(IXLWorksheet ws, int row, string recipe)
+    {
+        var bar = ws.Range(row, 1, row, Cols);
+        bar.Style.Fill.BackgroundColor = HeaderFill;
+        bar.Style.Font.Bold = true;
+        bar.Style.Font.FontSize = 12;
+        ws.Cell(row, 1).Value = "RECIPE: " + RecipeLabel(recipe);
+        ws.Row(row).Height = 22;
+        return row + 2;
+    }
+
+    private static string StatusTime(string status, DateTime? time) => (status.Length > 0 ? status + "   " : "") + Time(time);
+
+    /// <summary>
+    /// Table sa Summary: isang row kada (machine, recipe) na may LAST MASTER at LAST CALIBRATION ng recipe na iyon at bilang ng lot.
+    /// Lalabas lang kapag may machine na 2 o higit pang recipe sa shift; kapag isa lang, walang dagdag (kapareho ng dati).
+    /// Ang mga chart ay nasa mga bloke sa ibaba (MASTER &amp; CALIBRATION CORREL).
+    /// </summary>
+    private static int RecipeSummary(IXLWorksheet ws, int row, List<(EndorsementMachine M, string State, XLColor Color)> details,
+        Func<DateTime?, bool> inShift, Dictionary<EndorsementMachine, List<LotRow>> lotsByMachine)
+    {
+        var items = new List<(EndorsementMachine M, RecipeRun Run)>();
+        bool multi = false;
+        foreach (var d in details)
+        {
+            var runs = RunsInShift(d.M, inShift);
+            if (runs.Count > 1) multi = true;
+            foreach (var r in runs) items.Add((d.M, r));
+        }
+        if (!multi) return row;
+
+        Section(ws, row, "MASTER & CALIBRATION BY RECIPE");
+        row += 2;
+        var heads = new[] { "MACHINE / RECIPE", "", "LOTS", "LAST MASTER", "LAST CALIBRATION" };
+        for (int i = 0; i < heads.Length; i++) ws.Cell(row, i + 1).Value = heads[i];
+        Header(ws.Range(row, 1, row, heads.Length));
+        int head = row;
+        row++;
+        foreach (var (m, run) in items)
+        {
+            ws.Cell(row, 1).Value = m.Pc + " / " + m.Sender + "\n" + RecipeLabel(run.Recipe);
+            ws.Cell(row, 1).Style.Alignment.WrapText = true;
+            ws.Cell(row, 3).Value = lotsByMachine.TryGetValue(m, out var lots) ? lots.Count(l => ExportService.RecipeKey(l.Recipe) == run.Recipe) : 0;
+            ws.Cell(row, 4).Value = RunMasterIn(m, run, inShift) ? StatusTime(run.MasterStatus, run.MasterTime) : "No Master in this shift";
+            ws.Cell(row, 5).Value = RunCalIn(m, run, inShift) ? StatusTime(run.CalStatus, run.CalTime) : "No Calibration in this shift";
+            row++;
+        }
+        XlStyle.Table(ws, head, row - 1, 1, heads.Length, "RecipeSummary");
+        return row + 1;
+    }
+
+    /// <summary>
+    /// MASTER CORREL at CALIBRATION CORREL (table + chart). Ginagamit ng sheet ng machine at ng Summary.
+    /// Kung may recipe file sa server: isang bloke kada recipe (may banner kapag 2 o higit); kung wala, ang dating daloy.
+    /// </summary>
     private static int CorrelBlocks(AppSettings s, IXLWorksheet ws, int row, EndorsementMachine m, Func<DateTime?, bool> inShift,
+        IReadOnlyDictionary<string, (byte[]? Data, string Error)> images)
+    {
+        var runs = RunsInShift(m, inShift);
+        if (runs.Count == 0) return CorrelBlocksSingle(s, ws, row, m, inShift, images);
+
+        bool multi = runs.Count > 1;
+        foreach (var run in runs)
+        {
+            if (multi) row = RecipeBanner(ws, row, run.Recipe);
+            else if (run.Recipe.Length > 0)
+            {
+                ws.Cell(row, 1).Value = "Recipe: " + run.Recipe;
+                ws.Cell(row, 1).Style.Font.FontColor = Gray;
+                row += 2;
+            }
+            bool masterIn = RunMasterIn(m, run, inShift);
+            row = CorrelSection(ws, row, "MASTER CORREL", masterIn, run.MasterRecord, run.MasterRows, null,
+                "No Master in this shift.", images, masterIn ? PngBytes(images, run.MasterImage) : null);
+            bool calIn = RunCalIn(m, run, inShift);
+            row = CorrelSection(ws, row, "CALIBRATION CORREL", calIn, run.CalRecord, run.CalRows, null,
+                "No Calibration in this shift.", images, calIn ? PngBytes(images, run.CalImage) : null);
+        }
+        return row;
+    }
+
+    /// <summary>Ang dating daloy (isang Master at isang Calibration kada machine), kapag walang recipe file.</summary>
+    private static int CorrelBlocksSingle(AppSettings s, IXLWorksheet ws, int row, EndorsementMachine m, Func<DateTime?, bool> inShift,
         IReadOnlyDictionary<string, (byte[]? Data, string Error)> images)
     {
         // ---- MASTER CORREL + chart ----
@@ -404,14 +514,29 @@ public static class EndorsementXlsx
     /// </summary>
     private static int CompareSection(IXLWorksheet ws, int row, EndorsementMachine m, Func<DateTime?, bool> inShift)
     {
-        Section(ws, row, "MASTER COMPARE SLIDERS (vs previous)");
+        var runs = RunsInShift(m, inShift);
+        if (runs.Count == 0)
+        {
+            // parehong batayan ng MASTER CORREL: Master lang ng shift na ito
+            bool masterIn = inShift(m.MasterImageTime) || inShift(m.Status?.LastMasterDate);
+            return CompareFor(ws, row, "MASTER COMPARE SLIDERS (vs previous)", masterIn, m.MasterFile);
+        }
+        foreach (var run in runs)        // Sheet5: Compare ng Master ng bawat recipe
+        {
+            var title = "MASTER COMPARE SLIDERS (vs previous)" + (runs.Count > 1 ? "  -  RECIPE: " + RecipeLabel(run.Recipe) : "");
+            row = CompareFor(ws, row, title, RunMasterIn(m, run, inShift), run.MasterFile);
+        }
+        return row;
+    }
+
+    private static int CompareFor(IXLWorksheet ws, int row, string title, bool masterIn, string? masterFile)
+    {
+        Section(ws, row, title);
         row++;
 
-        // parehong batayan ng MASTER CORREL: Master lang ng shift na ito
-        bool masterIn = inShift(m.MasterImageTime) || inShift(m.Status?.LastMasterDate);
         var info = new List<(string Label, string Value)>();
         var rows = new List<CompareReadingRow>();
-        if (masterIn && m.MasterFile != null) ReadCompare(m.MasterFile, info, rows);
+        if (masterIn && masterFile != null) ReadCompare(masterFile, info, rows);
 
         if (rows.Count == 0)
         {
@@ -455,7 +580,7 @@ public static class EndorsementXlsx
 
         // chart sa ILALIM ng table (9 columns ang table, kaya walang lugar sa kanan)
         row++;
-        var png = Path.Combine(Path.GetDirectoryName(m.MasterFile!) ?? "", Path.GetFileNameWithoutExtension(m.MasterFile!) + "-compare.png");
+        var png = Path.Combine(Path.GetDirectoryName(masterFile!) ?? "", Path.GetFileNameWithoutExtension(masterFile!) + "-compare.png");
         var bytes = File.Exists(png) ? ImageLoader.ReadBytes(png).Data : null;
         if (bytes != null) return row + Picture(ws, bytes, row, 1, PicWidth) + 1;
 
@@ -857,9 +982,14 @@ public static class EndorsementXlsx
         return images.TryGetValue(path, out var v) ? v.Data : null;
     }
 
-    private static void ReadCorrel(string path, out string record, List<MasterReadingRow> target)
+    private static void ReadCorrel(string path, out string record, List<MasterReadingRow> target) =>
+        ReadCorrelFull(path, out record, out _, target);
+
+    /// <summary>Basahin ang sheet "Correlation" ng Master / Calibration .xlsx: Record, Status at ang table ng Barcode / Actual / Master / Diff / Level.</summary>
+    internal static void ReadCorrelFull(string path, out string record, out string status, List<MasterReadingRow> target)
     {
         record = "";
+        status = "";
         try
         {
             var ms = new MemoryStream();
@@ -875,6 +1005,7 @@ public static class EndorsementXlsx
             {
                 var a = ws.Cell(r, 1).GetString().Trim();
                 if (a == "Record" && record.Length == 0) record = ws.Cell(r, 2).GetString().Trim();
+                if (a == "Status" && status.Length == 0) status = ws.Cell(r, 2).GetString().Trim();
                 if (a == "Barcode" && ws.Cell(r, 2).GetString().Trim() == "Actual") { header = r; break; }
             }
             if (header == 0) return;

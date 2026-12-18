@@ -48,10 +48,12 @@ public static class ExportService
         LatestResult current, CompareResult? compare, byte[]? chartPng = null, byte[]? comparePng = null)
     {
         XLWorkbook workbook;
+        // Sheet5 #192: recipe na ginagamit nang nasukat ang record na ito (RecipeHistory, galing sa Data source 5)
+        var recipe = RecipeHistory.At(s, current.RecordDate);
         try
         {
             workbook = new XLWorkbook();
-            BuildCorrelSheet(workbook, s, kind, current, chartPng);
+            BuildCorrelSheet(workbook, s, kind, current, chartPng, recipe);
             if (compare != null) BuildCompareSheet(workbook, s, kind, compare, comparePng);
         }
         catch (Exception ex)
@@ -61,7 +63,7 @@ public static class ExportService
 
         using (workbook)
         {
-            return Write(s, CorrelFolder, kind, date, shiftName, workbook, chartPng, compare != null ? comparePng : null);
+            return Write(s, CorrelFolder, kind, date, shiftName, workbook, chartPng, compare != null ? comparePng : null, recipe);
         }
     }
 
@@ -108,6 +110,13 @@ public static class ExportService
             try
             {
                 var path = Path.Combine(dir, file);
+                if (!File.Exists(path) && Directory.Exists(dir))
+                {
+                    // Sheet5 #192: may recipe sa pangalan ng file ([pangalan]@[recipe].xlsx); kunin ang pinakabago
+                    var alt = new DirectoryInfo(dir).EnumerateFiles(BaseName(s, date, shiftName) + RecipeMarker + "*" + FileExtension)
+                        .OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
+                    if (alt != null) path = alt.FullName;
+                }
                 if (File.Exists(path))
                     Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
                 else if (Directory.Exists(dir))
@@ -173,6 +182,28 @@ public static class ExportService
         return $"{date:yyyy-MM-dd}-{Clean(shiftName)}-{name}";
     }
 
+    /// <summary>Panghati ng recipe sa pangalan ng file: [yyyy-MM-dd]-[Shift]-[Sender]@[Recipe].xlsx (Sheet5 #192).</summary>
+    public const string RecipeMarker = "@";
+
+    /// <summary>"@[Recipe]" para sa dulo ng pangalan ng file; blangko kung walang recipe (hindi nagbabago ang dating pangalan).</summary>
+    public static string RecipeTag(string? recipe)
+    {
+        var r = (recipe ?? "").Trim();
+        return r.Length == 0 ? "" : RecipeMarker + Clean(r.Replace(RecipeMarker, "_"));
+    }
+
+    /// <summary>Ang recipe sa pangalan ng file ng Master / Calibration (png o xlsx, pati -compare). Blangko = lumang file na walang recipe.</summary>
+    public static string RecipeOfFile(string fileName)
+    {
+        var stem = Path.GetFileNameWithoutExtension(fileName ?? "");
+        if (stem.EndsWith("-compare", StringComparison.OrdinalIgnoreCase)) stem = stem[..^"-compare".Length];
+        int i = stem.LastIndexOf(RecipeMarker, StringComparison.Ordinal);
+        return i >= 0 ? stem[(i + 1)..] : "";
+    }
+
+    /// <summary>Ang recipe sa anyo ng pangalan ng file (para maikumpara ang recipe ng lot sa recipe ng Master / Calibration).</summary>
+    public static string RecipeKey(string? recipe) => (recipe ?? "").Trim().Length == 0 ? "" : Clean(recipe!.Trim().Replace(RecipeMarker, "_"));
+
     // ---------- writing ----------
 
     private static ExportResult Failed(string message)
@@ -183,7 +214,7 @@ public static class ExportService
     }
 
     private static ExportResult Write(AppSettings s, string topFolder, string kind, DateTime date, string shiftName,
-        XLWorkbook workbook, byte[]? mainPng, byte[]? comparePng)
+        XLWorkbook workbook, byte[]? mainPng, byte[]? comparePng, string recipe = "")
     {
         var result = new ExportResult();
         var targets = Targets(s, result);
@@ -193,7 +224,7 @@ public static class ExportService
             return result;
         }
 
-        var baseName = BaseName(s, date, shiftName);
+        var baseName = BaseName(s, date, shiftName) + RecipeTag(recipe);      // Sheet5 #192: magkaibang recipe = magkaibang file (hindi nag-o-overwrite)
 
         foreach (var target in targets)
         {
@@ -236,7 +267,7 @@ public static class ExportService
     // mga label sa Correlation sheet (ang Slope / Intercept / R Square ng correlation ay may sariling linya na)
     private static readonly string[] TrendXlsxLabels = { "Mean Offset", "Stdev", "CV", "Trend Slope", "Trend Intercept", "Trend R2" };
 
-    private static void BuildCorrelSheet(XLWorkbook workbook, AppSettings s, string kind, LatestResult r, byte[]? chartPng)
+    private static void BuildCorrelSheet(XLWorkbook workbook, AppSettings s, string kind, LatestResult r, byte[]? chartPng, string recipe = "")
     {
         var sheet = new Sheet(workbook, "Correlation");
         sheet.Title($"{kind} Correl");
@@ -255,6 +286,7 @@ public static class ExportService
         if (r.TrendValues.Any(v => v.HasValue))
             for (int m = 0; m < TrendMetrics.List.Count; m++)
                 sheet.Line(TrendXlsxLabels[m], Num(r.TrendValues[m], TrendConfig.Digits[m] + 2));
+        if (recipe.Length > 0) sheet.Line("Recipe", recipe);       // Sheet5 #192 (sa dulo ng mga linya; binabasa ng Dashboard / Endorsement ayon sa label)
         sheet.Blank();
 
         sheet.Chart(chartPng);

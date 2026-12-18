@@ -103,6 +103,7 @@ public static class RecipeReader
             _cachePath = file; _cacheTime = time; _cacheLen = fi.Length; _cacheRules = rules.Signature;
             var old = Latest;
             Latest = info;
+            RecipeHistory.Record(s, info);                                  // Sheet5 #192: talaan ng recipe kada oras (para sa Master / Calibration)
             return old == null || !string.Equals(old.HostRecipe, info.HostRecipe, StringComparison.Ordinal);
         }
         catch (Exception ex)

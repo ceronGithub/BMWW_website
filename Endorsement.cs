@@ -45,6 +45,29 @@ public class RepeatFileData
     public List<EndorsementXlsx.RepeatTableRow> Rows { get; set; } = new();
 }
 
+/// <summary>
+/// Sheet5 #189-192: pinakabagong Master at Calibration ng isang recipe (ayon sa [pangalan]@[recipe] ng file sa server).
+/// Recipe = "" ay lumang file na walang recipe. Ginagamit ng Endorsement Excel para hindi magkahalo ang magkaibang recipe.
+/// </summary>
+public class RecipeRun
+{
+    public string Recipe { get; set; } = "";
+
+    public string? MasterImage { get; set; }
+    public DateTime? MasterTime { get; set; }
+    public string? MasterFile { get; set; }
+    public string MasterRecord { get; set; } = "";
+    public string MasterStatus { get; set; } = "";
+    public List<MasterReadingRow> MasterRows { get; set; } = new();
+
+    public string? CalImage { get; set; }
+    public DateTime? CalTime { get; set; }
+    public string? CalFile { get; set; }
+    public string CalRecord { get; set; } = "";
+    public string CalStatus { get; set; } = "";
+    public List<MasterReadingRow> CalRows { get; set; } = new();
+}
+
 public class EndorsementMachine
 {
     public string Pc { get; set; } = "";
@@ -67,6 +90,7 @@ public class EndorsementMachine
     public LotState? Lots { get; set; }
     public RepeatFileData? MasterRepeat { get; set; }               // [Server]\...\Repeatability\Master
     public RepeatFileData? CalibrationRepeat { get; set; }          // [Server]\...\Repeatability\Calibration
+    public List<RecipeRun> Runs { get; set; } = new();              // Sheet5: huling Master / Calibration kada recipe (mga file ng huling ilang araw)
 
     /// <summary>Pinagsamang pangalan + oras ng mga file; kapag nagbago, nagbago ang laman sa server.</summary>
     public string Signature { get; set; } = "";
@@ -142,6 +166,7 @@ public static class EndorsementLoader
                 }
             }
         }
+        LoadRuns(senderDir, m, sig);                                     // Sheet5: Master / Calibration kada recipe
         var unit = ReadJson<MasterUnitData>(Path.Combine(senderDir, MasterUnitConfig.Folder, MasterUnitConfig.JsonFile), sig);
         m.StandardReading = unit?.StandardReading;
 
@@ -183,6 +208,71 @@ public static class EndorsementLoader
 
         m.Signature = m.Pc + "/" + m.Sender + "=" + sig;
         return m;
+    }
+
+    /// <summary>Mga file na mas luma kaysa rito ay hindi na isinasama sa Runs (sapat para sa isang shift, may palugit).</summary>
+    private const int RunDays = 4;
+
+    /// <summary>
+    /// Sheet5: hanapin ang pinakabagong Master at pinakabagong Calibration KADA RECIPE (recipe = nasa pangalan ng file pagkatapos ng "@").
+    /// Binabasa lang ang pinakabago kada (uri, recipe), kaya kakaunti ang bubuksan. Lumang file na walang recipe = Recipe "".
+    /// Hindi nagta-throw: kung may mali, walang Runs at ang dating (isang Master / Calibration kada machine) ang ginagamit.
+    /// </summary>
+    private static void LoadRuns(string senderDir, EndorsementMachine m, StringBuilder sig)
+    {
+        try
+        {
+            var since = DateTime.Now.AddDays(-RunDays);
+            var best = new Dictionary<(string Kind, string Recipe), FileInfo>();
+            foreach (var kind in new[] { "Master", "Calibration" })
+            {
+                var dir = Path.Combine(senderDir, ExportService.CorrelFolder, kind);
+                if (!Directory.Exists(dir)) continue;
+                foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*.png", SearchOption.AllDirectories))
+                {
+                    if (f.Name.EndsWith("-compare.png", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (f.LastWriteTime < since) continue;
+                    var key = (kind, ExportService.RecipeOfFile(f.Name));
+                    if (!best.TryGetValue(key, out var cur) || f.LastWriteTimeUtc > cur.LastWriteTimeUtc) best[key] = f;
+                }
+            }
+
+            foreach (var group in best.GroupBy(kv => kv.Key.Recipe, StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                var run = new RecipeRun { Recipe = group.Key };
+                foreach (var kv in group)
+                {
+                    var png = kv.Value;
+                    sig.Append(png.FullName).Append('|').Append(png.LastWriteTimeUtc.Ticks).Append(';');
+                    var xlsx = Path.ChangeExtension(png.FullName, ".xlsx");
+                    string record = "", status = "";
+                    var rows = new List<MasterReadingRow>();
+                    if (File.Exists(xlsx))
+                    {
+                        sig.Append(xlsx).Append('|').Append(new FileInfo(xlsx).LastWriteTimeUtc.Ticks).Append(';');
+                        EndorsementXlsx.ReadCorrelFull(xlsx, out record, out status, rows);
+                    }
+                    if (kv.Key.Kind == "Master")
+                    {
+                        run.MasterImage = png.FullName; run.MasterTime = png.LastWriteTime;
+                        run.MasterFile = File.Exists(xlsx) ? xlsx : null;
+                        run.MasterRecord = record; run.MasterStatus = status; run.MasterRows = rows;
+                    }
+                    else
+                    {
+                        run.CalImage = png.FullName; run.CalTime = png.LastWriteTime;
+                        run.CalFile = File.Exists(xlsx) ? xlsx : null;
+                        run.CalRecord = record; run.CalStatus = status; run.CalRows = rows;
+                    }
+                }
+                m.Runs.Add(run);
+            }
+        }
+        catch (Exception ex)
+        {
+            m.Runs.Clear();
+            ErrorTrap.Log("Endorsement recipe runs", ex);
+        }
     }
 
     /// <summary>Pinakabagong Repeatability xlsx ng kind (Master / Calibration). Walang file o hindi mabasa = null (No data).</summary>
