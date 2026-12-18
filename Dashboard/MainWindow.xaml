@@ -535,6 +535,9 @@
                                     <DataGridTextColumn Header="BARCODE" Binding="{Binding BarcodeShow}" Width="Auto" MinWidth="140" CanUserSort="False"/>
                                     <DataGridTextColumn Header="OPERATOR" Binding="{Binding OperatorShow}" Width="Auto" MinWidth="120" CanUserSort="False"/>
                                     <DataGridTextColumn Header="BAR TYPE" Binding="{Binding BarType}" Width="Auto" MinWidth="100" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="PROJECT" Binding="{Binding Project}" Width="Auto" MinWidth="100" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="PROJECT MODEL" Binding="{Binding ProjectModel}" Width="Auto" MinWidth="120" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="PROJECT NAME" Binding="{Binding ProjectName}" Width="Auto" MinWidth="170" CanUserSort="False"/>
                                     <DataGridTextColumn Header="REMARKS" Binding="{Binding Note}" Width="*" MinWidth="160" CanUserSort="False"/>
                                     <DataGridTemplateColumn Header="IMAGE" Width="Auto" MinWidth="96" CanUserSort="False">
                                         <DataGridTemplateColumn.CellTemplate>

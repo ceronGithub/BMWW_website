@@ -45,7 +45,7 @@ public static class LotGroupsExcel
             var vals = new[]
             {
                 r.DateText, r.LotUnit, r.Wafer, r.RowbarNo, r.Block, r.MachineText, r.StartText, r.EndText,
-                r.BarcodeText, operatorOf(r), r.BarTypeText, r.Note ?? "", r.StatusText, r.TagText, r.MuText,
+                r.BarcodeText, operatorOf(r), r.BarTypeText, r.Note ?? "", r.StatusText, r.TagText, r.MuText, r.Project, r.ProjectModel, r.ProjectName,
             };
             for (int c = 0; c < vals.Length; c++) ws.Cell(i + 2, c + 1).Value = vals[c];
         }

@@ -87,6 +87,7 @@ public partial class SettingsView : UserControl
             new() { Label = "Data source 2", Value = s.DataSource2 },
             new() { Label = "Data source 3", Value = s.DataSource3 },
             new() { Label = "Data source 4", Value = s.DataSource4, IsOptional = true },
+            new() { Label = "Data source 5", Value = s.DataSource5 },     // Sheet5: folder ng Current.ini (recipe); required tulad ng Data source 1-3
         };
 
         if (highlightLabel != null)
@@ -426,6 +427,7 @@ public partial class SettingsView : UserControl
         _items[4].Value = found.DataSource2 ?? "";
         _items[5].Value = found.DataSource3 ?? "";
         _items[6].Value = found.DataSource4 ?? "";
+        _items[7].Value = found.DataSource5 ?? "";
         SenderNameBox.Text = found.SenderName ?? "";
         ApplyTrendAndShift(found);
         RecheckAll();
@@ -679,6 +681,7 @@ public partial class SettingsView : UserControl
             DataSource2 = _items[4].Value,
             DataSource3 = _items[5].Value,
             DataSource4 = _items[6].Value,
+            DataSource5 = _items[7].Value,
             SenderName  = senderName,
             TrendLimits = trendLimits,
             Shifts      = shiftTimes,

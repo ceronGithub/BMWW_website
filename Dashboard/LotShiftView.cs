@@ -516,7 +516,7 @@ public sealed class LotShiftView
         box.Children.Add(Fields(new (string, string)[]
         {
             ("AVERAGE", r.Average), ("BARCODE", r.RawBarcode), ("BLOCK", r.Block), ("MEAS. NO.", r.MeasNoText), ("START", r.Start),
-            ("END", r.End), ("OPERATOR", r.Operator), ("BAR TYPE", r.BarType), ("TAG", r.Tag), ("REMARKS", r.Note),
+            ("END", r.End), ("OPERATOR", r.Operator), ("BAR TYPE", r.BarType), ("PROJECT", r.Project), ("PROJECT MODEL", r.ProjectModel), ("PROJECT NAME", r.ProjectName), ("TAG", r.Tag), ("REMARKS", r.Note),
         }));
 
         if (!r.IsPrevious)
@@ -1325,6 +1325,9 @@ public sealed class LotShiftView
             GroupExcelPatch.PatchRowAsync(r.SenderDir, r.Barcode, r.Start, null, v, null);     // S5-03d
         }, modify));
         else Col("BAR TYPE", nameof(LotRowVm.BarType), 110);          // layout 25: sa shift card, MODIFY panel lang ang nag-eedit
+        Col("PROJECT", nameof(LotRowVm.Project), 100);                // Sheet5: galing sa recipe (read only)
+        Col("PROJECT MODEL", nameof(LotRowVm.ProjectModel), 120);
+        Col("PROJECT NAME", nameof(LotRowVm.ProjectName), 170);
         if (modify && !dialogEdit && !ViewerMode.BmwwViewer)
             grid.Columns.Add(TextColumn("REMARKS", 160, r => r.Note, (r, v) =>
             {

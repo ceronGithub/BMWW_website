@@ -1,6 +1,6 @@
 cd <path ng repo>
 git checkout slider_lapping
 git pull origin slider_lapping
-git add BmwwSplash.cs App.xaml App.xaml.cs TASKS.md docs/TASKS.md
-git commit -m "feat(app): add the BMWW splash screen" -m "- slider track splash (7 seconds) with leaders and co-creators credits, title sweep and pulsing handle" -m "- create MainWindow in OnStartup so the splash can hide it (StartupUri removed)"
+git add RecipeReader.cs AppSettings.cs LotTracking.cs LotView.xaml LotView.xaml.cs LotMonitoring.cs LotGroupsExcel.cs SettingsView.xaml.cs SettingsInfoView.xaml.cs Uninstaller.cs Dashboard/DashModels.cs Dashboard/LotGroups.cs Dashboard/LotShiftView.cs Dashboard/MainWindow.xaml TASKS.md docs/TASKS.md _DELIVERY/COMMIT_MESSAGE.txt _DELIVERY/GIT_COMMANDS.txt
+git commit -m "feat(lot-tracking): add Data source 5 (Current.ini recipe) and PROJECT / PROJECT MODEL / PROJECT NAME columns" -m "- add Data source 5 (required, like Data source 1-3) in Settings and AppSettings.IsComplete; RecipeReader reads HostRecipe from Current.ini (read only)" -m "- split HostRecipe: PROJECT = part before Long / Middle, PROJECT MODEL = last part, PROJECT NAME = full recipe, BAR TYPE from Long / Middle" -m "- add the three columns to BMWW Lot tracking, lot_monitoring Excel / CSV, and Dashboard Rowbar, Per shift and Groups tables"
 git push origin slider_lapping

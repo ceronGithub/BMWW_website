@@ -460,6 +460,9 @@ public sealed class LotGroupsView
         grid.Columns.Add(LotGroupsView.MasterUnitColumn());
         Col("OPERATOR", nameof(LotRowVm.Operator), 120);
         Col("BAR TYPE", nameof(LotRowVm.BarType), 100);
+        Col("PROJECT", nameof(LotRowVm.Project), 100);
+        Col("PROJECT MODEL", nameof(LotRowVm.ProjectModel), 120);
+        Col("PROJECT NAME", nameof(LotRowVm.ProjectName), 170);
         Col("REMARKS", nameof(LotRowVm.Note), 160, fill: true);
         Col("STATUS", nameof(LotRowVm.StatusText), 170);
         Col("TAG", nameof(LotRowVm.Tag), 130);

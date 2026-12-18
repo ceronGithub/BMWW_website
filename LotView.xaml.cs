@@ -200,6 +200,7 @@ public partial class LotView : UserControl
 
             var scan = await Task.Run(() =>
             {
+                RecipeReader.Refresh(s);                                   // Sheet5: recipe ng machine (Data source 5, Current.ini)
                 var list = LotScanner.Scan(ds2, LotConfig.Ds2, out var ok2);
                 list.AddRange(LotScanner.Scan(ds3, LotConfig.Ds3, out var ok3));
 

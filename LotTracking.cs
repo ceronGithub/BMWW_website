@@ -103,6 +103,12 @@ public class LotRow
     // Lot Monitoring header: OPERATOR (manual), BAR TYPE (manual: LB / MB; blangko = galing sa slider count), MACHINE NAME (PC)
     public string Operator { get; set; } = "";
     public string BarType { get; set; } = "";
+    // Sheet5: recipe (Data source 5, Current.ini) nang nagsimula ang measurement
+    public string Recipe { get; set; } = "";          // HostRecipe (hal. U_Pemto3_Middle_1100HWY_M12)
+    public string Project { get; set; } = "";         // hal. U_Pemto3
+    public string ProjectModel { get; set; } = "";    // hal. M12
+    public string ProjectName { get; set; } = "";     // buong HostRecipe
+    public string RecipeBar { get; set; } = "";       // LB / MB galing sa recipe (Long / Middle)
     public string Machine { get; set; } = "";
 
     // Manual na pag-edit ng Lot unit / Wafer / Rowbar No. / Block / Meas. No. (blangko = awtomatiko, galing sa barcode). Date, oras at Average ay hindi puwedeng baguhin.
@@ -126,8 +132,9 @@ public class LotRow
         : Wafer.Length == 0 ? "" : Wafer + RowbarNo + Block;
     [JsonIgnore] public string DateText => Start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     [JsonIgnore] public string MachineText => Machine.Length > 0 ? Machine : SettingsRules.MachineFolderName;
-    // BAR TYPE: manual muna; kung wala, galing sa slider count ng file: 90 = LB, 70 = MB (iba = ipakita ang bilang, incomplete)
+    // BAR TYPE: manual muna; tapos ang recipe (Long = LB, Middle = MB); kung wala, galing sa slider count ng file: 90 = LB, 70 = MB (iba = ipakita ang bilang, incomplete)
     [JsonIgnore] public string BarTypeText => BarType.Length > 0 ? BarType
+        : RecipeBar.Length > 0 ? RecipeBar
         : Sliders == LotConfig.LbSliders ? "LB" : Sliders == LotConfig.MbSliders ? "MB" : SliderText;
     public bool Extended { get; set; }                   // sinukat habang EXTENDED ang shift
     // Master Unit ng lote (MasterUnitMark): PASS / FAIL; blangko = walang pamantayan pa
@@ -509,6 +516,7 @@ public static class LotTracker
                 changed = true;
             }
             if (AutoGroup(row)) changed = true;
+            if (RecipeReader.Stamp(row)) changed = true;      // Sheet5: Project / recipe galing sa Data source 5
             if (row.DataPath != e.DataPath) { row.DataPath = e.DataPath; changed = true; }
             if (e.TimePath != null && row.TimePath != e.TimePath) { row.TimePath = e.TimePath; changed = true; }
         }
@@ -920,14 +928,14 @@ public static class LotTracker
     public static string ToCsv(IEnumerable<LotRow> rows)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("Source,Barcode,NoBarcode,Start,End,Status,Tag,Group,Average,Note,Wafer,Rowbar,Block,Sliders,Operator,BarType,Machine,MeasNo");
+        sb.AppendLine("Source,Barcode,NoBarcode,Start,End,Status,Tag,Group,Average,Note,Wafer,Rowbar,Block,Sliders,Operator,BarType,Machine,MeasNo,Project,ProjectModel,ProjectName");
         foreach (var r in rows.OrderByDescending(x => x.Start))
         {
             sb.AppendLine(string.Join(",",
                 Csv(r.Source), Csv(r.Barcode), r.Unknown ? "YES" : "", Csv(r.StartText), Csv(r.EndText),
                 Csv(r.Status), Csv(r.Tag), Csv(r.Group), Csv(r.AverageText), Csv(r.Note),
                 Csv(r.Wafer), Csv(r.RowbarNo), Csv(r.Block), Csv(r.SliderText),
-                Csv(r.Operator), Csv(r.BarTypeText), Csv(r.MachineText), r.MeasNoText));
+                Csv(r.Operator), Csv(r.BarTypeText), Csv(r.MachineText), r.MeasNoText, Csv(r.Project), Csv(r.ProjectModel), Csv(r.ProjectName)));
         }
         return sb.ToString();
     }

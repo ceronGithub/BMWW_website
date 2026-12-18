@@ -52,6 +52,11 @@ public class LotRowJson
     public int? Sliders { get; set; }                // slider count ng data file (bar type); para sa Endorsement
     public string Operator { get; set; } = "";       // Lot Monitoring: manual input sa BMWW
     public string BarType { get; set; } = "";        // Lot Monitoring: manual LB / MB (blangko = galing sa slider count)
+    public string Recipe { get; set; } = "";         // Sheet5: HostRecipe (Data source 5 ng BMWW, Current.ini) nang nagsimula ang measurement
+    public string Project { get; set; } = "";
+    public string ProjectModel { get; set; } = "";
+    public string ProjectName { get; set; } = "";
+    public string RecipeBar { get; set; } = "";      // LB / MB galing sa recipe (Long / Middle)
     public string? ImageFile { get; set; }           // larawang inattach ng user: [Server]\sender\[PC]\[Sender]\lot_tracking\images\[ImageFile]
     public DateTime? UpdatedAt { get; set; }         // huling pagbabago ng DATA file habang ONGOING ("updating" indicator)
     public string LotUnitEdit { get; set; } = "";    // manual na Lot unit / Wafer / Rowbar No. / Block / Meas. No. galing sa BMWW (blangko = galing sa barcode)
@@ -497,6 +502,9 @@ public class LotRowVm
     public string Block { get; set; } = "";
     public string Operator { get; set; } = "";
     public string BarType { get; set; } = "";
+    public string Project { get; set; } = "";
+    public string ProjectModel { get; set; } = "";
+    public string ProjectName { get; set; } = "";
     public string RawBarcode { get; set; } = "";
 
     // Naka-merge na cell: ipinapakita lang sa unang row ng magkakasunod na pareho (ApplyMerge)
@@ -537,6 +545,7 @@ public class LotRowVm
             : wafer.Length > 0 ? wafer + rowbar + block : "";
         // BAR TYPE: manual muna; kung wala, galing sa slider count: 90 = LB, 70 = MB (iba = ipakita ang bilang)
         string barType = !string.IsNullOrWhiteSpace(r.BarType) ? r.BarType.Trim()
+            : !string.IsNullOrWhiteSpace(r.RecipeBar) ? r.RecipeBar.Trim()
             : r.Sliders == 90 ? "LB" : r.Sliders == 70 ? "MB" : r.Sliders?.ToString(CultureInfo.InvariantCulture) ?? "";
         string image = "";
         if (!string.IsNullOrWhiteSpace(r.ImageFile) && !string.IsNullOrWhiteSpace(m.SenderDir))
@@ -581,6 +590,9 @@ public class LotRowVm
             Block = block,
             Operator = edit?.Operator ?? r.Operator ?? "",
             BarType = barType,
+            Project = r.Project ?? "",
+            ProjectModel = r.ProjectModel ?? "",
+            ProjectName = r.ProjectName ?? "",
             ImagePath = image,
             UpdatedAt = r.UpdatedAt,
             AlarmAt = m.Ongoing is { UserInput: true } ? m.Ongoing.UpdatedAt : null,

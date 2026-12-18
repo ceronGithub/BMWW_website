@@ -22,7 +22,7 @@ public static class LotMonitoringExport
     public static readonly string[] Headers =
     {
         "DATE", "LOT UNIT", "WAFER", "ROWBAR NO.", "BLOCK", "MACHINE NAME", "RECEIVE TIME", "END TIME",
-        "BARCODE", "OPERATOR", "BAR TYPE", "REMARKS", "STATUS", "TAG", "MASTER UNIT",
+        "BARCODE", "OPERATOR", "BAR TYPE", "REMARKS", "STATUS", "TAG", "MASTER UNIT", "PROJECT", "PROJECT MODEL", "PROJECT NAME",
     };
 
     /// <summary>True kapag may lot_monitoring file na hindi naisulat sa huling Save (hal. nakabukas sa Excel): uulitin ng LotView.</summary>
@@ -38,7 +38,7 @@ public static class LotMonitoringExport
     private static string[] Values(LotRow r) => new[]
     {
         r.DateText, r.LotUnit, r.Wafer, r.RowbarNo, r.Block, r.MachineText, r.StartText, r.EndText,
-        r.BarcodeText, r.Operator, r.BarTypeText, r.Note, r.StatusText, r.TagText, r.MuText,
+        r.BarcodeText, r.Operator, r.BarTypeText, r.Note, r.StatusText, r.TagText, r.MuText, r.Project, r.ProjectModel, r.ProjectName,
     };
 
     /// <summary>Isulat sa Saving path at Server path. Ang rows ay kopya (snapshot) na galing sa UI thread.</summary>

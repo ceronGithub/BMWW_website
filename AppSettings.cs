@@ -15,6 +15,9 @@ public class AppSettings
     /// <summary>Data source 4: master unit files ([BARCODE]_[yyMMddHHmmss].csv at ..._Time.csv). Optional: kung blangko, walang master unit.</summary>
     public string DataSource4 { get; set; } = "";
 
+    /// <summary>Data source 5: folder ng Current.ini (recipe na ginagamit ngayon ng machine; HostRecipe). Required tulad ng Data source 1-3.</summary>
+    public string DataSource5 { get; set; } = "";
+
     /// <summary>Pangalan ng sender. Dito ginagawa ang subfolder sa Server path: [ServerPath]\sender\[PC machine name]\[SenderName].</summary>
     public string SenderName { get; set; } = "";
 
@@ -153,6 +156,7 @@ public class AppSettings
         !string.IsNullOrWhiteSpace(DataSource1) &&
         !string.IsNullOrWhiteSpace(DataSource2) &&
         !string.IsNullOrWhiteSpace(DataSource3) &&
+        !string.IsNullOrWhiteSpace(DataSource5) &&
         !string.IsNullOrWhiteSpace(SenderName);
 }
 

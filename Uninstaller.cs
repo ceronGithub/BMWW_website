@@ -54,7 +54,7 @@ public static class Uninstaller
     public static UninstallPlan BuildPlan(AppSettings s)
     {
         var plan = new UninstallPlan();
-        var protectedPaths = new[] { s.DataSource1, s.DataSource2, s.DataSource3, s.DataSource4 }
+        var protectedPaths = new[] { s.DataSource1, s.DataSource2, s.DataSource3, s.DataSource4, s.DataSource5 }
             .Where(p => !string.IsNullOrWhiteSpace(p)).Select(SafeFull).Where(p => p != null).Select(p => p!).ToList();
 
         // ---- Saving path

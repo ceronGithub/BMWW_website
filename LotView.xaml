@@ -167,6 +167,9 @@
                                 </Style>
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
+                        <DataGridTextColumn Header="PROJECT" Binding="{Binding Project, Mode=OneWay}" Width="Auto" MinWidth="100" CanUserSort="False"/>
+                        <DataGridTextColumn Header="PROJECT MODEL" Binding="{Binding ProjectModel, Mode=OneWay}" Width="Auto" MinWidth="120" CanUserSort="False"/>
+                        <DataGridTextColumn Header="PROJECT NAME" Binding="{Binding ProjectName, Mode=OneWay}" Width="Auto" MinWidth="170" CanUserSort="False"/>
                         <DataGridTextColumn Header="REMARKS" Binding="{Binding Note}" Width="1.5*" MinWidth="110" CanUserSort="False"/>
                         <DataGridTemplateColumn Header="STATUS" Width="150" CanUserSort="False">
                             <DataGridTemplateColumn.CellTemplate>
@@ -244,6 +247,9 @@
                         <DataGridTextColumn Header="BARCODE" Binding="{Binding Barcode}" Width="1.3*" MinWidth="130" CanUserSort="False"/>
                         <DataGridTextColumn Header="OPERATOR" Binding="{Binding Operator}" Width="*" MinWidth="100" CanUserSort="False"/>
                         <DataGridTextColumn Header="BAR TYPE" Binding="{Binding BarTypeText}" Width="Auto" MinWidth="90" CanUserSort="False"/>
+                        <DataGridTextColumn Header="PROJECT" Binding="{Binding Project, Mode=OneWay}" Width="Auto" MinWidth="90" CanUserSort="False"/>
+                        <DataGridTextColumn Header="PROJECT MODEL" Binding="{Binding ProjectModel, Mode=OneWay}" Width="Auto" MinWidth="120" CanUserSort="False"/>
+                        <DataGridTextColumn Header="PROJECT NAME" Binding="{Binding ProjectName, Mode=OneWay}" Width="Auto" MinWidth="170" CanUserSort="False"/>
                         <DataGridTextColumn Header="AVERAGE" Binding="{Binding AverageText}" Width="Auto" MinWidth="90" CanUserSort="False"/>
                         <DataGridTextColumn Header="MASTER UNIT" Binding="{Binding MuText}" Width="Auto" MinWidth="120" CanUserSort="False">
                             <DataGridTextColumn.ElementStyle>
