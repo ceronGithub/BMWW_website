@@ -140,14 +140,21 @@ function Get-CorrelCandidates([string]$srcDir, [string]$filter) {
     foreach ($d in $days) { $list += @(Get-ChildItem -LiteralPath $d.FullName -Filter $filter -File -Recurse) }
     return $list
 }
+function Get-RecipeKey([string]$name) {
+    $b = [System.IO.Path]::GetFileNameWithoutExtension($name)
+    $i = $b.LastIndexOf('@')
+    if ($i -ge 0) { return $b.Substring($i + 1).ToLowerInvariant() }
+    return ''
+}
 function Sync-Newest([string]$srcDir, [string]$dstDir) {
     $n = 0
     $keepRel = @{}
     if (Test-Path -LiteralPath $srcDir) {
         $srcRoot = (Get-Item -LiteralPath $srcDir).FullName.TrimEnd('\') + '\'
-        $x = Get-CorrelCandidates $srcDir '*.xlsx' | Where-Object { $_.Name -notlike '~$*' } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
-        $p = Get-CorrelCandidates $srcDir '*.png'  | Where-Object { $_.Name -notlike '*-compare.png' } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
-        foreach ($f in @($x, $p)) {
+        # Sheet5 #182: ang pinakabago KADA RECIPE (ang recipe ay nasa pangalan ng file: ...@[Recipe].xlsx / .png; walang @ = blangkong recipe)
+        $x = @(Get-CorrelCandidates $srcDir '*.xlsx' | Where-Object { $_.Name -notlike '~$*' } | Group-Object { Get-RecipeKey $_.Name } | ForEach-Object { $_.Group | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1 })
+        $p = @(Get-CorrelCandidates $srcDir '*.png'  | Where-Object { $_.Name -notlike '*-compare.png' } | Group-Object { Get-RecipeKey $_.Name } | ForEach-Object { $_.Group | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1 })
+        foreach ($f in @($x + $p)) {
             if ($f) {
                 $rel = $f.FullName.Substring($srcRoot.Length)
                 $keepRel[$rel.ToLowerInvariant()] = $true
@@ -215,6 +222,16 @@ function Sync-SenderSlow([string]$sd, [string]$cd) {
         $n += Sync-Folder (Join-Path $sd $rel) (Join-Path $cd $rel) @('*.png', 'master_trend*.xlsx', 'trend_latest.xlsx') $null
     }
     $n += Sync-NewestDatedTrend (Join-Path $sd 'trend\trend') (Join-Path $cd 'trend\trend')
+    # Sheet5 #182: kada recipe ay may sariling subfolder (trend\trend\[recipe], trend\master_trend\[recipe]); parehong files at patakaran
+    foreach ($rel in @('trend\trend', 'trend\master_trend')) {
+        $root = Join-Path $sd $rel
+        if (-not (Test-Path -LiteralPath $root)) { continue }
+        foreach ($d in @(Get-ChildItem -LiteralPath $root -Directory | Where-Object { $_.Name -notmatch '^\d{4}-\d{2}-\d{2}$' })) {
+            $dst = Join-Path (Join-Path $cd $rel) $d.Name
+            $n += Sync-Folder $d.FullName $dst @('*.png', 'master_trend*.xlsx', 'trend_latest.xlsx') $null
+            if ($rel -eq 'trend\trend') { $n += Sync-NewestDatedTrend $d.FullName $dst }
+        }
+    }
     return $n
 }
 

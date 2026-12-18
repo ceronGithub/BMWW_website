@@ -375,6 +375,7 @@ public partial class LotView : UserControl
 
         var source = (SourceFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "All";
         var status = (StatusFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "All";
+        var recipe = FillRecipeFilter();      // Sheet5 #182: recipe filter (PROJECT NAME); blangko = All recipes
         var dFrom = LotStart.SelectedDate?.Date;
         var dTo = LotEnd.SelectedDate?.Date;
         if (dFrom.HasValue && dTo.HasValue && dFrom > dTo) (dFrom, dTo) = (dTo, dFrom);     // baligtad ang start/end: ayusin
@@ -387,6 +388,7 @@ public partial class LotView : UserControl
         var rows = _state.Rows
             .Where(r => source == "All" || r.Source == source)
             .Where(r => status == "All" || r.Status == status)
+            .Where(r => recipe.Length == 0 || string.Equals(r.ProjectName, recipe, StringComparison.OrdinalIgnoreCase))
             .Where(InRange)
             .Where(Matches)
             .OrderByDescending(r => r.Start).ThenBy(r => r.Id).ToList();
@@ -413,6 +415,29 @@ public partial class LotView : UserControl
         RenderGroups();
         RenderTags();
         UpdateInfo();
+    }
+
+    private bool _fillingRecipe;
+
+    /// <summary>Sheet5 #182: punuin ang Recipe filter ng mga recipe (PROJECT NAME) na nasa lot tracking; nananatili ang pinili. Blangko = All recipes.</summary>
+    private string FillRecipeFilter()
+    {
+        var keep = (RecipeFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+        var wanted = new List<string> { "" };
+        wanted.AddRange(_state.Rows.Select(r => r.ProjectName ?? "").Where(x => x.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
+        var current = RecipeFilter.Items.OfType<ComboBoxItem>().Select(i => i.Tag as string ?? "").ToList();
+        if (!current.SequenceEqual(wanted, StringComparer.Ordinal))
+        {
+            _fillingRecipe = true;
+            try
+            {
+                RecipeFilter.Items.Clear();
+                foreach (var r in wanted) RecipeFilter.Items.Add(new ComboBoxItem { Content = r.Length == 0 ? "All recipes" : r, Tag = r });
+                RecipeFilter.SelectedItem = RecipeFilter.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (i.Tag as string ?? "") == keep) ?? RecipeFilter.Items[0];
+            }
+            finally { _fillingRecipe = false; }
+        }
+        return (RecipeFilter.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
     }
 
     private void UpdateInfo()
@@ -500,7 +525,7 @@ public partial class LotView : UserControl
 
     private void Filter_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (!_started || e.OriginalSource != sender) return;
+        if (!_started || _fillingRecipe || e.OriginalSource != sender) return;
         Render();
     }
 

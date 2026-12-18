@@ -101,6 +101,9 @@
                         <ComboBoxItem Content="ONGOING" Tag="ONGOING"/>
                         <ComboBoxItem Content="DONE" Tag="DONE"/>
                     </ComboBox>
+                    <TextBlock Text="RECIPE" Style="{StaticResource FieldLabel}" Margin="0,0,10,0"/>
+                    <ComboBox x:Name="RecipeFilter" Style="{StaticResource ModernCombo}" Width="210" Margin="0,0,24,0" SelectionChanged="Filter_Changed"
+                              ToolTip="Show only the lots measured with this recipe (PROJECT NAME, from Data source 5)."/>
                     <TextBlock Text="SEARCH LOT UNIT" Style="{StaticResource FieldLabel}" Margin="0,0,10,0"/>
                     <TextBox x:Name="LotSearch" Style="{StaticResource UnderlineBox}" Width="150" Margin="0,0,24,0" CharacterCasing="Upper" TextChanged="Search_Changed" ToolTip="Type part or all of a lot unit (e.g. 4A25C20A or 4A25C). Barcodes are matched too. Empty the box to show all rows."/>
                     <TextBlock Text="START DATE" Style="{StaticResource FieldLabel}" Margin="0,0,10,0"/>

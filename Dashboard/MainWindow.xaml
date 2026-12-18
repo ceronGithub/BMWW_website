@@ -237,6 +237,9 @@
                         </Button>
                         <CheckBox x:Name="AutoRefreshBox" Content="Auto-refresh (2 s)" VerticalAlignment="Center" Margin="16,0,0,0"
                                   Style="{StaticResource SwitchCheck}" Click="AutoRefresh_Click"/>
+                        <TextBlock Text="RECIPE" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="24,0,8,0"/>
+                        <ComboBox x:Name="RecipePick" Style="{StaticResource ModernCombo}" MinWidth="200" SelectionChanged="RecipePick_SelectionChanged"
+                                  ToolTip="Recipe for About machine/s and Endorsement (Master, Calibration, Trend, Master trend). Latest recipe = the newest data, as before."/>
                         </StackPanel>
                     </StackPanel>
                     <!-- Layout 7: Status card sa kanan (Connection / Reader / Last refresh); Refresh + Auto-refresh nasa ilalim ng path sa kaliwa -->
@@ -447,6 +450,8 @@
                                 <ComboBox x:Name="LotMachineFilter" Style="{StaticResource ModernCombo}" MinWidth="170" SelectionChanged="LotFilter_SelectionChanged"/>
                                 <TextBlock Text="Status" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="14,0,8,0"/>
                                 <ComboBox x:Name="LotFilter" Style="{StaticResource ModernCombo}" Width="140" SelectionChanged="LotFilter_SelectionChanged"/>
+                                <TextBlock Text="Recipe" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="14,0,8,0"/>
+                                <ComboBox x:Name="LotRecipeFilter" Style="{StaticResource ModernCombo}" MinWidth="200" SelectionChanged="LotFilter_SelectionChanged"/>
                                 <TextBlock Text="Tag" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="14,0,8,0"/>
                                 <ComboBox x:Name="LotTagFilter" Style="{StaticResource ModernCombo}" MinWidth="200" SelectionChanged="LotFilter_SelectionChanged"/>
                                 <TextBlock Text="Search wafer" Foreground="{StaticResource InkBrush}" VerticalAlignment="Center" Margin="14,0,8,0"/>

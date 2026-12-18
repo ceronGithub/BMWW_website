@@ -183,6 +183,7 @@ public class DashMachine
     // para sa Endorsement tab
     public string SenderDir { get; set; } = "";
     public double? StandardReading { get; set; }             // master unit standard reading (master_unit.json)
+    public List<string> Recipes { get; set; } = new();       // Sheet5 #182: mga recipe na nakita sa Server para sa machine na ito
     public string MasterTrendFile { get; set; } = "";        // trend\master_trend.xlsx (blangko kung wala)
     public DashTrendSeries? MasterTrendSeries { get; set; }  // S4-11: data ng master_trend.xlsx para sa native chart (null = wala pa; png ang gagamitin)
     public DashTrendSeries? LatestTrendSeries { get; set; }  // S4-11: data ng trend_latest.xlsx (isinusulat ng BMWW sa server tuwing Run Trend)

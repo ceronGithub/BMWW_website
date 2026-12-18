@@ -279,6 +279,33 @@ public partial class MainWindow : Window
 
     // ---------- refresh ----------
 
+    private bool _fillingRecipe;
+    private const string LatestRecipeText = "Latest recipe";
+
+    /// <summary>Sheet5 #182: punuin ang Recipe dropdown ng mga recipe na nakita sa Server (lahat ng machine); nananatili ang pinili.</summary>
+    private void FillRecipePick(DashSnapshot snap)
+    {
+        var wanted = new List<string> { LatestRecipeText };
+        wanted.AddRange(snap.Machines.SelectMany(m => m.Recipes).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(r => r, StringComparer.OrdinalIgnoreCase));
+        if (DashRecipe.Chosen.Length > 0 && !wanted.Contains(DashRecipe.Chosen, StringComparer.OrdinalIgnoreCase)) wanted.Add(DashRecipe.Chosen);
+        if (RecipePick.ItemsSource is List<string> old && old.SequenceEqual(wanted)) return;
+        _fillingRecipe = true;
+        try
+        {
+            RecipePick.ItemsSource = wanted;
+            RecipePick.SelectedItem = DashRecipe.Chosen.Length == 0 ? LatestRecipeText : wanted.First(r => string.Equals(r, DashRecipe.Chosen, StringComparison.OrdinalIgnoreCase));
+        }
+        finally { _fillingRecipe = false; }
+    }
+
+    private async void RecipePick_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_ready || _fillingRecipe) return;
+        var pick = RecipePick.SelectedItem as string ?? LatestRecipeText;
+        DashRecipe.Chosen = pick == LatestRecipeText ? "" : pick;
+        if (!_loading) await RefreshAsync(true);       // kung may kasalukuyang load, ang susunod na refresh ang gagamit ng bagong recipe
+    }
+
     private async Task RefreshAsync(bool manual)
     {
         if (_loading) return;
@@ -305,6 +332,7 @@ public partial class MainWindow : Window
             _shiftTimes = work.Shifts;
             ApplyReader(work.Reader, server);
             ApplyServer(work.Snap, server, manual, work.Reader);
+            FillRecipePick(work.Snap);
             _alerts.CheckMachines(work.Snap);             // S5: nakabase sa oras, kaya kada refresh kahit walang bagong file
             EndorsementHost.Update(work.Snap, work.Shifts, work.ShiftFound, server, manual);   // muling iginuguhit lang kapag may nabago o nagpalit ang shift
 
@@ -906,10 +934,25 @@ public partial class MainWindow : Window
             curMachine = LotMachineFilter.SelectedItem as string ?? AllMachines;
         }
 
+        // Recipe filter (Sheet5 #182): PROJECT NAME ng lot; ire-rebuild lang kapag may bagong recipe
+        const string AllRecipes = "All recipes";
+        var recipes = new List<string> { AllRecipes };
+        recipes.AddRange(_allLots.Select(l => l.ProjectName).Where(t => !string.IsNullOrEmpty(t)).Distinct().OrderBy(t => t));
+        var curRecipe = LotRecipeFilter.SelectedItem as string ?? AllRecipes;
+        if (!(LotRecipeFilter.ItemsSource is List<string> oldR && oldR.SequenceEqual(recipes)))
+        {
+            LotRecipeFilter.SelectionChanged -= LotFilter_SelectionChanged;
+            LotRecipeFilter.ItemsSource = recipes;
+            LotRecipeFilter.SelectedItem = recipes.Contains(curRecipe) ? curRecipe : AllRecipes;
+            LotRecipeFilter.SelectionChanged += LotFilter_SelectionChanged;
+            curRecipe = LotRecipeFilter.SelectedItem as string ?? AllRecipes;
+        }
+
         var filter = LotFilter.SelectedItem as string ?? "All";
         var search = LotSearchBox.Text.Trim();
         IEnumerable<LotRowVm> q = _allLots;
         if (curMachine != AllMachines) q = q.Where(l => l.Machine == curMachine);
+        if (curRecipe != AllRecipes) q = q.Where(l => l.ProjectName == curRecipe);
         if (filter != "All") q = q.Where(l => l.Status == filter);
         if (current != AllTags) q = q.Where(l => l.Tag == current);
         if (search.Length > 0)

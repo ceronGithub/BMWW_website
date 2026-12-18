@@ -77,7 +77,7 @@ public class DashLoader
         var cleanupFile = new FileInfo(Path.Combine(senderDir, "machine_status", "cleanup_next.json"));
 
         // mabilis na bahagi: 4 maliliit na file lang
-        var head = Path.GetFileName(pcDir) + "/" + Path.GetFileName(senderDir) + "=";
+        var head = Path.GetFileName(pcDir) + "/" + Path.GetFileName(senderDir) + "@" + DashRecipe.Chosen + "=";      // Sheet5 #182: nagbabago ang signature kapag nagpalit ng recipe
         var fastSb = new StringBuilder(head);
         foreach (var f in new[] { statusFile, ongoingFile, lotFile, unitFile, unitProgressFile, cleanupFile, new FileInfo(GroupOverrideStore.PathOf(senderDir)) })
             if (f.Exists) fastSb.Append(f.FullName).Append('|').Append(f.LastWriteTimeUtc.Ticks).Append(';');
@@ -88,8 +88,8 @@ public class DashLoader
         bool slowDue = cached == null || (DateTime.UtcNow - lastSlow).TotalSeconds >= SlowEverySeconds;
         if (cached != null && !slowDue && cached.FastSignature == fast) return cached;      // walang nabago, hindi na sinuri ang mabibigat na file
 
-        var masterFile = Newest(Path.Combine(senderDir, "Correlation", "Master"));
-        var calFile = Newest(Path.Combine(senderDir, "Correlation", "Calibration"));
+        var masterFile = Newest(Path.Combine(senderDir, "Correlation", "Master"), DashRecipe.Chosen);
+        var calFile = Newest(Path.Combine(senderDir, "Correlation", "Calibration"), DashRecipe.Chosen);
         var trendDir = Path.Combine(senderDir, "trend");
         var trendXlsx = new FileInfo(TrendPath(trendDir, "master_trend", "master_trend.xlsx"));
         var latestXlsx = LatestTrendXlsx(trendDir);      // S4-11 (kung wala pa ang trend_latest.xlsx: ang pinakabagong Excel ng Run Trend sa Server)
@@ -97,8 +97,8 @@ public class DashLoader
         // mga larawan: huling png ng Master at Calibration, at ang dalawang trend png
         var imageFiles = new List<(string Caption, FileInfo? File)>
         {
-            (ImgKeys.MasterChart, NewestPng(Path.Combine(senderDir, "Correlation", "Master"))),
-            (ImgKeys.CalibrationChart, NewestPng(Path.Combine(senderDir, "Correlation", "Calibration"))),
+            (ImgKeys.MasterChart, NewestPng(Path.Combine(senderDir, "Correlation", "Master"), DashRecipe.Chosen)),
+            (ImgKeys.CalibrationChart, NewestPng(Path.Combine(senderDir, "Correlation", "Calibration"), DashRecipe.Chosen)),
             (ImgKeys.MasterTrend, new FileInfo(TrendPath(trendDir, "master_trend", "master_trend.png"))),
             (ImgKeys.LatestTrend, new FileInfo(TrendPath(trendDir, "trend", "trend_latest.png"))),
         };
@@ -150,6 +150,7 @@ public class DashLoader
             Lots = ReadJson<LotStateJson>(lotFile),
             GroupOverrides = GroupOverrideStore.Read(senderDir),
             RowEdits = RowEditStore.Read(senderDir),
+            Recipes = DashRecipe.Find(senderDir),
             SenderDir = realSenderDir,
             StandardReading = ReadJson<MasterUnitJson>(unitFile)?.StandardReading,
             UnitProgress = ReadJson<MasterUnitProgressJson>(unitProgressFile),
@@ -194,11 +195,13 @@ public class DashLoader
     /// </summary>
     private static FileInfo LatestTrendXlsx(string trendDir)
     {
-        var main = new FileInfo(Path.Combine(trendDir, "trend", "trend_latest.xlsx"));
+        // Sheet5 #182: may piniling recipe = trend\\trend\\[recipe] lang
+        var trendSub = DashRecipe.Chosen.Length > 0 ? Path.Combine(trendDir, "trend", DashRecipe.Chosen) : Path.Combine(trendDir, "trend");
+        var main = new FileInfo(Path.Combine(trendSub, "trend_latest.xlsx"));
         if (main.Exists) return main;
         try
         {
-            var dir = Path.Combine(trendDir, "trend");
+            var dir = trendSub;
             if (Directory.Exists(dir))
             {
                 var dated = new DirectoryInfo(dir).EnumerateFiles("trend-*.xlsx", SearchOption.AllDirectories)
@@ -215,24 +218,28 @@ public class DashLoader
     // Trend at Master trend ay may sariling subfolder (trend\trend, trend\master_trend); kung wala pa roon, ang dating lugar (trend\).
     private static string TrendPath(string trendDir, string subFolder, string fileName)
     {
+        // Sheet5 #182: may piniling recipe = ang subfolder ng recipe lang (kung wala roon, walang data para sa recipe na iyon; hindi ihahalo ang iba)
+        if (DashRecipe.Chosen.Length > 0) return Path.Combine(trendDir, subFolder, DashRecipe.Chosen, fileName);
         var p = Path.Combine(trendDir, subFolder, fileName);
         return File.Exists(p) ? p : Path.Combine(trendDir, fileName);
     }
 
-    private static FileInfo? NewestPng(string dir)
+    private static FileInfo? NewestPng(string dir, string recipe = "")
     {
         if (!Directory.Exists(dir)) return null;
         return new DirectoryInfo(dir).EnumerateFiles("*.png", SearchOption.AllDirectories)
             .Where(f => !f.Name.EndsWith("-compare.png", StringComparison.OrdinalIgnoreCase))
+            .Where(f => recipe.Length == 0 || string.Equals(DashRecipe.FromFileName(f.Name), recipe, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(f => f.LastWriteTimeUtc)
             .FirstOrDefault();
     }
 
-    private static FileInfo? Newest(string dir)
+    private static FileInfo? Newest(string dir, string recipe = "")
     {
         if (!Directory.Exists(dir)) return null;
         return new DirectoryInfo(dir).EnumerateFiles("*.xlsx", SearchOption.AllDirectories)
             .Where(f => !f.Name.StartsWith("~$", StringComparison.Ordinal))      // ~$ = temp file ng Excel
+            .Where(f => recipe.Length == 0 || string.Equals(DashRecipe.FromFileName(f.Name), recipe, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(f => f.LastWriteTimeUtc)
             .FirstOrDefault();
     }
