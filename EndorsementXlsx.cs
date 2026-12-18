@@ -260,14 +260,14 @@ public static class EndorsementXlsx
 
     private static string RecipeLabel(string recipe) => recipe.Length == 0 ? "(no recipe)" : recipe;
 
-    private static bool RunMasterIn(EndorsementMachine m, RecipeRun r, Func<DateTime?, bool> inShift) =>
+    internal static bool RunMasterIn(EndorsementMachine m, RecipeRun r, Func<DateTime?, bool> inShift) =>
         r.MasterImage != null && (inShift(r.MasterTime) || (r.Recipe.Length == 0 && inShift(m.Status?.LastMasterDate)));
 
-    private static bool RunCalIn(EndorsementMachine m, RecipeRun r, Func<DateTime?, bool> inShift) =>
+    internal static bool RunCalIn(EndorsementMachine m, RecipeRun r, Func<DateTime?, bool> inShift) =>
         r.CalImage != null && (inShift(r.CalTime) || (r.Recipe.Length == 0 && inShift(m.Status?.LastCalibrationDate)));
 
     /// <summary>Mga recipe ng machine na may Master o Calibration sa shift na ito. Walang laman = walang recipe file (dating daloy ang gamit).</summary>
-    private static List<RecipeRun> RunsInShift(EndorsementMachine m, Func<DateTime?, bool> inShift) =>
+    internal static List<RecipeRun> RunsInShift(EndorsementMachine m, Func<DateTime?, bool> inShift) =>
         m.Runs.Where(r => RunMasterIn(m, r, inShift) || RunCalIn(m, r, inShift)).ToList();
 
     private static string RecipesText(EndorsementMachine m, Func<DateTime?, bool> inShift) =>

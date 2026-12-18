@@ -1,4 +1,4 @@
 cd <path ng BMWW_website>
-git add BarcodeHistory.cs BarcodeRequiredWindow.cs LotView.xaml.cs LotTracking.cs TASKS.md Dashboard/AlertCenter.cs Dashboard/AlertWatch.cs Dashboard/DashModels.cs Dashboard/RowEdits.cs Dashboard/LotShiftView.cs Dashboard/BarcodeFix.cs
-git commit -m "feat(lot): BARCODE-05 - close the remaining NO BARCODE gaps (#1, #2, #3, #5, #6, #8, #9, #11)" -m "- Popup and Dashboard alert also for lots that just finished without a barcode (last 24 h)" -m "- Exempt by date (barcode_rule.json in Saving and Server); ongoing lots are still asked" -m "- Dashboard Fix: set barcode or override through row_edits.json, applied by BMWW" -m "- Stricter override reason, barcode shape and in-use warning; barcode_history.csv logs every change" -m "- Closed red NO BARCODE alert comes back every hour until fixed"
+git add LotMonitoring.cs EndorsementView.xaml.cs EndorsementXlsx.cs Dashboard/GroupExcelExport.cs Dashboard/DesktopLotCopy.cs TASKS.md docs/TASKS.md _DELIVERY/COMMIT_MESSAGE.txt _DELIVERY/GIT_COMMANDS.txt
+git commit -m "Eto muna: Sheet5 #182 at #189-192 (per recipe) - Endorsement PDF / print / Email kada recipe; PROJECT columns sa Dashboard group Excel"
 git push origin slider_lapping

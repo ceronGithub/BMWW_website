@@ -24,12 +24,12 @@ public static class DesktopLotCopy
 
     private static readonly string[] Headers =
     {
-        "DATE", "WAFER", "BAR CODE", "ROWBAR", "BLOCK", "BAR TYPE", "START", "END", "MACHINE", "OPERATOR", "STATUS", "TAG", "REMARKS",
+        "DATE", "WAFER", "BAR CODE", "ROWBAR", "BLOCK", "BAR TYPE", "START", "END", "MACHINE", "OPERATOR", "STATUS", "TAG", "REMARKS", "PROJECT", "PROJECT MODEL", "PROJECT NAME",
     };
 
     // Payak na kopya ng row (kinukuha sa UI thread) para ligtas gamitin sa background thread. Puro string / DateTime lang: ang ToString() ng record ang signature.
     private sealed record Rec(DateTime StartTime, string Machine, string Wafer, string Operator, string Barcode, string RowbarNo,
-        string Block, string BarType, string Start, string End, string Status, string Tag, string Note);
+        string Block, string BarType, string Start, string End, string Status, string Tag, string Note, string Project, string ProjectModel, string ProjectName);
 
     private static string _lastSignature = "";
     private static string _lastLoggedProblem = "";
@@ -59,7 +59,7 @@ public static class DesktopLotCopy
             var recs = lots
                 .Where(l => !string.Equals((l.Status ?? "").Trim(), "ONGOING", StringComparison.OrdinalIgnoreCase) && l.StartTime != default)
                 .Select(l => new Rec(l.StartTime, l.Machine ?? "", l.Wafer ?? "", l.Operator ?? "", l.Barcode ?? "", l.RowbarNo ?? "", l.Block ?? "",
-                    l.BarType ?? "", l.Start ?? "", l.End ?? "", l.Status ?? "", string.IsNullOrWhiteSpace(l.Tag) ? "NO TAG" : l.Tag, l.Note ?? ""))
+                    l.BarType ?? "", l.Start ?? "", l.End ?? "", l.Status ?? "", string.IsNullOrWhiteSpace(l.Tag) ? "NO TAG" : l.Tag, l.Note ?? "", l.Project ?? "", l.ProjectModel ?? "", l.ProjectName ?? ""))
                 .ToList();
             if (recs.Count == 0) return;
 
@@ -173,6 +173,9 @@ public static class DesktopLotCopy
             ws.Cell(row, 11).Style.Font.Bold = true;
             ws.Cell(row, 12).Value = r.Tag;
             ws.Cell(row, 13).Value = r.Note;
+            ws.Cell(row, 14).Value = r.Project;
+            ws.Cell(row, 15).Value = r.ProjectModel;
+            ws.Cell(row, 16).Value = r.ProjectName;
         }
 
         int last = first + n - 1;

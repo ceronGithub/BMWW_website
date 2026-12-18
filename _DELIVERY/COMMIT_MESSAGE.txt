@@ -1,7 +1,4 @@
-feat(lot): BARCODE-05 - close the remaining NO BARCODE gaps (#1, #2, #3, #5, #6, #8, #9, #11)
+Eto muna: Sheet5 #182 at #189-192 (per recipe) - Endorsement PDF / print / Email kada recipe; PROJECT columns sa Dashboard group Excel
 
-- Popup and Dashboard alert also for lots that just finished without a barcode (last 24 h)
-- Exempt by date (barcode_rule.json in Saving and Server), so a reset lot_tracking.json does not turn old lots into NO BARCODE; ongoing lots are still asked
-- Dashboard Fix (alert button and MODIFY panel): set barcode or override through row_edits.json, applied by BMWW
-- Stricter override reason, barcode shape (no AAAAAAAA) and in-use warning; barcode_history.csv logs every change and override
-- Closed red NO BARCODE alert comes back every hour until fixed
+- group_lot_monitoring (BMWW), Dashboard EXPORT TO EXCEL at Desktop copy: dagdag na PROJECT, PROJECT MODEL, PROJECT NAME sa dulo
+- Endorsement PDF / print / Email: machine na may 2+ recipe sa shift = may dagdag na pahina kada recipe (Master at Calibration ng recipe); isang recipe lang = walang pagbabago

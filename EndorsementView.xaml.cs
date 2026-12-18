@@ -23,6 +23,11 @@ public partial class EndorsementView : UserControl
     private string _signature = "\u0001";       // hindi kailanman tumutugma sa unang beses
     private DispatcherTimer? _timer;
     private List<EndorsementCard> _cards = new();
+    // Sheet5 #182: huling na-load na data ng screen, para magamit sa report (PDF / print) na may pahina kada recipe
+    private List<EndorsementMachine> _machines = new();
+    private Dictionary<string, ImageSource?> _imgs = new(StringComparer.OrdinalIgnoreCase);
+    private Dictionary<string, string> _errs = new(StringComparer.OrdinalIgnoreCase);
+    private string _shiftKey = "";
 
     /// <summary>True sa Monitor window (--monitor): read-only. Walang isinusulat sa Server path / Saving path (shift times, live Excel).</summary>
     public bool ReadOnly { get; set; }
@@ -101,6 +106,7 @@ public partial class EndorsementView : UserControl
             QueueLiveXlsx(s, shiftKey, result.machines, result.images);     // may nabago: i-update ang Excel ng shift na ito
             // i-decode ang mga larawan dito sa UI thread; kung pumalpak, itatabi ang dahilan
             DecodeImages(result.images, out var imgs, out var errs);
+            _machines = result.machines; _imgs = imgs; _errs = errs; _shiftKey = shiftKey;
             ShowCards(result.machines.Select(m => BuildCard(m, imgs, errs, s.Shifts, shiftKey, true)).ToList());
         }
         catch (Exception ex)
@@ -169,6 +175,12 @@ public partial class EndorsementView : UserControl
             foreach (var f in m.TrendMetricFiles.Concat(m.MasterTrendMetricFiles)) images[f.Path] = ImageLoader.ReadBytes(f.Path);
             if (m.MasterRepeat?.Png != null) images[m.MasterRepeat.Png] = ImageLoader.ReadBytes(m.MasterRepeat.Png);
             if (m.CalibrationRepeat?.Png != null) images[m.CalibrationRepeat.Png] = ImageLoader.ReadBytes(m.CalibrationRepeat.Png);
+            if (m.Runs.Count > 1)                                    // Sheet5 #182: chart ng bawat recipe (fallback ng pahina kada recipe)
+                foreach (var run in m.Runs)
+                {
+                    if (run.MasterImage != null) images[run.MasterImage] = ImageLoader.ReadBytes(run.MasterImage);
+                    if (run.CalImage != null) images[run.CalImage] = ImageLoader.ReadBytes(run.CalImage);
+                }
         }
         return images;
     }
@@ -237,6 +249,7 @@ public partial class EndorsementView : UserControl
 
             DecodeImages(loaded.images, out var imgs, out var errs);
             var cards = loaded.machines.Select(m => BuildCard(m, imgs, errs, s.Shifts, shiftKey, false)).ToList();
+            cards = AddRecipePages(loaded.machines, cards, imgs, errs, s.Shifts, shiftKey, false);      // Sheet5 #182: dagdag na pahina kada recipe
             var pages = EndorsementReport.RenderPages(cards);
             var saved = await Task.Run(() => EndorsementReport.SavePdf(s, shiftKey, pages));
 
@@ -261,7 +274,7 @@ public partial class EndorsementView : UserControl
     private string? SaveLiveReport()
     {
         var key = ShiftClock.KeyNow(_settings.Shifts);
-        var pages = EndorsementReport.RenderPages(_cards);
+        var pages = EndorsementReport.RenderPages(ReportCards());
         var saved = EndorsementReport.SavePdf(_settings, key, pages);
         var file = saved.SavingFile ?? saved.ServerFile;
         if (file == null)
@@ -288,7 +301,7 @@ public partial class EndorsementView : UserControl
         if (_cards.Count == 0) return;
         try
         {
-            var pages = EndorsementReport.RenderPages(_cards);
+            var pages = EndorsementReport.RenderPages(ReportCards());
             var title = "Endorsement " + ShiftLabelOf(ShiftClock.KeyNow(_settings.Shifts));
             ShowAction(EndorsementReport.Print(pages, title) ? "Sent to the printer." : "Print cancelled.", false);
         }
@@ -327,7 +340,7 @@ public partial class EndorsementView : UserControl
             if (label.StartsWith("Endorsement_", StringComparison.OrdinalIgnoreCase)) label = label.Substring("Endorsement_".Length);
             var subject = "Endorsement - " + label;
             var body = "Endorsement report: " + label + Environment.NewLine +
-                       "Attached: " + Path.GetFileName(pdf) + " (one page per machine)." + Environment.NewLine + Environment.NewLine +
+                       "Attached: " + Path.GetFileName(pdf) + " (one page per machine; a machine with 2 or more recipes has one more page per recipe)." + Environment.NewLine + Environment.NewLine +
                        "Saved at: " + pdf;
 
             var error = outlook ? EndorsementReport.EmailOutlook(pdf, subject, body) : EndorsementReport.EmailGmail(pdf, subject, body);
@@ -400,10 +413,12 @@ public partial class EndorsementView : UserControl
     };
 
     /// <summary>Mga linya ng huling Master table: Barcode, Actual, Master, Diff at Level (blangko kung walang nabasa).</summary>
-    private List<MasterLine> BuildMasterLines(EndorsementMachine m)
+    private List<MasterLine> BuildMasterLines(EndorsementMachine m) => BuildMasterLines(m.MasterRows);
+
+    private List<MasterLine> BuildMasterLines(IEnumerable<MasterReadingRow> rows)
     {
         var list = new List<MasterLine>();
-        foreach (var r in m.MasterRows)
+        foreach (var r in rows)
         {
             var lvl = (r.Level ?? "").Trim();
             Brush back = Res("SubtleBrush"), fore = Res("MutedBrush");
@@ -468,6 +483,89 @@ public partial class EndorsementView : UserControl
             });
         }
         return list;
+    }
+
+    // ---------- Sheet5 #182 / #189-192: report (PDF / print / email) kada recipe ----------
+
+    /// <summary>Mga card para sa report ng screen ngayon: ang mga card ng screen, may dagdag na pahina kada recipe ng machine na may 2 o higit pang recipe sa shift.</summary>
+    private List<EndorsementCard> ReportCards() =>
+        _machines.Count == 0 ? _cards : AddRecipePages(_machines, _cards, _imgs, _errs, _settings.Shifts, _shiftKey, true);
+
+    /// <summary>
+    /// Machine na may 2 o higit pang recipe sa shift (Master / Calibration na may @recipe sa pangalan ng file): ang unang pahina ay hindi nagbabago
+    /// (may paalala lang ng mga recipe), tapos isang pahina kada recipe na Master at Calibration ng recipe na iyon lang (ang Trend, Repeatability at Lots
+    /// ay nasa unang pahina). Isang recipe lang o walang recipe = walang nagbabago. Hindi nagta-throw.
+    /// </summary>
+    private List<EndorsementCard> AddRecipePages(List<EndorsementMachine> machines, List<EndorsementCard> cards, Dictionary<string, ImageSource?> images,
+        Dictionary<string, string> errors, ShiftTimes shifts, string shiftKey, bool showActions)
+    {
+        var result = new List<EndorsementCard>();
+        bool InShift(DateTime? t) => t.HasValue && ShiftClock.KeyAt(t.Value, shifts) == shiftKey;
+        foreach (var card in cards)
+        {
+            try
+            {
+                var m = machines.FirstOrDefault(x => x.Pc + "|" + x.Sender == card.Key);
+                var runs = m == null ? new List<RecipeRun>() : EndorsementXlsx.RunsInShift(m, InShift).Where(r => r.Recipe.Length > 0).ToList();
+                if (m == null || runs.Count < 2) { result.Add(card); continue; }
+
+                var first = BuildCard(m, images, errors, shifts, shiftKey, showActions);
+                first.ShiftLabel += "   |   RECIPES: " + string.Join("; ", runs.Select(r => r.Recipe)) + "  (Master / Calibration of each recipe on the next pages)";
+                result.Add(first);
+                foreach (var run in runs) result.Add(BuildRecipeCard(m, run, images, errors, shifts, shiftKey, showActions, InShift));
+            }
+            catch (Exception ex)
+            {
+                ErrorTrap.Log("Endorsement recipe pages", ex);
+                if (!result.Contains(card)) result.Add(card);
+            }
+        }
+        return result;
+    }
+
+    /// <summary>Pahina ng isang recipe: Master at Calibration ng recipe na iyon lang. Ang ibang bahagi ay nasa unang pahina ng machine.</summary>
+    private EndorsementCard BuildRecipeCard(EndorsementMachine m, RecipeRun run, Dictionary<string, ImageSource?> images, Dictionary<string, string> errors,
+        ShiftTimes shifts, string shiftKey, bool showActions, Func<DateTime?, bool> inShift)
+    {
+        var c = BuildCard(m, images, errors, shifts, shiftKey, showActions);
+        c.ShiftLabel += "   |   RECIPE: " + run.Recipe;
+
+        bool masterIn = EndorsementXlsx.RunMasterIn(m, run, inShift);
+        bool calIn = EndorsementXlsx.RunCalIn(m, run, inShift);
+
+        // Master ng recipe na ito
+        c.MasterLines = masterIn ? BuildMasterLines(run.MasterRows) : new List<MasterLine>();
+        c.MasterRecord = masterIn && !string.IsNullOrWhiteSpace(run.MasterRecord) ? "Record: " + run.MasterRecord : "";
+        c.MasterText = masterIn ? $"Last Master: {(run.MasterStatus.Length > 0 ? run.MasterStatus : "-")} on {Time(run.MasterTime)}" : "No Master of this recipe in this shift.";
+        c.MasterImage = null; c.MasterImageNote = "";
+        if (masterIn && run.MasterImage != null && images.TryGetValue(run.MasterImage, out var mi)) c.MasterImage = mi;
+        c.MasterFile = masterIn && run.MasterFile != null ? run.MasterFile : "";
+        c.MasterFileName = c.MasterFile.Length > 0 ? Path.GetFileName(c.MasterFile) + "   (updated " + Time(File.GetLastWriteTime(c.MasterFile)) + ")" : "";
+
+        // Calibration ng recipe na ito
+        c.CalibrationLines = calIn ? BuildMasterLines(run.CalRows) : new List<MasterLine>();
+        c.CalibrationRecord = calIn && !string.IsNullOrWhiteSpace(run.CalRecord) ? "Record: " + run.CalRecord : "";
+
+        // KPI: Last Master, Last Calibration, Worst Slider ng recipe na ito
+        var kMaster = new EndorsementKpi { Label = "LAST MASTER", Brush = Res("MutedBrush"), Sub = "No Master of this recipe" };
+        if (masterIn) { kMaster.Value = run.MasterStatus.Length > 0 ? run.MasterStatus : "-"; kMaster.Brush = StatusWordBrush(run.MasterStatus); kMaster.Sub = ShortTime(run.MasterTime); }
+        var kCal = new EndorsementKpi { Label = "LAST CALIBRATION", Brush = Res("MutedBrush"), Sub = "No Calibration of this recipe" };
+        if (calIn) { kCal.Value = run.CalStatus.Length > 0 ? run.CalStatus : "-"; kCal.Brush = StatusWordBrush(run.CalStatus); kCal.Sub = ShortTime(run.CalTime); }
+        var kWorst = new EndorsementKpi { Label = "WORST SLIDER", Brush = Res("MutedBrush"), Sub = "No Master reading" };
+        var worst = masterIn ? run.MasterRows.Where(r => r.Diff.HasValue).OrderByDescending(r => Math.Abs(r.Diff!.Value)).FirstOrDefault() : null;
+        if (worst != null) { kWorst.Value = worst.Barcode; kWorst.Brush = LevelWordBrush(worst.Level ?? ""); kWorst.Sub = "diff " + Num(worst.Diff); }
+        c.Kpis = new List<EndorsementKpi> { kMaster, kCal, kWorst };
+
+        // ang ibang bahagi ay nasa unang pahina ng machine (hindi inuulit sa bawat recipe)
+        const string onFirst = "On the first page of this machine.";
+        c.TrendNativeFactory = null; c.MasterTrendNativeFactory = null;
+        c.TrendImage = null; c.TrendLatestImage = null; c.TrendMetrics = new(); c.MasterTrendMetrics = new();
+        c.TrendFile = ""; c.TrendOpenFile = ""; c.TrendImageNote = ""; c.TrendLatestNote = ""; c.MasterTrendNote = "";
+        c.TrendText = "Trend and Master trend: " + onFirst;
+        c.HasLots = false; c.LotText = "Lots: " + onFirst; c.LotLines = new(); c.LotMore = ""; c.LotSummary = ""; c.LotTags = ""; c.LotNow = ""; c.LotUpdated = "";
+        c.MasterRep = new RepeatBlock { Title = "MASTER REPEATABILITY", NoDataText = onFirst };
+        c.CalRep = new RepeatBlock { Title = "CALIBRATION REPEATABILITY", NoDataText = onFirst };
+        return c;
     }
 
     /// <summary>
