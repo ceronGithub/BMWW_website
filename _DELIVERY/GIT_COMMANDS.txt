@@ -1,6 +1,6 @@
 cd <path ng repo>
 git checkout slider_lapping
 git pull origin slider_lapping
-git add RecipeBox.cs RecipeHistory.cs MasterAnalysis.cs CalibrationAnalysis.cs MasterView.xaml MasterView.xaml.cs CalibrationView.xaml CalibrationView.xaml.cs TrendAnalysis.cs TrendExport.cs TrendView.xaml TrendView.xaml.cs TASKS.md docs/TASKS.md _DELIVERY/COMMIT_MESSAGE.txt _DELIVERY/GIT_COMMANDS.txt
-git commit -m "Sheet5 #182 (2): recipe dropdown sa Repeatability at Trend, recipe label sa Correl records at Compare"
+git add Dashboard/DashRecipe.cs Dashboard/DashLoader.cs Dashboard/DashModels.cs Dashboard/MainWindow.xaml Dashboard/MainWindow.xaml.cs Dashboard/BMWW_server_reader.ps1 LotView.xaml LotView.xaml.cs TASKS.md docs/TASKS.md _DELIVERY/COMMIT_MESSAGE.txt _DELIVERY/GIT_COMMANDS.txt
+git commit -m "Sheet5 #182: Dashboard recipe dropdown (About machines, Endorsement) at Lot tracking recipe filter"
 git push origin slider_lapping
