@@ -1,6 +1,6 @@
-Sheet5 #182 (1): Trend, Master Trend, Repeatability at Compare kada recipe
+Sheet5 #182 (2): recipe dropdown sa Repeatability at Trend, recipe label sa Correl records at Compare
 
-- Compare vs previous (Master / Calibration): previous record must have the same recipe as the current record (RecipeHistory); no recipe = old behaviour
-- Repeatability (Master / Calibration): one recipe per result (recipe of the latest record in range), Recipe stat + note, file named ...@[Recipe].xlsx, Recipe line in Excel
-- Trend: one recipe per Run Trend; export to [trend]\trend\[recipe]\ and keep the old location as a copy of the latest recipe (Dashboard / Endorsement keep working)
-- Master trend: separate master_trend.xlsx / png per recipe in [master_trend]\[recipe]\; old location = copy of latest recipe
+- add RecipeBox (recipe dropdown: Latest recipe + recorded recipes)
+- Master / Calibration Repeatability and Trend: Recipe dropdown; Master trend on screen follows the chosen recipe; auto runs always use the latest recipe
+- Trend export: old location only updated for the current recipe, chosen older recipe goes to its own recipe folder
+- Correl: Recipe stat and recipe in the Records of the day list; Compare: Recipe stat (same as previous)

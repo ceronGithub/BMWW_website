@@ -648,11 +648,19 @@ public static class CalibrationAnalysis
     }
 
     /// <summary>Sheet5 #182: Repeatability kada RECIPE (tingnan ang MasterAnalysis.ApplyRecipeFilter). Tawagin bago ang ApplyShiftMode.</summary>
-    public static RangeResult ApplyRecipeFilter(RangeResult result, Func<DateTime, string> recipeAt)
+    public static RangeResult ApplyRecipeFilter(RangeResult result, Func<DateTime, string> recipeAt, string chosenRecipe = "")
     {
         var tagged = result.Columns.Select(c => (Col: c, Recipe: (recipeAt(c.Time) ?? "").Trim())).ToList();
         if (tagged.Count == 0) return result;
         var latest = tagged.OrderBy(x => x.Col.Time).Last();
+        // piniling recipe sa dropdown (blangko = ang pinakabagong recipe sa saklaw)
+        var chosenKey = ExportService.RecipeKey(chosenRecipe);
+        if (chosenKey.Length > 0)
+        {
+            var match = tagged.Where(x => ExportService.RecipeKey(x.Recipe) == chosenKey).OrderBy(x => x.Col.Time).LastOrDefault();
+            if (match.Col == null) throw new CalibrationError("noRecordInShift", $"No record with recipe {chosenRecipe.Trim()} in the selected dates.");
+            latest = match;
+        }
         var key = ExportService.RecipeKey(latest.Recipe);
         if (key.Length == 0) return result;
 

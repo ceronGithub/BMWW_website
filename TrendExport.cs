@@ -146,7 +146,9 @@ public static class TrendExport
 
                 // Sheet5 #182: kada RECIPE ang trend. Ang dating lugar ay nananatiling kopya ng pinakabagong recipe (binabasa ng Dashboard / Endorsement),
                 // at may sarili ring subfolder [trend]\[recipe]\ ang recipe para hindi mapalitan ng ibang recipe.
-                var folders = new List<string> { TrendFolder(target) };
+                // (ang dating lugar ay para sa recipe na ginagamit ngayon lang, para hindi mapalitan ng mas lumang recipe na piniling i-export)
+                var folders = new List<string>();
+                if (rk.Length == 0 || rk == ExportService.RecipeKey(RecipeHistory.At(s, DateTime.Now))) folders.Add(TrendFolder(target));
                 if (rk.Length > 0) folders.Add(Path.Combine(TrendFolder(target), rk));
 
                 foreach (var tf in folders)
@@ -337,7 +339,7 @@ public static class TrendExport
     /// Sec 6.3 - checker: kung may umiiral nang master_trend.xlsx (una ang Saving path, saka ang Server path), basahin ito
     /// para maipakita sa result. Walang sinusulat. Walang file = walang laman ang Merged.
     /// </summary>
-    public static MasterTrendResult LoadMasterTrend(AppSettings s)
+    public static MasterTrendResult LoadMasterTrend(AppSettings s, string? recipe = null)
     {
         var result = new MasterTrendResult();
         var scratch = new MasterTrendResult();      // ang error ng Targets ay hindi mahalaga dito
@@ -347,7 +349,7 @@ public static class TrendExport
             {
                 var path = Path.Combine(MasterTrendFolder(target), MasterTrendName);
                 // Sheet5 #182: ang master_trend ng recipe na ginagamit ngayon (kung meron na), kung wala ang dating lugar
-                var rk = ExportService.RecipeKey(RecipeHistory.At(s, DateTime.Now));
+                var rk = recipe == null ? ExportService.RecipeKey(RecipeHistory.At(s, DateTime.Now)) : ExportService.RecipeKey(recipe);
                 if (rk.Length > 0)
                 {
                     var byRecipe = Path.Combine(MasterTrendFolder(target), rk, MasterTrendName);

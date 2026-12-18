@@ -259,6 +259,10 @@
                             <ComboBoxItem Content="Morning" Tag="Morning"/>
                             <ComboBoxItem Content="Night" Tag="Night"/>
                         </ComboBox>
+                        <TextBlock Text="Recipe" FontWeight="SemiBold" VerticalAlignment="Center" Margin="24,0,10,0"/>
+                        <ComboBox x:Name="RangeRecipe" Width="260" VerticalAlignment="Center" SelectedIndex="0" PreviewMouseDown="Recipe_PreviewMouseDown">
+                            <ComboBoxItem Content="Latest recipe" Tag=""/>
+                        </ComboBox>
                     </StackPanel>
 
                     <Button x:Name="RangeButton" Content="MASTER REPEATABILITY" Style="{StaticResource PrimaryButton}"

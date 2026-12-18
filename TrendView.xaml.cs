@@ -268,6 +268,7 @@ public partial class TrendView : UserControl
         var progress = new Progress<string>(text => ShowStatus(TrendStatus, text));
         var folder = SourceFolder;
         var shifts = Shifts;
+        var recipePick = RecipeBox.Chosen(TrendRecipe);      // Sheet5 #182 (blangko = pinakabagong recipe)
 
         try
         {
@@ -281,7 +282,7 @@ public partial class TrendView : UserControl
             }
 
             _run = run.Value!;
-            _trendRecipe = TrendAnalysis.KeepLatestRecipe(_settings, _run, out var recipeNote);      // Sheet5 #182: iisang recipe kada Trend
+            _trendRecipe = TrendAnalysis.KeepLatestRecipe(_settings, _run, out var recipeNote, recipePick);      // Sheet5 #182: iisang recipe kada Trend
             _overrides = TrendOverrides.Load();
             ShowStatus(TrendStatus, recipeNote, recipeNote.Length > 0 ? Res("MutedBrush") : null);
             ShowStatus(ExportStatus, "");
@@ -319,6 +320,7 @@ public partial class TrendView : UserControl
         var today = DateTime.Today;
         TrendEnd.SelectedDate = today;
         TrendStart.SelectedDate = today.AddMonths(-1);      // 1 month + today
+        TrendRecipe.SelectedIndex = 0;                      // Sheet5 #182: auto = pinakabagong recipe
         await RunTrendAsync();
 
         if (_run != null && _points.Count > 0) await ExportAsync();
@@ -327,9 +329,21 @@ public partial class TrendView : UserControl
     /// <summary>
     /// Sec 6.3 - pagbukas ng app: kung may umiiral nang master_trend sa saving o server, ipakita sa result.
     /// </summary>
+    // Sheet5 #182: dropdown ng recipe (nauuna ang pagpuno bago bumukas ang listahan)
+    private void Recipe_PreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e) => RecipeBox.Fill(TrendRecipe, _settings);
+
+    /// <summary>Master trend ng piniling recipe (kung wala pang file ng recipe na iyon, ang ibinigay na resulta).</summary>
+    private static MasterTrendResult MasterFor(AppSettings s, string recipe, MasterTrendResult fallback)
+    {
+        if (ExportService.RecipeKey(recipe).Length == 0) return fallback;
+        var res = TrendExport.LoadMasterTrend(s, recipe);
+        return res.Merged.Count > 0 ? res : fallback;
+    }
+
     public async Task ShowExistingMasterAsync(AppSettings s)
     {
         _settings = s;
+        RecipeBox.Fill(TrendRecipe, s);      // Sheet5 #182
         var res = await Task.Run(() => ErrorTrap.Run("Master trend", () => TrendExport.LoadMasterTrend(s)));
         if (res.Ok && res.Value!.Merged.Count > 0) ShowMasterCharts(res.Value, s);
     }
@@ -753,6 +767,7 @@ public partial class TrendView : UserControl
         try
         {
             var settings = _settings;
+            var pickedRecipe = RecipeBox.Chosen(TrendRecipe);      // Sheet5 #182
             var overrides = TrendOverrides.Load();
             var folder = SourceFolder;
             var shifts = Shifts;
@@ -771,7 +786,7 @@ public partial class TrendView : UserControl
                     pts => RenderMasterPicture(settings, pts), pts => RenderMasterMetricPictures(settings, pts));
             });
             ShowExportResult(res, MasterStatus);
-            ShowMasterCharts(res, settings);
+            ShowMasterCharts(MasterFor(settings, pickedRecipe, res), settings);
             ok = res.Errors.Count == 0;
         }
         catch (Exception ex)
@@ -855,7 +870,7 @@ public partial class TrendView : UserControl
             });
 
             ShowExportResult(res);
-            if (master != null) ShowMasterCharts(master, settings);
+            if (master != null) ShowMasterCharts(MasterFor(settings, recipe, master), settings);
             if (pictureError != null) ExportStatus.Text += "\nThe chart picture could not be saved: " + pictureError;
             ok = res.Errors.Count == 0 && pictureError == null;
         }

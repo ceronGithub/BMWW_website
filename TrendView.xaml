@@ -105,7 +105,11 @@
                         <TextBlock Text="Start date" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                         <DatePicker x:Name="TrendStart" Width="150" VerticalAlignment="Center" Margin="0,0,18,0"/>
                         <TextBlock Text="End date" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <DatePicker x:Name="TrendEnd" Width="150" VerticalAlignment="Center" Margin="0,0,24,0"/>
+                        <DatePicker x:Name="TrendEnd" Width="150" VerticalAlignment="Center" Margin="0,0,18,0"/>
+                        <TextBlock Text="Recipe" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <ComboBox x:Name="TrendRecipe" Width="220" VerticalAlignment="Center" Margin="0,0,24,0" SelectedIndex="0" PreviewMouseDown="Recipe_PreviewMouseDown">
+                            <ComboBoxItem Content="Latest recipe" Tag=""/>
+                        </ComboBox>
                         <Button x:Name="RunButton" Content="RUN TREND" Style="{StaticResource PrimaryButton}"
                                 MinWidth="140" Padding="12,9" Click="Run_Click"/>
                         <Button x:Name="ResetAllButton" Content="RESET ALL SET" Style="{StaticResource GhostButton}"

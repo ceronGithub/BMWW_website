@@ -769,14 +769,15 @@ public static class MasterAnalysis
     }
 
     /// <summary>Isang linya ng record sa listahan: oras | shift | file | R Square at status.</summary>
-    public static string DescribeOption(RecordOption o, string fileLabel)
+    public static string DescribeOption(RecordOption o, string fileLabel, string recipe = "")
     {
         string shift = o.Shift ?? "Outside shift";
         // Night na lampas hatinggabi: sabihin kung anong araw ng shift ito kabilang
         if (o.Shift != null && o.ShiftDay != null && o.ShiftDay != o.Date.ToString("yyyy-MM-dd"))
             shift += $" (of {o.ShiftDay})";
         var r2 = o.RSquared.HasValue ? $"R\u00B2 {o.RSquared.Value.ToString("F4", CultureInfo.InvariantCulture)} {o.Status}" : "R\u00B2 -";
-        return $"{MasterCsv.FormatDateTime(o.Date, true)}  |  {shift}  |  {fileLabel}  |  {r2}";
+        var rec = (recipe ?? "").Trim().Length > 0 ? $"  |  {recipe.Trim()}" : "";       // Sheet5 #182: recipe ng record
+        return $"{MasterCsv.FormatDateTime(o.Date, true)}  |  {shift}  |  {fileLabel}  |  {r2}{rec}";
     }
 
     /// <summary>"3 records: 1 Morning, 2 Night" para sa mensahe ng listahan.</summary>
@@ -924,11 +925,19 @@ public static class MasterAnalysis
     /// Sheet5 #182: Repeatability kada RECIPE. Iisang recipe lang ang kinukuwenta (ang recipe ng pinakabagong record sa saklaw); ang ibang recipe
     /// ay hindi hinahalo. Walang recipe info (walang Data source 5) = walang pagbabago. Tawagin bago ang ApplyShiftMode.
     /// </summary>
-    public static RangeResult ApplyRecipeFilter(RangeResult result, Func<DateTime, string> recipeAt)
+    public static RangeResult ApplyRecipeFilter(RangeResult result, Func<DateTime, string> recipeAt, string chosenRecipe = "")
     {
         var tagged = result.Columns.Select(c => (Col: c, Recipe: (recipeAt(c.Time) ?? "").Trim())).ToList();
         if (tagged.Count == 0) return result;
         var latest = tagged.OrderBy(x => x.Col.Time).Last();
+        // piniling recipe sa dropdown (blangko = ang pinakabagong recipe sa saklaw)
+        var chosenKey = ExportService.RecipeKey(chosenRecipe);
+        if (chosenKey.Length > 0)
+        {
+            var match = tagged.Where(x => ExportService.RecipeKey(x.Recipe) == chosenKey).OrderBy(x => x.Col.Time).LastOrDefault();
+            if (match.Col == null) throw new MasterError("noRecordInShift", $"No record with recipe {chosenRecipe.Trim()} in the selected dates.");
+            latest = match;
+        }
         var key = ExportService.RecipeKey(latest.Recipe);
         if (key.Length == 0) return result;
 

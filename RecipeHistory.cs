@@ -109,6 +109,27 @@ public static class RecipeHistory
         }
     }
 
+    /// <summary>Lahat ng recipe na nakatala (walang doble), pinakabago muna. Pang-dropdown ng recipe.</summary>
+    public static List<string> All(AppSettings s)
+    {
+        try
+        {
+            lock (Gate)
+            {
+                EnsureLoaded(s);
+                var result = new List<string>();
+                foreach (var e in _list!.OrderByDescending(x => x.Time))
+                    if (e.Recipe.Trim().Length > 0 && !result.Contains(e.Recipe, StringComparer.Ordinal)) result.Add(e.Recipe);
+                return result;
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Recipe history list", ex);
+            return new List<string>();
+        }
+    }
+
     /// <summary>Ang recipe na ginagamit sa oras na ito. Blangko kung wala pang talaan (hal. walang Data source 5).</summary>
     public static string At(AppSettings s, DateTime time)
     {

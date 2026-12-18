@@ -229,12 +229,19 @@ public static class TrendAnalysis
     /// Sheet5 #182: Trend kada RECIPE. Iisang recipe lang ang laman ng Run Trend: ang recipe ng pinakabagong record sa saklaw; ang ibang recipe ay hindi
     /// hinahalo. Ibinabalik ang recipe (blangko = walang Data source 5, walang binago) at ang paalala kung may naiwan.
     /// </summary>
-    public static string KeepLatestRecipe(AppSettings s, TrendRun run, out string note)
+    public static string KeepLatestRecipe(AppSettings s, TrendRun run, out string note, string chosenRecipe = "")
     {
         note = "";
         if (run.Records.Count == 0) return "";
         var tagged = run.Records.Select(r => (Rec: r, Recipe: (RecipeHistory.At(s, r.Time) ?? "").Trim())).ToList();
         var latest = tagged.OrderBy(x => x.Rec.Time).Last();
+        var chosenKey = ExportService.RecipeKey(chosenRecipe);       // piniling recipe sa dropdown (blangko = pinakabago)
+        if (chosenKey.Length > 0)
+        {
+            var match = tagged.Where(x => ExportService.RecipeKey(x.Recipe) == chosenKey).OrderBy(x => x.Rec.Time).LastOrDefault();
+            if (match.Rec == null) { note = $"No record with recipe {chosenRecipe.Trim()} in the selected dates."; run.Records = new List<TrendRecord>(); return chosenRecipe.Trim(); }
+            latest = match;
+        }
         var key = ExportService.RecipeKey(latest.Recipe);
         if (key.Length == 0) return "";
 

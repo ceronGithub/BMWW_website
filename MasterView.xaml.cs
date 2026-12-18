@@ -199,6 +199,7 @@ public partial class MasterView : UserControl
     public void Refresh(AppSettings s)
     {
         _settings = s;
+        RecipeBox.Fill(RangeRecipe, s);      // Sheet5 #182
         var path = (s.DataSource1 ?? "").Trim();
         CorrelDatePicker.DisplayDateEnd = DateTime.Today;
         if (CorrelDatePicker.SelectedDate == null) CorrelDatePicker.SelectedDate = DateTime.Today;
@@ -449,7 +450,7 @@ public partial class MasterView : UserControl
         _pendingShift = shift;
 
         RecordPick.ItemsSource = list.Options.Select(o => new RecordChoice(o,
-            MasterAnalysis.DescribeOption(o, o.FileName))).ToList();
+            MasterAnalysis.DescribeOption(o, o.FileName, RecipeHistory.At(_settings, o.Date)))).ToList();
         RecordPick.SelectedIndex = 0;
         RecordPickNote.Text = $"{list.Options.Count} Master records found on {date:yyyy-MM-dd} ({ShiftLabel(shift)}): {MasterAnalysis.CountByShift(list.Options)}. " +
                               (shift == MasterAnalysis.ShiftAll ? "Includes the Night shift records after midnight. " : "") +
@@ -508,6 +509,8 @@ public partial class MasterView : UserControl
         AddStat(CorrelStatPanel, "R Square", r.Regression.RSquared.ToString("F4", CultureInfo.InvariantCulture));
         AddStat(CorrelStatPanel, "Record", MasterCsv.FormatDateTime(r.RecordDate, true));
         AddStat(CorrelStatPanel, "Shift", MasterAnalysis.GetShiftOf(r.RecordDate, Shifts)?.Name ?? "Outside shift");
+        var recipeNow = RecipeHistory.At(_settings, r.RecordDate);
+        if (recipeNow.Length > 0) AddStat(CorrelStatPanel, "Recipe", recipeNow);      // Sheet5 #182
         AddStat(CorrelStatPanel, "File", r.FileName);
         AddStat(CorrelStatPanel, "Actual AVG", N(r.ActualAverage, 6));
         AddStat(CorrelStatPanel, "Master AVG", N(r.MasterAverage, 6));
@@ -568,6 +571,10 @@ public partial class MasterView : UserControl
     }
 
     private async void Compare_Click(object sender, RoutedEventArgs e) => await RunCompareAsync();
+
+    // Sheet5 #182: dropdown ng recipe ng Repeatability (nauuna ang pagpuno bago bumukas ang listahan)
+    private void Recipe_PreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e) => RecipeBox.Fill(RangeRecipe, _settings);
+
 
     private async Task RunCompareAsync()
     {
@@ -686,6 +693,8 @@ public partial class MasterView : UserControl
         AddStat(CompareStatPanel, "Status", $"{c.Previous.Status} \u2192 {c.Current.Status}", StatusBrush(c.Current.Status));
         AddStat(CompareStatPanel, "Worse / Better / Same", $"{c.Summary.WorseCount} / {c.Summary.BetterCount} / {c.Summary.SameCount}");
         AddStat(CompareStatPanel, "Previous record", $"{MasterCsv.FormatDateTime(c.Previous.RecordDate, true)}  ({c.Previous.FileName})");
+        var recipeCmp = RecipeHistory.At(_settings, c.Current.RecordDate);
+        if (recipeCmp.Length > 0) AddStat(CompareStatPanel, "Recipe", recipeCmp + (RecipeHistory.At(_settings, c.Previous.RecordDate) == recipeCmp ? " (same as previous)" : ""));      // Sheet5 #182
         AddStat(CompareStatPanel, "Biggest increase",
             c.Summary.BiggestIncrease == null ? "-" : $"{c.Summary.BiggestIncrease.Barcode} ({Signed(c.Summary.BiggestIncrease.Change)})");
         AddStat(CompareStatPanel, "Verdict",
@@ -776,6 +785,7 @@ public partial class MasterView : UserControl
         var folder = SourceFolder;
         bool byShift = ModeShift.IsChecked == true;
         var shiftFilter = ShiftOf(RangeShift);
+        var recipePick = RecipeBox.Chosen(RangeRecipe);      // Sheet5 #182 (blangko = pinakabagong recipe)
         var shifts = _settings.Shifts ?? new ShiftTimes();
         RangePanel.Visibility = Visibility.Collapsed;
         ShowStatus(RangeStatus, "Reading Master files...", Res("MutedBrush"));
@@ -787,7 +797,7 @@ public partial class MasterView : UserControl
             {
                 var r = MasterAnalysis.AnalyzeRange(folder, start, end, progress);
                 r = MasterAnalysis.ApplyShiftFilter(r, shiftFilter, shifts);
-                r = MasterAnalysis.ApplyRecipeFilter(r, d => RecipeHistory.At(_settings, d));      // Sheet5 #182
+                r = MasterAnalysis.ApplyRecipeFilter(r, d => RecipeHistory.At(_settings, d), recipePick);      // Sheet5 #182
                 return byShift ? MasterAnalysis.ApplyShiftMode(r, shifts) : r;
             }));
             if (!run.Ok)
@@ -1013,6 +1023,7 @@ public partial class MasterView : UserControl
             RangeEnd.SelectedDate = end;
             RangeStart.SelectedDate = end.AddDays(-MasterConfig.RangeDefaultDays);
             ModeShift.IsChecked = true;
+            RangeRecipe.SelectedIndex = 0;      // Sheet5 #182: auto = pinakabagong recipe
             foreach (var item in RangeShift.Items.OfType<ComboBoxItem>())
                 if ((item.Tag as string) == shiftName) RangeShift.SelectedItem = item;
 
