@@ -1072,6 +1072,10 @@ public sealed class LotShiftView
         fields.Children.Add(Label("REMARKS")); fields.Children.Add(rem);
         fields.Children.Add(Label("TAG")); fields.Children.Add(tagBox);
         fields.Children.Add(save);
+        var fixBarcode = new Button { Content = "FIX BARCODE...", Style = (Style)Application.Current.FindResource("GhostButton"), HorizontalAlignment = HorizontalAlignment.Left, MinWidth = 120, Margin = new Thickness(0, 10, 0, 0), Visibility = Visibility.Collapsed };
+        fixBarcode.ToolTip = "This lot has NO BARCODE: enter the barcode or an override reason (BMWW applies it).";
+        fixBarcode.Click += (_, _) => { if (cur != null) { BarcodeFixWindow.Open(Window.GetWindow(fields), cur); Redraw(); } };      // BARCODE-05 (#3)
+        fields.Children.Add(fixBarcode);
         fields.Children.Add(status);
 
         void Say(string text, bool bad = false) { status.Text = text; status.Foreground = R(bad ? "BadBrush" : "OkBrush"); }
@@ -1156,6 +1160,7 @@ public sealed class LotShiftView
             }
             finally { loading = false; }
             fields.IsEnabled = !r.IsPrevious && !ViewerMode.BmwwViewer;       // VW-03: viewer PC = naka-disable ang MODIFY
+            fixBarcode.Visibility = r.NeedsBarcode ? Visibility.Visible : Visibility.Collapsed;      // BARCODE-05 (#3)
             status.Text = "";
             hint.Text = ViewerMode.BmwwViewer ? ViewerMode.ReadOnlyMessage : r.IsPrevious ? "This is a PREVIOUS row (earlier shift or machine): locked. Click a latest row to modify it." : "Bar type and Tag save when you pick; Operator and Remarks save with SAVE (or Enter / click away).";
         }

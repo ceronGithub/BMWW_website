@@ -76,6 +76,11 @@ public class LotRow
     public string Source { get; set; } = "";
     public string Barcode { get; set; } = "";
     public bool Unknown { get; set; }                  // UNKNOWN-n: walang barcode (naka-flag)
+    // BARCODE-01: dahilan ng OVERRIDE (walang barcode pero pinayagan ng user). Blangko = hindi nag-override.
+    public string OverrideReason { get; set; } = "";
+    public bool BarcodeExempt { get; set; }             // BARCODE-02: lumang UNKNOWN na lot (bago ang rule); hindi hinihingan ng barcode at kasama pa rin sa output
+    public DateTime? OverrideAt { get; set; }
+    public string OverrideBy { get; set; } = "";        // "[PC] / [Windows user]"
     public DateTime Start { get; set; }
     public DateTime? End { get; set; }
     public string Status { get; set; } = LotConfig.Ongoing;
@@ -118,7 +123,18 @@ public class LotRow
     public string BlockEdit { get; set; } = "";
     public int? MeasNoEdit { get; set; }
 
-    [JsonIgnore] public string BarcodeText => Unknown ? Barcode + "  (no barcode)" : Barcode;
+    /// <summary>BARCODE-01: walang barcode at walang override = "NO BARCODE"; hindi isinasama sa group Excel at Endorsement hangga't hindi naaayos.</summary>
+    [JsonIgnore] public bool NeedsBarcode => Unknown && !BarcodeExempt && OverrideReason.Trim().Length == 0;
+    [JsonIgnore] public bool HasOverride => Unknown && OverrideReason.Trim().Length > 0;
+    /// <summary>BARCODE-05 (#1): oras ng pagtatapos (o simula kung wala pang END).</summary>
+    [JsonIgnore] public DateTime Finished => End ?? Start;
+    /// <summary>BARCODE-05 (#1): DONE na lot na kalalabas lang (huling LotTracker.RecentDone); hindi kasama ang mga luma.</summary>
+    [JsonIgnore] public bool IsRecentDone => Status == LotConfig.Done && DateTime.Now - Finished <= LotTracker.RecentDone;
+    /// <summary>BARCODE-05 (#1): NO BARCODE na dapat ipaalam ngayon: ONGOING, o DONE na kalalabas lang (para hindi tahimik na mawala sa Excel / Endorsement).</summary>
+    [JsonIgnore] public bool NeedsBarcodeNow => NeedsBarcode && (IsOngoing || IsRecentDone);
+    [JsonIgnore] public string BarcodeText => !Unknown ? Barcode : HasOverride ? Barcode + "  (override)" : Barcode + "  (no barcode)";
+    /// <summary>Remarks para sa Excel: ang Note ng user + ang dahilan ng override (kung mayroon).</summary>
+    [JsonIgnore] public string RemarksText => HasOverride ? ((Note ?? "").Trim().Length > 0 ? Note + " | " : "") + "OVERRIDE: " + OverrideReason.Trim() : Note ?? "";
     [JsonIgnore] public string StartText => LotFormat.Time(Start);
     [JsonIgnore] public string EndText => End.HasValue ? LotFormat.Time(End.Value) : "";
     [JsonIgnore] public string AverageText => Average.HasValue ? Average.Value.ToString("0.0000", CultureInfo.InvariantCulture) : "";
@@ -166,6 +182,8 @@ public class LotState
 {
     public DateTime UpdatedAt { get; set; }
     public int NextUnknown { get; set; }
+    public bool BarcodeRuleOn { get; set; }              // BARCODE-02: true = naipatupad na ang barcode rule (ang mga lumang UNKNOWN ay BarcodeExempt na)
+    public DateTime? BarcodeRuleSince { get; set; }      // BARCODE-05 (#2): petsa ng unang takbo ng rule; ang DONE na lot na natapos bago nito ay exempt. Nasa barcode_rule.json din (Saving at Server)
     public List<string> Groups { get; set; } = new();
     public List<LotRow> Rows { get; set; } = new();
 }
@@ -220,6 +238,19 @@ public static class LotFormat
 
     private static readonly Regex UnitName = new(
         @"^(?<w>[A-Za-z0-9]{5})(?<r>[A-Za-z0-9]{2})(?<b>[A-Za-z0-9])$", RegexOptions.Compiled);
+
+    /// <summary>
+    /// BARCODE-05 (#6): suriin ang barcode. Hugis (5 + 2 + 1) at hindi puro pareho / halos pareho (hal. AAAAAAAA). Ibabalik ang mensahe ng mali; null = ayos.
+    /// </summary>
+    public static string? CheckBarcode(string? code)
+    {
+        var c = (code ?? "").Trim();
+        if (Part(c, "w").Length == 0)
+            return "This is not a valid lot barcode (example: 4A25C20A). Scan again, or use OVERRIDE if the bar really has no barcode.";
+        if (c.ToUpperInvariant().Distinct().Count() < 3)
+            return "This barcode looks wrong (almost all the same character, like AAAAAAAA). Scan again.";
+        return null;
+    }
 
     /// <summary>Hatiin ang lot unit: w = Wafer, r = Rowbar No., b = Block. Blangko kung hindi tugma ang barcode (hal. UNKNOWN-1).</summary>
     public static string Part(string barcode, string group)
@@ -593,6 +624,9 @@ public static class LotTracker
         public string? Tag { get; set; }        // null = walang pagbabago; "" = alisin ang tag
         public string? Remarks { get; set; }    // null = walang pagbabago; "" = blangko ang Remarks
         public string? Status { get; set; }     // ONGOING / DONE (galing sa manual na edit sa Excel / CSV; hindi galing sa row_edits.json ng Dashboard)
+        public string? Barcode { get; set; }            // BARCODE-05 (#3): barcode na inilagay sa Dashboard (Fix)
+        public string? OverrideReason { get; set; }     // BARCODE-05 (#3): OVERRIDE na itinakda sa Dashboard (Fix)
+        public string? By { get; set; }                 // BARCODE-05 (#3): "user@PC" ng Dashboard
     }
 
     /// <summary>null = hindi maabot ang server / hindi mabasa (walang babaguhin); walang file = walang laman.</summary>
@@ -621,6 +655,9 @@ public static class LotTracker
                         else if (f.Name.Equals("barType", StringComparison.OrdinalIgnoreCase)) e.BarType = v.Trim();
                         else if (f.Name.Equals("tag", StringComparison.OrdinalIgnoreCase)) e.Tag = v.Trim();
                         else if (f.Name.Equals("remarks", StringComparison.OrdinalIgnoreCase)) e.Remarks = v.Trim();
+                        else if (f.Name.Equals("barcode", StringComparison.OrdinalIgnoreCase)) e.Barcode = v.Trim();
+                        else if (f.Name.Equals("overrideReason", StringComparison.OrdinalIgnoreCase)) e.OverrideReason = v.Trim();
+                        else if (f.Name.Equals("by", StringComparison.OrdinalIgnoreCase)) e.By = v.Trim();
                     }
                     map[p.Name] = e;
                 }
@@ -691,6 +728,7 @@ public static class LotTracker
             if (e.Operator != null && !string.Equals(r.Operator, e.Operator, StringComparison.Ordinal)) { r.Operator = e.Operator; changed = true; }
             if (e.BarType != null && !string.Equals(r.BarType, e.BarType, StringComparison.Ordinal)) { r.BarType = e.BarType; changed = true; }
             if (e.Remarks != null && !string.Equals(r.Note, e.Remarks, StringComparison.Ordinal)) { r.Note = e.Remarks; changed = true; }
+            changed |= ApplyBarcodeEdit(r, e);       // BARCODE-05 (#3): Fix galing sa Dashboard
             if (e.Status != null)
             {
                 var v = e.Status.Trim().ToUpperInvariant();
@@ -711,6 +749,38 @@ public static class LotTracker
             applied.Add(r.Id);
         }
         return changed || applied.Count > 0;
+    }
+
+    /// <summary>
+    /// BARCODE-05 (#3): ang Fix ng Dashboard. May Barcode = itakda ang barcode (balido lang); may OverrideReason = OVERRIDE (para sa lot na walang barcode).
+    /// Nasa history (barcode_history.csv) ang bawat pagbabago.
+    /// </summary>
+    private static bool ApplyBarcodeEdit(LotRow r, RowEdit e)
+    {
+        var by = string.IsNullOrWhiteSpace(e.By) ? "Dashboard" : e.By!.Trim() + " (Dashboard)";
+        if (!string.IsNullOrWhiteSpace(e.Barcode))
+        {
+            var code = e.Barcode!.Trim();
+            if (LotFormat.CheckBarcode(code) != null) { ErrorTrap.Log("Lot row edits", new InvalidDataException("Dashboard barcode ignored (invalid): " + code)); return false; }
+            if (!r.Unknown && string.Equals(r.Barcode, code, StringComparison.OrdinalIgnoreCase)) return false;
+            var old = r.Barcode;
+            var action = r.Unknown ? "SET" : "CHANGE";
+            r.Barcode = code; r.Unknown = false;
+            r.OverrideReason = ""; r.OverrideAt = null; r.OverrideBy = "";
+            AutoGroup(r);
+            BarcodeHistory.Add(action, r, old, code, "", by);
+            return true;
+        }
+        if (!string.IsNullOrWhiteSpace(e.OverrideReason) && r.Unknown)
+        {
+            var reason = e.OverrideReason!.Trim();
+            if (BarcodeOverrideReasons.Check(reason) != null) return false;
+            if (string.Equals(r.OverrideReason.Trim(), reason, StringComparison.Ordinal)) return false;
+            r.OverrideReason = reason; r.OverrideAt = DateTime.Now; r.OverrideBy = by;
+            BarcodeHistory.Add("OVERRIDE", r, r.Barcode, r.Barcode, reason, by);
+            return true;
+        }
+        return false;
     }
 
     /// <summary>Alisin sa row_edits.json ang mga nailapat na (para hindi mabalik ang mga susunod na pagbabago ng user sa BMWW). Ang shiftOperators ay hindi ginagalaw.</summary>
@@ -919,6 +989,119 @@ public static class LotTracker
             catch (Exception ex) { ErrorTrap.Log("Lot tracking load", ex); }
         }
         return new LotState();
+    }
+
+    /// <summary>Gaano katagal pagkatapos matapos ang lot ay "kalalabas lang" pa para sa popup / alert ng NO BARCODE (#1).</summary>
+    public static readonly TimeSpan RecentDone = TimeSpan.FromHours(24);
+
+    public const string BarcodeRuleFile = "barcode_rule.json";
+
+    /// <summary>
+    /// BARCODE-05 (#2): ang petsa ng unang takbo ng barcode rule. Itinatabi sa lot_tracking.json (BarcodeRuleSince) at sa barcode_rule.json ng Saving at Server,
+    /// kaya kahit mabura o ma-reset ang lot_tracking.json, ang pinakamaagang nakitang petsa ang gagamitin. Walang nakita kahit saan = ngayon (unang takbo).
+    /// </summary>
+    public static DateTime ResolveBarcodeRuleSince(AppSettings s, LotState st)
+    {
+        var dirs = new[] { Mirror.SavingDir(s, LotConfig.Folder), Mirror.ServerDir(s, LotConfig.Folder) };
+        var found = new List<DateTime>();
+        if (st.BarcodeRuleSince.HasValue) found.Add(st.BarcodeRuleSince.Value);
+        foreach (var d in dirs)
+        {
+            var t = ReadRuleFile(d);
+            if (t.HasValue) found.Add(t.Value);
+        }
+        var since = found.Count > 0 ? found.Min() : DateTime.Now;
+        foreach (var d in dirs)
+            if (d != null && ReadRuleFile(d) != since) WriteRuleFile(d, since);        // itabi sa wala pa (o mas bago) na kopya
+        return since;
+    }
+
+    private static DateTime? ReadRuleFile(string? dir)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(dir)) return null;
+            var path = Path.Combine(dir, BarcodeRuleFile);
+            if (!File.Exists(path)) return null;
+            using var doc = JsonDocument.Parse(File.ReadAllText(path, Encoding.UTF8));
+            foreach (var p in doc.RootElement.EnumerateObject())
+                if (p.Name.Equals("since", StringComparison.OrdinalIgnoreCase) && p.Value.ValueKind == JsonValueKind.String
+                    && DateTime.TryParse(p.Value.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var t)) return t;
+        }
+        catch (Exception ex) { ErrorTrap.Log("Barcode rule read", ex); }
+        return null;
+    }
+
+    private static void WriteRuleFile(string dir, DateTime since)
+    {
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var path = Path.Combine(dir, BarcodeRuleFile);
+            var temp = path + ".tmp";
+            var body = "{ \"since\": \"" + since.ToString("yyyy-MM-dd'T'HH:mm:ss", CultureInfo.InvariantCulture) + "\" }";
+            File.WriteAllText(temp, body, new UTF8Encoding(false));
+            File.Move(temp, path, true);
+        }
+        catch { /* hindi maabot ngayon (hal. offline ang server): susubukan ulit sa susunod na pagbukas */ }
+    }
+
+    /// <summary>
+    /// BARCODE-02 (Endorsement): hindi pa naka-update ang BMWW ng machine na iyon (walang BarcodeRuleOn), kaya lahat ng UNKNOWN ay exempt.
+    /// Hindi na ito ginagamit ng BMWW Lot tracking mismo (tingnan ang bersyon na may petsa sa ibaba); naka-memory lang ang binabago ng Endorsement.
+    /// </summary>
+    public static bool EnableBarcodeRule(LotState st)
+    {
+        if (st.BarcodeRuleOn) return false;
+        foreach (var r in st.Rows)
+            if (r.Unknown) r.BarcodeExempt = true;
+        st.BarcodeRuleOn = true;
+        return true;
+    }
+
+    /// <summary>
+    /// BARCODE-02 / 05: itakda ang petsa ng rule at i-exempt ang mga lumang lot (tingnan ang ApplyBarcodeExempt).
+    /// Ibabalik ang true kung may binago (kailangang i-save). Ligtas ulit-ulitin.
+    /// </summary>
+    public static bool EnableBarcodeRule(LotState st, DateTime since)
+    {
+        bool changed = false;
+        if (!st.BarcodeRuleOn) { st.BarcodeRuleOn = true; changed = true; }
+        if (st.BarcodeRuleSince != since) { st.BarcodeRuleSince = since; changed = true; }
+        return ApplyBarcodeExempt(st) | changed;
+    }
+
+    /// <summary>
+    /// BARCODE-05 (#2, #9): exempt ay ayon sa PETSA, hindi sa flag lang: ang UNKNOWN na lot na DONE na at natapos BAGO ang BarcodeRuleSince.
+    /// Ang ONGOING ay hindi exempt (hihingan pa rin ng barcode); ang lot na tumatakbo noong nag-update at natapos pagkatapos ay hindi rin exempt.
+    /// Tinatawag sa bawat takbo ng Lot tracking, kaya pati ang mga row na bumalik sa rescan matapos ma-reset ang lot_tracking.json ay naaayos.
+    /// </summary>
+    public static bool ApplyBarcodeExempt(LotState st)
+    {
+        if (!st.BarcodeRuleSince.HasValue) return false;
+        var since = st.BarcodeRuleSince.Value;
+        bool changed = false;
+        foreach (var r in st.Rows)
+            if (r.Unknown && !r.BarcodeExempt && r.Status == LotConfig.Done && r.Finished < since && r.OverrideReason.Trim().Length == 0)
+            {
+                r.BarcodeExempt = true;
+                changed = true;
+            }
+        return changed;
+    }
+
+    /// <summary>
+    /// BARCODE-05 (#6): ibang ONGOING o bagong lot (huling LotTracker.RecentDone) sa machine na ito na ginagamit na ang barcode.
+    /// Babala lang (puwedeng re-measure), hindi hadlang.
+    /// </summary>
+    public static LotRow? FindBarcodeInUse(LotState st, LotRow self, string code)
+    {
+        var c = (code ?? "").Trim();
+        if (c.Length == 0) return null;
+        return st.Rows
+            .Where(r => !ReferenceEquals(r, self) && !r.Unknown && string.Equals(r.Barcode, c, StringComparison.OrdinalIgnoreCase)
+                        && (r.IsOngoing || DateTime.Now - r.Start <= RecentDone))
+            .OrderByDescending(r => r.Start).FirstOrDefault();
     }
 
     public static string ToJson(LotState st) => JsonSerializer.Serialize(st, Opt);

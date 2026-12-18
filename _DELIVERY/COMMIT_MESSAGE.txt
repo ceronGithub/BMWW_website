@@ -1,6 +1,7 @@
-feat(lot): require barcode or override reason for new ongoing lots
+feat(lot): BARCODE-05 - close the remaining NO BARCODE gaps (#1, #2, #3, #5, #6, #8, #9, #11)
 
-- BMWW popup for ongoing lots without barcode (set barcode or override with reason)
-- Dashboard NO BARCODE alert; excluded from group Excel and Endorsement until fixed
-- Existing UNKNOWN lots are exempt (one-time migration), so old data is unchanged
-- Popup does not steal focus; OVERRIDE count in Dashboard; NO BARCODE note in Endorsement Excel and PDF
+- Popup and Dashboard alert also for lots that just finished without a barcode (last 24 h)
+- Exempt by date (barcode_rule.json in Saving and Server), so a reset lot_tracking.json does not turn old lots into NO BARCODE; ongoing lots are still asked
+- Dashboard Fix (alert button and MODIFY panel): set barcode or override through row_edits.json, applied by BMWW
+- Stricter override reason, barcode shape (no AAAAAAAA) and in-use warning; barcode_history.csv logs every change and override
+- Closed red NO BARCODE alert comes back every hour until fixed

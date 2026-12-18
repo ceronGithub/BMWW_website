@@ -1,0 +1,86 @@
+BARCODE-01 hanggang 04: LISTAHAN NG 11 BUTAS
+Petsa: 2026-12-19
+Branch: slider_lapping   Repo: ceronGithub/BMWW_website
+
+Mark:  [x] = TAPOS (nasa v4 / v5 zip)    [~] = PARTIAL    [ ] = HINDI PA GINAGAWA
+Hindi pa na-build / na-test sa Windows ang lahat ng [x] (syntax lang ang nasuri).
+
+==================================================
+MALALAKI
+==================================================
+[x] #1  DONE na lot na NO BARCODE na walang nakakita  (PINAKAMALAKI)   TAPOS (BARCODE-05)
+    Problema: ang popup at ang Dashboard alert ay para lang sa ONGOING. Kung sarado ang BMWW o natapos ang lot
+    bago ang 5-segundong check, magiging DONE na NO BARCODE. Walang popup, walang alert, at tahimik na
+    mawawala sa group Excel at Endorsement.
+    Ginawa: popup at Dashboard alert para sa DONE na NO BARCODE na natapos sa huling 24 oras (hindi para sa mga luma).
+    File: LotTracking.cs, LotView.xaml.cs, BarcodeRequiredWindow.cs, Dashboard/AlertWatch.cs
+
+[x] #2  Reset ng lot_tracking.json   TAPOS (BARCODE-05)
+    Problema: kung nabura o nag-reset ang file, ang mga lumang UNKNOWN na ma-rescan ay bagong row na hindi
+    exempt. Magiging NO BARCODE ang lahat at mawawala sa output.
+    Ginawa: exempt ayon sa petsa (BarcodeRuleSince + barcode_rule.json sa Saving at Server); ApplyBarcodeExempt sa bawat takbo.
+    File: LotTracking.cs, LotView.xaml.cs
+
+[x] #3  Walang paraan sa Dashboard para ayusin   TAPOS (BARCODE-05)
+    Problema: nakikita ng leader ang pulang NO BARCODE alert, pero hindi siya makapagpasok ng barcode o
+    override. Kailangang pumunta sa PC ng machine.
+    Ginawa: Fix button sa pulang alert at FIX BARCODE... sa MODIFY panel; sumusulat sa row_edits.json, ang BMWW ang naglalapat.
+    File: Dashboard/BarcodeFix.cs (bago), AlertCenter.cs, AlertWatch.cs, LotShiftView.cs, RowEdits.cs, DashModels.cs, LotTracking.cs
+
+[x] #4  Bilang ng OVERRIDE sa Dashboard                                  TAPOS (BARCODE-04)
+    Ginawa: bagong card na OVERRIDE sa Dashboard Lot tracking (katabi ng NEEDS ATTENTION), dilaw kapag may laman.
+    File: Dashboard/LotOverview.cs
+    Paalala: ang "Fix" button ay hindi kasama dito; nasa #3.
+
+==================================================
+KATAMTAMAN
+==================================================
+[~] #5  Override na madaling abusuhin   TAPOS ANG (b) (BARCODE-05)
+    Problema: "Test / trial run" o "Other: aaa" ay tatanggapin. Walang password at walang ulat para suriin ng leader.
+    Ginawa: mas mahigpit na dahilan ng override (hindi na tatanggapin ang "aaa") at ulat sa barcode_history.csv (Action = OVERRIDE).
+    HINDI ginawa: password / leader approval. BUKAS PA ANG TANONG: kailangan ba ng password?
+
+[x] #6  Barcode na tama lang ang hugis   TAPOS (BARCODE-05)
+    Problema: ang sinusuri lang ay ang format (5 + 2 + 1 na letra o numero). Tatanggapin ang AAAAAAAA.
+    Hindi rin sinusuri kung ginamit na ang barcode sa ibang lot na sabay.
+    Ginawa: hindi tinatanggap ang AAAAAAAA; babala kapag ginagamit na ng ibang ONGOING / bagong lot (huling 24 oras).
+    File: LotTracking.cs (LotFormat.CheckBarcode, FindBarcodeInUse), BarcodeRequiredWindow.cs, LotView.xaml.cs, Dashboard/BarcodeFix.cs
+
+[x] #7  Popup na nagnanakaw ng focus                                     TAPOS (BARCODE-04)
+    Ginawa: hindi na kinukuha ng popup ang keyboard focus (ShowActivated = false); nasa kanang-itaas ng screen;
+    may tunog at kislap ng taskbar; kailangang i-click muna ng operator ang popup bago mag-scan.
+    File: BarcodeRequiredWindow.cs
+
+[x] #8  Walang history ng pagbabago ng barcode   TAPOS (BARCODE-05)
+    Problema: kapag may nagpalit ng barcode, walang bakas kung ano ang dati at kung sino ang nagpalit.
+    Ginawa: barcode_history.csv sa lot_tracking (Saving at Server): petsa, PC / user, lumang barcode, bagong barcode, dahilan.
+    File: BarcodeHistory.cs (bago), LotView.xaml.cs, LotTracking.cs
+
+==================================================
+MALILIIT
+==================================================
+[x] #9  Lot na tumatakbo sa mismong oras ng update   TAPOS (BARCODE-05)
+    Problema: ang lot na ONGOING na UNKNOWN nang unang buksan ang bagong BMWW ay magiging exempt, kaya
+    walang popup para sa lot na iyon.
+    Ginawa: exempt lang ang DONE na lot na natapos bago ang petsa ng rule; ang ONGOING ay hinihingan pa rin.
+    File: LotTracking.cs
+
+[x] #10 Note sa Endorsement Excel at PDF                                 TAPOS (BARCODE-04)
+    Ginawa: sa Excel, pulang linya na "n lot(s) with NO BARCODE are not included" sa ilalim ng lot table ng
+    bawat machine sheet at ng COMBINE LOT MEASUREMENT. Sa PDF / print / screen, "n NO BARCODE (not included)"
+    sa buod at sa "No lots in this shift." Walang isinusulat kung 0.
+    File: EndorsementXlsx.cs, EndorsementView.xaml.cs, Dashboard/DashEndorsement.cs
+
+[x] #11 Isinasara ang pulang alert sa Dashboard   TAPOS (BARCODE-05)
+    Problema: kapag isinara ng user ang pulang NO BARCODE alert, hindi na ito babalik hangga't hindi nawawala
+    ang kondisyon.
+    Ginawa: ang isinarang pulang alert ay lalabas ulit kada 1 oras hangga't NO BARCODE pa.
+    File: Dashboard/AlertCenter.cs, AlertWatch.cs
+
+==================================================
+BUOD:  TAPOS 10 (#1 hanggang #4, #6 hanggang #11)   PARTIAL 1 (#5: ulat at mahigpit na dahilan lang, walang password)   HINDI PA 0
+==================================================
+
+IBA PANG BUKAS (labas sa 11)
+- Awtomatikong Stop ng machine kapag walang barcode: HINDI pa ginagawa; hinihintay muna ang pagsubok sa #1-#3 sa Windows.
+- Build at test sa Windows: wala pa. Lahat ng BARCODE-01 hanggang 04 ay hindi pa na-build / na-test.

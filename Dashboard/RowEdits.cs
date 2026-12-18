@@ -14,6 +14,9 @@ public class RowEdit
     public string? BarType { get; set; }
     public string? Tag { get; set; }
     public string? Remarks { get; set; }        // Remarks (Note) na itinakda sa Dashboard (MODIFY); "" = blangko
+    public string? Barcode { get; set; }         // BARCODE-05 (#3): barcode na inilagay sa Dashboard (Fix); ilalapat ng BMWW
+    public string? OverrideReason { get; set; }  // BARCODE-05 (#3): OVERRIDE na itinakda sa Dashboard (Fix); ilalapat ng BMWW
+    public string? By { get; set; }              // BARCODE-05 (#3): user@PC na gumawa ng Fix
 }
 
 /// <summary>S5: sino ang huling nagtakda ng TAG ng row. Nananatili ito kahit nailapat na ng BMWW ang edit (ang "rows" lang ang inaalis nito). Version = bilang ng pagbabago ng TAG ng row.</summary>

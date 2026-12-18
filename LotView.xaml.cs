@@ -61,7 +61,7 @@ public partial class LotView : UserControl
         _state = LotTracker.Load(s);
         _started = true;
         RefreshTagBox();
-        var tagsChanged = ApplyTagClear();
+        var tagsChanged = ApplyTagClear() | LotTracker.EnableBarcodeRule(_state, LotTracker.ResolveBarcodeRuleSince(s, _state));      // BARCODE-02 / 05: exempt ayon sa PETSA ng unang takbo (nasa Saving at Server din)
         Render();
         if (tagsChanged) _ = SaveAsync();
 
@@ -79,7 +79,7 @@ public partial class LotView : UserControl
         _settings = s;
         _state = LotTracker.Load(s);
         RefreshTagBox();
-        var tagsChanged = ApplyTagClear();
+        var tagsChanged = ApplyTagClear() | LotTracker.EnableBarcodeRule(_state, LotTracker.ResolveBarcodeRuleSince(s, _state));      // BARCODE-02 / 05: exempt ayon sa PETSA ng unang takbo (nasa Saving at Server din)
         Render();
         if (tagsChanged) _ = SaveAsync();
         _ = TickAsync();
@@ -232,10 +232,12 @@ public partial class LotView : UserControl
             if (!ReferenceEquals(s, _settings)) return;         // nagbago ang settings habang nagbabasa
 
             bool changed = LotTracker.Merge(_state, scan.list, scan.ok2, scan.ok3, scan.ends);
+            changed |= LotTracker.ApplyBarcodeExempt(_state);               // BARCODE-05 (#2, #9): lumang DONE na UNKNOWN (bago ang petsa ng rule) = exempt, pati kapag na-reset ang lot_tracking.json
             changed |= LotTracker.ApplyGroupOverrides(_state, scan.groupOver);
             changed |= MasterUnitMark.Apply(_state.Rows, scan.units, scan.standard);
             var appliedEdits = new List<string>();
             changed |= LotTracker.ApplyRowEdits(_state, scan.rowEdits, appliedEdits);
+            _ = BarcodeHistory.FlushAsync(s);                                // BARCODE-05 (#8): isulat ang history ng Fix galing sa Dashboard
             changed |= LotFileSync.Apply(_state, scan.fileEdits);           // manual na edit sa Excel / CSV = update sa app at Dashboard
             changed |= LotTracker.ApplyShiftOperators(_state, scan.shiftOps, s.Shifts);   // default Operator = shift operator
 
@@ -292,11 +294,77 @@ public partial class LotView : UserControl
             {
                 UpdateInfo();
             }
+            CheckBarcodePrompt();       // BARCODE-01 / 05: ONGOING o kalalabas lang na DONE na lot na walang barcode = popup
         }
         finally
         {
             Interlocked.Exchange(ref _busy, 0);
         }
+    }
+
+    // ---------- BARCODE-01: popup ng BARCODE REQUIRED ----------
+
+    private BarcodeRequiredWindow? _barcodeWin;
+
+    /// <summary>
+    /// Kapag may ONGOING na row na NO BARCODE (walang barcode at walang override), ilabas ang popup (isa lang sa isang pagkakataon).
+    /// Kapag naayos na ang row sa ibang paraan (hal. sa BARCODE box ng table), isara ang popup.
+    /// </summary>
+    private void CheckBarcodePrompt()
+    {
+        if (_barcodeWin != null)
+        {
+            var open = _barcodeWin.Row;
+            if (!open.NeedsBarcode || !_state.Rows.Contains(open))
+            {
+                var w = _barcodeWin;
+                _barcodeWin = null;
+                w.ForceClose();
+            }
+            return;
+        }
+
+        // BARCODE-05 (#1): pati ang DONE na lot na kalalabas lang (hindi ang mga luma); ONGOING muna, saka ang pinakamatagal na naghihintay
+        var row = _state.Rows.Where(r => r.NeedsBarcodeNow).OrderByDescending(r => r.IsOngoing).ThenBy(r => r.Start).FirstOrDefault();
+        if (row == null) return;
+
+        var win = new BarcodeRequiredWindow(row, choice => _ = ApplyBarcodeChoiceAsync(row, choice), code => InUseWarning(row, code));
+        var host = Window.GetWindow(this);
+        if (host != null) host.Closed += (_, _) => win.ForceClose();         // isinasara ang app: huwag harangan
+        _barcodeWin = win;
+        win.Show();
+    }
+
+    /// <summary>BARCODE-05 (#6): babala kung ginagamit na ang barcode ng ibang ONGOING / bagong lot sa machine na ito. Null = walang babala.</summary>
+    private string? InUseWarning(LotRow row, string code)
+    {
+        var other = LotTracker.FindBarcodeInUse(_state, row, code);
+        return other == null ? null
+            : $"This barcode is already used by another {(other.IsOngoing ? "ONGOING" : "recent")} lot ({other.MachineText}, started {other.StartText}).";
+    }
+
+    private async Task ApplyBarcodeChoiceAsync(LotRow row, BarcodeChoice choice)
+    {
+        _barcodeWin = null;
+        if (!string.IsNullOrEmpty(choice.Barcode))
+        {
+            BarcodeHistory.Add(row.Unknown ? "SET" : "CHANGE", row, row.Barcode, choice.Barcode!, "", BarcodeHistory.ThisUser);
+            row.Barcode = choice.Barcode!;
+            row.Unknown = false;
+            row.OverrideReason = ""; row.OverrideAt = null; row.OverrideBy = "";
+            ShowEdit($"Barcode set to {choice.Barcode}.", true);
+        }
+        else if (!string.IsNullOrWhiteSpace(choice.OverrideReason))
+        {
+            row.OverrideReason = choice.OverrideReason!.Trim();
+            row.OverrideAt = DateTime.Now;
+            row.OverrideBy = Environment.MachineName + " / " + Environment.UserName;
+            BarcodeHistory.Add("OVERRIDE", row, row.Barcode, row.Barcode, row.OverrideReason, row.OverrideBy);
+            ShowEdit($"OVERRIDE saved for {row.Barcode}: {row.OverrideReason}", true);
+        }
+        LotTracker.AutoGroup(row);
+        _ = BarcodeHistory.FlushAsync(_settings);
+        await AfterEditAsync();
     }
 
     // ---------- cleanup (Sec 10) ----------
@@ -454,9 +522,11 @@ public partial class LotView : UserControl
         int n2 = _state.Rows.Count(r => r.Source == LotConfig.Ds2);
         int n3 = _state.Rows.Count(r => r.Source == LotConfig.Ds3);
         int ongoing = _state.Rows.Count(r => r.Status == LotConfig.Ongoing);
-        int unknown = _state.Rows.Count(r => r.Unknown);
+        int unknown = _state.Rows.Count(r => r.NeedsBarcode);
+        int overrides = _state.Rows.Count(r => r.HasOverride);
         var text = $"Data source 2: {n2} lots   |   Data source 3: {n3} lots   |   {ongoing} ongoing"
-                 + (unknown > 0 ? $"   |   {unknown} without a barcode (set it below)" : "")
+                 + (unknown > 0 ? $"   |   {unknown} NO BARCODE (set it below; not included in Excel / Endorsement)" : "")
+                 + (overrides > 0 ? $"   |   OVERRIDE: {overrides}" : "")
                  + "   |   checks for new files every 5 seconds.";
         InfoText.Text = text;
     }
@@ -635,12 +705,31 @@ public partial class LotView : UserControl
         var code = BarcodeBox.Text.Trim();
         if (rows.Count != 1) { ShowEdit("Select exactly one row to set its barcode.", false); return; }
         if (code.Length == 0) { ShowEdit("Scan or type the barcode first.", false); return; }
+        if (!ConfirmNewBarcode(rows[0], code)) return;       // BARCODE-05 (#6): balido ang hugis; babala kung ginagamit na
 
+        BarcodeHistory.Add(rows[0].Unknown ? "SET" : "CHANGE", rows[0], rows[0].Barcode, code, "", BarcodeHistory.ThisUser);      // BARCODE-05 (#8)
         rows[0].Barcode = code;
         rows[0].Unknown = false;
+        rows[0].OverrideReason = "";         // BARCODE-01: may totoong barcode na, wala nang OVERRIDE
+        rows[0].OverrideAt = null; rows[0].OverrideBy = "";
+        _ = BarcodeHistory.FlushAsync(_settings);
         BarcodeBox.Clear();
         ShowEdit($"Barcode set to {code}.", true);
         await AfterEditAsync();
+    }
+
+    /// <summary>BARCODE-05 (#6): suriin ang bagong barcode ng row. Maling hugis = mensahe at hindi tuloy; ginagamit na ng ibang ONGOING / bagong lot = tanong (Yes para ituloy).</summary>
+    private bool ConfirmNewBarcode(LotRow row, string code)
+    {
+        var bad = LotFormat.CheckBarcode(code);
+        if (bad != null) { ShowEdit(bad, false); return false; }
+        var warn = InUseWarning(row, code);
+        if (warn == null) return true;
+        var host = Window.GetWindow(this);
+        var ans = host == null
+            ? MessageBox.Show(warn + "\n\nUse it anyway?", "BMWW", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
+            : MessageBox.Show(host, warn + "\n\nUse it anyway?", "BMWW", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        return ans == MessageBoxResult.Yes;
     }
 
     private async void SetTag_Click(object sender, RoutedEventArgs e)
@@ -755,6 +844,7 @@ public partial class LotView : UserControl
         var barcode = BarcodeBox.Text.Trim();
         bool doBarcode = D(nameof(BarcodeBox)) && barcode.Length > 0;
         if (doBarcode && rows.Count != 1) { ShowEdit("Select exactly one row to set its barcode.", false); return; }
+        if (doBarcode && !ConfirmNewBarcode(rows[0], barcode)) return;       // BARCODE-05 (#6)
         int? meas = null;
         if (D(nameof(MeasNoBox)) && MeasNoBox.Text.Trim().Length > 0)
         {
@@ -764,7 +854,13 @@ public partial class LotView : UserControl
         }
 
         var done = new List<string>();
-        if (doBarcode) { rows[0].Barcode = barcode; rows[0].Unknown = false; BarcodeBox.Clear(); done.Add("barcode"); }
+        if (doBarcode)
+        {
+            BarcodeHistory.Add(rows[0].Unknown ? "SET" : "CHANGE", rows[0], rows[0].Barcode, barcode, "", BarcodeHistory.ThisUser);      // BARCODE-05 (#8)
+            rows[0].Barcode = barcode; rows[0].Unknown = false; rows[0].OverrideReason = ""; rows[0].OverrideAt = null; rows[0].OverrideBy = "";
+            _ = BarcodeHistory.FlushAsync(_settings);
+            BarcodeBox.Clear(); done.Add("barcode");
+        }
         if (D(nameof(LotUnitBox)))
         {
             var v = LotUnitBox.Text.Trim();
