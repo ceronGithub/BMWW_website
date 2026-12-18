@@ -1,6 +1,7 @@
-feat(lot-tracking): add Data source 5 (Current.ini recipe) and PROJECT / PROJECT MODEL / PROJECT NAME columns
+feat(lot-tracking): add Data source 5 (Current.ini recipe) with settings-driven PROJECT / PROJECT MODEL / PROJECT NAME
 
-- add Data source 5 (required, like Data source 1-3) in Settings and AppSettings.IsComplete; RecipeReader reads HostRecipe from Current.ini (read only)
-- split HostRecipe: PROJECT = part before Long / Middle, PROJECT MODEL = last part, PROJECT NAME = full recipe, BAR TYPE from Long / Middle
-- LotRow stores Recipe, Project, ProjectModel, ProjectName, RecipeBar; BAR TYPE order: manual, recipe, slider count
+- add Data source 5 (required, like Data source 1-3) in Settings and AppSettings.IsComplete; RecipeReader reads the recipe from Current.ini (read only)
+- add Recipe card in Settings (recipe key, separator, bar type words, Test button) so the split is not hard-coded
+- split: PROJECT = part before the bar type word, PROJECT MODEL = last part, PROJECT NAME = full recipe, BAR TYPE from the word (Long = LB, Middle = MB)
+- LotRow keeps the recipe it started with; BAR TYPE order: manual, recipe, slider count
 - add the three columns to BMWW Lot tracking, lot_monitoring Excel / CSV, and Dashboard Rowbar, Per shift and Groups tables

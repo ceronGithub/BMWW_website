@@ -146,6 +146,51 @@
                     <ItemsControl x:Name="SourceList" ItemTemplate="{StaticResource PathRow}"/>
                 </Border>
 
+                <!-- Sheet5: Recipe (Data source 5) -->
+                <TextBlock Text="Recipe (Data source 5)" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
+                <TextBlock Text="BMWW reads the recipe name from Current.ini in Data source 5 and splits it into PROJECT, PROJECT MODEL and PROJECT NAME for Lot tracking. Example: U_Pemto3_Middle_1100HWY_M12 with Middle=MB gives PROJECT U_Pemto3, PROJECT MODEL M12, BAR TYPE MB. The part BEFORE the bar type word is the project and the LAST part is the model. For a new kind of recipe, add its word to Bar types (for example Short=SB). Rows that already have a recipe are re-split when you change these."
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <Border Style="{StaticResource Sheet}">
+                    <StackPanel>
+                        <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Recipe key" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBox x:Name="RecipeKeyBox" Grid.Column="1" MaxLength="60"/>
+                            </Grid>
+                        </Border>
+                        <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Separator" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBox x:Name="RecipeSeparatorBox" Grid.Column="1" MaxLength="5"/>
+                            </Grid>
+                        </Border>
+                        <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Bar types" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBox x:Name="RecipeBarTypesBox" Grid.Column="1" MaxLength="300"/>
+                            </Grid>
+                        </Border>
+                        <Border Padding="16,10">
+                            <StackPanel>
+                                <Button Content="Test with Current.ini" Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Click="RecipeTest_Click"/>
+                                <TextBlock x:Name="RecipeTestText" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
                 </StackPanel>
 <StackPanel x:Name="PageOthers" Visibility="Collapsed">
 <!-- Trend limits -->

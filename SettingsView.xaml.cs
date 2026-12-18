@@ -164,6 +164,10 @@ public partial class SettingsView : UserControl
         AutoContinueButtonsBox.Text = s.AutoContinueButtons ?? "";
         AutoCaptureWindowsBox.Text = s.AutoCaptureWindows ?? "";
         AutoMaintWindowsBox.Text = s.AutoMaintWindows ?? "";
+        RecipeKeyBox.Text = string.IsNullOrWhiteSpace(s.RecipeKey) ? "HostRecipe" : s.RecipeKey;
+        RecipeSeparatorBox.Text = string.IsNullOrEmpty(s.RecipeSeparator) ? "_" : s.RecipeSeparator;
+        RecipeBarTypesBox.Text = s.RecipeBarTypes ?? "";
+        RecipeTestText.Text = "";
         TagListBox.Text = s.TagListApplied ? (s.TagList ?? "") : string.Join("\n", LotConfig.DefaultExtraTags);       // T15
         TagModeAllBox.IsChecked = string.Equals(s.TagMode, "ALL", StringComparison.OrdinalIgnoreCase);
         TagModeNewBox.IsChecked = TagModeAllBox.IsChecked != true;
@@ -428,6 +432,9 @@ public partial class SettingsView : UserControl
         _items[5].Value = found.DataSource3 ?? "";
         _items[6].Value = found.DataSource4 ?? "";
         _items[7].Value = found.DataSource5 ?? "";
+        RecipeKeyBox.Text = string.IsNullOrWhiteSpace(found.RecipeKey) ? "HostRecipe" : found.RecipeKey;
+        RecipeSeparatorBox.Text = string.IsNullOrEmpty(found.RecipeSeparator) ? "_" : found.RecipeSeparator;
+        RecipeBarTypesBox.Text = found.RecipeBarTypes ?? "";
         SenderNameBox.Text = found.SenderName ?? "";
         ApplyTrendAndShift(found);
         RecheckAll();
@@ -598,6 +605,15 @@ public partial class SettingsView : UserControl
         return true;
     }
 
+    /// <summary>Test button ng Recipe: basahin ang Current.ini sa Data source 5 at ipakita kung paano hahatiin ng patakarang nakasulat ngayon (hindi pa kailangang i-Save).</summary>
+    private async void RecipeTest_Click(object sender, RoutedEventArgs e)
+    {
+        var rules = RecipeRules.From(RecipeKeyBox.Text, RecipeSeparatorBox.Text, RecipeBarTypesBox.Text);
+        var ds5 = _items.Count > 7 ? _items[7].Value : "";
+        RecipeTestText.Text = "Reading...";
+        RecipeTestText.Text = await Task.Run(() => RecipeReader.Test(ds5, rules));
+    }
+
     private void Save_Click(object sender, RoutedEventArgs e)
     {
         var owner = Window.GetWindow(this);
@@ -664,6 +680,15 @@ public partial class SettingsView : UserControl
         }
 
         // T15: ang mga tag na tinanggal ng user; sa mode ALL, aalisin din ang mga ito sa mga lot (LotView.ApplyTagClear)
+        // Recipe: bawat Bar types ay dapat [salita]=[bar type] (hal. Long=LB)
+        RecipeRules.ParseBarTypes(RecipeBarTypesBox.Text, out var barTypeError);
+        if (barTypeError.Length > 0)
+        {
+            RecipeBarTypesBox.Focus();
+            MessageBox.Show(owner, $"Recipe > Bar types: \"{barTypeError}\" must be written as word=bar type (for example Long=LB).", "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
         var newTags = LotConfig.ParseTags(TagListBox.Text);
         var removedTags = LotConfig.Tags.Where(t => t.Length > 0 && !t.Equals(LotConfig.Incomplete, StringComparison.OrdinalIgnoreCase)
                                                     && !newTags.Contains(t, StringComparer.OrdinalIgnoreCase)).ToList();
@@ -682,6 +707,9 @@ public partial class SettingsView : UserControl
             DataSource3 = _items[5].Value,
             DataSource4 = _items[6].Value,
             DataSource5 = _items[7].Value,
+            RecipeKey = string.IsNullOrWhiteSpace(RecipeKeyBox.Text) ? "HostRecipe" : RecipeKeyBox.Text.Trim(),
+            RecipeSeparator = string.IsNullOrEmpty(RecipeSeparatorBox.Text) ? "_" : RecipeSeparatorBox.Text,
+            RecipeBarTypes = RecipeBarTypesBox.Text.Trim(),
             SenderName  = senderName,
             TrendLimits = trendLimits,
             Shifts      = shiftTimes,

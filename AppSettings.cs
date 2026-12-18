@@ -18,6 +18,18 @@ public class AppSettings
     /// <summary>Data source 5: folder ng Current.ini (recipe na ginagamit ngayon ng machine; HostRecipe). Required tulad ng Data source 1-3.</summary>
     public string DataSource5 { get; set; } = "";
 
+    /// <summary>Recipe (Data source 5): ang key sa Current.ini na may pangalan ng recipe.</summary>
+    public string RecipeKey { get; set; } = "HostRecipe";
+
+    /// <summary>Recipe: panghati ng pangalan ng recipe (U_Pemto3_Middle_1100HWY_M12 = hinahati sa _).</summary>
+    public string RecipeSeparator { get; set; } = "_";
+
+    /// <summary>
+    /// Recipe: mga salita sa pangalan ng recipe na nagsasabi ng BAR TYPE, [salita]=[bar type] (hal. Long=LB;Middle=MB). Ang nasa UNAHAN ng salitang ito ay PROJECT,
+    /// ang huling bahagi ay PROJECT MODEL. Magdagdag dito ng bagong salita (hal. Short=SB) kapag may bagong uri ng recipe.
+    /// </summary>
+    public string RecipeBarTypes { get; set; } = "Long=LB;Middle=MB";
+
     /// <summary>Pangalan ng sender. Dito ginagawa ang subfolder sa Server path: [ServerPath]\sender\[PC machine name]\[SenderName].</summary>
     public string SenderName { get; set; } = "";
 
@@ -117,6 +129,9 @@ public class AppSettings
         AutoContinueWindows ??= "";
         AutoCaptureWindows ??= "";
         AutoMaintWindows ??= "";
+        if (string.IsNullOrWhiteSpace(RecipeKey)) RecipeKey = "HostRecipe";
+        if (string.IsNullOrEmpty(RecipeSeparator)) RecipeSeparator = "_";
+        RecipeBarTypes ??= "";
         if (string.IsNullOrWhiteSpace(AutoContinueButtons)) AutoContinueButtons = "Continue;OK";
         if (!AlarmDefaultsApplied)
         {
