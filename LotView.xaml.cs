@@ -614,6 +614,106 @@ public partial class LotView : UserControl
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => _ = TickAsync();
 
+    // ---------- RESCAN ALL: manual na ulit-basa ng lahat ng Data source ----------
+
+    private async void Rescan_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_started) return;
+        if (MessageBox.Show("Rescan all data sources now?\n\nThis re-reads Data source 2, 3, 4 and 5, fills in the missing slider counts, averages, recipes and automatic tags, " +
+                "and updates this PC, the Server path and the Dashboard PCs.\nYour own edits (Tag, Status, Operator, Remarks, groups, barcode) are kept.",
+                "RESCAN ALL", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+
+        RescanButton.IsEnabled = false;
+        try { await RescanAsync(); }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Lot tracking rescan", ex);
+            SaveStatus.Text = "Rescan failed: " + ex.Message;
+        }
+        finally { RescanButton.IsEnabled = true; }
+    }
+
+    private static (int Total, int Incomplete, int WithRecipe, int WithSliders, int WithAverage, int NoData) Snapshot(LotState st)
+    {
+        var rows = st.Rows;
+        return (rows.Count,
+                rows.Count(r => r.Tag == LotConfig.Incomplete),
+                rows.Count(r => r.Recipe.Length > 0),
+                rows.Count(r => r.Sliders.HasValue),
+                rows.Count(r => r.Average.HasValue),
+                rows.Count(r => r.Status == LotConfig.Done && (!r.Sliders.HasValue || !r.Average.HasValue)));
+    }
+
+    /// <summary>
+    /// Dahilan: simula nang madagdag ang Data source 5, may mga lot na hindi kumpleto ang tagging (slider count / Incomplete / recipe). Ang normal na refresh ay
+    /// hindi na muling binabasa ang DONE na lot na naubos na ang subok (MaxAverageTries) at hindi nagse-stamp ng recipe sa lumang row.
+    /// Ang RESCAN: (1) binabasa ulit ang Current.ini (DS5), (2) binabalik sa 0 ang subok ng lahat ng DONE na lot para basahin ulit ang slider count at average,
+    /// (3) nilalagyan ng recipe ang lahat ng lot na walang recipe, (4) pinapatakbo ang buong normal na refresh (scan ng DS2 / DS3, END TIME, Status, Master Unit sa DS4,
+    /// edit ng Dashboard / Excel, automatic Tag at Remarks), (5) isinusulat sa Saving at Server kahit walang nagbago, para mabasa ulit ng Dashboard PCs at LEAD PC.
+    /// Walang binubura at hindi ginagalaw ang manual na Status, Tag, Operator, Remarks, group at barcode ng user.
+    /// </summary>
+    private async Task RescanAsync()
+    {
+        var s = _settings;
+        SaveStatus.Text = "Rescanning all data sources...";
+
+        for (int i = 0; i < 60 && _busy == 1; i++) await Task.Delay(500);      // hintayin ang tumatakbong refresh
+        if (_busy == 1) { SaveStatus.Text = "Rescan was not started because a refresh is still running. Please try again."; return; }
+
+        // (1) Data source 5: Current.ini, kahit hindi nagbago ang file
+        await Task.Run(() => RecipeReader.ForceRefresh(s));
+        if (!ReferenceEquals(s, _settings)) return;
+
+        var before = Snapshot(_state);
+
+        // (2) ulitin ang pagbasa ng slider count at average ng lahat ng DONE na lot na may data file (AverageRule = 0 = kailangan ulit basahin)
+        foreach (var r in _state.Rows.Where(r => r.Status == LotConfig.Done && r.DataPath.Length > 0))
+        {
+            r.AverageTries = 0;
+            r.AverageFileTime = null;
+            r.AverageRule = 0;
+        }
+        // (3) recipe ng lot na walang recipe (ang Merge ay nagse-stamp lang ng row na nasa scan)
+        foreach (var r in _state.Rows) RecipeReader.Stamp(r);
+
+        // (4) ang buong normal na refresh
+        await RefreshAsync();
+        for (int i = 0; i < 120 && _busy == 1; i++) await Task.Delay(500);
+        if (!ReferenceEquals(s, _settings)) return;
+
+        // (5) isulat kahit walang nagbago
+        Render();
+        await SaveAsync();
+        await SyncGroupExcelAsync();
+
+        var after = Snapshot(_state);
+        var unreachable = await Task.Run(() =>
+        {
+            var list = new List<string>();
+            foreach (var (name, path) in new[] { ("Data source 2", s.DataSource2), ("Data source 3", s.DataSource3), ("Data source 4", s.DataSource4), ("Data source 5", s.DataSource5) })
+            {
+                var p = (path ?? "").Trim();
+                if (p.Length == 0) continue;
+                bool ok = name == "Data source 5" ? RecipeReader.ResolveFile(p) != null : Directory.Exists(p);
+                if (!ok) list.Add(name);
+            }
+            return list;
+        });
+
+        var time = DateTime.Now.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture);
+        int added = after.Total - before.Total;
+        var text = $"Rescan done at {time}: {after.Total} lots ({(added >= 0 ? "+" : "")}{added} new). " +
+                   $"Slider count {before.WithSliders} -> {after.WithSliders}, average {before.WithAverage} -> {after.WithAverage}, " +
+                   $"recipe {before.WithRecipe} -> {after.WithRecipe}, Incomplete tag {before.Incomplete} -> {after.Incomplete}.";
+        if (after.NoData > 0) text += $" {after.NoData} DONE lot(s) still have no slider count or average (data file missing or has no Summary).";
+        if (unreachable.Count > 0) text += " Not reachable / not found: " + string.Join(", ", unreachable) + ".";
+        text += (_serverPending || _filePending)
+            ? " Some files are not written yet (open in Excel or Server not reachable); they will be retried automatically."
+            : " Saved to the Saving path and Server path; the Dashboard PCs will pick it up on their next refresh.";
+        SaveStatus.Text = text;
+        MessageBox.Show(text, "RESCAN ALL", MessageBoxButton.OK, (unreachable.Count > 0 || _serverPending || _filePending) ? MessageBoxImage.Warning : MessageBoxImage.Information);
+    }
+
     private void Extend_Click(object sender, RoutedEventArgs e)
     {
         int hours = ExtendHours.SelectedIndex + 1;

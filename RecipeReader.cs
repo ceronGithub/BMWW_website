@@ -117,6 +117,16 @@ public static class RecipeReader
         }
     }
 
+    /// <summary>
+    /// RESCAN: basahin ulit ang Current.ini kahit hindi nagbago ang laki / oras ng file (binubura ang cache). Ligtas tawagin sa background thread.
+    /// Hindi nagdodoble ng entry sa RecipeHistory (ang Record ay may sariling tingin kung pareho pa ang huling recipe).
+    /// </summary>
+    public static bool ForceRefresh(AppSettings s)
+    {
+        _cachePath = ""; _cacheTime = default; _cacheLen = -1; _cacheRules = "";
+        return Refresh(s);
+    }
+
     // binabasa kahit bukas ang file sa ibang program (Notepad, machine software)
     private static string ReadText(string file)
     {

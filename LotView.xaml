@@ -112,6 +112,8 @@
                     <DatePicker x:Name="LotEnd" Width="140" VerticalAlignment="Center" Margin="0,0,18,0" SelectedDateChanged="Date_Changed"/>
                     <Button Content="CLEAR DATES" Style="{StaticResource GhostButton}" MinWidth="110" Height="34" Padding="12,0" Margin="0,0,10,0" Click="ClearDates_Click"/>
                     <Button Content="REFRESH" Style="{StaticResource GhostButton}" MinWidth="110" Height="34" Padding="12,0" Click="Refresh_Click"/>
+                    <Button x:Name="RescanButton" Content="RESCAN ALL" Style="{StaticResource GhostButton}" MinWidth="110" Height="34" Padding="12,0" Margin="10,0,0,0" Click="Rescan_Click"
+                            ToolTip="Re-read all data sources (Data source 2, 3, 4 and 5), fill in the missing slider counts, averages, recipes and automatic tags, then update this PC, the Server path and the Dashboard PCs. Your own edits are kept."/>
                     <ComboBox x:Name="ExtendHours" Style="{StaticResource ModernCombo}" Width="110" SelectedIndex="0" Margin="24,0,10,0">
                         <ComboBoxItem Content="1 hour"/>
                         <ComboBoxItem Content="2 hours"/>
