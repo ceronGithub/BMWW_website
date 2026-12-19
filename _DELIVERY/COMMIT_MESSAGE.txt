@@ -1,5 +1,1 @@
-Shift handover: note ng nakaraang shift at auto recommendation sa lockdown dialog (UNDERSTOOD), reminder banner sa buong shift - Dashboard at BMWW
-
-- Dashboard Endorsement tab: NOTE FOR THE NEXT SHIFT (SAVE NOTE -> shift_notes.json) at auto recommendation
-- ShiftHandover.cs (bago, shared): full-screen lockdown (topmost, focus, block Alt+F4 / Alt+Tab / Win / Ctrl+Esc), UNDERSTOOD kada PC kada shift, reminder banner
-- Dashboard: lockdown agad; BMWW: hinihintay muna ang ongoing measurement
+Endorsement Excel layout: pare-parehong kaliwa ang title block, ATTENTION bar at section / machine bars (hindi na nagbabago ang alignment ayon sa haba ng text)

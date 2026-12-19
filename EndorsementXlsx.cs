@@ -211,6 +211,7 @@ public static class EndorsementXlsx
         {
             ws.Cell(row, 1).Value = c.Title + "   " + Time(c.Time);
             ws.Cell(row, 1).Style.Font.Bold = true;
+            ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
             row++;
             try { row += Picture(ws, c.Data, row, 1, PicWidth); }
             catch (Exception ex)
@@ -286,6 +287,7 @@ public static class EndorsementXlsx
         bar.Style.Font.FontColor = XLColor.White;
         bar.Style.Font.Bold = true;
         ws.Cell(4, 1).Value = "ATTENTION";
+        ws.Cell(4, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
         for (int i = 0; i < lines.Count; i++)
         {
             var rg = ws.Range(5 + i, 1, 5 + i, 8);
@@ -315,6 +317,7 @@ public static class EndorsementXlsx
         ws.Cell(2, 1).Style.Font.FontSize = 12;
         ws.Cell(3, 1).Value = "Generated " + DateTime.Now.ToString("yyyy-MM-dd hh:mm:ss tt", Inv);
         ws.Cell(3, 1).Style.Font.FontColor = Gray;
+        ws.Range(1, 1, 3, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;     // pare-parehong kaliwa ang title block (dati nagbabago ayon sa haba ng text)
 
         var heads = new[] { "MACHINE NAME", "", "STATUS", "LAST MASTER", "LAST CALIBRATION", "LOTS ONGOING", "LOTS DONE", "RECIPES" };
         for (int i = 0; i < heads.Length; i++) ws.Cell(headerRow, i + 1).Value = heads[i];
@@ -342,6 +345,7 @@ public static class EndorsementXlsx
         ws.Cell(1, 6).Style.Font.FontSize = 14;
         ws.Cell(2, 1).Value = shiftLabel + (m.Status != null && m.Status.Reason.Length > 0 ? "   |   " + m.Status.Reason : "");
         ws.Cell(2, 1).Style.Font.FontColor = Gray;
+        ws.Range(1, 1, 2, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
         ws.Row(1).Height = 28;
 
         int row = 4;
@@ -538,6 +542,7 @@ public static class EndorsementXlsx
         bar.Style.Font.Bold = true;
         bar.Style.Font.FontSize = 14;
         ws.Cell(row, 1).Value = title;
+        ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
         ws.Row(row).Height = 24;
         row += 2;
         foreach (var d in details)
@@ -554,6 +559,7 @@ public static class EndorsementXlsx
         ws.Cell(row, 1).Value = m.Pc + " / " + m.Sender;
         ws.Cell(row, 1).Style.Font.Bold = true;
         ws.Cell(row, 1).Style.Font.FontSize = 14;
+        ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
         ws.Cell(row, 5).Value = "\u25CF";
         ws.Cell(row, 5).Style.Font.FontColor = stateColor;
         ws.Cell(row, 5).Style.Font.FontSize = 16;
@@ -1174,6 +1180,7 @@ public static class EndorsementXlsx
         rg.Style.Font.FontColor = XLColor.White;
         rg.Style.Font.Bold = true;
         ws.Cell(row, 1).Value = title;
+        ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;     // pare-parehong kaliwa ang title ng bar (hindi naka-center sa column A)
     }
 
     private static void Header(IXLRange rg)
