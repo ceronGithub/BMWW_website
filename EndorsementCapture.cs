@@ -7,24 +7,24 @@ using System.Windows.Media.Imaging;
 namespace BMWW;
 
 /// <summary>
-/// Dialog ng chart (EndorsementPage.ShowChartDialog) > "Add to Endorsement Excel > Capturing": ang picture na nakabukas ay sine-save
+/// Dialog ng chart (EndorsementPage.ShowChartDialog) > "Add to Endorsement Excel > Images": ang picture na nakabukas ay sine-save
 /// bilang png sa [Saving / Server path]\endorsement\[petsa]-[shift]\capturing\ (shift ng oras ng pag-add, kapareho ng auto_capture),
-/// at ang EndorsementXlsx ay nilalagay ang lahat ng picture ng shift sa sheet "Capturing".
+/// at ang EndorsementXlsx ay nilalagay ang lahat ng picture ng shift sa sheet "Images".
 /// Pangalan ng file: [yyyyMMdd_HHmmss]_[pamagat ng chart].png. Walang binabago sa Data sources.
 /// </summary>
 public static class EndorsementCapture
 {
     public const string Folder = "capturing";
-    public const string SheetName = "Capturing";
+    public const string SheetName = "Images";
     private const string Stamp = "yyyyMMdd_HHmmss";
 
     /// <summary>
-    /// Saan puwedeng idagdag ang picture. Key blangko = sheet "Capturing" (capturing\ mismo, kapareho ng dati);
+    /// Saan puwedeng idagdag ang picture. Key blangko = sheet "Images" (capturing\ mismo, kapareho ng dati);
     /// ang iba ay section ng Summary sheet, at ang picture ay nasa subfolder na ipinangalan sa key (capturing\[key]\).
     /// </summary>
     public static readonly IReadOnlyList<(string Key, string Label)> Targets = new (string Key, string Label)[]
     {
-        ("", "Capturing sheet"),
+        ("", "Images sheet"),
         ("correl", "Summary > MASTER & CALIBRATION CORREL"),
         ("repeat", "Summary > MASTER & CALIBRATION REPEATABILITY"),
         ("mastertrend", "Summary > MASTER TREND"),
@@ -68,7 +68,7 @@ public static class EndorsementCapture
                 catch (Exception ex) { errors.Add(root + ": " + ex.Message); }
             }
             if (saved == 0) return (false, "Cannot save: " + string.Join(" | ", errors));
-            return (true, "Added to " + (Targets.FirstOrDefault(t => t.Key == target).Label ?? "Capturing sheet") + (errors.Count > 0 ? "   (" + string.Join(" | ", errors) + ")" : ""));
+            return (true, "Added to " + (Targets.FirstOrDefault(t => t.Key == target).Label ?? "Images sheet") + (errors.Count > 0 ? "   (" + string.Join(" | ", errors) + ")" : ""));
         }
         catch (Exception ex)
         {
@@ -131,6 +131,25 @@ public static class EndorsementCapture
             }
             catch { /* hindi mabasa; laktawan */ }
             sb.Append("capturing=").Append(count).Append('|').Append(bytes).Append('|').Append(newest).Append(';');
+        }
+        // auto_capture (Images sheet ng Excel): bilang, laki at pinakabagong oras, para ma-update ang Excel kapag may bagong auto image
+        var name = EndorsementReport.NameOf(shiftKey);
+        foreach (var root in new[] { EndorsementReport.SavingRoot(s), EndorsementReport.ServerRoot(s) })
+        {
+            if (root == null) continue;
+            long count = 0, bytes = 0, newest = 0;
+            try
+            {
+                var dir = Path.Combine(root, name, EndorsementAutoImages.FolderName);
+                if (Directory.Exists(dir))
+                    foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*.png"))
+                    {
+                        count++; bytes += f.Length;
+                        if (f.LastWriteTimeUtc.Ticks > newest) newest = f.LastWriteTimeUtc.Ticks;
+                    }
+            }
+            catch { /* hindi mabasa; laktawan */ }
+            sb.Append("auto=").Append(count).Append('|').Append(bytes).Append('|').Append(newest).Append(';');
         }
         return sb.ToString();
     }

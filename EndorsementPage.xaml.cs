@@ -90,7 +90,7 @@ public partial class EndorsementPage : UserControl
     }
 
     /// <summary>
-    /// Kapag may laman (itinatakda ng BMWW EndorsementView), may button sa dialog: "Add to Endorsement Excel > Capturing".
+    /// Kapag may laman (itinatakda ng BMWW EndorsementView), may button sa dialog: "Add to Endorsement Excel > Images".
     /// Blangko sa Dashboard at sa Monitor (read-only), kaya walang button doon.
     /// </summary>
     internal static Func<string, ImageSource, string, (bool Ok, string Message)>? CaptureHandler { get; set; }

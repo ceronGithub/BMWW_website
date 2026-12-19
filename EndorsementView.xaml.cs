@@ -321,14 +321,48 @@ public partial class EndorsementView : UserControl
         return file;
     }
 
-    private void SavePdf_Click(object sender, RoutedEventArgs e)
+    /// <summary>
+    /// Create Report: Excel na lang (hindi na PDF). Kung may Endorsement_[petsa]-[shift].xlsx na ang shift ngayon, ina-update; kung wala, ginagawa.
+    /// Ang PDF ay ginagawa pa rin sa palitan ng shift (SaveShiftReportAsync) at kapag walang PDF ang EMAIL.
+    /// </summary>
+    private async void SavePdf_Click(object sender, RoutedEventArgs e)
     {
         if (_cards.Count == 0) return;
-        try { SaveLiveReport(); }
+        SaveButton.IsEnabled = false;
+        try
+        {
+            var s = _settings;
+            var key = ShiftClock.KeyNow(s.Shifts);
+            var existed = new[] { EndorsementReport.SavingRoot(s), EndorsementReport.ServerRoot(s) }
+                .Any(root => root != null && File.Exists(Path.Combine(root, EndorsementReport.NameOf(key), EndorsementXlsx.FileName(key))));
+
+            var loaded = await Task.Run(() =>
+            {
+                var machines = EndorsementLoader.Load(s, out var reachable);
+                return (machines, reachable, images: reachable ? ReadImages(machines) : new Dictionary<string, (byte[]? Data, string Error)>());
+            });
+            if (!loaded.reachable || loaded.machines.Count == 0)
+            {
+                ShowAction("The Excel could not be saved: the Server path cannot be reached or has no machine data.", true);
+                return;
+            }
+
+            var saved = await Task.Run(() => EndorsementXlsx.Save(s, key, loaded.machines, loaded.images));
+            var file = saved.SavingFile ?? saved.ServerFile;
+            if (file == null)
+                ShowAction("The Excel could not be saved: " + (saved.Error ?? "set the Saving path or Server path in Settings."), true);
+            else
+                ShowAction((existed ? "Excel updated: " : "Excel created: ") + file + (saved.Error != null ? "   (" + saved.Error + ")" : ""), saved.Error != null);
+        }
         catch (Exception ex)
         {
-            ErrorTrap.Log("Endorsement save pdf", ex);
-            ShowAction("The report could not be saved: " + ex.Message, true);
+            ErrorTrap.Log("Endorsement save excel", ex);
+            ShowAction("The Excel could not be saved: " + ex.Message, true);
+        }
+        finally
+        {
+            SaveButton.IsEnabled = _cards.Count > 0;
+            UpdateActions();
         }
     }
 
