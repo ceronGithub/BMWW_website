@@ -12,8 +12,8 @@ namespace BMWW;
 /// Isang sheet kada machine: MASTER CORREL + chart, CALIBRATION CORREL + chart (LEVEL = hugis | kulay | text, may legend), MASTER COMPARE SLIDERS (vs previous),
 /// MASTER REPEATABILITY + chart, CALIBRATION REPEATABILITY + chart, TREND (isang chart kada parameter), at ang lahat ng LOTS
 /// na na-measure sa shift (hindi pinuputol). Wala nang MASTER TREND dito (S4-18; nasa Trend page pa rin ng app).
-/// Sa Summary: machine status, tapos MASTER & CALIBRATION CORREL, MASTER & CALIBRATION REPEATABILITY (data at chart, kapareho ng sheet ng machine),
-/// MASTER TREND (master_trend.png) at MACHINE TREND (trend_latest.png), isang png kada machine sa bawat isa, at sa dulo ang
+/// Sa Summary (SUMMARY-L2, machine first): ATTENTION, machine status, tapos isang bloke kada machine: MASTER / CALIBRATION CORREL at REPEATABILITY (table muna, chart sa ilalim),
+/// MASTER TREND (master_trend.png) at MACHINE TREND (trend_latest.png); ang mga manual na captured picture ay nasa ilalim ng mga machine, at sa dulo ang
 /// COMBINE LOT MEASUREMENT (lahat ng machine, ascending ayon sa START; S4-20).
 /// Option A (dashboard kada machine): ang sheet ng machine ay may asul na header, chips (Master / Calibration / Lots / Attention) at 2 column
 /// (Master kaliwa, Calibration kanan: Correl, Repeatability), Trend 3 x 2, at ang lot table. Ang sheet na "Images" ay may manual captures at auto-captured images.
@@ -28,6 +28,7 @@ public static class EndorsementXlsx
     private const int PicSpan = 5;                  // lapad ng bawat chart slot, sa columns
     private const int PicWidth = 1000;              // malaki at malinaw ang bawat chart (~1000 px)
     private const int CorrelPicWidth = 520;
+    private const int BelowPicWidth = 800;          // SUMMARY-L2: chart sa ILALIM ng table (Correl at Repeatability)
     private const int HalfCols = 7;                 // Option A: ang sheet ng machine ay 2 column (kaliwa A..G, kanan H..N)
     private const int RightCol = 8;                 // simula ng kanang kalahati (H)
     private const int HalfPicWidth = 640;           // chart sa isang kalahati (~720 px ang lapad)
@@ -141,21 +142,24 @@ public static class EndorsementXlsx
             // Summary sheet: bawat grupo ay may bloke kada machine (kapareho ng laman ng sheet ng machine)
             int detailRow = sumRow + 1;
             detailRow = RecipeSummary(summary, detailRow, details, InShift, lotsByMachine);     // Sheet5: lalabas lang kung may machine na 2 o higit pang recipe sa shift
-            detailRow = SummaryGroup(summary, detailRow, "MASTER & CALIBRATION CORREL", details,
-                (row, d) => CorrelBlocks(s, summary, row, d.M, InShift, images));
-            detailRow = Captured(summary, detailRow, s, shiftKey, "correl");
-            detailRow = SummaryGroup(summary, detailRow, "MASTER & CALIBRATION REPEATABILITY", details, (row, d) =>
+            // SUMMARY-L2 (Machine first): isang bloke kada machine: Correl (table, chart), Repeatability (table, chart), Trends.
+            foreach (var d in details)
             {
-                row = RepeatSection(s, summary, row, "MASTER REPEATABILITY", "Master", d.M, InShift);
-                return RepeatSection(s, summary, row, "CALIBRATION REPEATABILITY", "Calibration", d.M, InShift);
-            });
-            detailRow = Captured(summary, detailRow, s, shiftKey, "repeat");
-            detailRow = SummaryGroup(summary, detailRow, "MASTER TREND (master_trend.png)", details,
-                (row, d) => TrendPng(summary, row, d.M.TrendImage, d.M.TrendTime, Bytes(images, d.M.TrendImage), InShift));
-            detailRow = Captured(summary, detailRow, s, shiftKey, "mastertrend");
-            detailRow = SummaryGroup(summary, detailRow, "MACHINE TREND (trend_latest.png)", details,
-                (row, d) => TrendPng(summary, row, d.M.TrendLatestImage, d.M.TrendLatestTime, Bytes(images, d.M.TrendLatestImage), InShift));
-            detailRow = Captured(summary, detailRow, s, shiftKey, "machinetrend");
+                MachineBar(summary, detailRow, d.M, d.State);
+                detailRow += 2;
+                detailRow = CorrelBlocks(s, summary, detailRow, d.M, InShift, images, false, true);
+                detailRow = RepeatSection(s, summary, detailRow, "MASTER REPEATABILITY", "Master", d.M, InShift, below: true);
+                detailRow = RepeatSection(s, summary, detailRow, "CALIBRATION REPEATABILITY", "Calibration", d.M, InShift, below: true);
+                Section(summary, detailRow, "MASTER TREND (master_trend.png)", SumCols, true);
+                detailRow = TrendPng(summary, detailRow + 2, d.M.TrendImage, d.M.TrendTime, Bytes(images, d.M.TrendImage), InShift);
+                Section(summary, detailRow, "MACHINE TREND (trend_latest.png)", SumCols, true);
+                detailRow = TrendPng(summary, detailRow + 2, d.M.TrendLatestImage, d.M.TrendLatestTime, Bytes(images, d.M.TrendLatestImage), InShift);
+                detailRow++;
+            }
+            detailRow = CapturedBlock(summary, detailRow, s, shiftKey, "correl", "CAPTURED PICTURES - CORREL");
+            detailRow = CapturedBlock(summary, detailRow, s, shiftKey, "repeat", "CAPTURED PICTURES - REPEATABILITY");
+            detailRow = CapturedBlock(summary, detailRow, s, shiftKey, "mastertrend", "CAPTURED PICTURES - MASTER TREND");
+            detailRow = CapturedBlock(summary, detailRow, s, shiftKey, "machinetrend", "CAPTURED PICTURES - MACHINE TREND");
 
             // S4-20: COMBINE LOT MEASUREMENT sa dulo; parehong header ng per machine lot monitoring, ascending ayon sa START
             int combo = detailRow + 1;
@@ -566,10 +570,10 @@ public static class EndorsementXlsx
     /// Kung may recipe file sa server: isang bloke kada recipe (may banner kapag 2 o higit); kung wala, ang dating daloy.
     /// </summary>
     private static int CorrelBlocks(AppSettings s, IXLWorksheet ws, int row, EndorsementMachine m, Func<DateTime?, bool> inShift,
-        IReadOnlyDictionary<string, (byte[]? Data, string Error)> images, bool side = false)
+        IReadOnlyDictionary<string, (byte[]? Data, string Error)> images, bool side = false, bool below = false)
     {
         var runs = RunsInShift(m, inShift);
-        if (runs.Count == 0) return CorrelBlocksSingle(s, ws, row, m, inShift, images, side);
+        if (runs.Count == 0) return CorrelBlocksSingle(s, ws, row, m, inShift, images, side, below);
 
         bool multi = runs.Count > 1;
         foreach (var run in runs)
@@ -593,22 +597,22 @@ public static class EndorsementXlsx
                 continue;
             }
             row = CorrelSection(ws, row, "MASTER CORREL", masterIn, run.MasterRecord, run.MasterRows, null,
-                "No Master in this shift.", images, masterIn ? PngBytes(images, run.MasterImage) : null);
+                "No Master in this shift.", images, masterIn ? PngBytes(images, run.MasterImage) : null, below: below);
             row = CorrelSection(ws, row, "CALIBRATION CORREL", calIn, run.CalRecord, run.CalRows, null,
-                "No Calibration in this shift.", images, calIn ? PngBytes(images, run.CalImage) : null);
+                "No Calibration in this shift.", images, calIn ? PngBytes(images, run.CalImage) : null, below: below);
         }
         return row;
     }
 
     /// <summary>Ang dating daloy (isang Master at isang Calibration kada machine), kapag walang recipe file.</summary>
     private static int CorrelBlocksSingle(AppSettings s, IXLWorksheet ws, int row, EndorsementMachine m, Func<DateTime?, bool> inShift,
-        IReadOnlyDictionary<string, (byte[]? Data, string Error)> images, bool side = false)
+        IReadOnlyDictionary<string, (byte[]? Data, string Error)> images, bool side = false, bool below = false)
     {
         // ---- MASTER CORREL + chart ----
         bool masterIn = inShift(m.MasterImageTime) || inShift(m.Status?.LastMasterDate);
         int row0 = row;
         int masterEnd = CorrelSection(ws, row, "MASTER CORREL", masterIn, m.MasterRecord ?? "", m.MasterRows,
-            masterIn ? m.MasterImage : null, "No Master in this shift.", images, null, 1, side ? HalfCols : Cols, side);
+            masterIn ? m.MasterImage : null, "No Master in this shift.", images, null, 1, side ? HalfCols : Cols, side, below);
         row = side ? row0 : masterEnd;
 
         // ---- CALIBRATION CORREL + chart (huling Calibration sa server) ----
@@ -641,46 +645,8 @@ public static class EndorsementXlsx
             else { var read = ImageLoader.ReadBytes(calPng); calBytes = read.Data; }
         }
         int calEnd = CorrelSection(ws, row, "CALIBRATION CORREL", calIn, calRecord, calRows, null, "No Calibration in this shift.", images, calBytes,
-            side ? RightCol : 1, side ? HalfCols : Cols, side);
+            side ? RightCol : 1, side ? HalfCols : Cols, side, below);
         return side ? Math.Max(masterEnd, calEnd) : calEnd;
-    }
-
-    /// <summary>Isang grupo sa Summary (hal. MASTER &amp; CALIBRATION CORREL): title, tapos isang bloke kada machine (pangalan + status, at ang laman).</summary>
-    private static int SummaryGroup(IXLWorksheet ws, int row, string title, List<(EndorsementMachine M, string State, XLColor Color)> details,
-        Func<int, (EndorsementMachine M, string State, XLColor Color), int> body)
-    {
-        var bar = ws.Range(row, 1, row, SumCols);
-        bar.Style.Fill.BackgroundColor = Ink;
-        bar.Style.Font.FontColor = XLColor.White;
-        bar.Style.Font.Bold = true;
-        bar.Style.Font.FontSize = 14;
-        ws.Cell(row, 1).Value = title;
-        ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
-        ws.Row(row).Height = 24;
-        row += 2;
-        foreach (var d in details)
-        {
-            MachineTitle(ws, row, d.M, d.State, d.Color);
-            row = body(row + 2, d) + 1;
-        }
-        return row + 1;
-    }
-
-    private static void MachineTitle(IXLWorksheet ws, int row, EndorsementMachine m, string state, XLColor stateColor)
-    {
-        ws.Range(row, 1, row, SumCols).Style.Fill.BackgroundColor = HeaderFill;
-        ws.Cell(row, 1).Value = m.Pc + " / " + m.Sender;
-        ws.Cell(row, 1).Style.Font.Bold = true;
-        ws.Cell(row, 1).Style.Font.FontSize = 14;
-        ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
-        ws.Cell(row, 5).Value = "\u25CF";
-        ws.Cell(row, 5).Style.Font.FontColor = stateColor;
-        ws.Cell(row, 5).Style.Font.FontSize = 16;
-        ws.Cell(row, 5).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
-        ws.Cell(row, 6).Value = state;
-        ws.Cell(row, 6).Style.Font.FontColor = stateColor;
-        ws.Cell(row, 6).Style.Font.Bold = true;
-        ws.Row(row).Height = 24;
     }
 
     /// <summary>Isang png ng trend (master_trend.png o trend_latest.png) ng machine. Walang file = "No Trend yet."</summary>
@@ -703,9 +669,9 @@ public static class EndorsementXlsx
 
     private static int CorrelSection(IXLWorksheet ws, int row, string title, bool has, string record, List<MasterReadingRow> rows,
         string? pngPath, string emptyText, IReadOnlyDictionary<string, (byte[]? Data, string Error)> images, byte[]? pngBytes = null,
-        int c0 = 1, int span = Cols, bool top = false)
+        int c0 = 1, int span = Cols, bool top = false, bool below = false)
     {
-        // top = Option A: kalahating lapad (c0..c0+span-1), chart sa taas at table sa ilalim. Kung hindi, ang dating anyo (chart sa kanan ng table).
+        // below = SUMMARY-L2: table muna, chart sa ILALIM. top = Option A: kalahating lapad (c0..c0+span-1), chart sa taas at table sa ilalim. Kung hindi, ang dating anyo (chart sa kanan ng table).
         Section(ws, row, title, span, top, c0);
         row++;
         if (!has)
@@ -753,6 +719,7 @@ public static class EndorsementXlsx
         XlStyle.Table(ws, start, row - 1, c0, c0 + heads.Length - 1, "Correl");        // Table Style Dark 10
         if (rows.Count == 0) { ws.Cell(row, c0).Value = "No readings could be read from the file."; ws.Cell(row, c0).Style.Font.FontColor = Gray; row++; }
         else row = Legend(ws, row, c0);
+        if (below) return BelowChart(ws, row, c0, bytes);
         if (top) return row + 2;
 
         // chart sa kanan ng table
@@ -939,6 +906,40 @@ public static class EndorsementXlsx
         return row + 1;
     }
 
+    /// <summary>SUMMARY-L2: ang chart sa ilalim ng table. Walang chart = "Chart not available." Ibinabalik ang susunod na row.</summary>
+    private static int BelowChart(IXLWorksheet ws, int row, int c0, byte[]? png)
+    {
+        row++;
+        if (png == null)
+        {
+            ws.Cell(row, c0).Value = "Chart not available.";
+            ws.Cell(row, c0).Style.Font.FontColor = Gray;
+            return row + 2;
+        }
+        return row + Picture(ws, png, row, c0, BelowPicWidth) + 1;
+    }
+
+    /// <summary>SUMMARY-L2: mga picture na idinagdag mula sa chart dialog (Add to Endorsement Excel) para sa section na ito. Walang laman = walang bar.</summary>
+    private static int CapturedBlock(IXLWorksheet ws, int row, AppSettings s, string shiftKey, string key, string title)
+    {
+        if (EndorsementCapture.Read(s, shiftKey, key).Count == 0) return row;
+        Section(ws, row, title, SumCols, true);
+        return Captured(ws, row + 2, s, shiftKey, key);
+    }
+
+    /// <summary>SUMMARY-L2: dark bar ng isang machine (pangalan at status); ang laman ng machine ay nasa ilalim nito.</summary>
+    private static void MachineBar(IXLWorksheet ws, int row, EndorsementMachine m, string state)
+    {
+        var bar = ws.Range(row, 1, row, SumCols);
+        bar.Style.Fill.BackgroundColor = Ink;
+        bar.Style.Font.FontColor = XLColor.White;
+        bar.Style.Font.Bold = true;
+        bar.Style.Font.FontSize = 14;
+        ws.Cell(row, 1).Value = m.Pc + " / " + m.Sender + "   |   " + state;
+        ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
+        ws.Row(row).Height = 24;
+    }
+
     private static int Picture(IXLWorksheet ws, byte[] data, int row, int col, int targetWidth)
     {
         var pic = ws.AddPicture(new MemoryStream(data)).MoveTo(ws.Cell(row, col));
@@ -994,9 +995,9 @@ public static class EndorsementXlsx
     /// summary lines ng .xlsx + ang chart (.png na katabi). Walang file = "No ... yet". Binabasa lang.
     /// </summary>
     private static int RepeatSection(AppSettings s, IXLWorksheet ws, int row, string title, string kind, EndorsementMachine m,
-        Func<DateTime?, bool> inShift, int c0 = 1, int span = Cols, bool top = false)
+        Func<DateTime?, bool> inShift, int c0 = 1, int span = Cols, bool top = false, bool below = false)
     {
-        // top = Option A: kalahating lapad (c0..c0+span-1), chart sa taas, tapos stats at table. Kung hindi, ang dating anyo.
+        // below = SUMMARY-L2: stats at table muna, chart sa ILALIM. top = Option A: kalahating lapad (c0..c0+span-1), chart sa taas, tapos stats at table. Kung hindi, ang dating anyo.
         Section(ws, row, title, span, top, c0);
         row++;
 
@@ -1073,6 +1074,7 @@ public static class EndorsementXlsx
             }
             XlStyle.Table(ws, tableStart, row - 1, c0, c0 + tableHeads.Length - 1, "Repeat");
         }
+        if (below) return BelowChart(ws, row, c0, png);
         if (top) return row + 2;
 
         int picRows = 0;

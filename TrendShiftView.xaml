@@ -59,6 +59,27 @@
             </StackPanel>
         </Border>
 
+        <TextBlock Text="Master trend limits" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+        <Border Style="{StaticResource Sheet}">
+            <StackPanel>
+                <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,9">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="130"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Value" FontWeight="Bold"/>
+                        <TextBlock Grid.Column="1" Text="UCL" FontWeight="Bold" HorizontalAlignment="Center"/>
+                        <TextBlock Grid.Column="2" Text="CL"  FontWeight="Bold" HorizontalAlignment="Center"/>
+                        <TextBlock Grid.Column="3" Text="LCL" FontWeight="Bold" HorizontalAlignment="Center"/>
+                    </Grid>
+                </Border>
+                <ItemsControl x:Name="MasterTrendList" ItemTemplate="{StaticResource TrendInfoRow}"/>
+            </StackPanel>
+        </Border>
+
         <TextBlock Text="Shift" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
         <Border Style="{StaticResource Sheet}">
             <ItemsControl x:Name="ShiftList" ItemTemplate="{StaticResource ShiftInfoRow}"/>

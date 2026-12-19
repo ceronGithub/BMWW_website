@@ -466,7 +466,7 @@ public partial class TrendView : UserControl
     }
 
     // PNG kada parameter (Mean Offset, Stdev, CV, Slope, Intercept, R2): sa UI thread nire-render
-    private List<byte[]?> RenderMetricPictures(AppSettings settings, IList<TrendPoint> points, string heading)
+    private List<byte[]?> RenderMetricPictures(AppSettings settings, IList<TrendPoint> points, string heading, bool master = false)
     {
         var changes = TrendAnalysis.FindCantileverChanges(points.ToList());
         var list = new List<byte[]?>();
@@ -474,7 +474,7 @@ public partial class TrendView : UserControl
         {
             try
             {
-                var one = TrendCharts.BuildOne(settings, points, changes, m, $"{heading} - {TrendMetrics.List[m].Label}");
+                var one = TrendCharts.BuildOne(settings, points, changes, m, $"{heading} - {TrendMetrics.List[m].Label}", master);   // MASTER-TREND-LIMIT
                 one.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 double width = Math.Max(1, one.DesiredSize.Width);
                 list.Add(MasterCharts.ToPng(one, Math.Min(width > 2000 ? 1 : 2, 15000 / width)));
@@ -485,14 +485,14 @@ public partial class TrendView : UserControl
     }
 
     private IList<byte[]?> RenderMasterMetricPictures(AppSettings settings, IList<TrendPoint> points) =>
-        Dispatcher.Invoke(() => RenderMetricPictures(settings, points, $"{MachineName} master trend chart"));
+        Dispatcher.Invoke(() => RenderMetricPictures(settings, points, $"{MachineName} master trend chart", true));
 
     // picture ng 6 chart ng master_trend: tinatawag sa background thread, kaya ang pag-render ay sa UI thread
     private byte[]? RenderMasterPicture(AppSettings settings, IList<TrendPoint> points) =>
         Dispatcher.Invoke(() =>
         {
             var changes = TrendAnalysis.FindCantileverChanges(points.ToList());
-            var all = TrendCharts.BuildAll(settings, points, changes, $"{MachineName} master trend chart");
+            var all = TrendCharts.BuildAll(settings, points, changes, $"{MachineName} master trend chart", true);   // MASTER-TREND-LIMIT
             all.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double width = Math.Max(1, all.DesiredSize.Width);
             double scale = Math.Min(width > 2000 ? 1 : 2, 15000 / width);      // may limit ang laki ng picture
@@ -509,7 +509,7 @@ public partial class TrendView : UserControl
         MasterChartHost.Children.Clear();
         for (int m = 0; m < TrendMetrics.List.Count; m++)
         {
-            var limit = settings.TrendLimits.TryGetValue(TrendMetrics.List[m].Key, out var l) ? l : new TrendLimit();
+            var limit = settings.LimitFor(TrendMetrics.List[m].Key, true);                  // MASTER-TREND-LIMIT
             MasterChartHost.Children.Add(ZoomBox(TrendCharts.Build(points, m, limit, changes, null, PickDay), "m" + m));
         }
         MasterChartNote.Text = $"{points.Count} points ({points.First().ShiftDay} to {points.Last().ShiftDay}); " +

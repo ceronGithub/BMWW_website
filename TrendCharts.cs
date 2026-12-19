@@ -251,25 +251,25 @@ public static class TrendCharts
     }
 
     /// <summary>Isang parameter lang (hal. Mean Offset) na may heading, para sa sarili nitong PNG. Hindi clickable.</summary>
-    public static FrameworkElement BuildOne(AppSettings s, IList<TrendPoint> points, IList<TrendChange> changes, int metric, string? heading = null)
+    public static FrameworkElement BuildOne(AppSettings s, IList<TrendPoint> points, IList<TrendChange> changes, int metric, string? heading = null, bool master = false)
     {
         var stack = new StackPanel { Background = Brushes.White, HorizontalAlignment = HorizontalAlignment.Left };
         if (heading != null)
             stack.Children.Add(new TextBlock { Text = heading, FontSize = 22, FontWeight = FontWeights.Bold, Foreground = InkBrush, Margin = new Thickness(12, 10, 12, 2) });
-        var limit = s.TrendLimits.TryGetValue(TrendMetrics.List[metric].Key, out var l) ? l : new TrendLimit();
+        var limit = s.LimitFor(TrendMetrics.List[metric].Key, master);                    // MASTER-TREND-LIMIT
         stack.Children.Add(Build(points, metric, limit, changes, null, null));
         return stack;
     }
 
     /// <summary>Lahat ng 6 chart, isang column (para sa picture / Excel). Hindi clickable.</summary>
-    public static FrameworkElement BuildAll(AppSettings s, IList<TrendPoint> points, IList<TrendChange> changes, string? heading = null)
+    public static FrameworkElement BuildAll(AppSettings s, IList<TrendPoint> points, IList<TrendChange> changes, string? heading = null, bool master = false)
     {
         var stack = new StackPanel { Background = Brushes.White, HorizontalAlignment = HorizontalAlignment.Left };
         if (heading != null)
             stack.Children.Add(new TextBlock { Text = heading, FontSize = 22, FontWeight = FontWeights.Bold, Foreground = InkBrush, Margin = new Thickness(12, 10, 12, 2) });
         for (int m = 0; m < TrendMetrics.List.Count; m++)
         {
-            var limit = s.TrendLimits.TryGetValue(TrendMetrics.List[m].Key, out var l) ? l : new TrendLimit();
+            var limit = s.LimitFor(TrendMetrics.List[m].Key, master);                     // MASTER-TREND-LIMIT
             stack.Children.Add(Build(points, m, limit, changes, null, null));
         }
         return stack;

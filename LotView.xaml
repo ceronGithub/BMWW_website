@@ -86,48 +86,86 @@
             <TextBlock x:Name="InfoText" Style="{StaticResource Caption}" Margin="0,2,0,0"/>
             <TextBlock x:Name="PathText" Style="{StaticResource Caption}" FontFamily="Consolas" TextWrapping="Wrap" Margin="0,2,0,16"/>
 
-            <!-- Filter -->
+            <!-- Filter: 4 columns kada row; RESCAN ALL ang pinakadulo -->
             <TextBlock Text="FILTERS" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
-            <Border Style="{StaticResource Card}" Padding="18,12">
-                <WrapPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="SOURCE" Style="{StaticResource FieldLabel}" Margin="0,0,10,0"/>
-                    <ComboBox x:Name="SourceFilter" Style="{StaticResource ModernCombo}" Width="150" SelectedIndex="0" Margin="0,0,24,0" SelectionChanged="Filter_Changed">
-                        <ComboBoxItem Content="All sources" Tag="All"/>
-                        <ComboBoxItem Content="Data source 2" Tag="DS2"/>
-                        <ComboBoxItem Content="Data source 3" Tag="DS3"/>
-                    </ComboBox>
-                    <TextBlock Text="STATUS" Style="{StaticResource FieldLabel}" Margin="0,0,10,0"/>
-                    <ComboBox x:Name="StatusFilter" Style="{StaticResource ModernCombo}" Width="150" SelectedIndex="0" Margin="0,0,24,0" SelectionChanged="Filter_Changed">
-                        <ComboBoxItem Content="All status" Tag="All"/>
-                        <ComboBoxItem Content="ONGOING" Tag="ONGOING"/>
-                        <ComboBoxItem Content="DONE" Tag="DONE"/>
-                    </ComboBox>
-                    <TextBlock Text="RECIPE" Style="{StaticResource FieldLabel}" Margin="0,0,10,0"/>
-                    <ComboBox x:Name="RecipeFilter" Style="{StaticResource ModernCombo}" Width="210" Margin="0,0,24,0" SelectionChanged="Filter_Changed"
-                              ToolTip="Show only the lots measured with this recipe (PROJECT NAME, from Data source 5)."/>
-                    <TextBlock Text="SEARCH LOT UNIT" Style="{StaticResource FieldLabel}" Margin="0,0,10,0"/>
-                    <TextBox x:Name="LotSearch" Style="{StaticResource UnderlineBox}" Width="150" Margin="0,0,24,0" CharacterCasing="Upper" TextChanged="Search_Changed" ToolTip="Type part or all of a lot unit (e.g. 4A25C20A or 4A25C). Barcodes are matched too. Empty the box to show all rows."/>
-                    <TextBlock Text="START DATE" Style="{StaticResource FieldLabel}" Margin="0,0,10,0"/>
-                    <DatePicker x:Name="LotStart" Width="140" VerticalAlignment="Center" Margin="0,0,18,0" SelectedDateChanged="Date_Changed"/>
-                    <TextBlock Text="END DATE" Style="{StaticResource FieldLabel}" Margin="0,0,10,0"/>
-                    <DatePicker x:Name="LotEnd" Width="140" VerticalAlignment="Center" Margin="0,0,18,0" SelectedDateChanged="Date_Changed"/>
-                    <Button Content="CLEAR DATES" Style="{StaticResource GhostButton}" MinWidth="110" Height="34" Padding="12,0" Margin="0,0,10,0" Click="ClearDates_Click"/>
-                    <Button Content="REFRESH" Style="{StaticResource GhostButton}" MinWidth="110" Height="34" Padding="12,0" Click="Refresh_Click"/>
-                    <Button x:Name="RescanButton" Content="RESCAN ALL" Style="{StaticResource GhostButton}" MinWidth="110" Height="34" Padding="12,0" Margin="10,0,0,0" Click="Rescan_Click"
-                            ToolTip="Re-read all data sources (Data source 2, 3, 4 and 5), fill in the missing slider counts, averages, recipes and automatic tags, then update this PC, the Server path and the Dashboard PCs. Your own edits are kept."/>
-                    <ComboBox x:Name="ExtendHours" Style="{StaticResource ModernCombo}" Width="110" SelectedIndex="0" Margin="24,0,10,0">
-                        <ComboBoxItem Content="1 hour"/>
-                        <ComboBoxItem Content="2 hours"/>
-                        <ComboBoxItem Content="3 hours"/>
-                        <ComboBoxItem Content="4 hours"/>
-                    </ComboBox>
-                    <Button Content="EXTEND SHIFT" Style="{StaticResource PrimaryButton}" Background="{StaticResource OkBrush}" MinWidth="130" Height="34" Padding="12,0" Click="Extend_Click"/>
-                </WrapPanel>
+            <Border Style="{StaticResource Card}" Padding="18,14,18,2">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,16,12" VerticalAlignment="Bottom">
+                        <TextBlock Text="SOURCE" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="SourceFilter" Style="{StaticResource ModernCombo}" SelectedIndex="0" SelectionChanged="Filter_Changed">
+                            <ComboBoxItem Content="All sources" Tag="All"/>
+                            <ComboBoxItem Content="Data source 2" Tag="DS2"/>
+                            <ComboBoxItem Content="Data source 3" Tag="DS3"/>
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Grid.Row="0" Grid.Column="1" Margin="0,0,16,12" VerticalAlignment="Bottom">
+                        <TextBlock Text="STATUS" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="StatusFilter" Style="{StaticResource ModernCombo}" SelectedIndex="0" SelectionChanged="Filter_Changed">
+                            <ComboBoxItem Content="All status" Tag="All"/>
+                            <ComboBoxItem Content="ONGOING" Tag="ONGOING"/>
+                            <ComboBoxItem Content="DONE" Tag="DONE"/>
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Grid.Row="0" Grid.Column="2" Margin="0,0,16,12" VerticalAlignment="Bottom">
+                        <TextBlock Text="RECIPE" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="RecipeFilter" Style="{StaticResource ModernCombo}" SelectionChanged="Filter_Changed"
+                                  ToolTip="Show only the lots measured with this recipe (PROJECT NAME, from Data source 5)."/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="0" Grid.Column="3" Margin="0,0,0,12" VerticalAlignment="Bottom">
+                        <TextBlock Text="SEARCH LOT UNIT" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
+                        <TextBox x:Name="LotSearch" Style="{StaticResource UnderlineBox}" CharacterCasing="Upper" TextChanged="Search_Changed" ToolTip="Type part or all of a lot unit (e.g. 4A25C20A or 4A25C). Barcodes are matched too. Empty the box to show all rows."/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,16,12" VerticalAlignment="Bottom">
+                        <TextBlock Text="START DATE" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
+                        <DatePicker x:Name="LotStart" SelectedDateChanged="Date_Changed"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="1" Margin="0,0,16,12" VerticalAlignment="Bottom">
+                        <TextBlock Text="END DATE" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
+                        <DatePicker x:Name="LotEnd" SelectedDateChanged="Date_Changed"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="2" Margin="0,0,16,12" VerticalAlignment="Bottom">
+                        <Button Content="CLEAR DATES" Style="{StaticResource GhostButton}" Height="34" Padding="12,0" Click="ClearDates_Click"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="1" Grid.Column="3" Margin="0,0,0,12" VerticalAlignment="Bottom">
+                        <Button Content="REFRESH" Style="{StaticResource GhostButton}" Height="34" Padding="12,0" Click="Refresh_Click"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="2" Grid.Column="0" Margin="0,0,16,12" VerticalAlignment="Bottom">
+                        <TextBlock Text="EXTEND SHIFT BY" Style="{StaticResource FieldLabel}" Margin="0,0,0,4"/>
+                        <ComboBox x:Name="ExtendHours" Style="{StaticResource ModernCombo}" SelectedIndex="0">
+                            <ComboBoxItem Content="1 hour"/>
+                            <ComboBoxItem Content="2 hours"/>
+                            <ComboBoxItem Content="3 hours"/>
+                            <ComboBoxItem Content="4 hours"/>
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Grid.Row="2" Grid.Column="1" Margin="0,0,16,12" VerticalAlignment="Bottom">
+                        <Button Content="EXTEND SHIFT" Style="{StaticResource PrimaryButton}" Background="{StaticResource OkBrush}" Height="34" Padding="12,0" Click="Extend_Click"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="2" Grid.Column="3" Margin="0,0,0,12" VerticalAlignment="Bottom">
+                        <Button x:Name="RescanButton" Content="RESCAN ALL" Style="{StaticResource GhostButton}" Height="34" Padding="12,0" Click="Rescan_Click"
+                                ToolTip="Re-read all data sources (Data source 2, 3, 4 and 5), fill in the missing slider counts, averages, recipes and automatic tags, then update this PC, the Server path and the Dashboard PCs. Your own edits are kept."/>
+                    </StackPanel>
+                </Grid>
             </Border>
 
-            <!-- Rows -->
-            <TextBlock Text="ALL MEASURE ROWBARS" Style="{StaticResource SectionTitle}" Margin="0,18,0,0"/>
-            <Border Style="{StaticResource Card}" Padding="0,0,0,6" Margin="0,14,0,0">
+            <!-- Tables sa tabs: All measure rowbars | Previous measurements -->
+            <TabControl x:Name="TableTabs" Style="{StaticResource PillTabs}" Margin="0,18,0,0">
+                <TabItem Header="All measure rowbars">
+                    <StackPanel Margin="0,2,0,0">
+            <!-- Tab 1: All measure rowbars + Selected rows (ang edit ay para sa napiling row ng table na ito) -->
+            <Border Style="{StaticResource Card}" Padding="0,0,0,6">
                 <DataGrid x:Name="LotGrid" Style="{StaticResource LGrid}" RowStyle="{StaticResource LRow}"
                           ColumnHeaderStyle="{StaticResource LHeader}" CellStyle="{StaticResource LCell}"
                           Height="340"
@@ -236,45 +274,6 @@
             <TextBlock Style="{StaticResource Caption}" Margin="4,4,0,0" TextWrapping="Wrap"
                        Text="To modify a measured rowbar, do it here (Selected rows below: Barcode, Tag, Operator, Bar type, Status, Remarks) or in the Dashboard under Lot tracking &gt; Per shift &amp; groups (Operator, Bar type, Tag). The Dashboard Rowbar table is read-only. The group Excel files in group_lot_monitoring are updated from these changes."/>
 
-            <!-- Previous measurements: tapos na (DONE, hindi Incomplete) sa DS ng araw na ito; sumusunod sa Source filter -->
-            <TextBlock Text="Previous measurements" Style="{StaticResource SectionTitle}" Margin="0,22,0,4"/>
-            <TextBlock x:Name="PrevInfo" Style="{StaticResource Caption}" Margin="0,0,0,10"/>
-            <Border Style="{StaticResource Card}" Padding="0,0,0,6">
-                <DataGrid x:Name="PrevGrid" Style="{StaticResource LGrid}" RowStyle="{StaticResource LRow}"
-                          ColumnHeaderStyle="{StaticResource LHeader}" CellStyle="{StaticResource LCell}"
-                          Height="260" IsReadOnly="True" SelectionMode="Single" MouseDoubleClick="Grid_MouseDoubleClick">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="DATE" Binding="{Binding DateText}" Width="Auto" MinWidth="104" CanUserSort="False"/>
-                        <DataGridTextColumn Header="LOT UNIT" Binding="{Binding LotUnit}" Width="Auto" MinWidth="100" CanUserSort="False"/>
-                        <DataGridTextColumn Header="MEAS. NO." Binding="{Binding MeasNoText}" Width="Auto" MinWidth="90" CanUserSort="False"/>
-                        <DataGridTextColumn Header="MACHINE NAME" Binding="{Binding MachineText}" Width="Auto" MinWidth="140" CanUserSort="False"/>
-                        <DataGridTextColumn Header="RECEIVE TIME" Binding="{Binding StartText}" Width="Auto" MinWidth="190" CanUserSort="False"/>
-                        <DataGridTextColumn Header="END TIME" Binding="{Binding EndText}" Width="Auto" MinWidth="190" CanUserSort="False"/>
-                        <DataGridTextColumn Header="BARCODE" Binding="{Binding Barcode}" Width="1.3*" MinWidth="130" CanUserSort="False"/>
-                        <DataGridTextColumn Header="OPERATOR" Binding="{Binding Operator}" Width="*" MinWidth="100" CanUserSort="False"/>
-                        <DataGridTextColumn Header="BAR TYPE" Binding="{Binding BarTypeText}" Width="Auto" MinWidth="90" CanUserSort="False"/>
-                        <DataGridTextColumn Header="PROJECT" Binding="{Binding Project, Mode=OneWay}" Width="Auto" MinWidth="90" CanUserSort="False"/>
-                        <DataGridTextColumn Header="PROJECT MODEL" Binding="{Binding ProjectModel, Mode=OneWay}" Width="Auto" MinWidth="120" CanUserSort="False"/>
-                        <DataGridTextColumn Header="PROJECT NAME" Binding="{Binding ProjectName, Mode=OneWay}" Width="Auto" MinWidth="170" CanUserSort="False"/>
-                        <DataGridTextColumn Header="AVERAGE" Binding="{Binding AverageText}" Width="Auto" MinWidth="90" CanUserSort="False"/>
-                        <DataGridTextColumn Header="MASTER UNIT" Binding="{Binding MuText}" Width="Auto" MinWidth="120" CanUserSort="False">
-                            <DataGridTextColumn.ElementStyle>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="ToolTip" Value="{Binding MuTip}"/>
-                                    <Setter Property="FontWeight" Value="SemiBold"/>
-                                    <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding MuText}" Value="PASS"><Setter Property="Foreground" Value="{StaticResource OkBrush}"/></DataTrigger>
-                                        <DataTrigger Binding="{Binding MuText}" Value="FAIL"><Setter Property="Foreground" Value="{StaticResource BadBrush}"/></DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </DataGridTextColumn.ElementStyle>
-                        </DataGridTextColumn>
-                        <DataGridTextColumn Header="TAG" Binding="{Binding TagText}" Width="*" MinWidth="80" CanUserSort="False"/>
-                    </DataGrid.Columns>
-                </DataGrid>
-            </Border>
-
             <!-- Edit the selected rows -->
             <TextBlock Text="Selected rows" Style="{StaticResource SectionTitle}" Margin="0,22,0,10"/>
             <Border Style="{StaticResource Card}" Padding="22,20">
@@ -354,6 +353,52 @@
                                Margin="0,14,0,0" Visibility="Collapsed"/>
                 </Grid>
             </Border>
+
+                    </StackPanel>
+                </TabItem>
+                <TabItem Header="Previous measurements">
+                    <StackPanel Margin="0,2,0,0">
+            <!-- Previous measurements: tapos na (DONE, hindi Incomplete) sa DS ng araw na ito; sumusunod sa Source filter -->
+            <TextBlock x:Name="PrevInfo" Style="{StaticResource Caption}" Margin="4,0,0,10"/>
+            <Border Style="{StaticResource Card}" Padding="0,0,0,6">
+                <DataGrid x:Name="PrevGrid" Style="{StaticResource LGrid}" RowStyle="{StaticResource LRow}"
+                          ColumnHeaderStyle="{StaticResource LHeader}" CellStyle="{StaticResource LCell}"
+                          Height="260" IsReadOnly="True" SelectionMode="Single" MouseDoubleClick="Grid_MouseDoubleClick">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="DATE" Binding="{Binding DateText}" Width="Auto" MinWidth="104" CanUserSort="False"/>
+                        <DataGridTextColumn Header="LOT UNIT" Binding="{Binding LotUnit}" Width="Auto" MinWidth="100" CanUserSort="False"/>
+                        <DataGridTextColumn Header="MEAS. NO." Binding="{Binding MeasNoText}" Width="Auto" MinWidth="90" CanUserSort="False"/>
+                        <DataGridTextColumn Header="MACHINE NAME" Binding="{Binding MachineText}" Width="Auto" MinWidth="140" CanUserSort="False"/>
+                        <DataGridTextColumn Header="RECEIVE TIME" Binding="{Binding StartText}" Width="Auto" MinWidth="190" CanUserSort="False"/>
+                        <DataGridTextColumn Header="END TIME" Binding="{Binding EndText}" Width="Auto" MinWidth="190" CanUserSort="False"/>
+                        <DataGridTextColumn Header="BARCODE" Binding="{Binding Barcode}" Width="1.3*" MinWidth="130" CanUserSort="False"/>
+                        <DataGridTextColumn Header="OPERATOR" Binding="{Binding Operator}" Width="*" MinWidth="100" CanUserSort="False"/>
+                        <DataGridTextColumn Header="BAR TYPE" Binding="{Binding BarTypeText}" Width="Auto" MinWidth="90" CanUserSort="False"/>
+                        <DataGridTextColumn Header="PROJECT" Binding="{Binding Project, Mode=OneWay}" Width="Auto" MinWidth="90" CanUserSort="False"/>
+                        <DataGridTextColumn Header="PROJECT MODEL" Binding="{Binding ProjectModel, Mode=OneWay}" Width="Auto" MinWidth="120" CanUserSort="False"/>
+                        <DataGridTextColumn Header="PROJECT NAME" Binding="{Binding ProjectName, Mode=OneWay}" Width="Auto" MinWidth="170" CanUserSort="False"/>
+                        <DataGridTextColumn Header="AVERAGE" Binding="{Binding AverageText}" Width="Auto" MinWidth="90" CanUserSort="False"/>
+                        <DataGridTextColumn Header="MASTER UNIT" Binding="{Binding MuText}" Width="Auto" MinWidth="120" CanUserSort="False">
+                            <DataGridTextColumn.ElementStyle>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="ToolTip" Value="{Binding MuTip}"/>
+                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                    <Setter Property="Foreground" Value="{StaticResource MutedBrush}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding MuText}" Value="PASS"><Setter Property="Foreground" Value="{StaticResource OkBrush}"/></DataTrigger>
+                                        <DataTrigger Binding="{Binding MuText}" Value="FAIL"><Setter Property="Foreground" Value="{StaticResource BadBrush}"/></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </DataGridTextColumn.ElementStyle>
+                        </DataGridTextColumn>
+                        <DataGridTextColumn Header="TAG" Binding="{Binding TagText}" Width="*" MinWidth="80" CanUserSort="False"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Border>
+
+                    </StackPanel>
+                </TabItem>
+            </TabControl>
 
             <!-- Groups -->
             <TextBlock Text="Groups" Style="{StaticResource SectionTitle}" Margin="0,26,0,10" Visibility="Collapsed"/>

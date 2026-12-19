@@ -39,6 +39,12 @@ public partial class TrendShiftView : UserControl
             };
         }).ToList();
 
+        var masterTrend = TrendMetrics.List.Select(m =>                                  // MASTER-TREND-LIMIT: ang limit na ginagamit talaga (blangko = Trend limit)
+        {
+            var limit = s.LimitFor(m.Key, true);
+            return new TrendRowVm { Key = m.Key, Label = m.Label, Ucl = Fmt(limit.Ucl), Cl = Fmt(limit.Cl), Lcl = Fmt(limit.Lcl) };
+        }).ToList();
+
         var shift = new List<InfoRowVm>
         {
             new() { Label = "Day (Morning): start",         Value = SettingsRules.FormatClock12(s.Shifts.DayStart) },
@@ -53,6 +59,7 @@ public partial class TrendShiftView : UserControl
         };
 
         Motion.Reload(TrendList, trend, baseDelayMs);
+        Motion.Reload(MasterTrendList, masterTrend, baseDelayMs + 4 * 55);
         Motion.Reload(ShiftList, shift, baseDelayMs + 6 * 55);
         Motion.Reload(StatusList, status, baseDelayMs + 10 * 55);
     }

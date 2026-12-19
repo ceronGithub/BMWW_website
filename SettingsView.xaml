@@ -217,6 +217,30 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Master trend limits (MASTER-TREND-LIMIT) -->
+                <TextBlock Text="Master trend limits" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
+                <TextBlock Text="UCL, CL and LCL of each MASTER TREND value (master_trend charts, PNG and Excel). Leave a value blank (UCL, CL and LCL all empty) to use its Trend limit above."
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <Border Style="{StaticResource Sheet}">
+                    <StackPanel>
+                        <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,9">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Value" FontWeight="Bold"/>
+                                <TextBlock Grid.Column="1" Text="UCL" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                <TextBlock Grid.Column="2" Text="CL" FontWeight="Bold" HorizontalAlignment="Center"/>
+                                <TextBlock Grid.Column="3" Text="LCL" FontWeight="Bold" HorizontalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                        <ItemsControl x:Name="MasterTrendList" ItemTemplate="{StaticResource TrendRow}"/>
+                    </StackPanel>
+                </Border>
+
                 <!-- Master unit limits (MU-LIMIT) -->
                 <TextBlock Text="Master unit limits" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
                 <TextBlock Text="UCL, CL and LCL of the Master Unit average, used by the Master Unit chart (band, lines and the red FAIL points). Leave blank to keep the old way: CL = STANDARD READING, UCL / LCL = CL +- 2. The PASS / FAIL of Lot tracking is not changed."

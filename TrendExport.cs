@@ -608,7 +608,7 @@ public static class TrendExport
 
                 for (int m = 0; m < TrendMetrics.List.Count; m++)
                 {
-                    var limit = LimitOf(s, m);
+                    var limit = LimitOf(s, m, fullDate);
                     var v = p.Record.Values[m];
                     if (v.HasValue)
                     {
@@ -651,7 +651,7 @@ public static class TrendExport
             row++;
             for (int m = 0; m < TrendMetrics.List.Count; m++)
             {
-                var l = LimitOf(s, m);
+                var l = LimitOf(s, m, fullDate);
                 info.Cell(row, 1).Value = TrendMetrics.List[m].Label;
                 if (l.Ucl.HasValue) info.Cell(row, 2).Value = l.Ucl.Value;
                 if (l.Cl.HasValue) info.Cell(row, 3).Value = l.Cl.Value;
@@ -680,7 +680,7 @@ public static class TrendExport
         var specs = new List<ExcelChartSpec>();
         for (int m = 0; m < TrendMetrics.List.Count; m++)
         {
-            var limit = LimitOf(s, m);
+            var limit = LimitOf(s, m, fullDate);
             var main = new ExcelSeriesSpec
             {
                 Name = TrendMetrics.List[m].Label, Column = ColValue + m, ColorHex = "2563EB", ShowMarkers = true,
@@ -712,6 +712,7 @@ public static class TrendExport
         ExcelCharts.AddLineCharts(path, ChartSheet, DataSheet, first, last, ColPoint, categories, specs);
     }
 
-    private static TrendLimit LimitOf(AppSettings s, int metric) =>
-        s.TrendLimits.TryGetValue(TrendMetrics.List[metric].Key, out var l) ? l : new TrendLimit();
+    // MASTER-TREND-LIMIT: master = true (master_trend) ay gumagamit ng Master trend limits; blangko = Trend limits
+    private static TrendLimit LimitOf(AppSettings s, int metric, bool master) =>
+        s.LimitFor(TrendMetrics.List[metric].Key, master);
 }
