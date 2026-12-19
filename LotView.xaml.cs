@@ -29,6 +29,7 @@ public partial class LotView : UserControl
     private AppSettings _settings = new();
     private LotState _state = new();
     private bool _started;
+    private bool _headless;                         // rescan_all.bat (--rescan): walang window; walang popup at walang timer
     private int _busy;                              // 1 = may tumatakbong refresh
     private bool _serverPending;                    // hindi umabot sa server ang huling save
     private bool _filePending;                      // may CSV / Excel na hindi naisulat (hal. nakabukas sa Excel)
@@ -61,7 +62,7 @@ public partial class LotView : UserControl
         _state = LotTracker.Load(s);
         _started = true;
         RefreshTagBox();
-        var tagsChanged = ApplyTagClear() | LotTracker.EnableBarcodeRule(_state);      // BARCODE-02: lumang UNKNOWN = BarcodeExempt (isang beses)
+        var tagsChanged = ApplyTagClear() | LotTracker.EnableBarcodeRule(_state, LotTracker.ResolveBarcodeRuleSince(s, _state));      // BARCODE-02 / 05: exempt ayon sa PETSA ng unang takbo (nasa Saving at Server din)
         Render();
         if (tagsChanged) _ = SaveAsync();
 
@@ -72,6 +73,23 @@ public partial class LotView : UserControl
         _ = TickAsync();
     }
 
+    /// <summary>
+    /// rescan_all.bat (BMWW.exe --rescan): ang parehong RESCAN ALL ng button, pero walang window, walang timer at walang popup (ang barcode prompt ay hindi lalabas).
+    /// Ibinabalik ang status text (nagsisimula sa "Rescan done" kapag natapos).
+    /// </summary>
+    public async Task<string> RescanHeadlessAsync(AppSettings s)
+    {
+        _headless = true;
+        _settings = s;
+        _state = LotTracker.Load(s);
+        _started = true;
+        RefreshTagBox();
+        ApplyTagClear();
+        LotTracker.EnableBarcodeRule(_state, LotTracker.ResolveBarcodeRuleSince(s, _state));
+        await RescanAsync();
+        return SaveStatus.Text;
+    }
+
     /// <summary>Pagkatapos mag-save ng Settings (maaaring nagbago ang path).</summary>
     public void UpdateSettings(AppSettings s)
     {
@@ -79,7 +97,7 @@ public partial class LotView : UserControl
         _settings = s;
         _state = LotTracker.Load(s);
         RefreshTagBox();
-        var tagsChanged = ApplyTagClear() | LotTracker.EnableBarcodeRule(_state);      // BARCODE-02: lumang UNKNOWN = BarcodeExempt (isang beses)
+        var tagsChanged = ApplyTagClear() | LotTracker.EnableBarcodeRule(_state, LotTracker.ResolveBarcodeRuleSince(s, _state));      // BARCODE-02 / 05: exempt ayon sa PETSA ng unang takbo (nasa Saving at Server din)
         Render();
         if (tagsChanged) _ = SaveAsync();
         _ = TickAsync();
@@ -232,10 +250,12 @@ public partial class LotView : UserControl
             if (!ReferenceEquals(s, _settings)) return;         // nagbago ang settings habang nagbabasa
 
             bool changed = LotTracker.Merge(_state, scan.list, scan.ok2, scan.ok3, scan.ends);
+            changed |= LotTracker.ApplyBarcodeExempt(_state);               // BARCODE-05 (#2, #9): lumang DONE na UNKNOWN (bago ang petsa ng rule) = exempt, pati kapag na-reset ang lot_tracking.json
             changed |= LotTracker.ApplyGroupOverrides(_state, scan.groupOver);
             changed |= MasterUnitMark.Apply(_state.Rows, scan.units, scan.standard);
             var appliedEdits = new List<string>();
             changed |= LotTracker.ApplyRowEdits(_state, scan.rowEdits, appliedEdits);
+            _ = BarcodeHistory.FlushAsync(s);                                // BARCODE-05 (#8): isulat ang history ng Fix galing sa Dashboard
             changed |= LotFileSync.Apply(_state, scan.fileEdits);           // manual na edit sa Excel / CSV = update sa app at Dashboard
             changed |= LotTracker.ApplyShiftOperators(_state, scan.shiftOps, s.Shifts);   // default Operator = shift operator
 
@@ -292,7 +312,7 @@ public partial class LotView : UserControl
             {
                 UpdateInfo();
             }
-            CheckBarcodePrompt();       // BARCODE-01: ONGOING na lot na walang barcode = popup
+            CheckBarcodePrompt();       // BARCODE-01 / 05: ONGOING o kalalabas lang na DONE na lot na walang barcode = popup
         }
         finally
         {
@@ -310,6 +330,7 @@ public partial class LotView : UserControl
     /// </summary>
     private void CheckBarcodePrompt()
     {
+        if (_headless) return;          // rescan_all.bat: walang window
         if (_barcodeWin != null)
         {
             var open = _barcodeWin.Row;
@@ -322,14 +343,23 @@ public partial class LotView : UserControl
             return;
         }
 
-        var row = _state.Rows.Where(r => r.NeedsBarcode && r.IsOngoing).OrderBy(r => r.Start).FirstOrDefault();
+        // BARCODE-05 (#1): pati ang DONE na lot na kalalabas lang (hindi ang mga luma); ONGOING muna, saka ang pinakamatagal na naghihintay
+        var row = _state.Rows.Where(r => r.NeedsBarcodeNow).OrderByDescending(r => r.IsOngoing).ThenBy(r => r.Start).FirstOrDefault();
         if (row == null) return;
 
-        var win = new BarcodeRequiredWindow(row, choice => _ = ApplyBarcodeChoiceAsync(row, choice));
+        var win = new BarcodeRequiredWindow(row, choice => _ = ApplyBarcodeChoiceAsync(row, choice), code => InUseWarning(row, code));
         var host = Window.GetWindow(this);
         if (host != null) host.Closed += (_, _) => win.ForceClose();         // isinasara ang app: huwag harangan
         _barcodeWin = win;
         win.Show();
+    }
+
+    /// <summary>BARCODE-05 (#6): babala kung ginagamit na ang barcode ng ibang ONGOING / bagong lot sa machine na ito. Null = walang babala.</summary>
+    private string? InUseWarning(LotRow row, string code)
+    {
+        var other = LotTracker.FindBarcodeInUse(_state, row, code);
+        return other == null ? null
+            : $"This barcode is already used by another {(other.IsOngoing ? "ONGOING" : "recent")} lot ({other.MachineText}, started {other.StartText}).";
     }
 
     private async Task ApplyBarcodeChoiceAsync(LotRow row, BarcodeChoice choice)
@@ -337,6 +367,7 @@ public partial class LotView : UserControl
         _barcodeWin = null;
         if (!string.IsNullOrEmpty(choice.Barcode))
         {
+            BarcodeHistory.Add(row.Unknown ? "SET" : "CHANGE", row, row.Barcode, choice.Barcode!, "", BarcodeHistory.ThisUser);
             row.Barcode = choice.Barcode!;
             row.Unknown = false;
             row.OverrideReason = ""; row.OverrideAt = null; row.OverrideBy = "";
@@ -347,9 +378,11 @@ public partial class LotView : UserControl
             row.OverrideReason = choice.OverrideReason!.Trim();
             row.OverrideAt = DateTime.Now;
             row.OverrideBy = Environment.MachineName + " / " + Environment.UserName;
+            BarcodeHistory.Add("OVERRIDE", row, row.Barcode, row.Barcode, row.OverrideReason, row.OverrideBy);
             ShowEdit($"OVERRIDE saved for {row.Barcode}: {row.OverrideReason}", true);
         }
         LotTracker.AutoGroup(row);
+        _ = BarcodeHistory.FlushAsync(_settings);
         await AfterEditAsync();
     }
 
@@ -600,6 +633,129 @@ public partial class LotView : UserControl
 
     private void Refresh_Click(object sender, RoutedEventArgs e) => _ = TickAsync();
 
+    // ---------- RESCAN ALL: manual na ulit-basa ng lahat ng Data source ----------
+
+    private async void Rescan_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_started) return;
+        if (MessageBox.Show("Rescan all data sources now?\n\nThis re-reads Data source 2, 3, 4 and 5, fills in the missing slider counts, averages, recipes and automatic tags, " +
+                "and updates this PC, the Server path and the Dashboard PCs.\nYour own edits (Tag, Status, Operator, Remarks, groups, barcode) are kept.",
+                "RESCAN ALL", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+
+        RescanButton.IsEnabled = false;
+        try { await RescanAsync(); }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Lot tracking rescan", ex);
+            SaveStatus.Text = "Rescan failed: " + ex.Message;
+        }
+        finally { RescanButton.IsEnabled = true; }
+    }
+
+    private static (int Total, int Incomplete, int WithRecipe, int WithSliders, int WithAverage, int NoData) Snapshot(LotState st)
+    {
+        var rows = st.Rows;
+        return (rows.Count,
+                rows.Count(r => r.Tag == LotConfig.Incomplete),
+                rows.Count(r => r.Recipe.Length > 0),
+                rows.Count(r => r.Sliders.HasValue),
+                rows.Count(r => r.Average.HasValue),
+                rows.Count(r => r.Status == LotConfig.Done && (!r.Sliders.HasValue || !r.Average.HasValue)));
+    }
+
+    /// <summary>
+    /// Dahilan: simula nang madagdag ang Data source 5, may mga lot na hindi kumpleto ang tagging (slider count / Incomplete / recipe). Ang normal na refresh ay
+    /// hindi na muling binabasa ang DONE na lot na naubos na ang subok (MaxAverageTries) at hindi nagse-stamp ng recipe sa lumang row.
+    /// Ang RESCAN: (1) binabasa ulit ang Current.ini (DS5), (2) binabalik sa 0 ang subok ng lahat ng DONE na lot para basahin ulit ang slider count at average,
+    /// (3) nilalagyan ng recipe ang lahat ng lot na walang recipe, (4) pinapatakbo ang buong normal na refresh (scan ng DS2 / DS3, END TIME, Status, Master Unit sa DS4,
+    /// edit ng Dashboard / Excel, automatic Tag at Remarks), (5) isinusulat sa Saving at Server kahit walang nagbago, para mabasa ulit ng Dashboard PCs at LEAD PC.
+    /// Walang binubura at hindi ginagalaw ang manual na Status, Tag, Operator, Remarks, group at barcode ng user.
+    /// </summary>
+    private async Task RescanAsync()
+    {
+        var s = _settings;
+        SaveStatus.Text = "Rescanning all data sources...";
+
+        for (int i = 0; i < 60 && _busy == 1; i++) await Task.Delay(500);      // hintayin ang tumatakbong refresh
+        if (_busy == 1) { SaveStatus.Text = "Rescan was not started because a refresh is still running. Please try again."; return; }
+
+        // (1) Data source 5: Current.ini, kahit hindi nagbago ang file
+        await Task.Run(() => RecipeReader.ForceRefresh(s));
+        if (!ReferenceEquals(s, _settings)) return;
+
+        var before = Snapshot(_state);
+
+        // (2) ulitin ang pagbasa ng slider count at average ng lahat ng DONE na lot na may data file (AverageRule = 0 = kailangan ulit basahin)
+        foreach (var r in _state.Rows.Where(r => r.Status == LotConfig.Done && r.DataPath.Length > 0))
+        {
+            r.AverageTries = 0;
+            r.AverageFileTime = null;
+            r.AverageRule = 0;
+        }
+        // (3) recipe ng lot na walang recipe (ang Merge ay nagse-stamp lang ng row na nasa scan)
+        foreach (var r in _state.Rows) RecipeReader.Stamp(r);
+
+        // (4) ang buong normal na refresh
+        await RefreshAsync();
+        for (int i = 0; i < 120 && _busy == 1; i++) await Task.Delay(500);
+        if (!ReferenceEquals(s, _settings)) return;
+
+        // (4b) recipe name na nakasulat sa mismong DATA file ng lot (Recipe name, ikatlong linya): ito ang mas tumpak kaysa sa hula mula sa oras ng Current.ini,
+        //      kaya napupunan din ang mga lumang lot na nasukat bago nabasa ang Data source 5. Ang lot na walang mababasang recipe sa file ay hindi ginagalaw.
+        var withFile = _state.Rows.Where(r => r.DataPath.Length > 0).Select(r => (r.Id, r.DataPath)).ToList();
+        var fileRecipes = await Task.Run(() => withFile.Select(x => (x.Id, Recipe: LotRecipeFile.Read(x.DataPath))).ToList());
+        if (!ReferenceEquals(s, _settings)) return;
+        var rowsById = _state.Rows.ToDictionary(r => r.Id, StringComparer.OrdinalIgnoreCase);
+        int fromFile = 0, recipeFixed = 0;
+        foreach (var (id, fileRecipe) in fileRecipes)
+        {
+            if (fileRecipe.Length == 0 || !rowsById.TryGetValue(id, out var lot)) continue;
+            fromFile++;
+            if (!string.Equals(lot.Recipe, fileRecipe, StringComparison.Ordinal)) { lot.Recipe = fileRecipe; recipeFixed++; }
+            RecipeReader.Stamp(lot);          // hatiin ayon sa Settings: Project, Project model, Project name, Bar type
+        }
+        if (recipeFixed > 0) _state.UpdatedAt = DateTime.Now;
+
+        // (4c) hulaan ang recipe ng mga panahong walang tunay na talaan (bago nabasa ang Data source 5) mula sa recipe ng mga lot, para sa Master, Calibration at Trend
+        var forHistory = fileRecipes.Where(f => f.Recipe.Length > 0 && rowsById.ContainsKey(f.Id))
+            .Select(f => (Start: rowsById[f.Id].Start, End: rowsById[f.Id].End, Recipe: f.Recipe)).ToList();
+        int inferredPoints = await Task.Run(() => RecipeHistory.BackfillFromLots(s, forHistory));
+
+        // (5) isulat kahit walang nagbago
+        Render();
+        await SaveAsync();
+        await SyncGroupExcelAsync();
+
+        var after = Snapshot(_state);
+        var unreachable = await Task.Run(() =>
+        {
+            var list = new List<string>();
+            foreach (var (name, path) in new[] { ("Data source 2", s.DataSource2), ("Data source 3", s.DataSource3), ("Data source 4", s.DataSource4), ("Data source 5", s.DataSource5) })
+            {
+                var p = (path ?? "").Trim();
+                if (p.Length == 0) continue;
+                bool ok = name == "Data source 5" ? RecipeReader.ResolveFile(p) != null : Directory.Exists(p);
+                if (!ok) list.Add(name);
+            }
+            return list;
+        });
+
+        var time = DateTime.Now.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture);
+        int added = after.Total - before.Total;
+        var text = $"Rescan done at {time}: {after.Total} lots ({(added >= 0 ? "+" : "")}{added} new). " +
+                   $"Slider count {before.WithSliders} -> {after.WithSliders}, average {before.WithAverage} -> {after.WithAverage}, " +
+                   $"recipe {before.WithRecipe} -> {after.WithRecipe} ({fromFile} read from the data files, {recipeFixed} changed), Incomplete tag {before.Incomplete} -> {after.Incomplete}.";
+        if (inferredPoints >= 0) text += $" Recipe of older Master / Calibration / Trend records: {inferredPoints} recipe period(s) inferred from the lots.";
+        if (after.NoData > 0) text += $" {after.NoData} DONE lot(s) still have no slider count or average (data file missing or has no Summary).";
+        if (unreachable.Count > 0) text += " Not reachable / not found: " + string.Join(", ", unreachable) + ".";
+        text += (_serverPending || _filePending)
+            ? " Some files are not written yet (open in Excel or Server not reachable); they will be retried automatically."
+            : " Saved to the Saving path and Server path; the Dashboard PCs will pick it up on their next refresh.";
+        SaveStatus.Text = text;
+        if (!_headless)
+            MessageBox.Show(text, "RESCAN ALL", MessageBoxButton.OK, (unreachable.Count > 0 || _serverPending || _filePending) ? MessageBoxImage.Warning : MessageBoxImage.Information);
+    }
+
     private void Extend_Click(object sender, RoutedEventArgs e)
     {
         int hours = ExtendHours.SelectedIndex + 1;
@@ -691,13 +847,31 @@ public partial class LotView : UserControl
         var code = BarcodeBox.Text.Trim();
         if (rows.Count != 1) { ShowEdit("Select exactly one row to set its barcode.", false); return; }
         if (code.Length == 0) { ShowEdit("Scan or type the barcode first.", false); return; }
+        if (!ConfirmNewBarcode(rows[0], code)) return;       // BARCODE-05 (#6): balido ang hugis; babala kung ginagamit na
 
+        BarcodeHistory.Add(rows[0].Unknown ? "SET" : "CHANGE", rows[0], rows[0].Barcode, code, "", BarcodeHistory.ThisUser);      // BARCODE-05 (#8)
         rows[0].Barcode = code;
         rows[0].Unknown = false;
         rows[0].OverrideReason = "";         // BARCODE-01: may totoong barcode na, wala nang OVERRIDE
+        rows[0].OverrideAt = null; rows[0].OverrideBy = "";
+        _ = BarcodeHistory.FlushAsync(_settings);
         BarcodeBox.Clear();
         ShowEdit($"Barcode set to {code}.", true);
         await AfterEditAsync();
+    }
+
+    /// <summary>BARCODE-05 (#6): suriin ang bagong barcode ng row. Maling hugis = mensahe at hindi tuloy; ginagamit na ng ibang ONGOING / bagong lot = tanong (Yes para ituloy).</summary>
+    private bool ConfirmNewBarcode(LotRow row, string code)
+    {
+        var bad = LotFormat.CheckBarcode(code);
+        if (bad != null) { ShowEdit(bad, false); return false; }
+        var warn = InUseWarning(row, code);
+        if (warn == null) return true;
+        var host = Window.GetWindow(this);
+        var ans = host == null
+            ? MessageBox.Show(warn + "\n\nUse it anyway?", "BMWW", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
+            : MessageBox.Show(host, warn + "\n\nUse it anyway?", "BMWW", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        return ans == MessageBoxResult.Yes;
     }
 
     private async void SetTag_Click(object sender, RoutedEventArgs e)
@@ -812,6 +986,7 @@ public partial class LotView : UserControl
         var barcode = BarcodeBox.Text.Trim();
         bool doBarcode = D(nameof(BarcodeBox)) && barcode.Length > 0;
         if (doBarcode && rows.Count != 1) { ShowEdit("Select exactly one row to set its barcode.", false); return; }
+        if (doBarcode && !ConfirmNewBarcode(rows[0], barcode)) return;       // BARCODE-05 (#6)
         int? meas = null;
         if (D(nameof(MeasNoBox)) && MeasNoBox.Text.Trim().Length > 0)
         {
@@ -821,7 +996,13 @@ public partial class LotView : UserControl
         }
 
         var done = new List<string>();
-        if (doBarcode) { rows[0].Barcode = barcode; rows[0].Unknown = false; rows[0].OverrideReason = ""; BarcodeBox.Clear(); done.Add("barcode"); }
+        if (doBarcode)
+        {
+            BarcodeHistory.Add(rows[0].Unknown ? "SET" : "CHANGE", rows[0], rows[0].Barcode, barcode, "", BarcodeHistory.ThisUser);      // BARCODE-05 (#8)
+            rows[0].Barcode = barcode; rows[0].Unknown = false; rows[0].OverrideReason = ""; rows[0].OverrideAt = null; rows[0].OverrideBy = "";
+            _ = BarcodeHistory.FlushAsync(_settings);
+            BarcodeBox.Clear(); done.Add("barcode");
+        }
         if (D(nameof(LotUnitBox)))
         {
             var v = LotUnitBox.Text.Trim();

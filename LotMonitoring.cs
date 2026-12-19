@@ -166,7 +166,7 @@ public static class GroupLotMonitoringExport
 
     public static readonly string[] Headers =
     {
-        "DATE", "WAFER", "BAR CODE", "ROWBAR", "BLOCK", "BAR TYPE", "START", "END", "MACHINE", "OPERATOR", "STATUS", "TAG", "REMARKS", "MASTER UNIT",
+        "DATE", "WAFER", "BAR CODE", "ROWBAR", "BLOCK", "BAR TYPE", "START", "END", "MACHINE", "OPERATOR", "STATUS", "TAG", "REMARKS", "MASTER UNIT", "PROJECT", "PROJECT MODEL", "PROJECT NAME",
     };
 
     private static readonly Dictionary<string, string> _cache = new(StringComparer.OrdinalIgnoreCase);
@@ -213,7 +213,7 @@ public static class GroupLotMonitoringExport
 
     private static string[] Values(LotRow r) => new[]
     {
-        r.DateText, r.Wafer, r.BarcodeText, r.RowbarNo, r.Block, r.BarTypeText, r.StartText, r.EndText, r.MachineText, r.Operator, r.StatusText, r.TagText, r.RemarksText, r.MuText,
+        r.DateText, r.Wafer, r.BarcodeText, r.RowbarNo, r.Block, r.BarTypeText, r.StartText, r.EndText, r.MachineText, r.Operator, r.StatusText, r.TagText, r.Note ?? "", r.MuText, r.Project, r.ProjectModel, r.ProjectName,
     };
 
     /// <summary>Key ng group: "yyyy-MM-dd_Shift_LotUnit_Machine" (ligtas sa filename).</summary>
@@ -231,7 +231,7 @@ public static class GroupLotMonitoringExport
     private static List<Grp> BuildGroups(AppSettings s, IReadOnlyList<LotRow> rows)
     {
         var map = new Dictionary<string, Grp>(StringComparer.OrdinalIgnoreCase);
-        foreach (var r in rows.Where(x => !x.NeedsBarcode).OrderBy(x => x.Start))      // BARCODE-01: walang barcode at walang override = hindi isinasama
+        foreach (var r in rows.OrderBy(x => x.Start))
         {
             var a = ShiftAssigner.Assign(r.Start, s.Shifts);
             var lot = r.Wafer;                                         // UNKNOWN-n: walang wafer, sama-sama sa "UNKNOWN"
@@ -374,6 +374,9 @@ public static class GroupLotMonitoringExport
             ws.Cell(row, 13).Value = r.Note ?? "";
             ws.Cell(row, 14).Value = r.MuText;
             LotMonitoringExport.MuColor(ws.Cell(row, 14), r.MuText);
+            ws.Cell(row, 15).Value = r.Project;
+            ws.Cell(row, 16).Value = r.ProjectModel;
+            ws.Cell(row, 17).Value = r.ProjectName;
         }
 
         var all = ws.Range(top, 1, Math.Max(top, first + n - 1), Headers.Length);

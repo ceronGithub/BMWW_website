@@ -6,6 +6,7 @@
 // DEPENDS: LotTracking.cs (LotRow, LotFormat), Theme.xaml (brushes at button styles)
 // VERSION: v1 | 2026-12-19 | bago
 //          v2 | 2026-12-19 | BARCODE-04: walang focus steal (ShowActivated false), sa kanang-itaas ng screen, may tunog at kislap
+//          v3 | 2026-12-19 | BARCODE-05: para rin sa DONE na lot na NO BARCODE (#1); mas mahigpit na barcode at dahilan ng override (#5, #6); babala kapag ginagamit na ang barcode (#6)
 using System.Media;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -20,7 +21,18 @@ namespace BMWW;
 public static class BarcodeOverrideReasons
 {
     public const string Other = "Other (type the reason)";
-    public const int MinOtherLength = 3;
+    public const int MinOtherLength = 8;       // BARCODE-05 (#5): dati 3 ("aaa" ay tinatanggap)
+
+    /// <summary>BARCODE-05 (#5): suriin ang dahilan. Ibinabalik ang mensahe ng mali; null = tanggap. Ang pinili sa listahan ay laging tanggap.</summary>
+    public static string? Check(string? reason)
+    {
+        var r = (reason ?? "").Trim();
+        if (r.Length == 0) return "Choose or type the reason first.";
+        if (All.Contains(r, StringComparer.OrdinalIgnoreCase) && !r.Equals(Other, StringComparison.OrdinalIgnoreCase)) return null;
+        if (r.Length < MinOtherLength || r.Count(char.IsLetter) < 4 || r.ToUpperInvariant().Distinct().Count() < 4)
+            return $"Type a real reason (at least {MinOtherLength} characters, for example: \"scanner broken, label torn\").";
+        return null;
+    }
 
     public static readonly string[] All =
     {
@@ -47,15 +59,18 @@ public sealed class BarcodeRequiredWindow : Window
     private readonly ComboBox _reasonBox = new();
     private readonly TextBox _otherBox = new();
     private readonly Action<BarcodeChoice> _onResolved;
+    private readonly Func<string, string?>? _inUseWarning;     // BARCODE-05 (#6): ibabalik ang babala kung ginagamit na ang barcode ng ibang lot
+    private string _confirmedCode = "";
     private bool _allowClose;
 
     /// <summary>Ang row na hinihingian ng barcode (para malaman ng LotView kung naayos na sa ibang paraan).</summary>
     public LotRow Row { get; }
 
-    public BarcodeRequiredWindow(LotRow row, Action<BarcodeChoice> onResolved)
+    public BarcodeRequiredWindow(LotRow row, Action<BarcodeChoice> onResolved, Func<string, string?>? inUseWarning = null)
     {
         Row = row;
         _onResolved = onResolved;
+        _inUseWarning = inUseWarning;
 
         Title = "BARCODE REQUIRED";
         Width = 520;
@@ -80,7 +95,8 @@ public sealed class BarcodeRequiredWindow : Window
         });
         root.Children.Add(new TextBlock
         {
-            Text = $"A measurement is running without a barcode.\nMachine: {(row.Machine.Length > 0 ? row.Machine : "-")}     Started: {row.StartText}     ({row.Barcode})",
+            Text = (row.IsOngoing ? "A measurement is running without a barcode." : "A measurement FINISHED without a barcode. It is NOT included in the group Excel / Endorsement until you fix it.")
+                   + $"\nMachine: {(row.Machine.Length > 0 ? row.Machine : "-")}     Started: {row.StartText}     ({row.Barcode})",
             TextWrapping = TextWrapping.Wrap,
             Foreground = Res("InkBrush", Brushes.Black),
             Margin = new Thickness(0, 0, 0, 12),
@@ -190,12 +206,21 @@ public sealed class BarcodeRequiredWindow : Window
     {
         var code = _barcodeBox.Text.Trim();
         if (code.Length == 0) { _error.Text = "Scan or type the barcode first."; return; }
-        // Kapareho ng ginagamit ng Lot tracking: kailangang mahati sa Wafer / Rowbar / Block
-        if (LotFormat.Part(code, "w").Length == 0)
+        // Kapareho ng ginagamit ng Lot tracking: kailangang mahati sa Wafer / Rowbar / Block; BARCODE-05 (#6): hindi puro pareho (AAAAAAAA)
+        var bad = LotFormat.CheckBarcode(code);
+        if (bad != null)
         {
-            _error.Text = "This is not a valid lot barcode (example: 4A25C20A). Scan again, or use OVERRIDE if the bar really has no barcode.";
+            _error.Text = bad;
             _barcodeBox.SelectAll();
             _barcodeBox.Focus();
+            return;
+        }
+        // BARCODE-05 (#6): ginagamit na ng ibang ONGOING / bagong lot = babala; pindutin ulit ang SET BARCODE para ituloy
+        var warn = _inUseWarning?.Invoke(code);
+        if (warn != null && !string.Equals(_confirmedCode, code, StringComparison.OrdinalIgnoreCase))
+        {
+            _confirmedCode = code;
+            _error.Text = warn + "\nPress SET BARCODE again if this is really the right barcode.";
             return;
         }
         Finish(new BarcodeChoice(code, null));
@@ -206,11 +231,9 @@ public sealed class BarcodeRequiredWindow : Window
         var picked = _reasonBox.SelectedItem as string;
         if (picked == null) { _error.Text = "Choose the reason first."; return; }
         var reason = picked;
-        if (picked == BarcodeOverrideReasons.Other)
-        {
-            reason = _otherBox.Text.Trim();
-            if (reason.Length < BarcodeOverrideReasons.MinOtherLength) { _error.Text = "Type the reason."; _otherBox.Focus(); return; }
-        }
+        if (picked == BarcodeOverrideReasons.Other) reason = _otherBox.Text.Trim();
+        var badReason = BarcodeOverrideReasons.Check(reason);       // BARCODE-05 (#5): hindi tatanggapin ang "aaa"
+        if (badReason != null) { _error.Text = badReason; if (picked == BarcodeOverrideReasons.Other) _otherBox.Focus(); return; }
         Finish(new BarcodeChoice(null, reason));
     }
 
