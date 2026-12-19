@@ -13,6 +13,7 @@ public class DashTrendPoint
     public string Shift { get; set; } = "";             // "Day" / "Night"
     public string Time { get; set; } = "";
     public string Cantilever { get; set; } = "";
+    public string Recipe { get; set; } = "";            // All recipes (combined): recipe folder ng point; blangko kapag isang recipe lang ang chart
     public bool IsSet { get; set; }                     // Set by user
     public double?[] Values { get; set; } = new double?[DashTrendReader.MetricCount];
 
@@ -80,6 +81,32 @@ public static class DashTrendReader
             DashLog.Error("Trend xlsx " + path, ex);
             return null;
         }
+    }
+
+    /// <summary>
+    /// All recipes (combined): pinagsasama ang master_trend.xlsx ng bawat recipe folder (kasama ang (no recipe)) ayon sa petsa at shift. Ang bawat point ay may Recipe
+    /// kaya may patayong linya ang chart sa bawat pagpalit. Ang UCL / CL / LCL ay ang sa recipe ng pinakabagong point. null kung walang mabasa.
+    /// </summary>
+    public static DashTrendSeries? ReadCombined(IEnumerable<(string Recipe, string Path)> files)
+    {
+        var parts = new List<(string Recipe, DashTrendSeries Series)>();
+        foreach (var (recipe, path) in files)
+            if (Read(path) is { Points.Count: > 0 } s) parts.Add((recipe, s));
+        if (parts.Count == 0) return null;
+
+        var points = new List<DashTrendPoint>();
+        foreach (var (recipe, s) in parts)
+            foreach (var p in s.Points) { p.Recipe = recipe; points.Add(p); }
+        points = points
+            .OrderBy(p => p.Day, StringComparer.Ordinal)
+            .ThenBy(p => p.Shift == "Day" ? 0 : 1)
+            .ToList();
+
+        int total = points.Count;
+        if (points.Count > MaxPoints) points = points.Skip(points.Count - MaxPoints).ToList();
+        var lastRecipe = points[points.Count - 1].Recipe;
+        var limitsFrom = parts.First(x => string.Equals(x.Recipe, lastRecipe, StringComparison.Ordinal)).Series;
+        return new DashTrendSeries { Points = points, Limits = limitsFrom.Limits, Updated = parts.Max(x => x.Series.Updated), TotalPoints = total };
     }
 
     private class Row

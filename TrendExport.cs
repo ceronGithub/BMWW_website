@@ -202,6 +202,9 @@ public static class TrendExport
     //  master_trend (pang-lahatan, inuupdate lang)
     // =====================================================================
 
+    /// <summary>Folder (sa loob ng master_trend) ng mga point na nasukat BAGO nagkaroon ng recipe (Data source 5). Dati ay natatanggal ang mga ito kapag may recipe na.</summary>
+    public const string LegacyFolder = "(no recipe)";
+
     /// <summary>
     /// Isama ang lahat ng nabasa sa Data source 1 (allPoints) sa umiiral na master_trend.xlsx ng bawat root.
     /// Ang slot (petsa + shift) na nasa Data source ay napapalitan ng bago; ang mga slot na wala na sa Data source ay nananatili.
@@ -232,6 +235,9 @@ public static class TrendExport
             return result;
         }
 
+        // Mga point na walang recipe (nasukat bago ang Data source 5): sariling folder [master_trend]\\(no recipe)\\, hindi na tinatanggal.
+        var legacyPoints = allPoints.Where(p => ExportService.RecipeKey(RecipeHistory.At(s, p.Record.Time)).Length == 0).ToList();
+
         var primary = groups.OrderBy(g => g.Max(p => p.Record.Time)).Last();
         foreach (var target in targets)
         {
@@ -243,6 +249,7 @@ public static class TrendExport
                 var list = WriteMasterTrendDir(s, target, dir, g.ToList(), true, renderPicture, renderMetricPictures, null, result);
                 if (ReferenceEquals(g, primary)) { primaryDir = dir; primaryList = list; }
             }
+            WriteLegacyMasterTrend(s, target, legacyPoints, renderPicture, renderMetricPictures, result);      // bago mapalitan ang dating lugar sa ibaba
             if (primaryList != null && primaryDir != null)
             {
                 // kopya ng pinakabagong recipe sa dating lugar (hindi na hinahalo sa lumang laman; kinokopya ang png, hindi ginuguhit ulit)
@@ -251,6 +258,37 @@ public static class TrendExport
             }
         }
         return result;
+    }
+
+    /// <summary>
+    /// Ang mga point na walang recipe (nasukat bago ang Data source 5) ay isinusulat sa [master_trend]\\(no recipe)\\master_trend.xlsx. Bago mapalitan ng kopya ng
+    /// pinakabagong recipe ang dating master_trend.xlsx, ang mga point doon na walang recipe ay isinasama rin (baka wala na sa Data source 1), at may
+    /// isang beses na backup na before_recipe_master_trend.xlsx. Walang binubura sa Data source 1.
+    /// </summary>
+    private static void WriteLegacyMasterTrend(AppSettings s, ExportTarget target, List<TrendPoint> legacyPoints,
+        Func<IList<TrendPoint>, byte[]?>? renderPicture, Func<IList<TrendPoint>, IList<byte[]?>>? renderMetricPictures, MasterTrendResult result)
+    {
+        try
+        {
+            var rootDir = MasterTrendFolder(target);
+            var rootFile = Path.Combine(rootDir, MasterTrendName);
+            var points = new List<TrendPoint>();
+            if (File.Exists(rootFile))
+            {
+                try
+                {
+                    var backup = Path.Combine(rootDir, "before_recipe_master_trend.xlsx");
+                    if (!File.Exists(backup)) File.Copy(rootFile, backup, false);
+                }
+                catch { /* hindi hadlang */ }
+                foreach (var p in ReadExisting(rootFile))
+                    if (ExportService.RecipeKey(RecipeHistory.At(s, p.Record.Time)).Length == 0) points.Add(p);
+            }
+            points.AddRange(legacyPoints);          // mas bago ang galing sa Data source 1: ito ang nananaig sa parehong slot
+            if (points.Count == 0) return;
+            WriteMasterTrendDir(s, target, Path.Combine(rootDir, LegacyFolder), points, true, renderPicture, renderMetricPictures, null, result);
+        }
+        catch (Exception ex) { result.Errors.Add($"{target.Base}: master_trend (no recipe): {ex.Message}"); }
     }
 
     /// <summary>

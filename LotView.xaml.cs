@@ -29,6 +29,7 @@ public partial class LotView : UserControl
     private AppSettings _settings = new();
     private LotState _state = new();
     private bool _started;
+    private bool _headless;                         // rescan_all.bat (--rescan): walang window; walang popup at walang timer
     private int _busy;                              // 1 = may tumatakbong refresh
     private bool _serverPending;                    // hindi umabot sa server ang huling save
     private bool _filePending;                      // may CSV / Excel na hindi naisulat (hal. nakabukas sa Excel)
@@ -70,6 +71,23 @@ public partial class LotView : UserControl
         _timer.Tick += async (_, _) => await TickAsync();
         _timer.Start();
         _ = TickAsync();
+    }
+
+    /// <summary>
+    /// rescan_all.bat (BMWW.exe --rescan): ang parehong RESCAN ALL ng button, pero walang window, walang timer at walang popup (ang barcode prompt ay hindi lalabas).
+    /// Ibinabalik ang status text (nagsisimula sa "Rescan done" kapag natapos).
+    /// </summary>
+    public async Task<string> RescanHeadlessAsync(AppSettings s)
+    {
+        _headless = true;
+        _settings = s;
+        _state = LotTracker.Load(s);
+        _started = true;
+        RefreshTagBox();
+        ApplyTagClear();
+        LotTracker.EnableBarcodeRule(_state, LotTracker.ResolveBarcodeRuleSince(s, _state));
+        await RescanAsync();
+        return SaveStatus.Text;
     }
 
     /// <summary>Pagkatapos mag-save ng Settings (maaaring nagbago ang path).</summary>
@@ -312,6 +330,7 @@ public partial class LotView : UserControl
     /// </summary>
     private void CheckBarcodePrompt()
     {
+        if (_headless) return;          // rescan_all.bat: walang window
         if (_barcodeWin != null)
         {
             var open = _barcodeWin.Row;
@@ -733,7 +752,8 @@ public partial class LotView : UserControl
             ? " Some files are not written yet (open in Excel or Server not reachable); they will be retried automatically."
             : " Saved to the Saving path and Server path; the Dashboard PCs will pick it up on their next refresh.";
         SaveStatus.Text = text;
-        MessageBox.Show(text, "RESCAN ALL", MessageBoxButton.OK, (unreachable.Count > 0 || _serverPending || _filePending) ? MessageBoxImage.Warning : MessageBoxImage.Information);
+        if (!_headless)
+            MessageBox.Show(text, "RESCAN ALL", MessageBoxButton.OK, (unreachable.Count > 0 || _serverPending || _filePending) ? MessageBoxImage.Warning : MessageBoxImage.Information);
     }
 
     private void Extend_Click(object sender, RoutedEventArgs e)

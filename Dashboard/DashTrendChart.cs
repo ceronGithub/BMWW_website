@@ -44,6 +44,7 @@ public static class DashTrendChart
     private static Brush Accent => Res("AccentBrush", "#3B82F6");
     private static readonly Brush Purple = Hex("#A78BFA");
     private static readonly Brush Orange = Hex("#F59E0B");
+    private static readonly Brush Cyan = Hex("#22D3EE");
 
     private static string Fmt(double v, int digits) => v.ToString("0." + new string('#', digits), CultureInfo.InvariantCulture);
     private static string Short(string text) => text.Length <= MaxLabelChars ? text : text.Substring(0, MaxLabelChars - 1) + "…";
@@ -304,6 +305,18 @@ public static class DashTrendChart
             var t = Label(Short(to), 10, Purple, true);
             t.ToolTip = $"Cantilever changed: {from} → {to} ({points[i].Label})";
             Put(c, t, x + 3, plotTop - 14);
+        }
+
+        // All recipes (combined): patayong linya (cyan) sa bawat pagpalit ng recipe, may pangalan ng bagong recipe; hindi lumalabas kung isang recipe lang ang chart
+        for (int i = 1; i < points.Count; i++)
+        {
+            string fromRecipe = points[i - 1].Recipe, toRecipe = points[i].Recipe;
+            if (fromRecipe == toRecipe) continue;
+            double rx = (SX(i - 1) + SX(i)) / 2;
+            AddLine(c, rx, plotTop - 18, rx, plotBottom, Cyan, 1.8, true);
+            var rt = Label(Short(toRecipe), 10, Cyan, true);
+            rt.ToolTip = $"Recipe changed: {fromRecipe} → {toRecipe} ({points[i].Label})";
+            Put(c, rt, rx + 3, plotTop - 30);
         }
 
         // label ng petsa (nakatagilid): petsa + Day / Night

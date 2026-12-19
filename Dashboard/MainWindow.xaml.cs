@@ -292,7 +292,9 @@ public partial class MainWindow : Window
     private void FillRecipePick(DashSnapshot snap)
     {
         var wanted = new List<string> { LatestRecipeText };
-        wanted.AddRange(snap.Machines.SelectMany(m => m.Recipes).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(r => r, StringComparer.OrdinalIgnoreCase));
+        var found = snap.Machines.SelectMany(m => m.Recipes).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(r => r, StringComparer.OrdinalIgnoreCase).ToList();
+        if (found.Count > 0) wanted.Add(DashRecipe.All);        // lahat ng recipe sa isang chart (may divider sa pagpalit ng recipe)
+        wanted.AddRange(found);
         if (DashRecipe.Chosen.Length > 0 && !wanted.Contains(DashRecipe.Chosen, StringComparer.OrdinalIgnoreCase)) wanted.Add(DashRecipe.Chosen);
         if (RecipePick.ItemsSource is List<string> old && old.SequenceEqual(wanted)) return;
         _fillingRecipe = true;

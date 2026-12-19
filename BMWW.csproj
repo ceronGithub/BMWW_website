@@ -52,6 +52,8 @@
     <None Include="endorsement_updater.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- excel_restyle.bat: ina-update ang mga umiiral nang Excel sa bagong style (restyle-excel) -->
     <None Include="excel_restyle.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- rescan_all.bat: RESCAN ALL ng Lot tracking + master_trend ayon sa recipe, walang window (--rescan) -->
+    <None Include="rescan_all.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- dashboard_reader.bat / .ps1: katabi ng BMWW.exe para mabuksan ng Settings > Dashboard Reader (dati hindi kasama sa build kaya "cannot be found") -->
     <None Include="dashboard_reader.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="dashboard_reader.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

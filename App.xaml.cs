@@ -12,6 +12,7 @@ public partial class App : Application
     private Mutex? _monitorMutex;
     private Mutex? _updaterMutex;
     private Mutex? _restyleMutex;
+    private Mutex? _rescanMutex;
 
     private static void RunRestyle()
     {
@@ -38,6 +39,24 @@ public partial class App : Application
             if (!createdRestyle) { Environment.Exit(0); return; }
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             new Thread(RunRestyle) { IsBackground = false, Name = "ExcelRestyle" }.Start();
+            return;
+        }
+
+        // "--rescan" = walang window; RESCAN ALL ng Lot tracking + UPDATE MASTER_TREND ayon sa recipe (rescan_all.bat). Lumalabas pagkatapos.
+        // Hindi ito tatakbo kapag bukas ang BMWW (para hindi magbanggaan ang sulat sa lot_tracking.json). Log: %APPDATA%\BMWW\rescan\rescan.log
+        if (e.Args.Any(a => string.Equals(a, "--rescan", StringComparison.OrdinalIgnoreCase)))
+        {
+            _rescanMutex = new Mutex(true, @"Local\BMWW.Rescan", out bool createdRescan);
+            if (!createdRescan) { RescanJob.Log("Rescan is already running."); Environment.Exit(2); return; }
+            if (!SingleInstance.TryAcquire()) { RescanJob.Log("Rescan not started: BMWW is open. Close BMWW first, then run rescan_all.bat again."); Environment.Exit(3); return; }
+            ShutdownMode = ShutdownMode.OnExplicitShutdown;
+            _ = Dispatcher.InvokeAsync(async () =>
+            {
+                int code = 1;
+                try { code = await RescanJob.RunAsync(); }
+                catch (Exception ex) { ErrorTrap.Log("Rescan", ex); RescanJob.Log("FAILED: " + ex.Message); }
+                finally { Environment.Exit(code); }
+            });
             return;
         }
 

@@ -88,8 +88,8 @@ public class DashLoader
         bool slowDue = cached == null || (DateTime.UtcNow - lastSlow).TotalSeconds >= SlowEverySeconds;
         if (cached != null && !slowDue && cached.FastSignature == fast) return cached;      // walang nabago, hindi na sinuri ang mabibigat na file
 
-        var masterFile = Newest(Path.Combine(senderDir, "Correlation", "Master"), DashRecipe.Chosen);
-        var calFile = Newest(Path.Combine(senderDir, "Correlation", "Calibration"), DashRecipe.Chosen);
+        var masterFile = Newest(Path.Combine(senderDir, "Correlation", "Master"), DashRecipe.Effective);
+        var calFile = Newest(Path.Combine(senderDir, "Correlation", "Calibration"), DashRecipe.Effective);
         var trendDir = Path.Combine(senderDir, "trend");
         var trendXlsx = new FileInfo(TrendPath(trendDir, "master_trend", "master_trend.xlsx"));
         var latestXlsx = LatestTrendXlsx(trendDir);      // S4-11 (kung wala pa ang trend_latest.xlsx: ang pinakabagong Excel ng Run Trend sa Server)
@@ -97,8 +97,8 @@ public class DashLoader
         // mga larawan: huling png ng Master at Calibration, at ang dalawang trend png
         var imageFiles = new List<(string Caption, FileInfo? File)>
         {
-            (ImgKeys.MasterChart, NewestPng(Path.Combine(senderDir, "Correlation", "Master"), DashRecipe.Chosen)),
-            (ImgKeys.CalibrationChart, NewestPng(Path.Combine(senderDir, "Correlation", "Calibration"), DashRecipe.Chosen)),
+            (ImgKeys.MasterChart, NewestPng(Path.Combine(senderDir, "Correlation", "Master"), DashRecipe.Effective)),
+            (ImgKeys.CalibrationChart, NewestPng(Path.Combine(senderDir, "Correlation", "Calibration"), DashRecipe.Effective)),
             (ImgKeys.MasterTrend, new FileInfo(TrendPath(trendDir, "master_trend", "master_trend.png"))),
             (ImgKeys.LatestTrend, new FileInfo(TrendPath(trendDir, "trend", "trend_latest.png"))),
         };
@@ -109,8 +109,11 @@ public class DashLoader
             imageFiles.Add((ImgKeys.MasterTrendMetricPrefix + label, new FileInfo(TrendPath(trendDir, "master_trend", DashTrendMetrics.FileName("master_trend", label)))));
         }
 
+        // All recipes (combined): ang master_trend.xlsx ng bawat recipe folder (kasama ang (no recipe)) ay pinagsasama sa isang chart
+        var combined = string.Equals(DashRecipe.Chosen, DashRecipe.All, StringComparison.Ordinal) ? DashRecipe.MasterTrendFiles(trendDir) : new List<(string Recipe, FileInfo File)>();
+
         var sig = new StringBuilder();
-        foreach (var f in new FileInfo?[] { masterFile, calFile, trendXlsx, latestXlsx }.Concat(imageFiles.Select(i => i.File)))
+        foreach (var f in new FileInfo?[] { masterFile, calFile, trendXlsx, latestXlsx }.Concat(combined.Select(cf => (FileInfo?)cf.File)).Concat(imageFiles.Select(i => i.File)))
             if (f != null && f.Exists) sig.Append(f.FullName).Append('|').Append(f.LastWriteTimeUtc.Ticks).Append(';');
         var slow = sig.ToString();
         _slowAt[senderDir] = DateTime.UtcNow;
@@ -157,7 +160,8 @@ public class DashLoader
             CleanupNext = ReadJson<CleanupNextJson>(cleanupFile),
             MasterTrendFile = trendXlsx.Exists ? trendXlsx.FullName : "",
             // S4-11: data ng native chart (binabasa lang kapag nagbago ang file; ang cache ang gamit kung hindi)
-            MasterTrendSeries = trendXlsx.Exists ? DashTrendReader.Read(trendXlsx.FullName) : null,
+            MasterTrendSeries = combined.Count > 0 ? DashTrendReader.ReadCombined(combined.Select(cf => (cf.Recipe, cf.File.FullName)))
+                                                   : trendXlsx.Exists ? DashTrendReader.Read(trendXlsx.FullName) : null,
             LatestTrendSeries = latestXlsx.Exists ? DashTrendReader.Read(latestXlsx.FullName) : null,
         };
         // Totoong chart lang (data points), hindi picture: kung walang mabasang trend_latest.xlsx, ang data ng master_trend.xlsx ang gagamitin.
@@ -196,7 +200,7 @@ public class DashLoader
     private static FileInfo LatestTrendXlsx(string trendDir)
     {
         // Sheet5 #182: may piniling recipe = trend\\trend\\[recipe] lang
-        var trendSub = DashRecipe.Chosen.Length > 0 ? Path.Combine(trendDir, "trend", DashRecipe.Chosen) : Path.Combine(trendDir, "trend");
+        var trendSub = DashRecipe.Effective.Length > 0 ? Path.Combine(trendDir, "trend", DashRecipe.Effective) : Path.Combine(trendDir, "trend");
         var main = new FileInfo(Path.Combine(trendSub, "trend_latest.xlsx"));
         if (main.Exists) return main;
         try
@@ -219,7 +223,7 @@ public class DashLoader
     private static string TrendPath(string trendDir, string subFolder, string fileName)
     {
         // Sheet5 #182: may piniling recipe = ang subfolder ng recipe lang (kung wala roon, walang data para sa recipe na iyon; hindi ihahalo ang iba)
-        if (DashRecipe.Chosen.Length > 0) return Path.Combine(trendDir, subFolder, DashRecipe.Chosen, fileName);
+        if (DashRecipe.Effective.Length > 0) return Path.Combine(trendDir, subFolder, DashRecipe.Effective, fileName);
         var p = Path.Combine(trendDir, subFolder, fileName);
         return File.Exists(p) ? p : Path.Combine(trendDir, fileName);
     }
@@ -229,7 +233,7 @@ public class DashLoader
         if (!Directory.Exists(dir)) return null;
         return new DirectoryInfo(dir).EnumerateFiles("*.png", SearchOption.AllDirectories)
             .Where(f => !f.Name.EndsWith("-compare.png", StringComparison.OrdinalIgnoreCase))
-            .Where(f => recipe.Length == 0 || string.Equals(DashRecipe.FromFileName(f.Name), recipe, StringComparison.OrdinalIgnoreCase))
+            .Where(f => DashRecipe.FileIs(f.Name, recipe))
             .OrderByDescending(f => f.LastWriteTimeUtc)
             .FirstOrDefault();
     }
@@ -239,7 +243,7 @@ public class DashLoader
         if (!Directory.Exists(dir)) return null;
         return new DirectoryInfo(dir).EnumerateFiles("*.xlsx", SearchOption.AllDirectories)
             .Where(f => !f.Name.StartsWith("~$", StringComparison.Ordinal))      // ~$ = temp file ng Excel
-            .Where(f => recipe.Length == 0 || string.Equals(DashRecipe.FromFileName(f.Name), recipe, StringComparison.OrdinalIgnoreCase))
+            .Where(f => DashRecipe.FileIs(f.Name, recipe))
             .OrderByDescending(f => f.LastWriteTimeUtc)
             .FirstOrDefault();
     }
