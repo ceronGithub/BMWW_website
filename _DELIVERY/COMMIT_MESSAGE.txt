@@ -1,1 +1,1 @@
-Endorsement Excel layout: pare-parehong kaliwa ang title block, ATTENTION bar at section / machine bars (hindi na nagbabago ang alignment ayon sa haba ng text)
+Endorsement Excel Summary: pantay ang lapad (A..M) ng ATTENTION, machine status table at section bars; RECIPES naka-merge hanggang dulo

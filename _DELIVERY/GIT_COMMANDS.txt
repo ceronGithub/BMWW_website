@@ -1,4 +1,4 @@
 cd <path ng BMWW_website>
 git add EndorsementXlsx.cs _DELIVERY/COMMIT_MESSAGE.txt _DELIVERY/GIT_COMMANDS.txt
-git commit -m "Endorsement Excel layout: pare-parehong kaliwa ang title block, ATTENTION bar at section / machine bars (hindi na nagbabago ang alignment ayon sa haba ng text)"
+git commit -m "Endorsement Excel Summary: pantay ang lapad (A..M) ng ATTENTION, machine status table at section bars; RECIPES naka-merge hanggang dulo"
 git push origin slider_lapping

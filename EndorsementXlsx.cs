@@ -20,6 +20,7 @@ namespace BMWW;
 public static class EndorsementXlsx
 {
     private const int Cols = 14;                    // lapad ng sheet (A..N)
+    private const int SumCols = 13;                 // lapad ng Summary (A..M, kapantay ng lot table): ATTENTION, status table at section bars ay pare-pareho ang lapad
     private const double ColWidth = 14;             // ~103 px bawat column
     private const int PicsPerRow = 1;                // 1 chart kada row (Trend at Master trend)
     private const int PicSpan = 5;                  // lapad ng bawat chart slot, sa columns
@@ -124,6 +125,7 @@ public static class EndorsementXlsx
             summary.Cell(sumRow, 6).Value = lots.Count(r => r.Status == LotConfig.Ongoing);
             summary.Cell(sumRow, 7).Value = lots.Count(r => r.Status == LotConfig.Done);
             summary.Cell(sumRow, 8).Value = RecipesText(m, InShift);                    // Sheet5: recipe ng Master / Calibration sa shift (sa dulo para hindi magalaw ang ibang column)
+            summary.Range(sumRow, 8, sumRow, SumCols).Merge();
             sumRow++;
         }
         if (machines.Count == 0) summary.Cell(sumRow, 1).Value = "No machines found in the Server path.";
@@ -158,7 +160,7 @@ public static class EndorsementXlsx
 
             // S4-20: COMBINE LOT MEASUREMENT sa dulo; parehong header ng per machine lot monitoring, ascending ayon sa START
             int combo = detailRow + 1;
-            Section(summary, combo, "COMBINE LOT MEASUREMENT");
+            Section(summary, combo, "COMBINE LOT MEASUREMENT", SumCols);
             combo++;
             int afterLots;
             if (allLots.Count == 0)
@@ -178,14 +180,14 @@ public static class EndorsementXlsx
         }
 
         // machine status table ng Summary: header may kulay, center + wrap, Dark 10 (blangko ang header ng bilog kaya Dark 10 look)
-        XlStyle.Table(summary, headerRow, sumRow - 1, 1, 8, "MachineStatus");
+        XlStyle.Table(summary, headerRow, sumRow - 1, 1, SumCols, "MachineStatus");
 
         // lapad ng column: sa table ng machine status at sa lot table lang (ang mahahabang tala at ang mga chart ay hindi nagpapalapad)
         for (int c = 1; c <= LotHeads.Length; c++)
         {
             var col = summary.Column(c);
-            col.AdjustToContents(headerRow, Math.Max(headerRow, statusLastRow));
-            double w = col.Width;
+            double w = ColWidth;
+            if (c < 8) { col.AdjustToContents(headerRow, Math.Max(headerRow, statusLastRow)); w = col.Width; }   // ang RECIPES (naka-merge H..M) ay hindi nagpapalapad ng column H
             if (lotHeaderRow > 0) { col.AdjustToContents(lotHeaderRow, lotLastRow); w = Math.Max(w, col.Width); }
             col.Width = Math.Min(Math.Max(w + 2, ColWidth), 60);
         }
@@ -245,7 +247,7 @@ public static class EndorsementXlsx
         }
         foreach (var c in captures)
         {
-            Section(ws, row, c.Title + "   " + Time(c.Time));
+            Section(ws, row, c.Title + "   " + Time(c.Time), ws.Name == "Summary" ? SumCols : Cols);
             row++;
             try { row += Picture(ws, c.Data, row, 1, PicWidth); }
             catch (Exception ex)
@@ -282,7 +284,7 @@ public static class EndorsementXlsx
     private static void BuildAttention(IXLWorksheet ws, List<string> lines)
     {
         if (lines.Count == 0) return;
-        var bar = ws.Range(4, 1, 4, 8);
+        var bar = ws.Range(4, 1, 4, SumCols);
         bar.Style.Fill.BackgroundColor = Bad;
         bar.Style.Font.FontColor = XLColor.White;
         bar.Style.Font.Bold = true;
@@ -290,7 +292,7 @@ public static class EndorsementXlsx
         ws.Cell(4, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
         for (int i = 0; i < lines.Count; i++)
         {
-            var rg = ws.Range(5 + i, 1, 5 + i, 8);
+            var rg = ws.Range(5 + i, 1, 5 + i, SumCols);
             rg.Merge();
             rg.Style.Fill.BackgroundColor = XLColor.FromHtml("#FCEBEB");
             rg.Style.Font.FontColor = Bad;
@@ -321,7 +323,8 @@ public static class EndorsementXlsx
 
         var heads = new[] { "MACHINE NAME", "", "STATUS", "LAST MASTER", "LAST CALIBRATION", "LOTS ONGOING", "LOTS DONE", "RECIPES" };
         for (int i = 0; i < heads.Length; i++) ws.Cell(headerRow, i + 1).Value = heads[i];
-        Header(ws.Range(headerRow, 1, headerRow, heads.Length));
+        Header(ws.Range(headerRow, 1, headerRow, SumCols));
+        ws.Range(headerRow, heads.Length, headerRow, SumCols).Merge();                  // RECIPES: umaabot sa dulo ng lapad para kapantay ng ATTENTION at ng mga bar
     }
 
     private static void BuildMachineSheet(AppSettings s, IXLWorksheet ws, EndorsementMachine m, string state, XLColor stateColor,
@@ -536,7 +539,7 @@ public static class EndorsementXlsx
     private static int SummaryGroup(IXLWorksheet ws, int row, string title, List<(EndorsementMachine M, string State, XLColor Color)> details,
         Func<int, (EndorsementMachine M, string State, XLColor Color), int> body)
     {
-        var bar = ws.Range(row, 1, row, Cols);
+        var bar = ws.Range(row, 1, row, SumCols);
         bar.Style.Fill.BackgroundColor = Ink;
         bar.Style.Font.FontColor = XLColor.White;
         bar.Style.Font.Bold = true;
@@ -555,7 +558,7 @@ public static class EndorsementXlsx
 
     private static void MachineTitle(IXLWorksheet ws, int row, EndorsementMachine m, string state, XLColor stateColor)
     {
-        ws.Range(row, 1, row, Cols).Style.Fill.BackgroundColor = HeaderFill;
+        ws.Range(row, 1, row, SumCols).Style.Fill.BackgroundColor = HeaderFill;
         ws.Cell(row, 1).Value = m.Pc + " / " + m.Sender;
         ws.Cell(row, 1).Style.Font.Bold = true;
         ws.Cell(row, 1).Style.Font.FontSize = 14;
@@ -1173,9 +1176,9 @@ public static class EndorsementXlsx
         cell.Style.NumberFormat.Format = "0.0000";
     }
 
-    private static void Section(IXLWorksheet ws, int row, string title)
+    private static void Section(IXLWorksheet ws, int row, string title, int cols = Cols)
     {
-        var rg = ws.Range(row, 1, row, Cols);
+        var rg = ws.Range(row, 1, row, cols);
         rg.Style.Fill.BackgroundColor = Ink;
         rg.Style.Font.FontColor = XLColor.White;
         rg.Style.Font.Bold = true;
