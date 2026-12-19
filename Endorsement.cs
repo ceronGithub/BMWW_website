@@ -66,6 +66,14 @@ public class RecipeRun
     public string CalRecord { get; set; } = "";
     public string CalStatus { get; set; } = "";
     public List<MasterReadingRow> CalRows { get; set; } = new();
+
+    // Sheet5 #177: Trend, Master trend at Repeatability ng recipe na ito (galing sa subfolder / file na may @recipe)
+    public string? TrendLatestImage { get; set; }
+    public DateTime? TrendLatestTime { get; set; }
+    public List<TrendMetricFile> TrendMetricFiles { get; set; } = new();
+    public List<TrendMetricFile> MasterTrendMetricFiles { get; set; } = new();
+    public RepeatFileData? MasterRepeat { get; set; }
+    public RepeatFileData? CalibrationRepeat { get; set; }
 }
 
 public class EndorsementMachine
@@ -265,6 +273,7 @@ public static class EndorsementLoader
                         run.CalRecord = record; run.CalStatus = status; run.CalRows = rows;
                     }
                 }
+                LoadRunExtras(senderDir, run, sig);                              // Sheet5 #177: Trend / Repeatability ng recipe
                 m.Runs.Add(run);
             }
         }
@@ -275,8 +284,40 @@ public static class EndorsementLoader
         }
     }
 
-    /// <summary>Pinakabagong Repeatability xlsx ng kind (Master / Calibration). Walang file o hindi mabasa = null (No data).</summary>
-    private static RepeatFileData? ReadRepeat(string senderDir, string kind, StringBuilder sig)
+    /// <summary>
+    /// Sheet5 #177: Trend (trend\[recipe]\), Master trend (master_trend\[recipe]\) at Repeatability (file na may @recipe) ng isang recipe.
+    /// Walang makita = walang laman ang bahaging iyon (hindi hinahalo ang ibang recipe). Hindi nagta-throw. Walang recipe = walang ginagawa.
+    /// </summary>
+    private static void LoadRunExtras(string senderDir, RecipeRun run, StringBuilder sig)
+    {
+        if (run.Recipe.Length == 0) return;
+        try
+        {
+            var trendDir = Path.Combine(senderDir, "trend");
+            var rk = ExportService.RecipeKey(run.Recipe);
+            var tdir = Path.Combine(trendDir, TrendExport.TrendSubFolder, rk);
+            var mdir = Path.Combine(trendDir, TrendExport.MasterTrendSubFolder, rk);
+
+            var latest = new FileInfo(Path.Combine(tdir, TrendExport.PictureName));
+            if (latest.Exists)
+            {
+                run.TrendLatestImage = latest.FullName;
+                run.TrendLatestTime = latest.LastWriteTime;
+                sig.Append(latest.FullName).Append('|').Append(latest.LastWriteTimeUtc.Ticks).Append(';');
+            }
+            for (int i = 0; i < TrendMetrics.List.Count; i++)
+            {
+                AddMetricFileIn(tdir, "trend", i, run.TrendMetricFiles, sig);
+                AddMetricFileIn(mdir, "master_trend", i, run.MasterTrendMetricFiles, sig);
+            }
+            run.MasterRepeat = ReadRepeat(senderDir, "Master", sig, run.Recipe);
+            run.CalibrationRepeat = ReadRepeat(senderDir, "Calibration", sig, run.Recipe);
+        }
+        catch (Exception ex) { ErrorTrap.Log("Endorsement recipe trend / repeatability", ex); }
+    }
+
+    /// <summary>Pinakabagong Repeatability xlsx ng kind (Master / Calibration). recipe != null = file na may @recipe na iyon lang. Walang file o hindi mabasa = null (No data).</summary>
+    private static RepeatFileData? ReadRepeat(string senderDir, string kind, StringBuilder sig, string? recipe = null)
     {
         try
         {
@@ -284,6 +325,7 @@ public static class EndorsementLoader
             if (!Directory.Exists(dir)) return null;
             var newest = new DirectoryInfo(dir).EnumerateFiles("*.xlsx")
                 .Where(f => !f.Name.StartsWith("~$", StringComparison.Ordinal))
+                .Where(f => recipe == null || string.Equals(ExportService.RecipeOfFile(f.Name), recipe, StringComparison.Ordinal))
                 .OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
             if (newest == null) return null;
             sig.Append(newest.FullName).Append('|').Append(newest.LastWriteTimeUtc.Ticks).Append(';');
@@ -311,6 +353,15 @@ public static class EndorsementLoader
     {
         var p = Path.Combine(trendDir, subFolder, fileName);
         return File.Exists(p) ? p : Path.Combine(trendDir, fileName);
+    }
+
+    /// <summary>Gaya ng AddMetricFile pero sa tinukoy na folder (subfolder ng recipe). Walang file = hindi isinasama.</summary>
+    private static void AddMetricFileIn(string dir, string prefix, int metric, List<TrendMetricFile> target, StringBuilder sig)
+    {
+        var f = new FileInfo(Path.Combine(dir, TrendExport.MetricPictureName(prefix, metric)));
+        if (!f.Exists) return;
+        target.Add(new TrendMetricFile { Label = TrendMetrics.List[metric].Label, Path = f.FullName, Time = f.LastWriteTime });
+        sig.Append(f.FullName).Append('|').Append(f.LastWriteTimeUtc.Ticks).Append(';');
     }
 
     /// <summary>Idagdag ang png ng parameter kung umiiral (prefix: trend o master_trend). Walang file = hindi isinasama.</summary>

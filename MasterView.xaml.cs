@@ -105,6 +105,7 @@ public partial class MasterView : UserControl
         // kapag nagpalit ng petsa o shift, wala na ang lumang listahan ng mapipili
         CorrelDatePicker.SelectedDateChanged += (_, _) => HidePicker();
         CorrelShift.SelectionChanged += (_, _) => HidePicker();
+        CorrelRecipe.SelectionChanged += (_, _) => HidePicker();      // Sheet5 #179
     }
 
     // ---------- persistence ng result (ViewState.cs) ----------
@@ -200,6 +201,7 @@ public partial class MasterView : UserControl
     {
         _settings = s;
         RecipeBox.Fill(RangeRecipe, s);      // Sheet5 #182
+        RecipeBox.Fill(CorrelRecipe, s, "All recipes");      // Sheet5 #179
         var path = (s.DataSource1 ?? "").Trim();
         CorrelDatePicker.DisplayDateEnd = DateTime.Today;
         if (CorrelDatePicker.SelectedDate == null) CorrelDatePicker.SelectedDate = DateTime.Today;
@@ -378,6 +380,18 @@ public partial class MasterView : UserControl
                 return;
             }
             var list = run.Value!;
+
+            // Sheet5 #179: filter ayon sa recipe ng record (RecipeHistory.At sa oras ng record); blangko = lahat
+            var recipePickCorrel = RecipeBox.Chosen(CorrelRecipe);
+            if (recipePickCorrel.Length > 0)
+            {
+                list.Options = list.Options.Where(o => string.Equals(RecipeHistory.At(_settings, o.Date), recipePickCorrel, StringComparison.Ordinal)).ToList();
+                if (list.Options.Count == 0)
+                {
+                    ShowStatus(CorrelStatus, $"No Master record with recipe {recipePickCorrel} on {date:yyyy-MM-dd}. Choose All recipes to see every record of the day.", Res("BadBrush"));
+                    return;
+                }
+            }
 
             // pagbukas ng app: ibalik ang record na huling napili (hindi na magtatanong ng picker)
             var wanted = _restoreFile;
@@ -574,6 +588,9 @@ public partial class MasterView : UserControl
 
     // Sheet5 #182: dropdown ng recipe ng Repeatability (nauuna ang pagpuno bago bumukas ang listahan)
     private void Recipe_PreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e) => RecipeBox.Fill(RangeRecipe, _settings);
+
+    // Sheet5 #179: recipe ng Correl (All recipes = lahat ng record ng araw; pumili ng recipe = ang record na iyon lang ang lalabas)
+    private void CorrelRecipe_PreviewMouseDown(object sender, System.Windows.Input.MouseButtonEventArgs e) => RecipeBox.Fill(CorrelRecipe, _settings, "All recipes");
 
 
     private async Task RunCompareAsync()

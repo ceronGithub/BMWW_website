@@ -123,6 +123,10 @@
                                 <ComboBoxItem Content="Morning" Tag="Morning"/>
                                 <ComboBoxItem Content="Night" Tag="Night"/>
                             </ComboBox>
+                            <TextBlock Text="Recipe" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <ComboBox x:Name="CorrelRecipe" Width="240" VerticalAlignment="Center" Margin="0,0,24,0" SelectedIndex="0" PreviewMouseDown="CorrelRecipe_PreviewMouseDown">
+                                <ComboBoxItem Content="All recipes" Tag=""/>
+                            </ComboBox>
                             <Button x:Name="CorrelButton" Content="CALIBRATION CORREL" Style="{StaticResource PrimaryButton}"
                                     MinWidth="190" Padding="12,9" Click="Correl_Click"/>
                         </StackPanel>
