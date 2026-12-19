@@ -130,38 +130,30 @@ public static class EndorsementXlsx
             detailRow = RecipeSummary(summary, detailRow, details, InShift, lotsByMachine);     // Sheet5: lalabas lang kung may machine na 2 o higit pang recipe sa shift
             detailRow = SummaryGroup(summary, detailRow, "MASTER & CALIBRATION CORREL", details,
                 (row, d) => CorrelBlocks(s, summary, row, d.M, InShift, images));
-            detailRow = Captured(summary, detailRow, s, shiftKey, "correl");
             detailRow = SummaryGroup(summary, detailRow, "MASTER & CALIBRATION REPEATABILITY", details, (row, d) =>
             {
                 row = RepeatSection(s, summary, row, "MASTER REPEATABILITY", "Master", d.M, InShift);
                 return RepeatSection(s, summary, row, "CALIBRATION REPEATABILITY", "Calibration", d.M, InShift);
             });
-            detailRow = Captured(summary, detailRow, s, shiftKey, "repeat");
             detailRow = SummaryGroup(summary, detailRow, "MASTER TREND (master_trend.png)", details,
                 (row, d) => TrendPng(summary, row, d.M.TrendImage, d.M.TrendTime, Bytes(images, d.M.TrendImage), InShift));
-            detailRow = Captured(summary, detailRow, s, shiftKey, "mastertrend");
             detailRow = SummaryGroup(summary, detailRow, "MACHINE TREND (trend_latest.png)", details,
                 (row, d) => TrendPng(summary, row, d.M.TrendLatestImage, d.M.TrendLatestTime, Bytes(images, d.M.TrendLatestImage), InShift));
-            detailRow = Captured(summary, detailRow, s, shiftKey, "machinetrend");
 
             // S4-20: COMBINE LOT MEASUREMENT sa dulo; parehong header ng per machine lot monitoring, ascending ayon sa START
             int combo = detailRow + 1;
             Section(summary, combo, "COMBINE LOT MEASUREMENT");
             combo++;
-            int afterLots;
             if (allLots.Count == 0)
             {
                 summary.Cell(combo, 1).Value = "No lots in this shift.";
                 summary.Cell(combo, 1).Style.Font.FontColor = Gray;
-                afterLots = combo + 2;
             }
             else
             {
                 lotHeaderRow = combo;
-                afterLots = LotTable(summary, combo, allLots, false) + 1;
-                lotLastRow = afterLots - 2;
+                lotLastRow = LotTable(summary, combo, allLots, false) - 1;
             }
-            Captured(summary, afterLots, s, shiftKey, "lots");
             statusLastRow = sumRow - 1;
         }
 
@@ -190,26 +182,6 @@ public static class EndorsementXlsx
         using var ms = new MemoryStream();
         wb.SaveAs(ms);
         return ms.ToArray();
-    }
-
-    /// <summary>Mga picture na idinagdag mula sa chart dialog para sa section na ito ng Summary (key = EndorsementCapture.Targets). Ibinabalik ang susunod na row.</summary>
-    private static int Captured(IXLWorksheet ws, int row, AppSettings s, string shiftKey, string key)
-    {
-        foreach (var c in EndorsementCapture.Read(s, shiftKey, key))
-        {
-            ws.Cell(row, 1).Value = c.Title + "   " + Time(c.Time);
-            ws.Cell(row, 1).Style.Font.Bold = true;
-            row++;
-            try { row += Picture(ws, c.Data, row, 1, PicWidth); }
-            catch (Exception ex)
-            {
-                ws.Cell(row, 1).Value = "Cannot show this picture: " + ex.Message;
-                ws.Cell(row, 1).Style.Font.FontColor = Bad;
-                row++;
-            }
-            row++;
-        }
-        return row;
     }
 
     private static void BuildCapturingSheet(AppSettings s, IXLWorksheet ws, string shiftLabel, string shiftKey)

@@ -91,10 +91,7 @@ public partial class EndorsementPage : UserControl
     /// Kapag may laman (itinatakda ng BMWW EndorsementView), may button sa dialog: "Add to Endorsement Excel > Capturing".
     /// Blangko sa Dashboard at sa Monitor (read-only), kaya walang button doon.
     /// </summary>
-    internal static Func<string, ImageSource, string, (bool Ok, string Message)>? CaptureHandler { get; set; }
-
-    /// <summary>Mga pagpipilian sa dropdown ng dialog (Key, Label); itinatakda kasabay ng CaptureHandler.</summary>
-    internal static IReadOnlyList<(string Key, string Label)> CaptureTargets { get; set; } = Array.Empty<(string Key, string Label)>();
+    internal static Func<string, ImageSource, (bool Ok, string Message)>? CaptureHandler { get; set; }
 
     internal static void ShowChartDialog(Window? owner, string title, ImageSource source)
     {
@@ -117,28 +114,18 @@ public partial class EndorsementPage : UserControl
         root.Children.Add(hint);
 
         var capture = CaptureHandler;
-        var targets = CaptureTargets;
-        if (capture != null && targets.Count > 0)
+        if (capture != null)
         {
-            var added = new HashSet<string>();
             var status = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 10, 0), TextWrapping = TextWrapping.Wrap };
-            var place = new ComboBox { Margin = new Thickness(10, 6, 6, 6), MinWidth = 330, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "Where to add this picture in the Endorsement Excel" };
-            foreach (var t in targets) place.Items.Add(t.Label);
-            place.SelectedIndex = 0;
-            var add = new Button { Content = "Add to Endorsement Excel", Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(0, 6, 6, 6) };
+            var add = new Button { Content = "Add to Endorsement Excel > Capturing", Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(10, 6, 6, 6) };
             add.Click += (_, _) =>
             {
-                int i = place.SelectedIndex;
-                if (i < 0 || i >= targets.Count) return;
-                var (key, label) = targets[i];
-                if (added.Contains(key)) { status.Text = "Already added to " + label; status.Foreground = Brushes.Gray; return; }     // isang beses kada lugar
-                var (ok, message) = capture(title, source, key);
+                var (ok, message) = capture(title, source);
                 status.Text = message;
                 status.Foreground = ok ? Brushes.SeaGreen : Brushes.Firebrick;
-                if (ok) added.Add(key);
+                if (ok) { add.IsEnabled = false; add.Content = "Added to Capturing"; }     // isang beses lang kada bukas ng dialog
             };
             var bar = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.White };
-            bar.Children.Add(place);
             bar.Children.Add(add);
             bar.Children.Add(status);
             DockPanel.SetDock(bar, Dock.Bottom);
