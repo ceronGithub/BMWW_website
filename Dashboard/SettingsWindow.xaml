@@ -143,6 +143,8 @@
                 <ComboBoxItem Content="Focus only on BMWW"/>
                 <ComboBoxItem Content="Focus only on CLO1A"/>
             </ComboBox>
+            <!-- NOPOPUP-01: para sa naka-minimize na Dashboard (hal. VIEWER PC) -->
+            <CheckBox x:Name="NoPopupBox" Margin="0,10,0,0" Content="No popup: keep the Dashboard where it is (stay minimized, do not come to the front or take focus) when a measurement starts. It still switches the tab inside."/>
 
             <!-- BMWW Saving path: nakatago kapag CLO1A Settings (may sariling Saving path ang CLO1A) -->
             <StackPanel x:Name="BmwwSavingBox">

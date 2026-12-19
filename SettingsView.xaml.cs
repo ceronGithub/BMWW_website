@@ -62,6 +62,7 @@ public partial class SettingsView : UserControl
 
     private List<PathItem> _items = new();
     private List<TrendRowVm> _trendRows = new();
+    private readonly TrendRowVm _masterRow = new() { Key = "masterUnit", Label = "Master unit" };       // MU-LIMIT
     private string _lastChecked = "";     // huling Saving path na na-check (para hindi paulit-ulit)
 
     public event EventHandler? Saved;
@@ -111,6 +112,7 @@ public partial class SettingsView : UserControl
         Motion.Reload(LocationList, _items.Take(3).ToList(), baseDelayMs);        // server, saving, send to
         Motion.Reload(SourceList, _items.Skip(3).ToList(), baseDelayMs + 3 * 55); // data source 1-3
         Motion.Reload(TrendList, _trendRows, baseDelayMs + 6 * 55);               // trend limits
+        Motion.Reload(MasterUnitList, new List<TrendRowVm> { _masterRow }, baseDelayMs + 12 * 55);   // master unit limits
         Motion.FadeIn(ShiftSheet, baseDelayMs + 12 * 55);                         // shift
 
         if (highlightLabel != null) ScrollToHighlight();
@@ -144,6 +146,11 @@ public partial class SettingsView : UserControl
             row.Cl  = Fmt(limit.Cl);
             row.Lcl = Fmt(limit.Lcl);
         }
+
+        var mu = s.MasterUnitLimits ?? new TrendLimit();                       // MU-LIMIT
+        _masterRow.Ucl = Fmt(mu.Ucl);
+        _masterRow.Cl  = Fmt(mu.Cl);
+        _masterRow.Lcl = Fmt(mu.Lcl);
 
         DayStartBox.Text   = SettingsRules.FormatClock12(s.Shifts.DayStart);
         DayEndBox.Text     = SettingsRules.FormatClock12(s.Shifts.DayEnd);
@@ -269,6 +276,30 @@ public partial class SettingsView : UserControl
     {
         MessageBox.Show(owner, message, "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
         return false;
+    }
+
+    /// <summary>MU-LIMIT: sinusuri ang Master unit limits (numero lang, UCL >= CL >= LCL; puwedeng blangko).</summary>
+    private bool TryReadMasterUnit(Window? owner, out TrendLimit limit)
+    {
+        limit = new TrendLimit();
+        var r = _masterRow;
+        r.UclBad = r.ClBad = r.LclBad = false;
+        const string notNumber = ": numero lang ang puwede (hal. 62.5).";
+        if (!SettingsRules.TryParseLimit(r.Ucl, out var ucl))
+        { r.UclBad = true; Reveal(MasterUnitList); return Fail(owner, "Master unit UCL" + notNumber); }
+        if (!SettingsRules.TryParseLimit(r.Cl, out var cl))
+        { r.ClBad = true; Reveal(MasterUnitList); return Fail(owner, "Master unit CL" + notNumber); }
+        if (!SettingsRules.TryParseLimit(r.Lcl, out var lcl))
+        { r.LclBad = true; Reveal(MasterUnitList); return Fail(owner, "Master unit LCL" + notNumber); }
+        var parsed = new TrendLimit { Ucl = ucl, Cl = cl, Lcl = lcl };
+        if (!SettingsRules.IsOrdered(parsed))
+        {
+            r.UclBad = r.ClBad = r.LclBad = true;
+            Reveal(MasterUnitList);
+            return Fail(owner, "Master unit: dapat UCL ay hindi bababa sa CL, at ang CL ay hindi bababa sa LCL.");
+        }
+        limit = parsed;
+        return true;
     }
 
     /// <summary>Sinusuri ang Trend limits: numero lang, at UCL >= CL >= LCL. Pinupulahan ang cell na mali.</summary>
@@ -643,6 +674,7 @@ public partial class SettingsView : UserControl
 
         // 1b) trend limits at shift: dapat tama bago mag-save
         if (!TryReadTrend(owner, out var trendLimits)) return;
+        if (!TryReadMasterUnit(owner, out var masterLimits)) return;                  // MU-LIMIT
         if (!TryReadShift(owner, out var shiftTimes)) return;
         if (!TryReadCleanup(owner, out var cleanup)) return;
 
@@ -712,6 +744,7 @@ public partial class SettingsView : UserControl
             RecipeBarTypes = RecipeBarTypesBox.Text.Trim(),
             SenderName  = senderName,
             TrendLimits = trendLimits,
+            MasterUnitLimits = masterLimits,
             Shifts      = shiftTimes,
             ManualUnderMaint = ManualMaintBox.IsChecked == true,
             ManualMaintReason = ManualMaintBox.IsChecked == true ? ManualMaintReasonBox.Text.Trim() : "",

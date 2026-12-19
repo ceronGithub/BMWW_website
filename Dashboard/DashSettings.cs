@@ -39,6 +39,9 @@ public class DashSettings
     /// <summary>FOCUS-01: "Off" | "BMWW" | "CLO1A". Kapag may bagong ongoing measurement (BMWW o CLO1A), lilipat ang Dashboard sa napiling bookmark. Puwede pa ring lumipat ang user pagkatapos.</summary>
     public string Focus { get; set; } = "Off";
 
+    /// <summary>NOPOPUP-01: kapag true, hindi lalabas sa harap ang Dashboard (hindi ibabalik kung naka-minimize at walang Activate / agaw ng focus) kapag may bagong ongoing. Lilipat pa rin ang tab / bookmark sa loob. Para sa naka-minimize na Dashboard (hal. VIEWER PC).</summary>
+    public bool NoPopup { get; set; } = false;
+
     /// <summary>Password ng Games: hash (PBKDF2) at salt lang ang sine-save, hindi ang mismong password.</summary>
     public string GamesPasswordSalt { get; set; } = "";
 

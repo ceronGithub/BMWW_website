@@ -243,6 +243,12 @@ public partial class SettingsInfoView : UserControl
                 ("Use", "1. Press Open excel_restyle.bat location (below).\n2. Double-click excel_restyle.bat and choose [1] Restyle now to update the old files once, or [2] Install to run it hidden at every Windows login.\nEach file is marked when it is done, so running it again only touches the files that are not updated yet."),
                 ("Good to know", "A file that is open in Excel is skipped and tried again the next time. Choose [4] Show log in the BAT to see what was updated. The log is in %AppData%\\BMWW\\excel_restyle\\restyle.log. BMWW.exe must be in the same folder as the BAT."),
             }),
+        new("Rescan All (BAT)", "rescan_all.bat", null, 0, null, new[]
+            {
+                ("Purpose", "rescan_all.bat does the same as the RESCAN ALL button of Lot tracking, but without a window, and then rebuilds master_trend by recipe: it re-reads Data source 2, 3, 4 and 5, fills in the missing slider counts, averages, recipes and automatic tags, and splits all of Data source 1 into master_trend\\[recipe] and master_trend\\(no recipe). Your own edits in Lot tracking (Tag, Status, Operator, Remarks, groups, barcode) are kept. Nothing is deleted from the data sources."),
+                ("Use", "1. Close BMWW first (the BAT stops if BMWW is open).\n2. Press Open rescan_all.bat location (below).\n3. Double-click rescan_all.bat and choose [1] Rescan now. It can take a few minutes.\nIt is safe to run again any time. It needs no install and does not start by itself."),
+                ("Good to know", "Choose [2] Show log in the BAT to see what was done. The log is in %AppData%\\BMWW\\rescan\\rescan.log. BMWW.exe must be in the same folder as the BAT."),
+            }),
         new("Dashboard Excel Restyle (BAT)", "dashboard_excel_restyle.bat", null, 0, null, new[]
             {
                 ("Purpose", "dashboard_excel_restyle.bat does the same for the Dashboard: it updates the group Excel files that already exist ([Server path]\\sender\\...\\group_lot_monitoring\\*.xlsx) to the new style. The Dashboard already updates these files when a group is renamed; this brings the older ones to the new look."),

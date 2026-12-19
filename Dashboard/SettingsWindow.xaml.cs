@@ -43,6 +43,7 @@ public partial class SettingsWindow : Window
         (SavingBox.Text, ReceiverBox.Text) = DashSaving.Load();
         ShowGamesBox.IsChecked = current.ShowGames;
         FocusBox.SelectedIndex = current.Focus == "BMWW" ? 1 : current.Focus == "CLO1A" ? 2 : 0;     // FOCUS-01
+        NoPopupBox.IsChecked = current.NoPopup;                                                        // NOPOPUP-01
 
         Result = new DashSettings
         {
@@ -50,6 +51,7 @@ public partial class SettingsWindow : Window
             AutoRefresh = current.AutoRefresh,
             ShowGames = current.ShowGames,
             Focus = current.Focus,
+            NoPopup = current.NoPopup,
             GamesPasswordSalt = current.GamesPasswordSalt,
             GamesPasswordHash = current.GamesPasswordHash,
         };
@@ -503,6 +505,7 @@ public partial class SettingsWindow : Window
         else Result.ServerPath = server;
         Result.ShowGames = ShowGamesBox.IsChecked == true;
         Result.Focus = FocusBox.SelectedIndex == 1 ? "BMWW" : FocusBox.SelectedIndex == 2 ? "CLO1A" : "Off";     // FOCUS-01
+        Result.NoPopup = NoPopupBox.IsChecked == true;                                                          // NOPOPUP-01
         DialogResult = true;
     }
 

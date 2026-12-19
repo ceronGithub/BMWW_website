@@ -21,7 +21,7 @@ public static class MasterUnitChart
 
     private static Brush B(string hex) => (Brush)new BrushConverter().ConvertFromString(hex)!;
 
-    public static Canvas Build(string barcode, IList<(DateTime At, double Value)> pts, double? standard)
+    public static Canvas Build(string barcode, IList<(DateTime At, double Value)> pts, double? standard, TrendLimit? limit = null)
     {
         var c = new Canvas { Width = W, Height = H, Background = Brushes.Transparent, ClipToBounds = true, Tag = ChartAnimator.ChartTag };
         var ink = B("#1B2229"); var muted = B("#5E6A75"); var grid = B("#E5E9ED");
@@ -31,8 +31,13 @@ public static class MasterUnitChart
         Text(c, "Master unit  -  " + barcode, 15, ink, PadL, 8, true);
         if (pts.Count == 0) { Text(c, "No data yet.", 13, muted, PadL, 60, false); return c; }
 
+        // MU-LIMIT: ang UCL / CL / LCL sa Settings ang gamit; ang blangko ay ang dati (CL = standard reading, UCL / LCL = CL +- Tolerance)
+        double? cl  = limit?.Cl  ?? standard;
+        double? ucl = limit?.Ucl ?? (standard.HasValue ? standard.Value + tol : (double?)null);
+        double? lcl = limit?.Lcl ?? (standard.HasValue ? standard.Value - tol : (double?)null);
+
         var vals = pts.Select(p => p.Value).ToList();
-        if (standard.HasValue) { vals.Add(standard.Value); vals.Add(standard.Value + tol); vals.Add(standard.Value - tol); }
+        foreach (var v in new[] { cl, ucl, lcl }) if (v.HasValue) vals.Add(v.Value);
         double lo = vals.Min(), hi = vals.Max();
         double span = hi - lo;
         if (span < 1e-9) { span = Math.Max(Math.Abs(hi) * 0.02, 0.01); lo -= span / 2; hi += span / 2; }
@@ -50,23 +55,31 @@ public static class MasterUnitChart
         }
         DrawLine(c, plotL, plotB, plotR, plotB, B("#9AA5AF"), 1, null);
 
-        if (standard.HasValue)                                         // UCL / LCL band (mahinang pula) sa paligid ng CL
+        if (ucl.HasValue && lcl.HasValue)                              // UCL / LCL band (mahinang pula) sa paligid ng CL
         {
-            double yu = SY(standard.Value + tol), yl = SY(standard.Value - tol);
+            double yu = SY(ucl.Value), yl = SY(lcl.Value);
             var band = new Rectangle { Width = plotR - plotL, Height = Math.Max(1, yl - yu), Fill = B("#14C0392B") };
             Canvas.SetLeft(band, plotL); Canvas.SetTop(band, yu);
             c.Children.Add(band);
+        }
+        if (ucl.HasValue)
+        {
+            double yu = SY(ucl.Value);
             DrawLine(c, plotL, yu, plotR, yu, red, 1.2, new DoubleCollection { 2, 3 });
+            Text(c, "UCL " + ucl.Value.ToString("0.####", Inv), 11, red, plotR - 150, yu - 18, true);
+        }
+        if (lcl.HasValue)
+        {
+            double yl = SY(lcl.Value);
             DrawLine(c, plotL, yl, plotR, yl, red, 1.2, new DoubleCollection { 2, 3 });
-            Text(c, "UCL " + (standard.Value + tol).ToString("0.####", Inv), 11, red, plotR - 150, yu - 18, true);
-            Text(c, "LCL " + (standard.Value - tol).ToString("0.####", Inv), 11, red, plotR - 150, yl + 2, true);
+            Text(c, "LCL " + lcl.Value.ToString("0.####", Inv), 11, red, plotR - 150, yl + 2, true);
         }
 
-        if (standard.HasValue)                                         // STANDARD READING (CL)
+        if (cl.HasValue)                                               // CL (STANDARD READING kapag walang CL sa Settings)
         {
-            double y = SY(standard.Value);
+            double y = SY(cl.Value);
             DrawLine(c, plotL, y, plotR, y, green, 1.6, new DoubleCollection { 5, 4 });
-            Text(c, "CL / STANDARD " + standard.Value.ToString("0.####", Inv), 11, green, plotR - 190, y - 18, true);
+            Text(c, (limit?.Cl.HasValue == true ? "CL " : "CL / STANDARD ") + cl.Value.ToString("0.####", Inv), 11, green, plotR - 190, y - 18, true);
         }
 
         int step = Math.Max(1, (int)Math.Ceiling(pts.Count / 12.0));   // X axis: petsa, nakatagilid
@@ -84,7 +97,9 @@ public static class MasterUnitChart
         for (int i = 0; i < pts.Count; i++)                            // data points
         {
             double r = i == pts.Count - 1 ? 6 : 4.5;
-            bool? pass = standard.HasValue ? Math.Abs(pts[i].Value - standard.Value) <= tol + 1e-9 : null;
+            bool? pass = (ucl.HasValue || lcl.HasValue)
+                ? (!ucl.HasValue || pts[i].Value <= ucl.Value + 1e-9) && (!lcl.HasValue || pts[i].Value >= lcl.Value - 1e-9)
+                : null;
             var dot = new Ellipse
             {
                 Width = r * 2, Height = r * 2, Fill = pass == false ? red : blue, Stroke = Brushes.White, StrokeThickness = 2,

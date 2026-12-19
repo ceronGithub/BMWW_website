@@ -59,14 +59,14 @@ public partial class MainWindow
             var target = focus == "CLO1A" ? _bms.FirstOrDefault(b => b.Name == "CLO1A") : _bmBmww;
             if (target == null) return;
 
-            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            if (!_settings.NoPopup && WindowState == WindowState.Minimized) WindowState = WindowState.Normal;     // NOPOPUP-01
             if (!ReferenceEquals(_activeBm, target))
             {
                 await SwitchBookmark(target, openRail: false);
                 target.Tab.IsChecked = true;            // Sheet 4 #3: pati ang highlight ng bookmark tab ay sumusunod
                 if (focus == "CLO1A" && FindClo1aNav(target.PanelHost, "dash") is { } dash) dash.IsChecked = true;      // sa Dashboard item
             }
-            Activate();
+            if (!_settings.NoPopup) Activate();                 // NOPOPUP-01: walang agaw ng focus
         }
         catch (Exception ex) { DashLog.Error("Focus mode (switch)", ex); }
     }

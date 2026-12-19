@@ -235,6 +235,7 @@ public partial class MainWindow : Window
         _settings.GamesPasswordSalt = r.GamesPasswordSalt;
         _settings.GamesPasswordHash = r.GamesPasswordHash;
         _settings.Focus = r.Focus;
+        _settings.NoPopup = r.NoPopup;                  // NOPOPUP-01
         ApplyGamesButton();
         OnFocusSettingChanged();                        // FOCUS-01
 
@@ -650,8 +651,11 @@ public partial class MainWindow : Window
             {
                 LotSubTabs.SelectedIndex = 0;
                 if (RowbarBoardScroll.Visibility != Visibility.Visible) RowbarViewToggle_Click(this, new RoutedEventArgs());
-                if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-                Activate();
+                if (!_settings.NoPopup)                         // NOPOPUP-01: naka-minimize = mananatiling naka-minimize, walang agaw ng focus
+                {
+                    if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+                    Activate();
+                }
             }
             catch (Exception ex) { DashLog.Error("Focus Lot tracking", ex); }
             return;

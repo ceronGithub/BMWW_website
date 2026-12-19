@@ -74,6 +74,48 @@
                 <TextBlock Text="{Binding Diff}"/>
             </Border>
         </DataTemplate>
+
+        <!-- MASTER-COLLAPSE: section na puwedeng i-collapse (arrow + pamagat); bukas bilang default -->
+        <Style x:Key="SectionExpander" TargetType="Expander">
+            <Setter Property="IsExpanded" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Expander">
+                        <StackPanel>
+                            <ToggleButton Focusable="False" Cursor="Hand" HorizontalAlignment="Left"
+                                          IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <StackPanel Orientation="Horizontal" Background="Transparent" Margin="0,0,0,8">
+                                            <Path x:Name="Arrow" Data="M 0,0 L 5,5 L 10,0" Stroke="{StaticResource InkBrush}" StrokeThickness="2"
+                                                  Margin="0,0,10,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                                <Path.RenderTransform><RotateTransform Angle="0"/></Path.RenderTransform>
+                                            </Path>
+                                            <ContentPresenter VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsChecked" Value="False">
+                                                <Setter TargetName="Arrow" Property="RenderTransform">
+                                                    <Setter.Value><RotateTransform Angle="-90"/></Setter.Value>
+                                                </Setter>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                                <TextBlock Text="{Binding Header, RelativeSource={RelativeSource AncestorType=Expander}}"
+                                           Style="{StaticResource SectionTitle}" Margin="0"/>
+                            </ToggleButton>
+                            <ContentPresenter x:Name="Body" Visibility="Collapsed"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="Body" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
     <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto">
@@ -102,14 +144,9 @@
             </Border>
 
             <!-- Correl at Compare: 1 row, 2 cols -->
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Column="0" Margin="0,0,8,0">
+            <!-- CALIB-COLLAPSE: bawat section ay sariling row, puwedeng i-collapse -->
                 <!-- ================= Calibration Correl ================= -->
-                <TextBlock Text="Calibration Correl" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+                <Expander x:Name="CorrelExpander" Header="Calibration Correl" IsExpanded="False" Style="{StaticResource SectionExpander}" Margin="0,24,0,0">
                 <Border Style="{StaticResource Card}" Padding="16,14">
                     <StackPanel>
                         <TextBlock Text="Latest Calibration record of the chosen date (today by default). Choose a Morning or Night shift if needed. If there are several records, you choose which one to use."
@@ -167,10 +204,9 @@
                         </StackPanel>
                     </StackPanel>
                 </Border>
-                </StackPanel>
-                <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                </Expander>
                 <!-- ================= Compare sliders ================= -->
-                <TextBlock Text="Compare sliders" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+                <Expander x:Name="CompareExpander" Header="Compare sliders" IsExpanded="False" Style="{StaticResource SectionExpander}" Margin="0,24,0,0">
                 <Border Style="{StaticResource Card}" Padding="16,14">
                     <StackPanel>
                         <TextBlock Text="Compare the sliders of the last Calibration Correl with the previous record (the previous record of the same shift when Morning or Night is chosen). It runs by itself after Correl; you can also press Compare vs previous."
@@ -232,11 +268,10 @@
                         </StackPanel>
                     </StackPanel>
                 </Border>
-                </StackPanel>
-            </Grid>
+                </Expander>
 
             <!-- ================= Calibration Repeatability ================= -->
-            <TextBlock Text="Calibration Repeatability" Style="{StaticResource SectionTitle}" Margin="0,24,0,8"/>
+            <Expander x:Name="RangeExpander" Header="Calibration Repeatability" IsExpanded="False" Style="{StaticResource SectionExpander}" Margin="0,24,0,0">
             <Border Style="{StaticResource Card}" Padding="16,14">
                 <StackPanel>
                     <TextBlock Text="Choose the Start date and End date. The file date (last modified) is used."
@@ -319,6 +354,7 @@
                     </StackPanel>
                 </StackPanel>
             </Border>
+            </Expander>
 
         </StackPanel>
     </ScrollViewer>

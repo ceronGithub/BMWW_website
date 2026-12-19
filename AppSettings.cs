@@ -101,6 +101,9 @@ public class AppSettings
     /// <summary>UCL/CL/LCL ng bawat value ng Trend (key = TrendMetrics.List). Iisa para sa lahat ng cantilever.</summary>
     public Dictionary<string, TrendLimit> TrendLimits { get; set; } = TrendMetrics.Defaults();
 
+    /// <summary>MU-LIMIT: UCL/CL/LCL ng average ng Master Unit (chart ng Master Unit tab). Blangko = ang dati: CL = standard reading, UCL / LCL = CL +- Tolerance. Hindi ito ang PASS / FAIL ng Lot tracking (55 / 70).</summary>
+    public TrendLimit MasterUnitLimits { get; set; } = new();
+
     /// <summary>Global na oras ng shift (Day start/end, Night start/end).</summary>
     public ShiftTimes Shifts { get; set; } = new();
 
@@ -125,6 +128,7 @@ public class AppSettings
             ? map
             : TrendMetrics.Defaults();
 
+        MasterUnitLimits ??= new TrendLimit();
         AlarmWindows ??= "";
         AutoContinueWindows ??= "";
         AutoCaptureWindows ??= "";

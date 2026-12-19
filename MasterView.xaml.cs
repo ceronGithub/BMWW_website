@@ -131,7 +131,19 @@ public partial class MasterView : UserControl
     /// Pagbukas ng app: kung may result na na-save sa shift na ito, basahin ulit mula sa Data source 1
     /// gamit ang huling pinili (petsa, shift, record) at ipakita. Kung ibang shift na, walang ibabalik.
     /// </summary>
+    // COLLAPSE-RUN: ang mga section ay naka-closed hanggang may nag-run; ang pagbabalik ng dating result sa pagbukas ng app ay hindi run
+    private bool _restoring;
+
+    private void OpenSection(Expander section) { if (!_restoring) section.IsExpanded = true; }
+
     public async Task RestoreAsync(AppSettings s)
+    {
+        _restoring = true;
+        try { await RestoreCoreAsync(s); }
+        finally { _restoring = false; }
+    }
+
+    private async Task RestoreCoreAsync(AppSettings s)
     {
         _settings = s;
         var st = ViewStateStore.LoadCurrent<CorrelRangeState>(s, StateName);
@@ -350,6 +362,7 @@ public partial class MasterView : UserControl
     private async Task RunCorrelAsync()
     {
         if (_busy || !SourceOk) return;
+        OpenSection(CorrelExpander);                         // COLLAPSE-RUN
 
         if (CorrelDatePicker.SelectedDate is not DateTime date)
         {
@@ -596,6 +609,7 @@ public partial class MasterView : UserControl
     private async Task RunCompareAsync()
     {
         if (_busy || !SourceOk) return;
+        OpenSection(CompareExpander);                        // COLLAPSE-RUN
         if (_latest == null) { ShowStatus(CompareStatus, new MasterError("noCurrent").Message, Res("BadBrush")); return; }
 
         SetBusy(true);
@@ -786,6 +800,7 @@ public partial class MasterView : UserControl
     private async Task RunRangeAsync()
     {
         if (_busy || !SourceOk) return;
+        OpenSection(RangeExpander);                          // COLLAPSE-RUN
 
         if (RangeStart.SelectedDate is not DateTime start || RangeEnd.SelectedDate is not DateTime end)
         {
@@ -1034,6 +1049,7 @@ public partial class MasterView : UserControl
             for (int i = 0; i < 60 && _busy; i++) await Task.Delay(500);      // hintayin ang tinatapos pa ng user
             if (_busy) { o.Error = "The Master page is busy."; return o; }
             if (!SourceOk) { o.Error = "Data source 1 is not available."; return o; }
+            OpenSection(RangeExpander);                      // COLLAPSE-RUN: auto repeatability (progress bar)
 
             // Range: hanggang ngayon (ang Night na lampas hatinggabi ay may file sa susunod na araw); Latest per shift, iisang shift
             var end = DateTime.Today;
