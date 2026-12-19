@@ -26,6 +26,15 @@ public class EndorsementMetricImage
     public bool HasNote => Note.Length > 0;
 }
 
+/// <summary>Isang auto-captured picture (Settings > Auto capture) sa Images tab ng machine.</summary>
+public class EndorsementAutoImage
+{
+    public string Label { get; set; } = "";       // title ng window na kinunan
+    public string Time { get; set; } = "";
+    public string Path { get; set; } = "";        // buong path ng png (Open Path Directory)
+    public ImageSource? Source { get; set; }
+}
+
 /// <summary>Isang machine card sa Endorsement tab (mga text at larawan na handa nang ipakita).</summary>
 public class EndorsementCard
 {
@@ -40,6 +49,11 @@ public class EndorsementCard
 
     /// <summary>True sa tab (may Open Path Directory); false sa report na PDF / print.</summary>
     public bool ShowActions { get; set; } = true;
+
+    /// <summary>Images tab: mga auto-captured picture ng machine sa shift na ito (pinakabago muna). Sa screen lang; wala sa PDF / print.</summary>
+    public List<EndorsementAutoImage> AutoImages { get; set; } = new();
+    public bool HasAutoImages => AutoImages.Count > 0;
+    public bool NoAutoImages => AutoImages.Count == 0;
 
     public string MasterText { get; set; } = "";
     public bool HasMasterText => MasterText.Length > 0;

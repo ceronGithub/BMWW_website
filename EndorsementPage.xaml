@@ -145,10 +145,11 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <!-- Tabs sa loob ng pahina (sa screen lang): Correl | Repeatability | Trend | Lots. Sa report (PDF / print) nakikita lahat. -->
+        <!-- Tabs sa loob ng pahina (sa screen lang): Correl | Images | Repeatability | Trend | Lots. Sa report (PDF / print) nakikita lahat. -->
         <TabControl x:Name="SectionTabs" Style="{StaticResource PillTabs}" Margin="0,12,0,0" SelectionChanged="SectionTabs_Changed"
                     Visibility="{Binding ShowActions, Converter={StaticResource B2V}}">
             <TabItem Header="Correl"/>
+            <TabItem Header="Images"/>
             <TabItem Header="Repeatability"/>
             <TabItem Header="Trend"/>
             <TabItem Header="Lots"/>
@@ -264,6 +265,39 @@
                 </Border>
             </StackPanel>
         </Grid>
+
+        <!-- Images: lahat ng auto-captured picture ng machine na ito sa shift na ito (Settings > Auto capture). Sa screen lang. -->
+        <StackPanel x:Name="SecImages" Margin="0,10,0,0" Visibility="Collapsed">
+            <Border Style="{StaticResource Card}" Padding="16,14">
+                <StackPanel>
+                    <TextBlock Text="AUTO CAPTURED IMAGES" Style="{StaticResource CardLabel}" Margin="0,0,0,6"/>
+                    <TextBlock Text="No auto-captured picture in this shift yet. Set the window titles in Settings &gt; Auto capture."
+                               Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                               Visibility="{Binding NoAutoImages, Converter={StaticResource B2V}}"/>
+                    <ItemsControl ItemsSource="{Binding AutoImages}" Visibility="{Binding HasAutoImages, Converter={StaticResource B2V}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Width="360" Margin="0,8,14,6">
+                                    <Image Source="{Binding Source}" Tag="{Binding Label}" Cursor="Hand" ToolTip="Click to enlarge"
+                                           MouseLeftButtonUp="Chart_Click" Stretch="Uniform" MaxHeight="240" HorizontalAlignment="Left"/>
+                                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" ToolTip="{Binding Label}"/>
+                                    <Grid>
+                                        <TextBlock Text="{Binding Time}" Style="{StaticResource Caption}"/>
+                                        <Button Content="Open Path Directory" Style="{StaticResource GhostButton}" Tag="{Binding Path}" Click="OpenFile_Click"
+                                                HorizontalAlignment="Right" Padding="8,2" FontSize="11"/>
+                                    </Grid>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
 
         <!-- Master / Calibration Repeatability: sa screen magkatabi; sa report magkapatong (kasya sa pahina) -->
         <Grid x:Name="SecRepeat" Margin="0,10,0,0">

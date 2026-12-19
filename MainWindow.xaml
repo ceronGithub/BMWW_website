@@ -83,7 +83,7 @@
                     <!-- sliding highlight (index * 44) -->
                     <Grid Height="44" VerticalAlignment="Top" IsHitTestVisible="False">
                         <Grid.RenderTransform>
-                            <TranslateTransform x:Name="IndicatorShift"/>
+                            <TranslateTransform x:Name="IndicatorShift" Y="220"/>
                         </Grid.RenderTransform>
                         <Border Background="#2B3947" CornerRadius="6" Margin="8,0,8,0"/>
                         <Border Width="3" HorizontalAlignment="Left" Margin="0,9,0,9" CornerRadius="0,2,2,0"
@@ -91,22 +91,22 @@
                     </Grid>
 
                     <StackPanel>
-                        <Button x:Name="NavHome" Content="Search Files" Tag="&#x2315;" Style="{StaticResource SideNavItem}"
-                                Opacity="1" Click="NavHome_Click"/>
                         <Button x:Name="NavMaster" Content="Master" Tag="&#x25C9;" Style="{StaticResource SideNavItem}"
                                 Opacity="0.6" Click="NavMaster_Click"/>
                         <Button x:Name="NavCalibration" Content="Calibration" Tag="&#x2696;" Style="{StaticResource SideNavItem}"
                                 Opacity="0.6" Click="NavCalibration_Click"/>
-                        <Button x:Name="NavTrend" Content="Trend" Tag="&#x2197;" Style="{StaticResource SideNavItem}"
-                                Opacity="0.6" Click="NavTrend_Click"/>
+                        <Button x:Name="NavMasterUnit" Content="Master Unit" Tag="&#x25A3;" Style="{StaticResource SideNavItem}"
+                                Opacity="0.6" Click="NavMasterUnit_Click"/>
                         <Button x:Name="NavLot" Content="Lot Tracking" Tag="&#x25A4;" Style="{StaticResource SideNavItem}"
                                 Opacity="0.6" Click="NavLot_Click"/>
+                        <Button x:Name="NavTrend" Content="Trend" Tag="&#x2197;" Style="{StaticResource SideNavItem}"
+                                Opacity="0.6" Click="NavTrend_Click"/>
+                        <Button x:Name="NavHome" Content="Search Files" Tag="&#x2315;" Style="{StaticResource SideNavItem}"
+                                Opacity="1" Click="NavHome_Click"/>
                         <Button x:Name="NavSettings" Content="Settings" Tag="&#x2699;" Style="{StaticResource SideNavItem}"
                                 Opacity="0.6" Click="NavSettings_Click"/>
                         <Button x:Name="NavEndorsement" Content="Endorsement" Tag="&#x2714;" Style="{StaticResource SideNavItem}"
                                 Opacity="0.6" Click="NavEndorsement_Click"/>
-                        <Button x:Name="NavMasterUnit" Content="Master Unit" Tag="&#x25A3;" Style="{StaticResource SideNavItem}"
-                                Opacity="0.6" Click="NavMasterUnit_Click"/>
                     </StackPanel>
                 </Grid>
             </Grid>

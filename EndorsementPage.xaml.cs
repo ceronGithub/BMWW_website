@@ -9,7 +9,7 @@ namespace BMWW;
 /// <summary>Isang pahina ng Endorsement para sa isang machine (tingnan ang EndorsementPage.xaml). DataContext = EndorsementCard.</summary>
 public partial class EndorsementPage : UserControl
 {
-    // Napiling tab (Correl / Repeatability / Trend / Lots) kada machine; nananatili kahit mag-refresh ang pahina.
+    // Napiling tab (Correl / Images / Repeatability / Trend / Lots) kada machine; nananatili kahit mag-refresh ang pahina.
     private static readonly Dictionary<string, int> TabByMachine = new();
     private bool _restoring;
 
@@ -30,10 +30,11 @@ public partial class EndorsementPage : UserControl
     /// <summary>Screen: isang section lang ang nakikita ayon sa tab. Report (PDF / print): nakikita lahat, kapareho ng dati.</summary>
     private void ApplyTab(bool restore)
     {
-        if (SecLots == null || SectionTabs == null || DataContext is not EndorsementCard c) return;
+        if (SecLots == null || SecImages == null || SectionTabs == null || DataContext is not EndorsementCard c) return;
         if (!c.ShowActions)
         {
             SecCorrel.Visibility = SecRepeat.Visibility = SecTrend.Visibility = SecLots.Visibility = Visibility.Visible;
+            SecImages.Visibility = Visibility.Collapsed;        // ang Images ay sa screen lang; hindi kasama sa PDF / print
             return;
         }
         if (restore)
@@ -44,9 +45,10 @@ public partial class EndorsementPage : UserControl
         }
         int i = SectionTabs.SelectedIndex < 0 ? 0 : SectionTabs.SelectedIndex;
         SecCorrel.Visibility = i == 0 ? Visibility.Visible : Visibility.Collapsed;
-        SecRepeat.Visibility = i == 1 ? Visibility.Visible : Visibility.Collapsed;
-        SecTrend.Visibility = i == 2 ? Visibility.Visible : Visibility.Collapsed;
-        SecLots.Visibility = i == 3 ? Visibility.Visible : Visibility.Collapsed;
+        SecImages.Visibility = i == 1 ? Visibility.Visible : Visibility.Collapsed;
+        SecRepeat.Visibility = i == 2 ? Visibility.Visible : Visibility.Collapsed;
+        SecTrend.Visibility = i == 3 ? Visibility.Visible : Visibility.Collapsed;
+        SecLots.Visibility = i == 4 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // Open Path Directory: buksan sa Explorer ang folder ng file (naka-select ang file)

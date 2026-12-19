@@ -93,7 +93,12 @@ public partial class EndorsementTab : UserControl
         }
 
         var keep = (MachineTabs.SelectedItem as BMWW.EndorsementCard)?.Key;
-        var cards = snap.Machines.Select(m => DashEndorsement.Build(m, shifts, key)).ToList();
+        var cards = snap.Machines.Select(m =>
+        {
+            var card = DashEndorsement.Build(m, shifts, key);
+            card.AutoImages = BMWW.EndorsementAutoImages.Load(DashReport.Root(_server), key, m.Pc);     // Images tab
+            return card;
+        }).ToList();
         _count = cards.Count;
         EmptyNote.Visibility = Visibility.Collapsed;
         MachineTabs.Visibility = Visibility.Visible;

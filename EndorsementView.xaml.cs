@@ -87,7 +87,7 @@ public partial class EndorsementView : UserControl
             var result = await Task.Run(() =>
             {
                 var machines = EndorsementLoader.Load(s, out var reachable);
-                var sig = shiftKey + "\n" + EndorsementCapture.Signature(s, shiftKey) + "\n" + string.Join("\n", machines.Select(m => m.Signature));
+                var sig = shiftKey + "\n" + EndorsementCapture.Signature(s, shiftKey) + "\n" + EndorsementAutoImages.Signature(EndorsementReport.ServerRoot(s), shiftKey) + "\n" + string.Join("\n", machines.Select(m => m.Signature));
                 // ihanda na ang mga larawan sa background (naka-freeze, hindi nakakandado ang file)
                 var images = sig != _signature ? ReadImages(machines) : new Dictionary<string, (byte[]? Data, string Error)>(StringComparer.OrdinalIgnoreCase);
                 return (machines, reachable, sig, images);
@@ -642,6 +642,7 @@ public partial class EndorsementView : UserControl
             ShiftLabel = ShiftLabelOf(shiftKey),
             GeneratedText = "Generated " + Time(DateTime.Now)
         };
+        if (showActions) card.AutoImages = EndorsementAutoImages.Load(EndorsementReport.ServerRoot(_settings), shiftKey, m.Pc);     // Images tab (screen lang)
 
         // 11.1 status
         if (m.Status == null)

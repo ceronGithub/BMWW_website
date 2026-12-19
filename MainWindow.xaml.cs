@@ -529,7 +529,7 @@ public partial class MainWindow : Window
 
         MoveNav(to);
 
-        int dir = to > from ? 1 : -1;
+        int dir = NavSlot[to] > NavSlot[from] ? 1 : -1;       // ayon sa ayos ng sidebar
         FrameworkElement outView = _views[from];
         TranslateTransform outShift = _shifts[from];
         FrameworkElement inView = _views[to];
@@ -552,10 +552,14 @@ public partial class MainWindow : Window
         else RefreshHome(240);
     }
 
+    // Ayos ng sidebar (taas hanggang baba): Master, Calibration, Master Unit, Lot Tracking, Trend, Search Files, Settings, Endorsement.
+    // Ang page index (0..7) ay hindi nagbago; ito lang ang ayos ng button at ng sliding highlight.
+    private static readonly int[] NavSlot = { 5, 0, 1, 4, 3, 6, 7, 2 };   // page index -> posisyon sa sidebar
+
     private void MoveNav(int index)
     {
         IndicatorShift.BeginAnimation(TranslateTransform.YProperty,
-            new DoubleAnimation(index * NavHeight, TimeSpan.FromMilliseconds(380)) { EasingFunction = Motion.EaseOut });
+            new DoubleAnimation(NavSlot[index] * NavHeight, TimeSpan.FromMilliseconds(380)) { EasingFunction = Motion.EaseOut });
 
         NavHome.BeginAnimation(OpacityProperty,
             new DoubleAnimation(index == 0 ? 1 : 0.6, TimeSpan.FromMilliseconds(240)));
