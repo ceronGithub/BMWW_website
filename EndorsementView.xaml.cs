@@ -43,7 +43,11 @@ public partial class EndorsementView : UserControl
         _settings = s;
         _started = true;
         _signature = "\u0001";
-        if (!ReadOnly) EndorsementPage.CaptureHandler = (title, source) => EndorsementCapture.Add(_settings, title, source);     // button sa chart dialog
+        if (!ReadOnly)
+        {
+            EndorsementPage.CaptureTargets = EndorsementCapture.Targets;                                                               // dropdown sa chart dialog
+            EndorsementPage.CaptureHandler = (title, source, target) => EndorsementCapture.Add(_settings, title, source, target);
+        }
         if (!ReadOnly) _ = Task.Run(() => ServerShift.Write(s));        // shift times sa Server path para sa Dashboard
         _timer?.Stop();
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };

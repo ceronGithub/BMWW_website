@@ -18,8 +18,22 @@ public static class EndorsementCapture
     public const string SheetName = "Capturing";
     private const string Stamp = "yyyyMMdd_HHmmss";
 
+    /// <summary>
+    /// Saan puwedeng idagdag ang picture. Key blangko = sheet "Capturing" (capturing\ mismo, kapareho ng dati);
+    /// ang iba ay section ng Summary sheet, at ang picture ay nasa subfolder na ipinangalan sa key (capturing\[key]\).
+    /// </summary>
+    public static readonly IReadOnlyList<(string Key, string Label)> Targets = new (string Key, string Label)[]
+    {
+        ("", "Capturing sheet"),
+        ("correl", "Summary > MASTER & CALIBRATION CORREL"),
+        ("repeat", "Summary > MASTER & CALIBRATION REPEATABILITY"),
+        ("mastertrend", "Summary > MASTER TREND"),
+        ("machinetrend", "Summary > MACHINE TREND"),
+        ("lots", "Summary > COMBINE LOT MEASUREMENT"),
+    };
+
     /// <summary>I-save ang picture sa Saving at sa Server path. Hindi nagta-throw: ang resulta ang may mensahe.</summary>
-    public static (bool Ok, string Message) Add(AppSettings s, string title, ImageSource source)
+    public static (bool Ok, string Message) Add(AppSettings s, string title, ImageSource source, string target = "")
     {
         try
         {
@@ -46,6 +60,7 @@ public static class EndorsementCapture
                 try
                 {
                     var dir = Path.Combine(root, shiftFolder, Folder);
+                    if (target.Length > 0) dir = Path.Combine(dir, target);
                     Directory.CreateDirectory(dir);
                     File.WriteAllBytes(Path.Combine(dir, fileName), png.ToArray());
                     saved++;
@@ -53,7 +68,7 @@ public static class EndorsementCapture
                 catch (Exception ex) { errors.Add(root + ": " + ex.Message); }
             }
             if (saved == 0) return (false, "Cannot save: " + string.Join(" | ", errors));
-            return (true, "Added to Endorsement Excel > Capturing" + (errors.Count > 0 ? "   (" + string.Join(" | ", errors) + ")" : ""));
+            return (true, "Added to " + (Targets.FirstOrDefault(t => t.Key == target).Label ?? "Capturing sheet") + (errors.Count > 0 ? "   (" + string.Join(" | ", errors) + ")" : ""));
         }
         catch (Exception ex)
         {
@@ -63,13 +78,14 @@ public static class EndorsementCapture
     }
 
     /// <summary>Lahat ng picture ng shift, ayon sa oras ng pag-add (Saving path muna; kapag iisa ang pangalan, isa lang).</summary>
-    public static List<(string Title, DateTime Time, byte[] Data)> Read(AppSettings s, string shiftKey)
+    public static List<(string Title, DateTime Time, byte[] Data)> Read(AppSettings s, string shiftKey, string target = "")
     {
         var files = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var dir in Dirs(s, shiftKey))
+        foreach (var dir0 in Dirs(s, shiftKey))
         {
             try
             {
+                var dir = target.Length > 0 ? Path.Combine(dir0, target) : dir0;
                 if (!Directory.Exists(dir)) continue;
                 foreach (var f in Directory.EnumerateFiles(dir, "*.png"))
                     files.TryAdd(Path.GetFileName(f), f);
@@ -107,7 +123,7 @@ public static class EndorsementCapture
             try
             {
                 if (Directory.Exists(dir))
-                    foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*.png"))
+                    foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*.png", SearchOption.AllDirectories))
                     {
                         count++; bytes += f.Length;
                         if (f.LastWriteTimeUtc.Ticks > newest) newest = f.LastWriteTimeUtc.Ticks;
