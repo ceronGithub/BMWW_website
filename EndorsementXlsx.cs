@@ -174,11 +174,47 @@ public static class EndorsementXlsx
         summary.Column(1).Width = Math.Max(summary.Column(1).Width, 28);
         if (summary.Column(8).Width > 30) summary.Column(8).Width = 30;       // RECIPES: mahabang pangalan, nagra-wrap sa loob ng cell
 
+        // sheet "Capturing": mga picture na idinagdag mula sa chart dialog ng app (Add to Endorsement Excel > Capturing)
+        BuildCapturingSheet(s, wb.Worksheets.Add(UniqueSheetName(wb, EndorsementCapture.SheetName)), shiftLabel, shiftKey);
+
         foreach (var w in wb.Worksheets) { XlStyle.CenterAll(w); XlStyle.Finish(w); }      // S6-12: center / wrap sa lahat ng cell; Finish = puting background at taas ng merged cell
 
         using var ms = new MemoryStream();
         wb.SaveAs(ms);
         return ms.ToArray();
+    }
+
+    private static void BuildCapturingSheet(AppSettings s, IXLWorksheet ws, string shiftLabel, string shiftKey)
+    {
+        ws.Columns(1, Cols).Width = ColWidth;
+        ws.ShowGridLines = false;
+        ws.Cell(1, 1).Value = "CAPTURING";
+        ws.Cell(1, 1).Style.Font.Bold = true;
+        ws.Cell(1, 1).Style.Font.FontSize = 18;
+        ws.Cell(2, 1).Value = shiftLabel;
+        ws.Cell(2, 1).Style.Font.FontSize = 12;
+
+        int row = 4;
+        var captures = EndorsementCapture.Read(s, shiftKey);
+        if (captures.Count == 0)
+        {
+            ws.Cell(row, 1).Value = "No captures in this shift. Click a chart in the Endorsement page, then press \"Add to Endorsement Excel > Capturing\".";
+            ws.Cell(row, 1).Style.Font.FontColor = Gray;
+            return;
+        }
+        foreach (var c in captures)
+        {
+            Section(ws, row, c.Title + "   " + Time(c.Time));
+            row++;
+            try { row += Picture(ws, c.Data, row, 1, PicWidth); }
+            catch (Exception ex)
+            {
+                ws.Cell(row, 1).Value = "Cannot show this picture: " + ex.Message;
+                ws.Cell(row, 1).Style.Font.FontColor = Bad;
+                row++;
+            }
+            row++;
+        }
     }
 
     private static void BuildSummaryHeader(IXLWorksheet ws, string shiftLabel)

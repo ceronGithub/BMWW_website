@@ -87,6 +87,12 @@ public partial class EndorsementPage : UserControl
         e.Handled = true;
     }
 
+    /// <summary>
+    /// Kapag may laman (itinatakda ng BMWW EndorsementView), may button sa dialog: "Add to Endorsement Excel > Capturing".
+    /// Blangko sa Dashboard at sa Monitor (read-only), kaya walang button doon.
+    /// </summary>
+    internal static Func<string, ImageSource, (bool Ok, string Message)>? CaptureHandler { get; set; }
+
     internal static void ShowChartDialog(Window? owner, string title, ImageSource source)
     {
         double zoom = 1;                                      // 1 = fit sa window
@@ -106,6 +112,25 @@ public partial class EndorsementPage : UserControl
         var root = new DockPanel();
         DockPanel.SetDock(hint, Dock.Bottom);
         root.Children.Add(hint);
+
+        var capture = CaptureHandler;
+        if (capture != null)
+        {
+            var status = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 10, 0), TextWrapping = TextWrapping.Wrap };
+            var add = new Button { Content = "Add to Endorsement Excel > Capturing", Padding = new Thickness(14, 5, 14, 5), Margin = new Thickness(10, 6, 6, 6) };
+            add.Click += (_, _) =>
+            {
+                var (ok, message) = capture(title, source);
+                status.Text = message;
+                status.Foreground = ok ? Brushes.SeaGreen : Brushes.Firebrick;
+                if (ok) { add.IsEnabled = false; add.Content = "Added to Capturing"; }     // isang beses lang kada bukas ng dialog
+            };
+            var bar = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.White };
+            bar.Children.Add(add);
+            bar.Children.Add(status);
+            DockPanel.SetDock(bar, Dock.Bottom);
+            root.Children.Add(bar);
+        }
         root.Children.Add(scroll);
 
         var win = new Window

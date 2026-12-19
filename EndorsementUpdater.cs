@@ -59,7 +59,7 @@ public static class EndorsementUpdater
         }
 
         var key = ShiftClock.KeyNow(s.Shifts);
-        var sig = key + "\n" + Signature(s);
+        var sig = key + "\n" + Signature(s) + EndorsementCapture.Signature(s, key);       // ang endorsement\ folder ay hindi binabantayan, kaya hiwalay ang capturing
         if (sig == _lastSig) { _changeSeenAt = null; return; }
 
         // DASHBOARD MUNA: hintayin munang makita ng Dashboard ang pagbabago bago i-update ang Endorsement.

@@ -43,6 +43,7 @@ public partial class EndorsementView : UserControl
         _settings = s;
         _started = true;
         _signature = "\u0001";
+        if (!ReadOnly) EndorsementPage.CaptureHandler = (title, source) => EndorsementCapture.Add(_settings, title, source);     // button sa chart dialog
         if (!ReadOnly) _ = Task.Run(() => ServerShift.Write(s));        // shift times sa Server path para sa Dashboard
         _timer?.Stop();
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
@@ -82,7 +83,7 @@ public partial class EndorsementView : UserControl
             var result = await Task.Run(() =>
             {
                 var machines = EndorsementLoader.Load(s, out var reachable);
-                var sig = shiftKey + "\n" + string.Join("\n", machines.Select(m => m.Signature));
+                var sig = shiftKey + "\n" + EndorsementCapture.Signature(s, shiftKey) + "\n" + string.Join("\n", machines.Select(m => m.Signature));
                 // ihanda na ang mga larawan sa background (naka-freeze, hindi nakakandado ang file)
                 var images = sig != _signature ? ReadImages(machines) : new Dictionary<string, (byte[]? Data, string Error)>(StringComparer.OrdinalIgnoreCase);
                 return (machines, reachable, sig, images);
