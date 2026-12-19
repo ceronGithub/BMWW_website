@@ -84,9 +84,13 @@ public static class EndorsementXlsx
 
         using var wb = new XLWorkbook();
         var summary = wb.Worksheets.Add("Summary");
-        BuildSummaryHeader(summary, shiftLabel);
+        summary.Outline.SummaryVLocation = XLOutlineSummaryVLocation.Top;               // Layout E: ang [+] / [-] ay nasa bar ng section (taas ng group)
+        var attention = AttentionLines(machines, InShift);
+        int headerRow = attention.Count > 0 ? 4 + attention.Count + 2 : 4;              // Layout E: ATTENTION block muna kung may problema
+        BuildSummaryHeader(summary, shiftLabel, headerRow);
+        BuildAttention(summary, attention);
 
-        int sumRow = 5, lotHeaderRow = 0, lotLastRow = 0, statusLastRow = 4;
+        int sumRow = headerRow + 1, lotHeaderRow = 0, lotLastRow = 0, statusLastRow = headerRow;
         var allLots = new List<(EndorsementMachine M, LotRow R)>();
         var details = new List<(EndorsementMachine M, string State, XLColor Color)>();
         var lotsByMachine = new Dictionary<EndorsementMachine, List<LotRow>>();
@@ -128,21 +132,29 @@ public static class EndorsementXlsx
             // Summary sheet: bawat grupo ay may bloke kada machine (kapareho ng laman ng sheet ng machine)
             int detailRow = sumRow + 1;
             detailRow = RecipeSummary(summary, detailRow, details, InShift, lotsByMachine);     // Sheet5: lalabas lang kung may machine na 2 o higit pang recipe sa shift
+            int g1 = detailRow;
             detailRow = SummaryGroup(summary, detailRow, "MASTER & CALIBRATION CORREL", details,
                 (row, d) => CorrelBlocks(s, summary, row, d.M, InShift, images));
             detailRow = Captured(summary, detailRow, s, shiftKey, "correl");
+            Outline(summary, g1, detailRow - 1, true);                                  // nakatiklop; [+] para buksan
+            int g2 = detailRow;
             detailRow = SummaryGroup(summary, detailRow, "MASTER & CALIBRATION REPEATABILITY", details, (row, d) =>
             {
                 row = RepeatSection(s, summary, row, "MASTER REPEATABILITY", "Master", d.M, InShift);
                 return RepeatSection(s, summary, row, "CALIBRATION REPEATABILITY", "Calibration", d.M, InShift);
             });
             detailRow = Captured(summary, detailRow, s, shiftKey, "repeat");
+            Outline(summary, g2, detailRow - 1, true);
+            int g3 = detailRow;
             detailRow = SummaryGroup(summary, detailRow, "MASTER TREND (master_trend.png)", details,
                 (row, d) => TrendPng(summary, row, d.M.TrendImage, d.M.TrendTime, Bytes(images, d.M.TrendImage), InShift));
             detailRow = Captured(summary, detailRow, s, shiftKey, "mastertrend");
+            Outline(summary, g3, detailRow - 1, false);                                 // bukas ang Trend
+            int g4 = detailRow;
             detailRow = SummaryGroup(summary, detailRow, "MACHINE TREND (trend_latest.png)", details,
                 (row, d) => TrendPng(summary, row, d.M.TrendLatestImage, d.M.TrendLatestTime, Bytes(images, d.M.TrendLatestImage), InShift));
             detailRow = Captured(summary, detailRow, s, shiftKey, "machinetrend");
+            Outline(summary, g4, detailRow - 1, false);
 
             // S4-20: COMBINE LOT MEASUREMENT sa dulo; parehong header ng per machine lot monitoring, ascending ayon sa START
             int combo = detailRow + 1;
@@ -166,13 +178,13 @@ public static class EndorsementXlsx
         }
 
         // machine status table ng Summary: header may kulay, center + wrap, Dark 10 (blangko ang header ng bilog kaya Dark 10 look)
-        XlStyle.Table(summary, 4, sumRow - 1, 1, 8, "MachineStatus");
+        XlStyle.Table(summary, headerRow, sumRow - 1, 1, 8, "MachineStatus");
 
         // lapad ng column: sa table ng machine status at sa lot table lang (ang mahahabang tala at ang mga chart ay hindi nagpapalapad)
         for (int c = 1; c <= LotHeads.Length; c++)
         {
             var col = summary.Column(c);
-            col.AdjustToContents(4, Math.Max(4, statusLastRow));
+            col.AdjustToContents(headerRow, Math.Max(headerRow, statusLastRow));
             double w = col.Width;
             if (lotHeaderRow > 0) { col.AdjustToContents(lotHeaderRow, lotLastRow); w = Math.Max(w, col.Width); }
             col.Width = Math.Min(Math.Max(w + 2, ColWidth), 60);
@@ -245,7 +257,56 @@ public static class EndorsementXlsx
         }
     }
 
-    private static void BuildSummaryHeader(IXLWorksheet ws, string shiftLabel)
+    /// <summary>Layout E: mga machine na may problema (parehong rule ng banner sa app, EndorsementAttention): hindi OPERATIONAL, FAIL o wala ang Master ng shift, FAIL ang Calibration.</summary>
+    private static List<string> AttentionLines(IReadOnlyList<EndorsementMachine> machines, Func<DateTime?, bool> inShift)
+    {
+        var lines = new List<string>();
+        foreach (var m in machines)
+        {
+            var state = m.Status == null || string.IsNullOrWhiteSpace(m.Status.State) ? "NO DATA" : m.Status.State.Trim().ToUpperInvariant();
+            var issues = new List<string>();
+            if (state != "OPERATIONAL") issues.Add(state);
+            if (m.Status != null)
+            {
+                if (!inShift(m.Status.LastMasterDate)) issues.Add("No Master in this shift");
+                else if (m.Status.LastMasterStatus.Contains("FAIL", StringComparison.OrdinalIgnoreCase)) issues.Add("Master FAIL");
+                if (inShift(m.Status.LastCalibrationDate) && !m.Status.LastCalibrationPass) issues.Add("Calibration FAIL");
+            }
+            if (issues.Count > 0) lines.Add(m.Pc + " / " + m.Sender + ": " + string.Join(" | ", issues));
+        }
+        return lines;
+    }
+
+    /// <summary>Row 4: ATTENTION bar (pula), tapos isang naka-merge na row kada machine (A..H). Walang ginagawa kung walang problema.</summary>
+    private static void BuildAttention(IXLWorksheet ws, List<string> lines)
+    {
+        if (lines.Count == 0) return;
+        var bar = ws.Range(4, 1, 4, 8);
+        bar.Style.Fill.BackgroundColor = Bad;
+        bar.Style.Font.FontColor = XLColor.White;
+        bar.Style.Font.Bold = true;
+        ws.Cell(4, 1).Value = "ATTENTION";
+        for (int i = 0; i < lines.Count; i++)
+        {
+            var rg = ws.Range(5 + i, 1, 5 + i, 8);
+            rg.Merge();
+            rg.Style.Fill.BackgroundColor = XLColor.FromHtml("#FCEBEB");
+            rg.Style.Font.FontColor = Bad;
+            rg.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
+            ws.Cell(5 + i, 1).Value = lines[i];
+        }
+    }
+
+    /// <summary>Layout E: i-group ang mga row sa ilalim ng bar ng section (hanggang lastRow); collapse = nakatiklop pagbukas ng file.</summary>
+    private static void Outline(IXLWorksheet ws, int barRow, int lastRow, bool collapse)
+    {
+        if (lastRow <= barRow) return;
+        var rows = ws.Rows(barRow + 1, lastRow);
+        rows.Group();
+        if (collapse) rows.Collapse();
+    }
+
+    private static void BuildSummaryHeader(IXLWorksheet ws, string shiftLabel, int headerRow)
     {
         ws.Cell(1, 1).Value = "ENDORSEMENT";
         ws.Cell(1, 1).Style.Font.Bold = true;
@@ -256,8 +317,8 @@ public static class EndorsementXlsx
         ws.Cell(3, 1).Style.Font.FontColor = Gray;
 
         var heads = new[] { "MACHINE NAME", "", "STATUS", "LAST MASTER", "LAST CALIBRATION", "LOTS ONGOING", "LOTS DONE", "RECIPES" };
-        for (int i = 0; i < heads.Length; i++) ws.Cell(4, i + 1).Value = heads[i];
-        Header(ws.Range(4, 1, 4, heads.Length));
+        for (int i = 0; i < heads.Length; i++) ws.Cell(headerRow, i + 1).Value = heads[i];
+        Header(ws.Range(headerRow, 1, headerRow, heads.Length));
     }
 
     private static void BuildMachineSheet(AppSettings s, IXLWorksheet ws, EndorsementMachine m, string state, XLColor stateColor,

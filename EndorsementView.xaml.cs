@@ -210,6 +210,7 @@ public partial class EndorsementView : UserControl
         var keep = (MachineTabs.SelectedItem as EndorsementCard)?.Key;
         _cards = cards;
         MachineTabs.ItemsSource = cards.Count == 0 ? null : cards;
+        EndorsementAttention.Apply(AttentionBox, AttentionText, cards);
         if (cards.Count > 0)
         {
             var idx = keep == null ? 0 : cards.FindIndex(c => c.Key == keep);

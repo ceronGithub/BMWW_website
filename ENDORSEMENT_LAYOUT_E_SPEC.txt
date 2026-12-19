@@ -1,0 +1,158 @@
+ENDORSEMENT SUMMARY - LAYOUT E  ("Attention first, collapsible")
+================================================================
+Para sa: (1) Endorsement Excel, sheet "Summary"
+         (2) Endorsement page ng app: BMWW (Endorsement tab) at Dashboard (Endorsement tab)
+Status : SPEC LANG. Wala pang naka-code. Hindi pa ito na-compile (WPF / Windows).
+Repo   : https://github.com/ceronGithub/BMWW_website.git  (branch slider_lapping)
+
+
+1. LAYUNIN
+----------
+Magulo ang Summary ngayon: paulit-ulit ang bawat machine sa bawat section kaya mahaba ang scroll,
+at hindi agad kita kung may problema. Sa Layout E:
+  - PROBLEMA MUNA: may ATTENTION block sa taas, nakalista ang mga machine na may problema.
+  - Ang mga section na mahaba (Correl, Repeatability) ay NAKATIKLOP; i-click ang [+] para buksan.
+  - Hindi nagbabago ang laman ng mga section, ang pagkakasunod, o ang lahat ng data.
+
+
+2. ATTENTION RULES (parehong rule sa Excel at sa app)
+-----------------------------------------------------
+Kada machine, i-flag kung ALINMAN dito ay totoo:
+  a. STATUS ay hindi "OPERATIONAL"  (hal. UNDER-MAINT, NO DATA)
+  b. LAST MASTER ng shift ay FAIL
+  c. WALANG Master sa shift na ito ("No Master in this shift")
+  d. LAST CALIBRATION ng shift ay FAIL
+HINDI i-flag: walang Calibration sa shift (hindi naman araw-araw ang Calibration).
+
+Format ng isang linya (isang linya kada machine, pinagsama ang mga dahilan):
+  M2: UNDER-MAINT | Calibration FAIL
+  M3: No Master in this shift
+Kapag walang problema ang kahit anong machine: WALANG ATTENTION block (hindi lalabas, walang bakanteng row).
+
+
+3. EXCEL - SHEET "Summary"  (file: EndorsementXlsx.cs)
+------------------------------------------------------
+Pagkakasunod, mula taas:
+
+  Row 1   ENDORSEMENT                         (kapareho ng dati)
+  Row 2   Shift label                         (kapareho ng dati)
+  Row 3   Generated [petsa oras]              (kapareho ng dati)
+  Row 4   ATTENTION  (bar, pulang fill, puting text)          <- bago, kung may problema lang
+  Row 5.. isang row kada machine na may problema; naka-merge A..H, pale red na fill, pulang text
+  Susunod MACHINE STATUS TABLE                (MACHINE NAME | bilog | STATUS | LAST MASTER |
+                                               LAST CALIBRATION | LOTS ONGOING | LOTS DONE | RECIPES)
+  Susunod MASTER & CALIBRATION BY RECIPE      (kapareho ng dati, lalabas lang kung 2+ recipe)
+  Susunod MASTER & CALIBRATION CORREL         [+]  NAKATIKLOP
+  Susunod MASTER & CALIBRATION REPEATABILITY  [+]  NAKATIKLOP
+  Susunod MASTER TREND (master_trend.png)     [-]  BUKAS
+  Susunod MACHINE TREND (trend_latest.png)    [-]  BUKAS
+  Susunod COMBINE LOT MEASUREMENT             [-]  BUKAS
+
+3.1 Pagtitiklop (Excel row grouping / outline)
+  - Ang bawat section bar ay ang "summary row"; ang mga row sa ilalim nito hanggang dulo ng section
+    ay naka-group.
+  - Dapat nasa TAAS ng group ang [+]/[-] button:  ws.Outline.SummaryVLocation =
+    XLOutlineSummaryVLocation.Top   (Ang default ng ClosedXML ay Bottom, kaya kailangang itakda.)
+  - Group: ws.Rows(bar+1, lastRow).Group();  Collapse() para sa CORREL at REPEATABILITY.
+  - Kasama sa group ang mga CAPTURED picture ng section na iyon (tingnan ang 3.3), kaya sabay silang
+    natitiklop at nabubuksan.
+  - BAKIT BUKAS ang Trend at Lots: ang Lots table ay nire-resize ang column ayon sa laman
+    (AdjustToContents) at hindi iyon gumagana nang tama sa nakatagong row; ang Trend ay madalas
+    tinitingnan. Madaling baguhin kung gusto mo ring tiklopin ang mga ito.
+
+3.2 Ano ang kailangang galawin sa code (EndorsementXlsx.cs, Build / BuildSummaryHeader)
+  - Kalkulahin ang attention list bago buuin ang Summary (galing sa m.Status, LastMasterStatus,
+    LastMasterDate, LastCalibrationPass, LastCalibrationDate, InShift).
+  - Ang row ng table header ay hindi na laging 4: headerRow = 4 kung walang attention,
+    kung mayroon = 4 + (bilang ng linya) + 2. Ang sumRow, XlStyle.Table(summary, headerRow, ...),
+    statusLastRow at BuildSummaryHeader ay susunod sa headerRow.
+  - Maliit na helper (hal. Outline(ws, barRow, lastRow, collapse)) na tinatawag pagkatapos ng bawat
+    SummaryGroup (at ng Captured, 3.3).
+  - Dahil ang XlStyle.CenterAll ay nagse-center ng lahat ng cell, naka-center din ang attention text
+    (okay lang; naka-merge ito).
+
+3.3 Mga CAPTURED picture (dropdown sa chart dialog)
+  - Walang pagbabago sa dropdown: Capturing sheet | Summary > CORREL | REPEATABILITY | MASTER TREND |
+    MACHINE TREND | COMBINE LOT MEASUREMENT.
+  - Ang picture na pinili para sa isang Summary section ay inilalagay sa DULO ng section na iyon,
+    at INSIDE ng group nito (kaya natitiklop kasama ng section).
+  - Ang sheet na "Capturing" ay nananatili sa dulo ng workbook, hindi apektado ng layout.
+  - Pwedeng i-flag sa Attention ang bilang ng captures? HINDI. Hindi kasama.
+
+3.4 Mga sheet ng bawat machine at ang iba
+  - Walang pagbabago.
+
+
+4. APP - BMWW at DASHBOARD
+--------------------------
+4.1 ATTENTION banner
+  - Isang pulang-tint na banner sa ITAAS ng machine tabs (sa ibaba ng buttons na Reports folder /
+    EMAIL / PRINT), isang linya kada machine na may problema, parehong rule sa Seksyon 2.
+  - Nakatago (Collapsed) kapag walang problema o walang data.
+  - Binabasa mula sa EndorsementCard (nandoon na sa dalawang app):
+        StatusText                       -> rule a
+        Kpis "LAST MASTER"  (Value, Sub) -> rule b, c  (Value may "FAIL"; Sub = "No Master in this shift")
+        Kpis "LAST CALIBRATION" (Value)  -> rule d
+  - Bagong shared file: EndorsementAttention.cs (namespace BMWW). Dalawang function:
+        Issues(cards)  -> listahan ng linya
+        Apply(Border box, TextBlock text, cards)  -> ipakita / itago ang banner
+  - EndorsementView.xaml (BMWW): magdagdag ng Border "AttentionBox" + TextBlock "AttentionText"
+    bago ang TabControl "MachineTabs". Tawagin ang Apply sa dulo ng ShowCards(cards).
+  - Dashboard\EndorsementTab.xaml: parehong Border + TextBlock bago ang "MachineTabs". Tawagin ang
+    Apply pagkatapos itakda ang MachineTabs.ItemsSource sa Update(); itago sa Empty(...).
+  - Dashboard\Dashboard.csproj: magdagdag ng linya
+        <Compile Include="..\EndorsementAttention.cs" Link="EndorsementAttention.cs" />
+    (kinakailangan: ang Dashboard ay may sariling listahan ng mga naka-link na file).
+  - Gagamit ng umiiral na BadBrush (parehong may resource ang BMWW at Dashboard).
+
+4.2 "Collapsible" sa app
+  - Ang bawat machine page ay mayroon nang sub-tabs: Correl | Repeatability | Trend | Lots.
+    Iyon ang katumbas ng tiklop-na-section sa app. WALANG babaguhin doon.
+
+4.3 Hindi ginagalaw
+  - EndorsementPage.xaml (ginagamit din ng PDF / print), ang chart dialog, at ang Dashboard
+    Magazine / Classic layout.
+
+
+5. HINDI SAKOP / HINDI BABAGUHIN
+--------------------------------
+  - PDF / print report (isang pahina kada machine).
+  - Data sources, Server path, Saving path: walang isinusulat na bago maliban sa dati.
+  - Kulay at disenyo ng ibang bahagi ng app.
+
+
+6. ACCEPTANCE TEST (para sa tester)
+-----------------------------------
+Excel
+  [ ] Lahat OPERATIONAL, may Master sa shift, walang FAIL: walang ATTENTION block; ang status table
+      ay nasa row 4 gaya ng dati.
+  [ ] May machine na UNDER-MAINT o Calibration FAIL: may ATTENTION na linya para sa kanya lang,
+      at bumaba nang tama ang status table (walang nakasapaw na row).
+  [ ] Pagbukas ng file: CORREL at REPEATABILITY ay nakatiklop; [+] ay nasa bar row (hindi sa ibaba).
+  [ ] I-click ang [+]: lumalabas ang lahat ng chart ng bawat machine, tama ang laki ng picture.
+  [ ] Trend at Combine Lot Measurement ay bukas; maayos ang lapad ng column ng lot table.
+  [ ] Mag-add ng capture mula sa dialog (Summary > CORREL): lalabas sa dulo ng CORREL, sa loob ng
+      group; nawawala kapag tiniklop.
+  [ ] Ang sheet na "Capturing" at ang mga sheet ng machine ay gumagana pa rin.
+App
+  [ ] BMWW at Dashboard: lumalabas ang banner kapag may problema, nawawala kapag wala.
+  [ ] Walang pagbabago sa PDF / print.
+  [ ] Dashboard at BMWW ay parehong nagka-compile (naka-link na file ay kumpleto).
+
+
+7. MGA RISK / TANDAAN
+---------------------
+  - Hindi pa nasubukan sa tunay na Excel at Windows. Ang ClosedXML 0.104.2 ay may
+    XLOutlineSummaryVLocation.Top/Bottom at Rows(a,b).Group()/Collapse(); ang picture ay
+    MoveAndSize bilang default, kaya lumiliit sa zero ang taas kapag nakatiklop at bumabalik pagbukas.
+  - Kapag ang Excel ay nakabukas sa PC habang nag-a-update ang updater, hindi masusulatan ang file
+    (dati nang kilos, naka-log sa error.log).
+  - Dapat suriin: ang attention rule (Seksyon 2) kung tama sa operasyon (hal. dapat bang i-flag ang
+    "No Calibration in shift"?).
+
+
+8. MGA TANONG NA BUKAS (sagutin bago i-code)
+--------------------------------------------
+  1. Tiklop ba ang Combine Lot Measurement at Trend? (Ngayon: BUKAS.)
+  2. Gusto bang i-click ang banner sa app para mapunta sa tab ng machine na may problema?
+  3. Dapat bang may bilang ("3 issues") sa bar ng ATTENTION?

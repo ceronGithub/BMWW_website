@@ -43,6 +43,15 @@
                 </StackPanel>
             </Grid>
 
+            <!-- Layout E (Attention first): mga machine na may problema; nakatago kapag wala. Tingnan ang EndorsementAttention.cs -->
+            <Border x:Name="AttentionBox" Visibility="Collapsed" Margin="0,0,0,12" Padding="14,10" CornerRadius="6"
+                    Background="#1AB83227" BorderBrush="{StaticResource BadBrush}" BorderThickness="1">
+                <StackPanel>
+                    <TextBlock Text="ATTENTION" FontWeight="SemiBold" Foreground="{StaticResource BadBrush}" Margin="0,0,0,4"/>
+                    <TextBlock x:Name="AttentionText" Foreground="{StaticResource BadBrush}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
             <!-- Isang tab kada machine; isang pahina ang laman -->
             <TabControl x:Name="MachineTabs" Style="{StaticResource PillTabs}">
                 <TabControl.ItemTemplate>

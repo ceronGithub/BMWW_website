@@ -107,6 +107,7 @@ public partial class EndorsementTab : UserControl
         }
         else _restoreTo = -1;
         MachineTabs.ItemsSource = cards;
+        BMWW.EndorsementAttention.Apply(AttentionBox, AttentionText, cards);
         MachineTabs.SelectedIndex = idx < 0 ? 0 : idx;
         if (_restoreTo >= 0)
             Dispatcher.BeginInvoke(new Action(() => { if (Restoring) PageScroll.ScrollToVerticalOffset(Math.Min(_restoreTo, PageScroll.ScrollableHeight)); }), DispatcherPriority.Loaded);
@@ -117,6 +118,7 @@ public partial class EndorsementTab : UserControl
         _signature = "\u0001";
         _count = 0;
         MachineTabs.ItemsSource = null;
+        AttentionBox.Visibility = Visibility.Collapsed;
         MachineTabs.Visibility = Visibility.Collapsed;
         EmptyNote.Text = text;
         EmptyNote.Visibility = Visibility.Visible;
