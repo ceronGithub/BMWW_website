@@ -329,8 +329,11 @@ public static class DashEndorsement
         // lots: ONGOING na lahat, ang DONE na natapos sa shift na ito, at sa NS: ang lot na nagsimula sa DS ng parehong araw
         var lotRows = m.Lots == null
             ? new List<LotRowJson>()
-            : m.Lots.Rows.Where(r => r.Status == "ONGOING" || InShift(r.End ?? r.Start)
-                || DashShift.IsCombinedDayLot(r.Start, shifts, shiftKey)).ToList();
+            : m.Lots.Rows.Where(r => !m.Lots.NeedsBarcode(r)     // BARCODE-01: NO BARCODE (walang override) = hindi kasama
+                && (r.Status == "ONGOING" || InShift(r.End ?? r.Start)
+                || DashShift.IsCombinedDayLot(r.Start, shifts, shiftKey))).ToList();
+        int noBarcodeExcluded = m.Lots == null ? 0 : m.Lots.Rows.Count(r => m.Lots.NeedsBarcode(r)
+            && (r.Status == "ONGOING" || InShift(r.End ?? r.Start)));
         bool combinedDayLots = lotRows.Any(r => DashShift.IsCombinedDayLot(r.Start, shifts, shiftKey));
         if (m.Lots == null)
         {
@@ -338,7 +341,7 @@ public static class DashEndorsement
         }
         else if (lotRows.Count == 0)
         {
-            card.LotText = "No lots in this shift.";
+            card.LotText = "No lots in this shift." + (noBarcodeExcluded > 0 ? $"  ({noBarcodeExcluded} NO BARCODE not included)" : "");
             card.LotUpdated = "Updated " + Time(m.Lots.UpdatedAt);
         }
         else
@@ -349,13 +352,14 @@ public static class DashEndorsement
             card.LotUnknown = lotRows.Count(r => r.Unknown);
             card.LotTags = string.Join(",  ", lotRows.Where(r => !string.IsNullOrEmpty(r.Tag)).GroupBy(r => r.Tag).Select(g => $"{g.Key}: {g.Count()}"));
             var summary = $"ONGOING {card.LotOngoing}   |   DONE {card.LotDone}   |   WITHOUT BARCODE {card.LotUnknown}";
+            if (noBarcodeExcluded > 0) summary += $"   |   {noBarcodeExcluded} NO BARCODE (not included)";
             if (combinedDayLots) summary += "   |   includes Morning (DS) lots";
             card.LotSummary = card.HasLotTags ? summary + "   |   Tags - " + card.LotTags : summary;
             int maxLines = combinedDayLots ? int.MaxValue : 10;     // combined (NS + DS): lahat ng lot, may scroll sa screen
             var ordered = lotRows.OrderByDescending(r => r.Status == "ONGOING").ThenByDescending(r => r.Start).ToList();
             card.LotLines = ordered.Take(maxLines).Select(r => new LotLine
             {
-                Barcode = r.Unknown ? r.Barcode + "  (no barcode)" : r.Barcode,
+                Barcode = r.Unknown ? r.Barcode + (string.IsNullOrWhiteSpace(r.OverrideReason) ? "  (no barcode)" : "  (override)") : r.Barcode,
                 Wafer = Part(r.Barcode, "w"), Rowbar = Part(r.Barcode, "r"), Block = Part(r.Barcode, "b"),
                 BarType = r.Sliders.HasValue ? r.Sliders.Value.ToString(Inv) : "",
                 Start = r.Start.ToString("MM-dd hh:mm tt", Inv),

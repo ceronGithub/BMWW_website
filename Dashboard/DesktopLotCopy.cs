@@ -2,6 +2,7 @@
 // PURPOSE : Kusang gumagawa at nag-a-update ng all_machines_lot_monitoring.xlsx sa Desktop (lahat ng measured lot ng lahat ng machine).
 // DEPENDS : LotRowVm (DashModels.cs), XlStyle (ExcelStyle.cs, naka-link), DashSaving, DashLog, ClosedXML
 // VERSION : v1 | 2026-12-11 | bago (DC-01)
+//           v2 | 2026-12-19 | BARCODE-01: REMARKS ay may OVERRIDE / NO BARCODE (hindi inaalis ang lot)
 using System.Globalization;
 using System.IO;
 using ClosedXML.Excel;
@@ -24,12 +25,20 @@ public static class DesktopLotCopy
 
     private static readonly string[] Headers =
     {
-        "DATE", "WAFER", "BAR CODE", "ROWBAR", "BLOCK", "BAR TYPE", "START", "END", "MACHINE", "OPERATOR", "STATUS", "TAG", "REMARKS", "PROJECT", "PROJECT MODEL", "PROJECT NAME",
+        "DATE", "WAFER", "BAR CODE", "ROWBAR", "BLOCK", "BAR TYPE", "START", "END", "MACHINE", "OPERATOR", "STATUS", "TAG", "REMARKS",
     };
 
     // Payak na kopya ng row (kinukuha sa UI thread) para ligtas gamitin sa background thread. Puro string / DateTime lang: ang ToString() ng record ang signature.
     private sealed record Rec(DateTime StartTime, string Machine, string Wafer, string Operator, string Barcode, string RowbarNo,
-        string Block, string BarType, string Start, string End, string Status, string Tag, string Note, string Project, string ProjectModel, string ProjectName);
+        string Block, string BarType, string Start, string End, string Status, string Tag, string Note);
+
+    // BARCODE-01: ang kopyang ito ay para sa LAHAT ng measured lot, kaya hindi inaalis ang NO BARCODE; minamarkahan lang sa REMARKS (dahilan kung may override)
+    private static string RemarksOf(LotRowVm l)
+    {
+        var note = (l.Note ?? "").Trim();
+        string flag = l.OverrideReason.Length > 0 ? "OVERRIDE: " + l.OverrideReason : l.NeedsBarcode ? "NO BARCODE" : "";
+        return flag.Length == 0 ? note : note.Length == 0 ? flag : note + " | " + flag;
+    }
 
     private static string _lastSignature = "";
     private static string _lastLoggedProblem = "";
@@ -59,7 +68,7 @@ public static class DesktopLotCopy
             var recs = lots
                 .Where(l => !string.Equals((l.Status ?? "").Trim(), "ONGOING", StringComparison.OrdinalIgnoreCase) && l.StartTime != default)
                 .Select(l => new Rec(l.StartTime, l.Machine ?? "", l.Wafer ?? "", l.Operator ?? "", l.Barcode ?? "", l.RowbarNo ?? "", l.Block ?? "",
-                    l.BarType ?? "", l.Start ?? "", l.End ?? "", l.Status ?? "", string.IsNullOrWhiteSpace(l.Tag) ? "NO TAG" : l.Tag, l.Note ?? "", l.Project ?? "", l.ProjectModel ?? "", l.ProjectName ?? ""))
+                    l.BarType ?? "", l.Start ?? "", l.End ?? "", l.Status ?? "", string.IsNullOrWhiteSpace(l.Tag) ? "NO TAG" : l.Tag, RemarksOf(l)))
                 .ToList();
             if (recs.Count == 0) return;
 
@@ -173,9 +182,6 @@ public static class DesktopLotCopy
             ws.Cell(row, 11).Style.Font.Bold = true;
             ws.Cell(row, 12).Value = r.Tag;
             ws.Cell(row, 13).Value = r.Note;
-            ws.Cell(row, 14).Value = r.Project;
-            ws.Cell(row, 15).Value = r.ProjectModel;
-            ws.Cell(row, 16).Value = r.ProjectName;
         }
 
         int last = first + n - 1;

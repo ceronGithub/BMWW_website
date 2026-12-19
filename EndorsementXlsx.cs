@@ -20,7 +20,6 @@ namespace BMWW;
 public static class EndorsementXlsx
 {
     private const int Cols = 14;                    // lapad ng sheet (A..N)
-    private const int SumCols = 13;                 // lapad ng Summary (A..M, kapantay ng lot table): ATTENTION, status table at section bars ay pare-pareho ang lapad
     private const double ColWidth = 14;             // ~103 px bawat column
     private const int PicsPerRow = 1;                // 1 chart kada row (Trend at Master trend)
     private const int PicSpan = 5;                  // lapad ng bawat chart slot, sa columns
@@ -85,16 +84,13 @@ public static class EndorsementXlsx
 
         using var wb = new XLWorkbook();
         var summary = wb.Worksheets.Add("Summary");
-        summary.Outline.SummaryVLocation = XLOutlineSummaryVLocation.Top;               // Layout E: ang [+] / [-] ay nasa bar ng section (taas ng group)
-        var attention = AttentionLines(machines, InShift);
-        int headerRow = attention.Count > 0 ? 4 + attention.Count + 2 : 4;              // Layout E: ATTENTION block muna kung may problema
-        BuildSummaryHeader(summary, shiftLabel, headerRow);
-        BuildAttention(summary, attention);
+        BuildSummaryHeader(summary, shiftLabel);
 
-        int sumRow = headerRow + 1, lotHeaderRow = 0, lotLastRow = 0, statusLastRow = headerRow;
+        int sumRow = 5, lotHeaderRow = 0, lotLastRow = 0, statusLastRow = 4;
         var allLots = new List<(EndorsementMachine M, LotRow R)>();
         var details = new List<(EndorsementMachine M, string State, XLColor Color)>();
         var lotsByMachine = new Dictionary<EndorsementMachine, List<LotRow>>();
+        int totalExcluded = 0;                                   // BARCODE-01: bilang ng lot na NO BARCODE na hindi isinama
         foreach (var m in machines)
         {
             var state = m.Status == null || string.IsNullOrWhiteSpace(m.Status.State) ? "NO DATA" : m.Status.State.Trim().ToUpperInvariant();
@@ -102,12 +98,14 @@ public static class EndorsementXlsx
             var masterIn = InShift(m.Status?.LastMasterDate);
             var calIn = InShift(m.Status?.LastCalibrationDate);
             var lots = LotsOf(m, InLotScope);
+            int excluded = m.Lots == null ? 0 : m.Lots.Rows.Count(r => r.NeedsBarcode && InLotScope(r.Start));      // BARCODE-01
+            totalExcluded += excluded;
             allLots.AddRange(lots.Select(r => (m, r)));
             lotsByMachine[m] = lots;
             details.Add((m, state, stateColor));
 
             var sheet = wb.Worksheets.Add(UniqueSheetName(wb, m.Sender.Length > 0 ? m.Sender : m.Pc));
-            BuildMachineSheet(s, sheet, m, state, stateColor, shiftLabel, shiftKey, InShift, lots, images);
+            BuildMachineSheet(s, sheet, m, state, stateColor, shiftLabel, shiftKey, InShift, lots, excluded, images);
 
             // Summary row
             summary.Cell(sumRow, 1).Value = m.Pc + " / " + m.Sender;
@@ -125,7 +123,6 @@ public static class EndorsementXlsx
             summary.Cell(sumRow, 6).Value = lots.Count(r => r.Status == LotConfig.Ongoing);
             summary.Cell(sumRow, 7).Value = lots.Count(r => r.Status == LotConfig.Done);
             summary.Cell(sumRow, 8).Value = RecipesText(m, InShift);                    // Sheet5: recipe ng Master / Calibration sa shift (sa dulo para hindi magalaw ang ibang column)
-            summary.Range(sumRow, 8, sumRow, SumCols).Merge();
             sumRow++;
         }
         if (machines.Count == 0) summary.Cell(sumRow, 1).Value = "No machines found in the Server path.";
@@ -134,60 +131,46 @@ public static class EndorsementXlsx
             // Summary sheet: bawat grupo ay may bloke kada machine (kapareho ng laman ng sheet ng machine)
             int detailRow = sumRow + 1;
             detailRow = RecipeSummary(summary, detailRow, details, InShift, lotsByMachine);     // Sheet5: lalabas lang kung may machine na 2 o higit pang recipe sa shift
-            int g1 = detailRow;
             detailRow = SummaryGroup(summary, detailRow, "MASTER & CALIBRATION CORREL", details,
                 (row, d) => CorrelBlocks(s, summary, row, d.M, InShift, images));
-            detailRow = Captured(summary, detailRow, s, shiftKey, "correl");
-            Outline(summary, g1, detailRow - 1, true);                                  // nakatiklop; [+] para buksan
-            int g2 = detailRow;
             detailRow = SummaryGroup(summary, detailRow, "MASTER & CALIBRATION REPEATABILITY", details, (row, d) =>
             {
                 row = RepeatSection(s, summary, row, "MASTER REPEATABILITY", "Master", d.M, InShift);
                 return RepeatSection(s, summary, row, "CALIBRATION REPEATABILITY", "Calibration", d.M, InShift);
             });
-            detailRow = Captured(summary, detailRow, s, shiftKey, "repeat");
-            Outline(summary, g2, detailRow - 1, true);
-            int g3 = detailRow;
             detailRow = SummaryGroup(summary, detailRow, "MASTER TREND (master_trend.png)", details,
                 (row, d) => TrendPng(summary, row, d.M.TrendImage, d.M.TrendTime, Bytes(images, d.M.TrendImage), InShift));
-            detailRow = Captured(summary, detailRow, s, shiftKey, "mastertrend");
-            Outline(summary, g3, detailRow - 1, false);                                 // bukas ang Trend
-            int g4 = detailRow;
             detailRow = SummaryGroup(summary, detailRow, "MACHINE TREND (trend_latest.png)", details,
                 (row, d) => TrendPng(summary, row, d.M.TrendLatestImage, d.M.TrendLatestTime, Bytes(images, d.M.TrendLatestImage), InShift));
-            detailRow = Captured(summary, detailRow, s, shiftKey, "machinetrend");
-            Outline(summary, g4, detailRow - 1, false);
 
             // S4-20: COMBINE LOT MEASUREMENT sa dulo; parehong header ng per machine lot monitoring, ascending ayon sa START
             int combo = detailRow + 1;
-            Section(summary, combo, "COMBINE LOT MEASUREMENT", SumCols);
+            Section(summary, combo, "COMBINE LOT MEASUREMENT");
             combo++;
-            int afterLots;
             if (allLots.Count == 0)
             {
                 summary.Cell(combo, 1).Value = "No lots in this shift.";
                 summary.Cell(combo, 1).Style.Font.FontColor = Gray;
-                afterLots = combo + 2;
+                NoBarcodeNote(summary, combo + 1, totalExcluded);
             }
             else
             {
                 lotHeaderRow = combo;
-                afterLots = LotTable(summary, combo, allLots, false) + 1;
-                lotLastRow = afterLots - 2;
+                lotLastRow = LotTable(summary, combo, allLots, false) - 1;
+                NoBarcodeNote(summary, lotLastRow + 2, totalExcluded);
             }
-            Captured(summary, afterLots, s, shiftKey, "lots");
             statusLastRow = sumRow - 1;
         }
 
         // machine status table ng Summary: header may kulay, center + wrap, Dark 10 (blangko ang header ng bilog kaya Dark 10 look)
-        XlStyle.Table(summary, headerRow, sumRow - 1, 1, SumCols, "MachineStatus");
+        XlStyle.Table(summary, 4, sumRow - 1, 1, 8, "MachineStatus");
 
         // lapad ng column: sa table ng machine status at sa lot table lang (ang mahahabang tala at ang mga chart ay hindi nagpapalapad)
         for (int c = 1; c <= LotHeads.Length; c++)
         {
             var col = summary.Column(c);
-            double w = ColWidth;
-            if (c < 8) { col.AdjustToContents(headerRow, Math.Max(headerRow, statusLastRow)); w = col.Width; }   // ang RECIPES (naka-merge H..M) ay hindi nagpapalapad ng column H
+            col.AdjustToContents(4, Math.Max(4, statusLastRow));
+            double w = col.Width;
             if (lotHeaderRow > 0) { col.AdjustToContents(lotHeaderRow, lotLastRow); w = Math.Max(w, col.Width); }
             col.Width = Math.Min(Math.Max(w + 2, ColWidth), 60);
         }
@@ -196,9 +179,6 @@ public static class EndorsementXlsx
         summary.Column(1).Width = Math.Max(summary.Column(1).Width, 28);
         if (summary.Column(8).Width > 30) summary.Column(8).Width = 30;       // RECIPES: mahabang pangalan, nagra-wrap sa loob ng cell
 
-        // sheet "Capturing": mga picture na idinagdag mula sa chart dialog ng app (Add to Endorsement Excel > Capturing)
-        BuildCapturingSheet(s, wb.Worksheets.Add(UniqueSheetName(wb, EndorsementCapture.SheetName)), shiftLabel, shiftKey);
-
         foreach (var w in wb.Worksheets) { XlStyle.CenterAll(w); XlStyle.Finish(w); }      // S6-12: center / wrap sa lahat ng cell; Finish = puting background at taas ng merged cell
 
         using var ms = new MemoryStream();
@@ -206,111 +186,7 @@ public static class EndorsementXlsx
         return ms.ToArray();
     }
 
-    /// <summary>Mga picture na idinagdag mula sa chart dialog para sa section na ito ng Summary (key = EndorsementCapture.Targets). Ibinabalik ang susunod na row.</summary>
-    private static int Captured(IXLWorksheet ws, int row, AppSettings s, string shiftKey, string key)
-    {
-        foreach (var c in EndorsementCapture.Read(s, shiftKey, key))
-        {
-            ws.Cell(row, 1).Value = c.Title + "   " + Time(c.Time);
-            ws.Cell(row, 1).Style.Font.Bold = true;
-            ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
-            row++;
-            try { row += Picture(ws, c.Data, row, 1, PicWidth); }
-            catch (Exception ex)
-            {
-                ws.Cell(row, 1).Value = "Cannot show this picture: " + ex.Message;
-                ws.Cell(row, 1).Style.Font.FontColor = Bad;
-                row++;
-            }
-            row++;
-        }
-        return row;
-    }
-
-    private static void BuildCapturingSheet(AppSettings s, IXLWorksheet ws, string shiftLabel, string shiftKey)
-    {
-        ws.Columns(1, Cols).Width = ColWidth;
-        ws.ShowGridLines = false;
-        ws.Cell(1, 1).Value = "CAPTURING";
-        ws.Cell(1, 1).Style.Font.Bold = true;
-        ws.Cell(1, 1).Style.Font.FontSize = 18;
-        ws.Cell(2, 1).Value = shiftLabel;
-        ws.Cell(2, 1).Style.Font.FontSize = 12;
-
-        int row = 4;
-        var captures = EndorsementCapture.Read(s, shiftKey);
-        if (captures.Count == 0)
-        {
-            ws.Cell(row, 1).Value = "No captures in this shift. Click a chart in the Endorsement page, then press \"Add to Endorsement Excel > Capturing\".";
-            ws.Cell(row, 1).Style.Font.FontColor = Gray;
-            return;
-        }
-        foreach (var c in captures)
-        {
-            Section(ws, row, c.Title + "   " + Time(c.Time), ws.Name == "Summary" ? SumCols : Cols);
-            row++;
-            try { row += Picture(ws, c.Data, row, 1, PicWidth); }
-            catch (Exception ex)
-            {
-                ws.Cell(row, 1).Value = "Cannot show this picture: " + ex.Message;
-                ws.Cell(row, 1).Style.Font.FontColor = Bad;
-                row++;
-            }
-            row++;
-        }
-    }
-
-    /// <summary>Layout E: mga machine na may problema (parehong rule ng banner sa app, EndorsementAttention): hindi OPERATIONAL, FAIL o wala ang Master ng shift, FAIL ang Calibration.</summary>
-    private static List<string> AttentionLines(IReadOnlyList<EndorsementMachine> machines, Func<DateTime?, bool> inShift)
-    {
-        var lines = new List<string>();
-        foreach (var m in machines)
-        {
-            var state = m.Status == null || string.IsNullOrWhiteSpace(m.Status.State) ? "NO DATA" : m.Status.State.Trim().ToUpperInvariant();
-            var issues = new List<string>();
-            if (state != "OPERATIONAL") issues.Add(state);
-            if (m.Status != null)
-            {
-                if (!inShift(m.Status.LastMasterDate)) issues.Add("No Master in this shift");
-                else if (m.Status.LastMasterStatus.Contains("FAIL", StringComparison.OrdinalIgnoreCase)) issues.Add("Master FAIL");
-                if (inShift(m.Status.LastCalibrationDate) && !m.Status.LastCalibrationPass) issues.Add("Calibration FAIL");
-            }
-            if (issues.Count > 0) lines.Add(m.Pc + " / " + m.Sender + ": " + string.Join(" | ", issues));
-        }
-        return lines;
-    }
-
-    /// <summary>Row 4: ATTENTION bar (pula), tapos isang naka-merge na row kada machine (A..H). Walang ginagawa kung walang problema.</summary>
-    private static void BuildAttention(IXLWorksheet ws, List<string> lines)
-    {
-        if (lines.Count == 0) return;
-        var bar = ws.Range(4, 1, 4, SumCols);
-        bar.Style.Fill.BackgroundColor = Bad;
-        bar.Style.Font.FontColor = XLColor.White;
-        bar.Style.Font.Bold = true;
-        ws.Cell(4, 1).Value = "ATTENTION";
-        ws.Cell(4, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
-        for (int i = 0; i < lines.Count; i++)
-        {
-            var rg = ws.Range(5 + i, 1, 5 + i, SumCols);
-            rg.Merge();
-            rg.Style.Fill.BackgroundColor = XLColor.FromHtml("#FCEBEB");
-            rg.Style.Font.FontColor = Bad;
-            rg.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
-            ws.Cell(5 + i, 1).Value = lines[i];
-        }
-    }
-
-    /// <summary>Layout E: i-group ang mga row sa ilalim ng bar ng section (hanggang lastRow); collapse = nakatiklop pagbukas ng file.</summary>
-    private static void Outline(IXLWorksheet ws, int barRow, int lastRow, bool collapse)
-    {
-        if (lastRow <= barRow) return;
-        var rows = ws.Rows(barRow + 1, lastRow);
-        rows.Group();
-        if (collapse) rows.Collapse();
-    }
-
-    private static void BuildSummaryHeader(IXLWorksheet ws, string shiftLabel, int headerRow)
+    private static void BuildSummaryHeader(IXLWorksheet ws, string shiftLabel)
     {
         ws.Cell(1, 1).Value = "ENDORSEMENT";
         ws.Cell(1, 1).Style.Font.Bold = true;
@@ -319,16 +195,14 @@ public static class EndorsementXlsx
         ws.Cell(2, 1).Style.Font.FontSize = 12;
         ws.Cell(3, 1).Value = "Generated " + DateTime.Now.ToString("yyyy-MM-dd hh:mm:ss tt", Inv);
         ws.Cell(3, 1).Style.Font.FontColor = Gray;
-        ws.Range(1, 1, 3, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;     // pare-parehong kaliwa ang title block (dati nagbabago ayon sa haba ng text)
 
         var heads = new[] { "MACHINE NAME", "", "STATUS", "LAST MASTER", "LAST CALIBRATION", "LOTS ONGOING", "LOTS DONE", "RECIPES" };
-        for (int i = 0; i < heads.Length; i++) ws.Cell(headerRow, i + 1).Value = heads[i];
-        Header(ws.Range(headerRow, 1, headerRow, SumCols));
-        ws.Range(headerRow, heads.Length, headerRow, SumCols).Merge();                  // RECIPES: umaabot sa dulo ng lapad para kapantay ng ATTENTION at ng mga bar
+        for (int i = 0; i < heads.Length; i++) ws.Cell(4, i + 1).Value = heads[i];
+        Header(ws.Range(4, 1, 4, heads.Length));
     }
 
     private static void BuildMachineSheet(AppSettings s, IXLWorksheet ws, EndorsementMachine m, string state, XLColor stateColor,
-        string shiftLabel, string shiftKey, Func<DateTime?, bool> inShift, List<LotRow> lots,
+        string shiftLabel, string shiftKey, Func<DateTime?, bool> inShift, List<LotRow> lots, int noBarcodeExcluded,
         IReadOnlyDictionary<string, (byte[]? Data, string Error)> images)
     {
         ws.Columns(1, Cols).Width = ColWidth;
@@ -348,7 +222,6 @@ public static class EndorsementXlsx
         ws.Cell(1, 6).Style.Font.FontSize = 14;
         ws.Cell(2, 1).Value = shiftLabel + (m.Status != null && m.Status.Reason.Length > 0 ? "   |   " + m.Status.Reason : "");
         ws.Cell(2, 1).Style.Font.FontColor = Gray;
-        ws.Range(1, 1, 2, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
         ws.Row(1).Height = 28;
 
         int row = 4;
@@ -381,9 +254,11 @@ public static class EndorsementXlsx
         {
             ws.Cell(row, 1).Value = m.Lots == null ? "No data" : "No lots in this shift.";
             ws.Cell(row, 1).Style.Font.FontColor = Gray;
+            NoBarcodeNote(ws, row + 1, noBarcodeExcluded);
             return;
         }
-        LotTable(ws, row, lots.Select(r => (m, r)).ToList(), true);
+        int afterLots = LotTable(ws, row, lots.Select(r => (m, r)).ToList(), true);
+        NoBarcodeNote(ws, afterLots + 1, noBarcodeExcluded);
     }
 
     // ---------- mga bahagi ----------
@@ -392,14 +267,14 @@ public static class EndorsementXlsx
 
     private static string RecipeLabel(string recipe) => recipe.Length == 0 ? "(no recipe)" : recipe;
 
-    internal static bool RunMasterIn(EndorsementMachine m, RecipeRun r, Func<DateTime?, bool> inShift) =>
+    private static bool RunMasterIn(EndorsementMachine m, RecipeRun r, Func<DateTime?, bool> inShift) =>
         r.MasterImage != null && (inShift(r.MasterTime) || (r.Recipe.Length == 0 && inShift(m.Status?.LastMasterDate)));
 
-    internal static bool RunCalIn(EndorsementMachine m, RecipeRun r, Func<DateTime?, bool> inShift) =>
+    private static bool RunCalIn(EndorsementMachine m, RecipeRun r, Func<DateTime?, bool> inShift) =>
         r.CalImage != null && (inShift(r.CalTime) || (r.Recipe.Length == 0 && inShift(m.Status?.LastCalibrationDate)));
 
     /// <summary>Mga recipe ng machine na may Master o Calibration sa shift na ito. Walang laman = walang recipe file (dating daloy ang gamit).</summary>
-    internal static List<RecipeRun> RunsInShift(EndorsementMachine m, Func<DateTime?, bool> inShift) =>
+    private static List<RecipeRun> RunsInShift(EndorsementMachine m, Func<DateTime?, bool> inShift) =>
         m.Runs.Where(r => RunMasterIn(m, r, inShift) || RunCalIn(m, r, inShift)).ToList();
 
     private static string RecipesText(EndorsementMachine m, Func<DateTime?, bool> inShift) =>
@@ -539,13 +414,12 @@ public static class EndorsementXlsx
     private static int SummaryGroup(IXLWorksheet ws, int row, string title, List<(EndorsementMachine M, string State, XLColor Color)> details,
         Func<int, (EndorsementMachine M, string State, XLColor Color), int> body)
     {
-        var bar = ws.Range(row, 1, row, SumCols);
+        var bar = ws.Range(row, 1, row, Cols);
         bar.Style.Fill.BackgroundColor = Ink;
         bar.Style.Font.FontColor = XLColor.White;
         bar.Style.Font.Bold = true;
         bar.Style.Font.FontSize = 14;
         ws.Cell(row, 1).Value = title;
-        ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
         ws.Row(row).Height = 24;
         row += 2;
         foreach (var d in details)
@@ -558,11 +432,10 @@ public static class EndorsementXlsx
 
     private static void MachineTitle(IXLWorksheet ws, int row, EndorsementMachine m, string state, XLColor stateColor)
     {
-        ws.Range(row, 1, row, SumCols).Style.Fill.BackgroundColor = HeaderFill;
+        ws.Range(row, 1, row, Cols).Style.Fill.BackgroundColor = HeaderFill;
         ws.Cell(row, 1).Value = m.Pc + " / " + m.Sender;
         ws.Cell(row, 1).Style.Font.Bold = true;
         ws.Cell(row, 1).Style.Font.FontSize = 14;
-        ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
         ws.Cell(row, 5).Value = "\u25CF";
         ws.Cell(row, 5).Style.Font.FontColor = stateColor;
         ws.Cell(row, 5).Style.Font.FontSize = 16;
@@ -1108,7 +981,7 @@ public static class EndorsementXlsx
     // LOTS MEASURED (per sheet) at COMBINE LOT MEASUREMENT: ang lot ay kasama sa shift kung saan ito NAGSIMULA (START).
     // Dagdag (2026-12-10): sa NS report, kasama rin ang lot na nagsimula sa DS ng parehong araw. DS report: DS lot lang.
     private static List<LotRow> LotsOf(EndorsementMachine m, Func<DateTime?, bool> inShift) =>
-        m.Lots == null ? new List<LotRow>() : m.Lots.Rows.Where(r => inShift(r.Start)).ToList();
+        m.Lots == null ? new List<LotRow>() : m.Lots.Rows.Where(r => !r.NeedsBarcode && inShift(r.Start)).ToList();      // BARCODE-01
 
     private static byte[]? Bytes(IReadOnlyDictionary<string, (byte[]? Data, string Error)> images, string? path)
     {
@@ -1176,14 +1049,22 @@ public static class EndorsementXlsx
         cell.Style.NumberFormat.Format = "0.0000";
     }
 
-    private static void Section(IXLWorksheet ws, int row, string title, int cols = Cols)
+    /// <summary>BARCODE-01: linya sa ilalim ng lot table kapag may lot na NO BARCODE na hindi isinama (walang isinusulat kung 0).</summary>
+    private static void NoBarcodeNote(IXLWorksheet ws, int row, int count)
     {
-        var rg = ws.Range(row, 1, row, cols);
+        if (count <= 0) return;
+        ws.Cell(row, 1).Value = $"{count} lot(s) with NO BARCODE are not included in this list. Enter the barcode (or an override reason) in BMWW > Lot tracking.";
+        ws.Cell(row, 1).Style.Font.FontColor = XLColor.FromHtml("#C0392B");
+        ws.Cell(row, 1).Style.Font.Bold = true;
+    }
+
+    private static void Section(IXLWorksheet ws, int row, string title)
+    {
+        var rg = ws.Range(row, 1, row, Cols);
         rg.Style.Fill.BackgroundColor = Ink;
         rg.Style.Font.FontColor = XLColor.White;
         rg.Style.Font.Bold = true;
         ws.Cell(row, 1).Value = title;
-        ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;     // pare-parehong kaliwa ang title ng bar (hindi naka-center sa column A)
     }
 
     private static void Header(IXLRange rg)

@@ -1,4 +1,0 @@
-cd <path ng BMWW_website>
-git add EndorsementXlsx.cs _DELIVERY/COMMIT_MESSAGE.txt _DELIVERY/GIT_COMMANDS.txt
-git commit -m "Endorsement Excel Summary: pantay ang lapad (A..M) ng ATTENTION, machine status table at section bars; RECIPES naka-merge hanggang dulo"
-git push origin slider_lapping

@@ -49,28 +49,17 @@ public sealed class AlertWatch
     // BARCODE-01: ONGOING na lot na walang barcode at walang override = pulang babala (tunog + kislap ng taskbar) hanggang maayos sa BMWW
     private readonly HashSet<string> _noBarcodeKeys = new(StringComparer.OrdinalIgnoreCase);
 
-    // BARCODE-05 (#11): kapag isinara ang pulang alert, lalabas ulit kada oras hangga't NO BARCODE pa ang lot
-    private static readonly TimeSpan NoBarcodeReappear = TimeSpan.FromHours(1);
-    // BARCODE-05 (#1): ang DONE na lot na kalalabas lang (huling 24 oras) ay may alert din; kapareho ng LotTracker.RecentDone ng BMWW
-    private static readonly TimeSpan RecentDone = TimeSpan.FromHours(24);
-
     private void CheckNoBarcode(IReadOnlyList<LotRowVm> lots)
     {
-        BarcodeFixWindow.KnownLots = lots;          // para sa babala ng barcode na ginagamit na (Fix)
         var now = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var r in lots.Where(x => x.NeedsBarcode && (x.Status == "ONGOING" || (x.Status == "DONE" && DateTime.Now - (x.EndTime ?? x.StartTime) <= RecentDone))))
+        foreach (var r in lots.Where(x => x.NeedsBarcode && x.Status == "ONGOING"))
         {
             var key = "nobarcode|" + r.Key;
             now.Add(key);
             _noBarcodeKeys.Add(key);
-            var row = r;
-            bool ongoing = r.Status == "ONGOING";
-            _center.Show(key, ongoing ? "NO BARCODE" : "NO BARCODE (finished)",
-                ongoing
-                    ? r.Machine + "  \u00B7  ongoing lot " + r.RawBarcode + " has no barcode.\nPress Fix to enter the barcode (or an override reason), or do it in BMWW on that machine."
-                    : r.Machine + "  \u00B7  finished lot " + r.RawBarcode + " has no barcode.\nIt is NOT in the group Excel or Endorsement until you press Fix.",
-                AlertLevel.Bad, sticky: true, reappearAfter: NoBarcodeReappear,
-                actionText: "Fix", action: () => BarcodeFixWindow.Open(_center.Owner, row));
+            _center.Show(key, "NO BARCODE",
+                r.Machine + "  \u00B7  ongoing lot " + r.RawBarcode + " has no barcode.\nEnter the barcode (or an override reason) in BMWW on that machine.",
+                AlertLevel.Bad, sticky: true);
         }
         foreach (var key in _noBarcodeKeys.Where(k => !now.Contains(k)).ToList())      // naayos na (barcode o override) o wala na ang lot
         {

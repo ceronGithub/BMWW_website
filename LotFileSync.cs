@@ -33,8 +33,8 @@ public static class LotFileSync
     private static string NormBarcode(string? b)
     {
         b = (b ?? "").Trim();
-        const string sfx = "(no barcode)";
-        if (b.EndsWith(sfx, StringComparison.OrdinalIgnoreCase)) b = b[..^sfx.Length].Trim();
+        foreach (var sfx in new[] { "(no barcode)", "(override)" })          // BARCODE-01: parehong suffix ng BarcodeText
+            if (b.EndsWith(sfx, StringComparison.OrdinalIgnoreCase)) b = b[..^sfx.Length].Trim();
         return b;
     }
 

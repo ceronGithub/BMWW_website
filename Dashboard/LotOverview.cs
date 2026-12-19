@@ -50,15 +50,7 @@ public sealed class LotOverviewView
         kpis.Children.Add(Kpi("DONE", done, "OkBrush"));
         kpis.Children.Add(Kpi("OUT OF LIMIT", outLimit, outLimit > 0 ? "BadBrush" : null));
         kpis.Children.Add(Kpi("NEEDS ATTENTION", items.Count, items.Count > 0 ? "BadBrush" : null));
-        var overrideCard = Kpi("OVERRIDE", overrides, overrides > 0 ? "WarnBrush" : null);
-        if (overrides > 0)          // BARCODE-06: i-click para makita ang ulat (sino, kailan, dahilan)
-        {
-            var overridden = shown.Where(r => r.OverrideReason.Length > 0).ToList();
-            overrideCard.Cursor = System.Windows.Input.Cursors.Hand;
-            overrideCard.ToolTip = "Click to see who overrode, when, and why";
-            overrideCard.MouseLeftButtonUp += (_, _) => OverrideReportWindow.Open(Window.GetWindow(host), overridden);
-        }
-        kpis.Children.Add(overrideCard);
+        kpis.Children.Add(Kpi("OVERRIDE", overrides, overrides > 0 ? "WarnBrush" : null));
         host.Children.Add(kpis);
 
     }

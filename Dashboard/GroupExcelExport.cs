@@ -17,13 +17,19 @@ public static class GroupExcelExport
 {
     private static readonly string[] Headers =
     {
-        "DATE", "WAFER", "BAR CODE", "ROWBAR", "BLOCK", "BAR TYPE", "START", "END", "MACHINE", "OPERATOR", "STATUS", "TAG", "REMARKS", "MASTER UNIT", "PROJECT", "PROJECT MODEL", "PROJECT NAME",
+        "DATE", "WAFER", "BAR CODE", "ROWBAR", "BLOCK", "BAR TYPE", "START", "END", "MACHINE", "OPERATOR", "STATUS", "TAG", "REMARKS", "MASTER UNIT",
     };
 
     public static void Export(LotGroupsView.Grp g, Window owner)
     {
         try
         {
+            g = g with { Rows = g.Rows.Where(r => !r.NeedsBarcode).ToList() };       // BARCODE-01: NO BARCODE (walang override) = hindi isinasama
+            if (g.Rows.Count == 0)
+            {
+                MessageBox.Show(owner, "This group has only lots with NO BARCODE. Enter the barcode (or an override reason) in BMWW first.", "Export to Excel", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
             LotGroupsView.ReadNames(g.SenderDir).TryGetValue(g.Key, out var display);
             var dlg = new SaveFileDialog
             {
@@ -110,11 +116,8 @@ public static class GroupExcelExport
             ws.Cell(row, 11).Style.Font.FontColor = r.Status == "ONGOING" ? XLColor.FromHtml("#B7791F") : XLColor.FromHtml("#2E7D4F");
             ws.Cell(row, 11).Style.Font.Bold = true;
             ws.Cell(row, 12).Value = TagOf(r);
-            ws.Cell(row, 13).Value = r.Note;
+            ws.Cell(row, 13).Value = r.OverrideReason.Length > 0 ? (r.Note.Length > 0 ? r.Note + " | " : "") + "OVERRIDE: " + r.OverrideReason : r.Note;      // BARCODE-01
             ws.Cell(row, 14).Value = r.MuText;
-            ws.Cell(row, 15).Value = r.Project;
-            ws.Cell(row, 16).Value = r.ProjectModel;
-            ws.Cell(row, 17).Value = r.ProjectName;
             if (r.MuText == "PASS") { ws.Cell(row, 14).Style.Font.FontColor = XLColor.FromHtml("#2E7D4F"); ws.Cell(row, 14).Style.Font.Bold = true; }
             else if (r.MuText == "FAIL") { ws.Cell(row, 14).Style.Font.FontColor = XLColor.FromHtml("#C0392B"); ws.Cell(row, 14).Style.Font.Bold = true; }
         }
