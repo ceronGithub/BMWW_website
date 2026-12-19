@@ -9,7 +9,7 @@ namespace BMWW;
 
 /// <summary>
 /// Sheet 5: AUTO CAPTURE. Window na ang title ay nasa Settings > Auto capture (blangko = OFF) ay kinukunan ng picture nang isang beses
-/// sa bawat pagbukas, at sine-save sa endorsement\auto_capture ng Saving path at ng Server path. Walang pinipindot o binabago sa window.
+/// sa bawat pagbukas, at sine-save sa loob ng endorsement shift folder: [Saving / Server path]\endorsement\[petsa]-[shift]\auto_capture (ang shift ng oras ng capture). Walang pinipindot o binabago sa window.
 /// </summary>
 public sealed class AutoCapture
 {
@@ -98,7 +98,8 @@ public sealed class AutoCapture
             if (safe.Length > 60) safe = safe[..60];
             using var png = new MemoryStream();
             encoder.Save(png);
-            Write(s, $"{at:yyyyMMdd_HHmmss}_{SettingsRules.MachineFolderName}_{safe}.png", png.ToArray());
+            var shiftFolder = EndorsementReport.NameOf(ShiftAssigner.Assign(at, s.Shifts).Key);      // hal. 2026-12-19-Morning (kapareho ng folder ng Endorsement PDF)
+            Write(s, shiftFolder, $"{at:yyyyMMdd_HHmmss}_{SettingsRules.MachineFolderName}_{safe}.png", png.ToArray());
         }
         finally
         {
@@ -109,7 +110,7 @@ public sealed class AutoCapture
     }
 
     /// <summary>Isulat sa Saving at sa Server; kahit pumalya ang isa, sinusubukan pa rin ang isa.</summary>
-    private static void Write(AppSettings s, string fileName, byte[] bytes)
+    private static void Write(AppSettings s, string shiftFolder, string fileName, byte[] bytes)
     {
         var errors = new List<string>();
         foreach (var root in new[] { EndorsementReport.SavingRoot(s), EndorsementReport.ServerRoot(s) })
@@ -117,7 +118,7 @@ public sealed class AutoCapture
             if (root == null) continue;              // walang naka-set na path
             try
             {
-                var folder = Path.Combine(root, Folder);
+                var folder = Path.Combine(root, shiftFolder, Folder);
                 Directory.CreateDirectory(folder);
                 File.WriteAllBytes(Path.Combine(folder, fileName), bytes);
             }
