@@ -185,6 +185,10 @@ public partial class EndorsementView : UserControl
                 {
                     if (run.MasterImage != null) images[run.MasterImage] = ImageLoader.ReadBytes(run.MasterImage);
                     if (run.CalImage != null) images[run.CalImage] = ImageLoader.ReadBytes(run.CalImage);
+                    if (run.TrendLatestImage != null) images[run.TrendLatestImage] = ImageLoader.ReadBytes(run.TrendLatestImage);      // Sheet5 #177
+                    foreach (var f in run.TrendMetricFiles.Concat(run.MasterTrendMetricFiles)) images[f.Path] = ImageLoader.ReadBytes(f.Path);
+                    if (run.MasterRepeat?.Png != null) images[run.MasterRepeat.Png] = ImageLoader.ReadBytes(run.MasterRepeat.Png);
+                    if (run.CalibrationRepeat?.Png != null) images[run.CalibrationRepeat.Png] = ImageLoader.ReadBytes(run.CalibrationRepeat.Png);
                 }
         }
         return images;
@@ -499,8 +503,8 @@ public partial class EndorsementView : UserControl
 
     /// <summary>
     /// Machine na may 2 o higit pang recipe sa shift (Master / Calibration na may @recipe sa pangalan ng file): ang unang pahina ay hindi nagbabago
-    /// (may paalala lang ng mga recipe), tapos isang pahina kada recipe na Master at Calibration ng recipe na iyon lang (ang Trend, Repeatability at Lots
-    /// ay nasa unang pahina). Isang recipe lang o walang recipe = walang nagbabago. Hindi nagta-throw.
+    /// (may paalala lang ng mga recipe), tapos isang pahina kada recipe na Master, Calibration, Trend, Master trend at Repeatability ng recipe na iyon lang
+    /// (Sheet5 #177; ang Lots ay nasa unang pahina). Isang recipe lang o walang recipe = walang nagbabago. Hindi nagta-throw.
     /// </summary>
     private List<EndorsementCard> AddRecipePages(List<EndorsementMachine> machines, List<EndorsementCard> cards, Dictionary<string, ImageSource?> images,
         Dictionary<string, string> errors, ShiftTimes shifts, string shiftKey, bool showActions)
@@ -516,7 +520,7 @@ public partial class EndorsementView : UserControl
                 if (m == null || runs.Count < 2) { result.Add(card); continue; }
 
                 var first = BuildCard(m, images, errors, shifts, shiftKey, showActions);
-                first.ShiftLabel += "   |   RECIPES: " + string.Join("; ", runs.Select(r => r.Recipe)) + "  (Master / Calibration of each recipe on the next pages)";
+                first.ShiftLabel += "   |   RECIPES: " + string.Join("; ", runs.Select(r => r.Recipe)) + "  (Master / Calibration, Trend and Repeatability of each recipe on the next pages)";
                 result.Add(first);
                 foreach (var run in runs) result.Add(BuildRecipeCard(m, run, images, errors, shifts, shiftKey, showActions, InShift));
             }
@@ -529,7 +533,7 @@ public partial class EndorsementView : UserControl
         return result;
     }
 
-    /// <summary>Pahina ng isang recipe: Master at Calibration ng recipe na iyon lang. Ang ibang bahagi ay nasa unang pahina ng machine.</summary>
+    /// <summary>Pahina ng isang recipe: Master, Calibration, Trend, Master trend at Repeatability ng recipe na iyon lang. Ang Lots ay nasa unang pahina ng machine.</summary>
     private EndorsementCard BuildRecipeCard(EndorsementMachine m, RecipeRun run, Dictionary<string, ImageSource?> images, Dictionary<string, string> errors,
         ShiftTimes shifts, string shiftKey, bool showActions, Func<DateTime?, bool> inShift)
     {
@@ -567,10 +571,30 @@ public partial class EndorsementView : UserControl
         c.TrendNativeFactory = null; c.MasterTrendNativeFactory = null;
         c.TrendImage = null; c.TrendLatestImage = null; c.TrendMetrics = new(); c.MasterTrendMetrics = new();
         c.TrendFile = ""; c.TrendOpenFile = ""; c.TrendImageNote = ""; c.TrendLatestNote = ""; c.MasterTrendNote = "";
-        c.TrendText = "Trend and Master trend: " + onFirst;
+        c.TrendImageCaption = ""; c.TrendLatestCaption = ""; c.TrendMetricsCaption = ""; c.MasterTrendMetricsCaption = "";
+
+        // Sheet5 #177: Trend (ng shift na ito lang), Master trend at Repeatability ng recipe na ito lang
+        bool latestIn = run.TrendLatestImage != null && inShift(run.TrendLatestTime);
+        if (latestIn)
+        {
+            c.TrendLatestCaption = "trend_latest.png  -  latest run of this recipe, updated " + Time(run.TrendLatestTime);
+            if (images.TryGetValue(run.TrendLatestImage!, out var tl)) c.TrendLatestImage = tl;
+            else c.TrendLatestNote = $"trend_latest.png cannot be loaded ({Why(errors, run.TrendLatestImage!)}).";
+        }
+        var runTrendFiles = run.TrendMetricFiles.Where(f => inShift(f.Time)).ToList();
+        c.TrendMetrics = MetricImages(runTrendFiles, images, errors);
+        if (runTrendFiles.Count > 0)
+            c.TrendMetricsCaption = "One chart per parameter  -  latest run of this recipe, updated " + Time(runTrendFiles.Max(f => f.Time));
+        c.MasterTrendMetrics = MetricImages(run.MasterTrendMetricFiles, images, errors);
+        if (run.MasterTrendMetricFiles.Count > 0)
+            c.MasterTrendMetricsCaption = "One chart per parameter  -  all Data source 1 of this recipe, updated " + Time(run.MasterTrendMetricFiles.Max(f => f.Time));
+        c.TrendText = c.HasTrendMetrics || c.HasMasterTrendMetrics || c.TrendLatestImage != null ? "" : "No Trend or Master trend of this recipe yet.";
+
+        c.MasterRep = BuildRepeat("MASTER REPEATABILITY", "Master", run.MasterRepeat, images, errors, inShift);
+        c.CalRep = BuildRepeat("CALIBRATION REPEATABILITY", "Calibration", run.CalibrationRepeat, images, errors, inShift);
+        if (run.MasterRepeat == null) c.MasterRep.NoDataText = "No Master Repeatability of this recipe yet.";
+        if (run.CalibrationRepeat == null) c.CalRep.NoDataText = "No Calibration Repeatability of this recipe yet.";
         c.HasLots = false; c.LotText = "Lots: " + onFirst; c.LotLines = new(); c.LotMore = ""; c.LotSummary = ""; c.LotTags = ""; c.LotNow = ""; c.LotUpdated = "";
-        c.MasterRep = new RepeatBlock { Title = "MASTER REPEATABILITY", NoDataText = onFirst };
-        c.CalRep = new RepeatBlock { Title = "CALIBRATION REPEATABILITY", NoDataText = onFirst };
         return c;
     }
 
