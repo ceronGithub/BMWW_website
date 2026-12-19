@@ -681,6 +681,22 @@ public partial class LotView : UserControl
         for (int i = 0; i < 120 && _busy == 1; i++) await Task.Delay(500);
         if (!ReferenceEquals(s, _settings)) return;
 
+        // (4b) recipe name na nakasulat sa mismong DATA file ng lot (Recipe name, ikatlong linya): ito ang mas tumpak kaysa sa hula mula sa oras ng Current.ini,
+        //      kaya napupunan din ang mga lumang lot na nasukat bago nabasa ang Data source 5. Ang lot na walang mababasang recipe sa file ay hindi ginagalaw.
+        var withFile = _state.Rows.Where(r => r.DataPath.Length > 0).Select(r => (r.Id, r.DataPath)).ToList();
+        var fileRecipes = await Task.Run(() => withFile.Select(x => (x.Id, Recipe: LotRecipeFile.Read(x.DataPath))).ToList());
+        if (!ReferenceEquals(s, _settings)) return;
+        var rowsById = _state.Rows.ToDictionary(r => r.Id, StringComparer.OrdinalIgnoreCase);
+        int fromFile = 0, recipeFixed = 0;
+        foreach (var (id, fileRecipe) in fileRecipes)
+        {
+            if (fileRecipe.Length == 0 || !rowsById.TryGetValue(id, out var lot)) continue;
+            fromFile++;
+            if (!string.Equals(lot.Recipe, fileRecipe, StringComparison.Ordinal)) { lot.Recipe = fileRecipe; recipeFixed++; }
+            RecipeReader.Stamp(lot);          // hatiin ayon sa Settings: Project, Project model, Project name, Bar type
+        }
+        if (recipeFixed > 0) _state.UpdatedAt = DateTime.Now;
+
         // (5) isulat kahit walang nagbago
         Render();
         await SaveAsync();
@@ -704,7 +720,7 @@ public partial class LotView : UserControl
         int added = after.Total - before.Total;
         var text = $"Rescan done at {time}: {after.Total} lots ({(added >= 0 ? "+" : "")}{added} new). " +
                    $"Slider count {before.WithSliders} -> {after.WithSliders}, average {before.WithAverage} -> {after.WithAverage}, " +
-                   $"recipe {before.WithRecipe} -> {after.WithRecipe}, Incomplete tag {before.Incomplete} -> {after.Incomplete}.";
+                   $"recipe {before.WithRecipe} -> {after.WithRecipe} ({fromFile} read from the data files, {recipeFixed} changed), Incomplete tag {before.Incomplete} -> {after.Incomplete}.";
         if (after.NoData > 0) text += $" {after.NoData} DONE lot(s) still have no slider count or average (data file missing or has no Summary).";
         if (unreachable.Count > 0) text += " Not reachable / not found: " + string.Join(", ", unreachable) + ".";
         text += (_serverPending || _filePending)
