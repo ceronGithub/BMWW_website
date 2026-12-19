@@ -395,8 +395,17 @@ public partial class EndorsementView : UserControl
     {
         try
         {
-            var latest = EndorsementReport.LatestPdf(_settings);
-            if (latest != null) { EndorsementReport.Reveal(latest); return; }
+            // Buksan ang folder ng kasalukuyang shift (hal. 2026-12-20-Morning), Saving path muna bago Server path.
+            // Kung wala pa ang folder na iyon, ang pangunahing reports folder ang bubuksan (hindi gagawa ng walang laman na folder).
+            var current = EndorsementReport.NameOf(ShiftClock.KeyNow(_settings.Shifts));
+            foreach (var r in new[] { EndorsementReport.SavingRoot(_settings), EndorsementReport.ServerRoot(_settings) })
+            {
+                if (r == null) continue;
+                var dir = Path.Combine(r, current);
+                if (!Directory.Exists(dir)) continue;
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+                return;
+            }
 
             var root = EndorsementReport.SavingRoot(_settings) ?? EndorsementReport.ServerRoot(_settings);
             if (root == null) return;
