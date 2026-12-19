@@ -251,6 +251,8 @@ public static class TrendAnalysis
             run.Records = tagged.Where(x => ExportService.RecipeKey(x.Recipe) == key).Select(x => x.Rec).ToList();
             note = "Other recipes in the range (not included): " + string.Join(", ", others);
         }
+        if (run.Records.Any(r => RecipeHistory.IsInferredAt(s, r.Time)))
+            note = (note.Length > 0 ? note + "   |   " : "") + "The recipe of older records is inferred from the lots (not read from Current.ini).";
         return latest.Recipe;
     }
 

@@ -23,6 +23,8 @@ public static class RecipeHistory
     {
         public DateTime Time { get; set; }
         public string Recipe { get; set; } = "";
+        /// <summary>true = hinulaan mula sa recipe na nakasulat sa DATA file ng mga lot (RESCAN ALL), hindi nabasa sa Current.ini. Mga oras na NAUNA sa unang tunay na talaan lang ito.</summary>
+        public bool Inferred { get; set; }
     }
 
     private enum ReadStatus { Missing, Ok, Corrupt, Locked }
@@ -130,7 +132,7 @@ public static class RecipeHistory
                 EnsureLoaded(s);
                 if (_loadFailed) return;                                          // hindi mabasa ang file: huwag mag-overwrite ng hindi nakikita
                 var list = _list!;
-                var last = list.Count > 0 ? list[^1] : null;
+                var last = list.LastOrDefault(e => !e.Inferred);                  // ang hinulaan (Inferred) ay hindi batayan ng "huling nakita"
                 if (last != null && string.Equals(last.Recipe, info.HostRecipe, StringComparison.Ordinal)) return;
 
                 var now = DateTime.Now;
@@ -138,14 +140,15 @@ public static class RecipeHistory
                 DateTime time;
                 if (last == null) time = fileTime;                                // unang nakita: ang mga record na nauna rito ay blangko ang recipe
                 else time = fileTime > last.Time ? fileTime : now;                // oras ng pagbabago ng Current.ini
+                list.RemoveAll(e => e.Inferred && e.Time >= time);                 // ang tunay na talaan ang nasusunod mula sa oras na ito
                 list.Add(new Entry { Time = time, Recipe = info.HostRecipe });
-                Save(s, list);
+                Save(s, list, true);
             }
         }
         catch (Exception ex) { ErrorTrap.Log("Recipe history record", ex); }
     }
 
-    private static void Save(AppSettings s, List<Entry> list)
+    private static void Save(AppSettings s, List<Entry> list, bool dropDiskInferred = false)
     {
         foreach (var f in Files(s))
         {
@@ -159,7 +162,7 @@ public static class RecipeHistory
                 var all = new List<Entry>(list);
                 if (st == ReadStatus.Ok)
                     foreach (var e in onDisk)
-                        if (e.Time != DateTime.MinValue && !all.Any(x => Same(x, e))) all.Add(e);       // ang lumang MinValue ay napalitan na ng migration
+                        if (e.Time != DateTime.MinValue && !(dropDiskInferred && e.Inferred) && !all.Any(x => Same(x, e))) all.Add(e);       // ang lumang MinValue ay napalitan na ng migration; ang hinulaang nasa disk ay pinapalitan ng laman ng memory
                 all.Sort((a, b) => a.Time.CompareTo(b.Time));
 
                 var tmp = f + ".tmp";
@@ -173,6 +176,90 @@ public static class RecipeHistory
             }
             catch (Exception ex) { ErrorTrap.Log("Recipe history save " + f, ex); }          // hal. offline ang server; susubukan ulit sa susunod na pagbabago
         }
+    }
+
+    /// <summary>
+    /// RESCAN ALL: hulaan ang recipe ng mga panahong WALANG tunay na talaan (bago unang nabasa ang Current.ini, Data source 5) mula sa recipe na nakasulat
+    /// sa DATA file ng mga lot (oras ng Start ng lot + recipe). Ginagamit ito ng Master, Calibration at Trend (RecipeHistory.At) para sa lumang record.
+    /// Patakaran: (1) ang unang lot ang simula; (2) kapag nagbago ang recipe ng sumunod na lot, ang pagbabago ay sa END ng huling lot ng naunang recipe
+    /// (ang Master / Calibration na nasa pagitan ay ituturing na bagong recipe, dahil karaniwang bago magsimula ang bagong recipe ito sinusukat); (3) ang lot na
+    /// nagsimula sa o pagkatapos ng unang TUNAY na talaan ay hindi ginagamit; ang tunay na talaan ang nasusunod. Ang hinulaan ay may Inferred = true at
+    /// kinukuwenta ulit sa bawat RESCAN (napapalitan, hindi dumarami). Walang binabago sa tunay na talaan. Ibabalik ang bilang ng hinulaang entry; -1 kung hindi natuloy.
+    /// </summary>
+    public static int BackfillFromLots(AppSettings s, IEnumerable<(DateTime Start, DateTime? End, string Recipe)> lots)
+    {
+        try
+        {
+            lock (Gate)
+            {
+                EnsureLoaded(s);
+                if (_loadFailed) return -1;                                       // hindi mabasa ang file: huwag mag-overwrite
+                var list = _list!;
+                var real = list.Where(e => !e.Inferred).ToList();
+                var oldInferred = list.Where(e => e.Inferred).OrderBy(e => e.Time).ToList();
+                DateTime? realFirst = real.Count > 0 ? (DateTime?)real.Min(e => e.Time) : null;
+
+                var ordered = lots
+                    .Where(l => l.Start != default && (l.Recipe ?? "").Trim().Length > 0 && (realFirst == null || l.Start < realFirst.Value))
+                    .OrderBy(l => l.Start).ToList();
+
+                var added = new List<Entry>();
+                string last = "";
+                DateTime lastStart = default;
+                DateTime? lastEnd = null;
+                foreach (var l in ordered)
+                {
+                    var recipe = l.Recipe.Trim();
+                    if (last.Length == 0)
+                        added.Add(new Entry { Time = l.Start, Recipe = recipe, Inferred = true });
+                    else if (!string.Equals(last, recipe, StringComparison.Ordinal))
+                    {
+                        var t = lastEnd ?? lastStart;                             // END ng huling lot ng naunang recipe
+                        if (t < lastStart) t = lastStart;
+                        if (t > l.Start) t = l.Start;
+                        added.Add(new Entry { Time = t, Recipe = recipe, Inferred = true });
+                    }
+                    last = recipe;
+                    lastStart = l.Start;
+                    lastEnd = l.End.HasValue && l.End.Value > l.Start ? l.End : null;
+                }
+
+                var newInferred = added.OrderBy(e => e.Time).ToList();
+                bool same = oldInferred.Count == newInferred.Count && oldInferred.Zip(newInferred, Same).All(x => x);
+                if (same) return newInferred.Count;                               // walang nabago
+
+                list.Clear();
+                list.AddRange(real);
+                list.AddRange(newInferred);
+                list.Sort((a, b) => a.Time.CompareTo(b.Time));
+                Save(s, list, true);
+                return newInferred.Count;
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Recipe history backfill", ex);
+            return -1;
+        }
+    }
+
+    /// <summary>True kung ang recipe sa oras na ito ay hinulaan mula sa mga lot (hindi tunay na nabasa sa Current.ini).</summary>
+    public static bool IsInferredAt(AppSettings s, DateTime time)
+    {
+        try
+        {
+            lock (Gate)
+            {
+                EnsureLoaded(s);
+                Entry? found = null;
+                foreach (var e in _list!)
+                {
+                    if (e.Time <= time) found = e; else break;
+                }
+                return found != null && found.Inferred;
+            }
+        }
+        catch { return false; }
     }
 
     /// <summary>Lahat ng recipe na nakatala (walang doble), pinakabago muna. Pang-dropdown ng recipe.</summary>

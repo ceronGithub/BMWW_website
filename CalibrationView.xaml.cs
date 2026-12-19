@@ -490,7 +490,7 @@ public partial class CalibrationView : UserControl
         CorrelStatPanel.Children.Clear();
         AddStat(CorrelStatPanel, "Status", r.Status, StatusBrush(r.Status));
         var recipeNow = RecipeHistory.At(_settings, r.RecordDate);
-        if (recipeNow.Length > 0) AddStat(CorrelStatPanel, "Recipe", recipeNow);      // Sheet5 #182
+        if (recipeNow.Length > 0) AddStat(CorrelStatPanel, "Recipe", recipeNow + (RecipeHistory.IsInferredAt(_settings, r.RecordDate) ? " (inferred from lots)" : ""));      // Sheet5 #182
         AddStat(CorrelStatPanel, "R Square", r.Regression.RSquared.ToString("F4", CultureInfo.InvariantCulture));
         AddStat(CorrelStatPanel, "Slope", r.Regression.Slope.ToString("F4", CultureInfo.InvariantCulture));
         AddStat(CorrelStatPanel, "Intercept", r.Regression.Intercept.ToString("F4", CultureInfo.InvariantCulture));

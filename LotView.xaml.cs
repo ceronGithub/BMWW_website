@@ -697,6 +697,11 @@ public partial class LotView : UserControl
         }
         if (recipeFixed > 0) _state.UpdatedAt = DateTime.Now;
 
+        // (4c) hulaan ang recipe ng mga panahong walang tunay na talaan (bago nabasa ang Data source 5) mula sa recipe ng mga lot, para sa Master, Calibration at Trend
+        var forHistory = fileRecipes.Where(f => f.Recipe.Length > 0 && rowsById.ContainsKey(f.Id))
+            .Select(f => (Start: rowsById[f.Id].Start, End: rowsById[f.Id].End, Recipe: f.Recipe)).ToList();
+        int inferredPoints = await Task.Run(() => RecipeHistory.BackfillFromLots(s, forHistory));
+
         // (5) isulat kahit walang nagbago
         Render();
         await SaveAsync();
@@ -721,6 +726,7 @@ public partial class LotView : UserControl
         var text = $"Rescan done at {time}: {after.Total} lots ({(added >= 0 ? "+" : "")}{added} new). " +
                    $"Slider count {before.WithSliders} -> {after.WithSliders}, average {before.WithAverage} -> {after.WithAverage}, " +
                    $"recipe {before.WithRecipe} -> {after.WithRecipe} ({fromFile} read from the data files, {recipeFixed} changed), Incomplete tag {before.Incomplete} -> {after.Incomplete}.";
+        if (inferredPoints >= 0) text += $" Recipe of older Master / Calibration / Trend records: {inferredPoints} recipe period(s) inferred from the lots.";
         if (after.NoData > 0) text += $" {after.NoData} DONE lot(s) still have no slider count or average (data file missing or has no Summary).";
         if (unreachable.Count > 0) text += " Not reachable / not found: " + string.Join(", ", unreachable) + ".";
         text += (_serverPending || _filePending)

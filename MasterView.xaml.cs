@@ -524,7 +524,7 @@ public partial class MasterView : UserControl
         AddStat(CorrelStatPanel, "Record", MasterCsv.FormatDateTime(r.RecordDate, true));
         AddStat(CorrelStatPanel, "Shift", MasterAnalysis.GetShiftOf(r.RecordDate, Shifts)?.Name ?? "Outside shift");
         var recipeNow = RecipeHistory.At(_settings, r.RecordDate);
-        if (recipeNow.Length > 0) AddStat(CorrelStatPanel, "Recipe", recipeNow);      // Sheet5 #182
+        if (recipeNow.Length > 0) AddStat(CorrelStatPanel, "Recipe", recipeNow + (RecipeHistory.IsInferredAt(_settings, r.RecordDate) ? " (inferred from lots)" : ""));      // Sheet5 #182
         AddStat(CorrelStatPanel, "File", r.FileName);
         AddStat(CorrelStatPanel, "Actual AVG", N(r.ActualAverage, 6));
         AddStat(CorrelStatPanel, "Master AVG", N(r.MasterAverage, 6));
