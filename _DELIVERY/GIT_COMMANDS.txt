@@ -1,4 +1,4 @@
 cd <path ng BMWW_website>
-git add RecipeHistory.cs RecipeReader.cs TASKS.md docs/TASKS.md _DELIVERY/COMMIT_MESSAGE.txt _DELIVERY/GIT_COMMANDS.txt
-git commit -m "1-3: Recipe butas #1, #2, #3 - recipe_history atomic at may backup, hindi na MinValue ang unang recipe, recipe ng lot galing sa history"
+git add ShiftHandover.cs Dashboard/ShiftHandoverGuard.cs Dashboard/Dashboard.csproj Dashboard/EndorsementTab.xaml Dashboard/EndorsementTab.xaml.cs Dashboard/MainWindow.xaml.cs MainWindow.xaml MainWindow.xaml.cs EndorsementView.xaml.cs TASKS.md docs/TASKS.md _DELIVERY/COMMIT_MESSAGE.txt _DELIVERY/GIT_COMMANDS.txt
+git commit -m "Shift handover: note ng nakaraang shift at auto recommendation sa lockdown dialog (UNDERSTOOD), reminder banner sa buong shift - Dashboard at BMWW"
 git push origin slider_lapping

@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _badgeTimer = new() { Interval = TimeSpan.FromSeconds(12) };     // gaano katagal makikita ang "Data updated" badge
 
     private readonly BMWW.CleanupBanner _cleanupBanner = new();
+    private readonly BMWW.ShiftReminderBanner _handoverBanner = new();     // shift handover reminder (ShiftHandoverGuard.cs)
     private bool _ready;
     private bool _loading;
     private string _lastSignature = "";
@@ -60,10 +61,15 @@ public partial class MainWindow : Window
         PreviewKeyDown += MainWindow_PreviewKeyDown;
 
         // S4-10: banner ng cleanup (marquee) sa ilalim ng header; nakatago hanggang may machine na malapit na ang cleanup
-        Grid.SetRow(_cleanupBanner, 1);
+        // dalawang banner sa row 1: cleanup (itaas) at shift handover reminder (ibaba); magkasunod, hindi nag-o-overlap
+        var bannerStack = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
+        Grid.SetRow(bannerStack, 1);
         _cleanupBanner.Margin = new Thickness(28, 8, 28, 0);
-        _cleanupBanner.VerticalAlignment = VerticalAlignment.Top;
-        ContentGrid.Children.Add(_cleanupBanner);
+        _handoverBanner.Margin = new Thickness(28, 8, 28, 0);
+        bannerStack.Children.Add(_cleanupBanner);
+        bannerStack.Children.Add(_handoverBanner);
+        ContentGrid.Children.Add(bannerStack);
+        StartShiftHandover();
 
         AutoRefreshBox.IsChecked = _settings.AutoRefresh;
         ApplyGamesButton();
@@ -330,6 +336,7 @@ public partial class MainWindow : Window
 
             LastRefreshText.Text = "Last refresh " + DateTime.Now.ToString("hh:mm:ss tt", Inv);
             _shiftTimes = work.Shifts;
+            _handoverSnap = work.Snap;                 // para sa recommendation ng shift handover
             ApplyReader(work.Reader, server);
             ApplyServer(work.Snap, server, manual, work.Reader);
             FillRecipePick(work.Snap);

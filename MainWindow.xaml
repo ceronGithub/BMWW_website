@@ -125,6 +125,8 @@
             <StackPanel Grid.Row="0">
                 <!-- S4-10: babala 2 araw bago ang cleanup (marquee), lahat ng page -->
                 <local:CleanupBanner x:Name="CleanupBannerView"/>
+                <!-- SHIFT HANDOVER: reminder buong shift pagkatapos mag-UNDERSTOOD (ShiftHandover.cs) -->
+                <local:ShiftReminderBanner x:Name="HandoverBanner"/>
             <Border x:Name="RepeatBar" Visibility="Collapsed" Background="#EEF2F5" Padding="28,8,16,8">
                 <Grid>
                     <Grid.ColumnDefinitions>

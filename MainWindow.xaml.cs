@@ -65,6 +65,7 @@ public partial class MainWindow : Window
         StartDetector();                            // machine status + auto focus + auto correl (Sec 4)
         Lot.Start(_settings);                       // Sec 9: lot tracking (DS2 at DS3), tuloy-tuloy ang bantay
         Endorsement.Start(_settings);               // Sec 11: read-only mula sa Server path
+        StartShiftHandover();                       // note ng nakaraang shift + recommendation: lockdown dialog sa simula ng shift (ShiftHandover.cs)
         MasterUnit.Start(_settings);                // Master Unit tab: binabasa ang resulta ng awtomatikong compute (Data source 4)
         StartCleanup();                             // Sec 10: scheduled cleanup ng lumang export files
 
@@ -426,6 +427,28 @@ public partial class MainWindow : Window
         {
             Interlocked.Exchange(ref _repeatRunning, 0);
         }
+    }
+
+    // ---------- SHIFT HANDOVER ----------
+
+    private ShiftHandoverController? _handover;
+
+    /// <summary>
+    /// May note ang nakaraang shift o may problema = full-screen dialog (UNDERSTOOD lang ang lalabasan).
+    /// Kapag may ongoing na measurement sa machine, hihintayin munang matapos bago mag-lockdown (canLock).
+    /// </summary>
+    private void StartShiftHandover()
+    {
+        if (_handover != null) return;
+        _handover = new ShiftHandoverController(
+            "BMWW",
+            () => (_settings.ServerPath ?? "").Trim(),
+            () => ShiftClock.KeyNow(_settings.Shifts),
+            () => !OngoingProbe.Locks(_ongoing),
+            () => true,
+            prevKey => Endorsement.RecommendationForAsync(_settings, prevKey),
+            HandoverBanner);
+        _handover.Start();
     }
 
     // bagong shift = linisin ang result sa screen (ang mga file ay hindi binubura)

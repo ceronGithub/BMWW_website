@@ -50,6 +50,26 @@
                 </StackPanel>
             </Grid>
 
+            <!-- SHIFT HANDOVER: note para sa susunod na shift (SAVE NOTE -> [Server path]\endorsement\shift_notes.json) at auto recommendation.
+                 Sa simula ng susunod na shift, lalabas ito sa lockdown dialog (ShiftHandoverGuard.cs) -->
+            <Border x:Name="NoteCard" Style="{StaticResource Card}" Padding="14,10" Margin="0,0,0,12">
+                <StackPanel>
+                    <TextBlock Text="NOTE FOR THE NEXT SHIFT" Style="{StaticResource CardLabel}"/>
+                    <TextBlock x:Name="PrevNoteText" Visibility="Collapsed" TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0"/>
+                    <TextBox x:Name="NoteBox" Margin="0,8,0,0" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="70" MaxHeight="180" MaxLength="1000"
+                             VerticalScrollBarVisibility="Auto" TextChanged="NoteBox_TextChanged"
+                             ToolTip="Write what the next shift must know. The next shift sees it in a dialog when it starts."/>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <Button x:Name="SaveNoteButton" Content="SAVE NOTE" Style="{StaticResource PrimaryButton}" Background="{StaticResource OkBrush}"
+                                Padding="18,7" Click="SaveNote_Click"
+                                ToolTip="Save the note of this shift to the Server path. An empty note removes it."/>
+                        <TextBlock x:Name="NoteStatus" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="12,0,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <TextBlock Text="RECOMMENDATION (AUTOMATIC)" Style="{StaticResource CardLabel}" Margin="0,12,0,0"/>
+                    <TextBlock x:Name="RecoText" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource MutedBrush}"/>
+                </StackPanel>
+            </Border>
+
             <!-- Layout E (Attention first): mga machine na may problema; nakatago kapag wala. Tingnan ang EndorsementAttention.cs -->
             <Border x:Name="AttentionBox" Visibility="Collapsed" Margin="0,0,0,12" Padding="14,10" CornerRadius="6"
                     Background="#1AB83227" BorderBrush="{StaticResource BadBrush}" BorderThickness="1">

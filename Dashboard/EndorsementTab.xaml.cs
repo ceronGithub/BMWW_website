@@ -77,6 +77,7 @@ public partial class EndorsementTab : UserControl
         }
 
         var key = DashShift.KeyNow(shifts);
+        MaybeLoadNote(server, key);
         var sig = key + "|" + shifts.DayStart + shifts.DayEnd + shifts.NightStart + shifts.NightEnd + "\n" + snap.Signature;
         var time = DateTime.Now.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture);
         InfoText.Text = $"{DashShift.Label(key)}   |   {snap.Machines.Count} machine(s)   |   checked {time}   |   refreshes by itself when the server changes." +
@@ -108,6 +109,7 @@ public partial class EndorsementTab : UserControl
         else _restoreTo = -1;
         MachineTabs.ItemsSource = cards;
         BMWW.EndorsementAttention.Apply(AttentionBox, AttentionText, cards);
+        ShowReco(BMWW.ShiftRecommendation.From(cards));
         MachineTabs.SelectedIndex = idx < 0 ? 0 : idx;
         if (_restoreTo >= 0)
             Dispatcher.BeginInvoke(new Action(() => { if (Restoring) PageScroll.ScrollToVerticalOffset(Math.Min(_restoreTo, PageScroll.ScrollableHeight)); }), DispatcherPriority.Loaded);
@@ -119,6 +121,7 @@ public partial class EndorsementTab : UserControl
         _count = 0;
         MachineTabs.ItemsSource = null;
         AttentionBox.Visibility = Visibility.Collapsed;
+        ShowReco(null);
         MachineTabs.Visibility = Visibility.Collapsed;
         EmptyNote.Text = text;
         EmptyNote.Visibility = Visibility.Visible;
@@ -132,6 +135,132 @@ public partial class EndorsementTab : UserControl
         EmailButton.IsEnabled = has;
         FolderButton.IsEnabled = has;
         ExcelButton.IsEnabled = has;
+        SaveNoteButton.IsEnabled = has && !ViewerMode.BmwwViewer;      // viewer PC = read only
+        NoteBox.IsReadOnly = ViewerMode.BmwwViewer;
+    }
+
+    // ---------- SHIFT NOTE (para sa susunod na shift) ----------
+
+    private string _noteKey = "";
+    private string _noteServer = "";
+    private DateTime _noteLoadedAt = DateTime.MinValue;
+    private bool _noteDirty;            // may tinype ang user na hindi pa na-save: huwag palitan ng nabasa sa server
+    private bool _noteLoading;
+    private bool _noteSetting;          // ang code ang nagpapalit ng laman ng NoteBox (hindi ang user)
+
+    private void NoteBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_noteSetting) return;
+        _noteDirty = true;
+        NoteStatus.Text = "";
+        NoteStatus.Foreground = (System.Windows.Media.Brush)FindResource("MutedBrush");
+    }
+
+    private void SetNote(string text)
+    {
+        _noteSetting = true;
+        try { NoteBox.Text = text; }
+        finally { _noteSetting = false; }
+    }
+
+    /// <summary>Basahin ang note ng shift na ito at ng nakaraang shift: kapag nagbago ang shift / server, at pagkatapos ay kada 30 segundo (kung walang tinitype).</summary>
+    private void MaybeLoadNote(string server, string key)
+    {
+        bool changed = key != _noteKey || server != _noteServer;
+        if (changed)
+        {
+            _noteKey = key;
+            _noteServer = server;
+            _noteDirty = false;
+            SetNote("");
+            NoteStatus.Text = "";
+            PrevNoteText.Visibility = Visibility.Collapsed;
+        }
+        if (_noteLoading) return;
+        if (!changed && (DateTime.UtcNow - _noteLoadedAt).TotalSeconds < 30) return;
+        _ = LoadNoteAsync(server, key);
+    }
+
+    private async Task LoadNoteAsync(string server, string key)
+    {
+        _noteLoading = true;
+        try
+        {
+            var prevKey = BMWW.ShiftHandoverStore.PreviousKey(key);
+            var data = await Task.Run(() =>
+            {
+                var all = ShiftNoteStore.Load(server);
+                return (Own: ShiftNoteStore.Own(all, key), Prev: all.LastOrDefault(n => n.Key == prevKey && !string.IsNullOrWhiteSpace(n.Text)));
+            });
+            if (key != _noteKey || server != _noteServer) return;        // nagpalit ng shift habang nagbabasa
+            _noteLoadedAt = DateTime.UtcNow;
+            if (!_noteDirty)
+            {
+                SetNote(data.Own?.Text ?? "");
+                NoteStatus.Foreground = (System.Windows.Media.Brush)FindResource("MutedBrush");
+                if (data.Own != null)
+                    NoteStatus.Text = $"Saved by {data.Own.By}, {data.Own.At.ToString("yyyy-MM-dd hh:mm tt", CultureInfo.InvariantCulture)}";
+            }
+            if (data.Prev != null)
+            {
+                PrevNoteText.Text = $"Note from the previous shift ({BMWW.ShiftHandoverStore.Label(prevKey)}, by {data.Prev.By}): {data.Prev.Text}";
+                PrevNoteText.Visibility = Visibility.Visible;
+            }
+            else PrevNoteText.Visibility = Visibility.Collapsed;
+        }
+        catch (Exception ex) { DashLog.Error("Shift note load", ex); }
+        finally { _noteLoading = false; }
+    }
+
+    private async void SaveNote_Click(object sender, RoutedEventArgs e)
+    {
+        if (_noteKey.Length == 0 || _noteServer.Length == 0)
+        {
+            NoteStatus.Text = "Set the Server path in Settings first.";
+            NoteStatus.Foreground = (System.Windows.Media.Brush)FindResource("BadBrush");
+            return;
+        }
+        var key = _noteKey;
+        var server = _noteServer;
+        var text = NoteBox.Text;
+        SaveNoteButton.IsEnabled = false;
+        try
+        {
+            var err = await Task.Run(() => ShiftNoteStore.Save(server, key, text));
+            if (err.Length > 0)
+            {
+                NoteStatus.Text = err;
+                NoteStatus.Foreground = (System.Windows.Media.Brush)FindResource("BadBrush");
+            }
+            else
+            {
+                _noteDirty = false;
+                _noteLoadedAt = DateTime.MinValue;       // basahin ulit sa susunod na refresh
+                NoteStatus.Text = string.IsNullOrWhiteSpace(text) ? "Note removed." : "Note saved " + DateTime.Now.ToString("hh:mm:ss tt", CultureInfo.InvariantCulture);
+                NoteStatus.Foreground = (System.Windows.Media.Brush)FindResource("MutedBrush");
+            }
+        }
+        catch (Exception ex)
+        {
+            DashLog.Error("Shift note save", ex);
+            NoteStatus.Text = "Cannot save the note: " + ex.Message;
+            NoteStatus.Foreground = (System.Windows.Media.Brush)FindResource("BadBrush");
+        }
+        finally { UpdateButtons(); }
+    }
+
+    /// <summary>Auto recommendation sa ilalim ng note. null = walang ipapakita.</summary>
+    private void ShowReco(List<string>? lines)
+    {
+        if (lines == null) { RecoText.Text = ""; return; }
+        if (lines.Count == 0)
+        {
+            RecoText.Text = "No issue found.";
+            RecoText.Foreground = (System.Windows.Media.Brush)FindResource("OkBrush");
+            return;
+        }
+        RecoText.Text = string.Join(Environment.NewLine, lines.Select(l => "\u2022  " + l));
+        RecoText.Foreground = (System.Windows.Media.Brush)FindResource("WarnBrush");
     }
 
     private void ShowAction(string text, bool bad)

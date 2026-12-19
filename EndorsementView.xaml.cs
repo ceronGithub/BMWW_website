@@ -242,6 +242,32 @@ public partial class EndorsementView : UserControl
     // ---------- report: shift snapshot (PDF), save, print, email ----------
 
     /// <summary>
+    /// SHIFT HANDOVER: recommendation mula sa mga card ng shift na may key na ito (ang nakaraang shift), para sa lockdown dialog / reminder.
+    /// Walang larawan na binabasa (mga KPI at lot lang ang kailangan). Null = hindi maabot ang Server path (susubukan ulit).
+    /// </summary>
+    public async Task<List<string>?> RecommendationForAsync(AppSettings s, string shiftKey)
+    {
+        try
+        {
+            var loaded = await Task.Run(() =>
+            {
+                var machines = EndorsementLoader.Load(s, out var reachable);
+                return (machines, reachable);
+            });
+            if (!loaded.reachable) return null;
+            var images = new Dictionary<string, ImageSource?>(StringComparer.OrdinalIgnoreCase);
+            var errors = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var cards = loaded.machines.Select(m => BuildCard(m, images, errors, s.Shifts, shiftKey, false)).ToList();
+            return ShiftRecommendation.From(cards);
+        }
+        catch (Exception ex)
+        {
+            ErrorTrap.Log("Shift handover recommendation", ex);
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Pagpasok ng bagong shift: kunin ang laman ng shift na katatapos (shiftKey = lumang shift), isang pahina kada machine,
     /// at i-save bilang PDF sa Saving path at Server path (endorsement\[petsa]-[shift]\). Tinatawag ng MainWindow.
     /// </summary>
