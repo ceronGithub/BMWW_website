@@ -17,6 +17,7 @@
                     <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center"/>
 
                     <TextBox Grid.Column="1" Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}"
+                             local:Hint.Text="{Binding Hint}"
                              LostFocus="Path_LostFocus"/>
 
                     <!-- Checker: Found / Not found / Cannot connect / Protected -->
@@ -54,15 +55,15 @@
                     <TextBlock Text="{Binding Label}" FontWeight="SemiBold" VerticalAlignment="Center"/>
 
                     <Border x:Name="uclFrame" Grid.Column="1" BorderThickness="2" BorderBrush="Transparent" Margin="0,0,8,0">
-                        <TextBox Text="{Binding Ucl, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                        <TextBox Text="{Binding Ucl, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right" local:Hint.Text="e.g. 70"
                                  MaxLength="{x:Static local:SettingsRules.LimitMaxLength}"/>
                     </Border>
                     <Border x:Name="clFrame" Grid.Column="2" BorderThickness="2" BorderBrush="Transparent" Margin="0,0,8,0">
-                        <TextBox Text="{Binding Cl, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                        <TextBox Text="{Binding Cl, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right" local:Hint.Text="e.g. 62.5"
                                  MaxLength="{x:Static local:SettingsRules.LimitMaxLength}"/>
                     </Border>
                     <Border x:Name="lclFrame" Grid.Column="3" BorderThickness="2" BorderBrush="Transparent">
-                        <TextBox Text="{Binding Lcl, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right"
+                        <TextBox Text="{Binding Lcl, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right" local:Hint.Text="e.g. 55"
                                  MaxLength="{x:Static local:SettingsRules.LimitMaxLength}"/>
                     </Border>
                 </Grid>
@@ -94,6 +95,7 @@
 <RadioButton x:Name="RailOthers" Style="{StaticResource RailIcon}" Content="&#x2630;" ToolTip="Others" Tag="{Binding ElementName=PageOthers}" Checked="Rail_Checked" IsChecked="False"/>
 </StackPanel>
 <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <AdornerDecorator>
             <StackPanel Margin="28,22,28,16">
                 <StackPanel x:Name="PagePaths" Visibility="Visible">
 <TextBlock x:Name="IntroText"
@@ -122,7 +124,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Sender name" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 <Border x:Name="SenderNameFrame" Grid.Column="1" BorderThickness="2" BorderBrush="Transparent">
-                                    <TextBox x:Name="SenderNameBox" MaxLength="60" TextChanged="SenderName_TextChanged"/>
+                                    <TextBox x:Name="SenderNameBox" local:Hint.Text="e.g. Slider Lapping Line 1" MaxLength="60" TextChanged="SenderName_TextChanged"/>
                                 </Border>
                             </Grid>
                         </Border>
@@ -159,7 +161,7 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Recipe key" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                <TextBox x:Name="RecipeKeyBox" Grid.Column="1" MaxLength="60"/>
+                                <TextBox x:Name="RecipeKeyBox" local:Hint.Text="e.g. HostRecipe" Grid.Column="1" MaxLength="60"/>
                             </Grid>
                         </Border>
                         <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,10">
@@ -169,7 +171,7 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Separator" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                <TextBox x:Name="RecipeSeparatorBox" Grid.Column="1" MaxLength="5"/>
+                                <TextBox x:Name="RecipeSeparatorBox" local:Hint.Text="e.g. _" Grid.Column="1" MaxLength="5"/>
                             </Grid>
                         </Border>
                         <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,10">
@@ -179,7 +181,7 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Bar types" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                <TextBox x:Name="RecipeBarTypesBox" Grid.Column="1" MaxLength="300"/>
+                                <TextBox x:Name="RecipeBarTypesBox" local:Hint.Text="e.g. Long=LB;Middle=MB" Grid.Column="1" MaxLength="300"/>
                             </Grid>
                         </Border>
                         <Border Padding="16,10">
@@ -255,7 +257,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Day (Morning): start" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 <Border x:Name="DayStartFrame" Grid.Column="1" BorderThickness="2" BorderBrush="Transparent">
-                                    <TextBox x:Name="DayStartBox" Width="130" MaxLength="11" TextChanged="Shift_TextChanged"/>
+                                    <TextBox x:Name="DayStartBox" local:Hint.Text="e.g. 06:50:00" Width="130" MaxLength="11" TextChanged="Shift_TextChanged"/>
                                 </Border>
                             </Grid>
                         </Border>
@@ -267,7 +269,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Day (Morning): end (Master only)" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 <Border x:Name="DayEndFrame" Grid.Column="1" BorderThickness="2" BorderBrush="Transparent">
-                                    <TextBox x:Name="DayEndBox" Width="130" MaxLength="11" TextChanged="Shift_TextChanged"/>
+                                    <TextBox x:Name="DayEndBox" local:Hint.Text="e.g. 18:30:00" Width="130" MaxLength="11" TextChanged="Shift_TextChanged"/>
                                 </Border>
                             </Grid>
                         </Border>
@@ -279,7 +281,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Night: start" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 <Border x:Name="NightStartFrame" Grid.Column="1" BorderThickness="2" BorderBrush="Transparent">
-                                    <TextBox x:Name="NightStartBox" Width="130" MaxLength="11" TextChanged="Shift_TextChanged"/>
+                                    <TextBox x:Name="NightStartBox" local:Hint.Text="e.g. 18:50:00" Width="130" MaxLength="11" TextChanged="Shift_TextChanged"/>
                                 </Border>
                             </Grid>
                         </Border>
@@ -291,7 +293,7 @@
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Night: end (Master only)" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                 <Border x:Name="NightEndFrame" Grid.Column="1" BorderThickness="2" BorderBrush="Transparent">
-                                    <TextBox x:Name="NightEndBox" Width="130" MaxLength="11" TextChanged="Shift_TextChanged"/>
+                                    <TextBox x:Name="NightEndBox" local:Hint.Text="e.g. 06:30:00" Width="130" MaxLength="11" TextChanged="Shift_TextChanged"/>
                                 </Border>
                             </Grid>
                         </Border>
@@ -312,7 +314,7 @@
                             <CheckBox x:Name="ManualMaintBox" Content="Set this machine to under-maint (manual)" VerticalAlignment="Center"/>
                             <TextBlock Text="Reason (for example: replace spindle). Shown in the Dashboard and saved in the log together with the time."
                                        Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,10,0,4"/>
-                            <TextBox x:Name="ManualMaintReasonBox" MaxLength="200"/>
+                            <TextBox x:Name="ManualMaintReasonBox" local:Hint.Text="e.g. replace spindle" MaxLength="200"/>
                             <TextBlock x:Name="ManualMaintSinceText" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0"/>
                             <TextBlock Text="Under-maint because of 2 failed Masters in a row (automatic) can be cleared here after the repair, even if the Master has not passed yet. You will be asked to confirm."
                                        Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,14,0,6"/>
@@ -329,7 +331,7 @@
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                 <Border Style="{StaticResource Sheet}">
                     <Border Padding="16,12">
-                        <TextBox x:Name="AlarmWindowsBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="140"
+                        <TextBox x:Name="AlarmWindowsBox" local:Hint.Text="e.g. Move Adjust (Rowbar)&#10;Cantilever Position Adjust&#10;Recv Process" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="140"
                                  VerticalScrollBarVisibility="Auto" MaxLength="1000"/>
                     </Border>
                 </Border>
@@ -341,7 +343,7 @@
                 <Border Style="{StaticResource Sheet}">
                     <StackPanel>
                         <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,12">
-                            <TextBox x:Name="AutoContinueWindowsBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="140"
+                            <TextBox x:Name="AutoContinueWindowsBox" local:Hint.Text="e.g. Confirm Continue" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="140"
                                      VerticalScrollBarVisibility="Auto" MaxLength="1000"/>
                         </Border>
                         <Border Padding="16,10">
@@ -351,7 +353,30 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBlock Text="Button text" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                <TextBox x:Name="AutoContinueButtonsBox" Grid.Column="1" MaxLength="200"/>
+                                <TextBox x:Name="AutoContinueButtonsBox" local:Hint.Text="e.g. Continue;OK" Grid.Column="1" MaxLength="200"/>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <!-- Auto lot tracking -->
+                <TextBlock Text="Auto lot tracking" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
+                <TextBlock Text="When one of these windows of the machine software opens, BMWW comes to the front on Lot tracking and asks: Lot measurement, Trial measurement or Master measurement. For a Lot measurement it asks the operator name (once per shift, cannot be empty) and the barcode (always capital letters). After you answer, BMWW presses the button below on that window. Type the window title (or part of it), one per line or separated with a semicolon. Leave it BLANK to keep this OFF. Do not type here a window that is also in Auto continue."
+                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                <Border Style="{StaticResource Sheet}">
+                    <StackPanel>
+                        <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,12">
+                            <TextBox x:Name="AutoLotWindowsBox" local:Hint.Text="e.g. Lot Barcode Input" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="140"
+                                     VerticalScrollBarVisibility="Auto" MaxLength="1000"/>
+                        </Border>
+                        <Border Padding="16,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="Button name" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                <TextBox x:Name="AutoLotButtonsBox" local:Hint.Text="e.g. OK" Grid.Column="1" MaxLength="200"/>
                             </Grid>
                         </Border>
                     </StackPanel>
@@ -386,7 +411,7 @@
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                 <Border Style="{StaticResource Sheet}">
                     <Border Padding="16,12">
-                        <TextBox x:Name="AutoMaintWindowsBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="140"
+                        <TextBox x:Name="AutoMaintWindowsBox" local:Hint.Text="e.g. BM Maintenance Mode" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="140"
                                  VerticalScrollBarVisibility="Auto" MaxLength="1000"/>
                     </Border>
                 </Border>
@@ -397,7 +422,7 @@
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                 <Border Style="{StaticResource Sheet}">
                     <StackPanel Margin="16,12">
-                        <TextBox x:Name="TagListBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="140"
+                        <TextBox x:Name="TagListBox" local:Hint.Text="e.g. Re-measure&#10;Rework&#10;On hold&#10;Passed with remark" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="140"
                                  VerticalScrollBarVisibility="Auto" MaxLength="1000"/>
                         <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                             <TextBlock Text="When a tag is removed" Width="170" VerticalAlignment="Center"/>
@@ -416,15 +441,15 @@
                         <CheckBox x:Name="CleanupOnBox" Content="Turn cleanup on" VerticalAlignment="Center"/>
                         <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                             <TextBlock Text="Keep in Saving path (days)" Width="210" VerticalAlignment="Center"/>
-                            <TextBox x:Name="CleanupSavingBox" Width="90" MaxLength="4"/>
+                            <TextBox x:Name="CleanupSavingBox" local:Hint.Text="e.g. 60" Width="90" MaxLength="4"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                             <TextBlock Text="Keep in Server path (days)" Width="210" VerticalAlignment="Center"/>
-                            <TextBox x:Name="CleanupServerBox" Width="90" MaxLength="4"/>
+                            <TextBox x:Name="CleanupServerBox" local:Hint.Text="e.g. 90" Width="90" MaxLength="4"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                             <TextBlock Text="Run every" Width="210" VerticalAlignment="Center"/>
-                            <TextBox x:Name="CleanupHoursBox" Width="90" MaxLength="3"/>
+                            <TextBox x:Name="CleanupHoursBox" local:Hint.Text="e.g. 24" Width="90" MaxLength="3"/>
                             <ComboBox x:Name="CleanupUnitBox" Width="110" Margin="8,0,0,0" SelectedIndex="0">
                                 <ComboBoxItem Content="Hours"/>
                                 <ComboBoxItem Content="Days"/>
@@ -434,7 +459,7 @@
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                             <TextBlock Text="Keep lot tracking rows (days)" Width="210" VerticalAlignment="Center"/>
-                            <TextBox x:Name="CleanupLotBox" Width="90" MaxLength="4"/>
+                            <TextBox x:Name="CleanupLotBox" local:Hint.Text="e.g. 60" Width="90" MaxLength="4"/>
                         </StackPanel>
                         <TextBlock Text="Minimum 35 days (the Trend needs 1 month + today). Run every: Hours 1 to 168, Days 1 to 365, Months 1 to 36, Years 1 to 10. A warning banner (all pages, also in the Dashboard) appears 2 days before the next cleanup."
                                    Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0"/>
@@ -498,6 +523,7 @@
                 <TextBlock Text="CO-CREATOR : BMWW TEAM" Foreground="{StaticResource MutedBrush}" Margin="0,2,0,0"/>
 </StackPanel>
             </StackPanel>
+            </AdornerDecorator>
         </ScrollViewer>
 </Grid>
 

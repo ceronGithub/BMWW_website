@@ -155,7 +155,37 @@ public partial class MainWindow : Window
             catch (Exception ex) { ErrorTrap.Log("Auto correl", ex); }
         }));
         _detector.OngoingChanged += kind => Dispatcher.BeginInvoke(new Action(() => SetOngoing(kind)));
+        _detector.AutoLotRequested += req => Dispatcher.BeginInvoke(new Action(() => OnAutoLotRequested(req)));
         _detector.Start(_settings);
+    }
+
+    // ---------- AUTO LOT TRACKING (Settings > Auto lot tracking) ----------
+
+    private AutoLotWindow? _autoLotWin;
+
+    /// <summary>
+    /// Lumabas ang window ng machine software na nasa Settings > Auto lot tracking: ilabas sa harap ang Lot tracking at ang prompt.
+    /// Pagkatapos masagutan, itala ang sagot (ilalapat ng Lot tracking sa bagong row) at pindutin ang button ng machine window (kung may naka-set).
+    /// </summary>
+    private void OnAutoLotRequested(AutoLotRequest req)
+    {
+        try
+        {
+            if (_autoLotWin != null) return;                 // may bukas nang prompt
+            BringToFront();
+            Navigate(4);                                     // Lot tracking
+            var settings = _settings;
+            var win = new AutoLotWindow(settings, req.Title, result =>
+            {
+                AutoLotSession.Resolve(settings, result);
+                if (req.Button != IntPtr.Zero) UserInputProbe.Click(req.Button);    // ituloy ang machine software (hal. OK)
+            }, Lot.AutoLotUsedWarning, Lot.AutoLotOpenInfo);
+            win.Closed += (_, _) => _autoLotWin = null;
+            Closed += (_, _) => { try { win.Close(); } catch { /* sarado na */ } };
+            _autoLotWin = win;
+            win.Show();
+        }
+        catch (Exception ex) { ErrorTrap.Log("Auto lot tracking", ex); _autoLotWin = null; }
     }
 
     // ---------- ongoing measurement ----------

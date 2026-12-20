@@ -62,6 +62,16 @@ public class AppSettings
     /// <summary>Text ng button na pipindutin (hal. Continue; OK). Hindi sensitive sa laki ng letra; hindi binibilang ang &amp; ng hotkey.</summary>
     public string AutoContinueButtons { get; set; } = "Continue;OK";
 
+    /// <summary>
+    /// AUTO LOT TRACKING: mga title (o bahagi ng title) ng window ng machine software na nagsisimula ng measurement. Paglabas ng window, ilalabas ng BMWW
+    /// ang Auto lot tracking prompt (Lot / Trial / Master measurement, Operator, Barcode) at, pagkatapos sagutan, pipindutin ang button (AutoLotButtons).
+    /// Paghiwalayin ng ; o bagong linya. BLANGKO = OFF (default). Huwag ilagay dito ang window na nasa Auto continue.
+    /// </summary>
+    public string AutoLotWindows { get; set; } = "";
+
+    /// <summary>Auto lot tracking: text ng button na pipindutin pagkatapos masagutan ang prompt (hal. OK). BLANGKO = walang pipindutin (sasagutan lang ang prompt).</summary>
+    public string AutoLotButtons { get; set; } = "OK";
+
     /// <summary>Sheet 5: AUTO MAINTENANCE. UNDER-MAINT ang machine habang bukas ang window na may ganitong title. BLANGKO = OFF.</summary>
     public string AutoMaintWindows { get; set; } = "BM Maintenance Mode";
 
@@ -139,6 +149,8 @@ public class AppSettings
         MasterUnitLimits ??= new TrendLimit();
         AlarmWindows ??= "";
         AutoContinueWindows ??= "";
+        AutoLotWindows ??= "";
+        AutoLotButtons ??= "OK";
         AutoCaptureWindows ??= "";
         AutoMaintWindows ??= "";
         if (string.IsNullOrWhiteSpace(RecipeKey)) RecipeKey = "HostRecipe";

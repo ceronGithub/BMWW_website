@@ -124,6 +124,8 @@ public sealed class MachineStatusDetector : IDisposable
             catch (Exception ex) { ErrorTrap.Log("Auto capture", ex); }
             try { AutoContinue(s); }
             catch (Exception ex) { ErrorTrap.Log("Auto continue", ex); }
+            try { AutoLot(s); }
+            catch (Exception ex) { ErrorTrap.Log("Auto lot tracking", ex); }
 
             // S6-06: tumatakbo na ba ang machine (Stop button ng Production Mode)? Mas maaga ito kaysa sa unang sulat ng CSV.
             bool running = false;
@@ -190,6 +192,24 @@ public sealed class MachineStatusDetector : IDisposable
             UserInputProbe.Click(btn);
             _autoSeen[win] = (st.First, now, st.Tries + 1);
             ErrorTrap.Log("Auto continue", new Exception("Pressed the button on: " + title + " (try " + (st.Tries + 1) + ")"));
+        }
+    }
+
+    // ---------- AUTO LOT TRACKING ----------
+
+    /// <summary>Lumabas ang window ng Settings > Auto lot tracking. Isang beses kada window. Tinatawag sa background thread; ang tumatanggap ang magpapasa sa UI thread.</summary>
+    public event Action<AutoLotRequest>? AutoLotRequested;
+    private readonly HashSet<IntPtr> _autoLotSeen = new();
+
+    /// <summary>Bagong window na tugma sa Settings > Auto lot tracking (blangko = OFF): ipaalam nang isang beses. Ang window na nawala na ay tinatanggal sa listahan.</summary>
+    private void AutoLot(AppSettings s)
+    {
+        var wins = UserInputProbe.FindAutoLot(s.AutoLotWindows, s.AutoLotButtons);
+        _autoLotSeen.RemoveWhere(k => !wins.Any(w => w.Window == k));
+        foreach (var (win, title, btn) in wins)
+        {
+            if (!_autoLotSeen.Add(win)) continue;
+            AutoLotRequested?.Invoke(new AutoLotRequest(win, title, btn));
         }
     }
 

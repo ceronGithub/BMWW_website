@@ -331,6 +331,7 @@ public partial class LotView : UserControl
     private void CheckBarcodePrompt()
     {
         if (_headless) return;          // rescan_all.bat: walang window
+        TryApplyAutoLot();              // AUTO LOT TRACKING: sagot ng operator (Operator / Barcode / Trial) para sa bagong row
         if (_barcodeWin != null)
         {
             var open = _barcodeWin.Row;
@@ -352,6 +353,79 @@ public partial class LotView : UserControl
         if (host != null) host.Closed += (_, _) => win.ForceClose();         // isinasara ang app: huwag harangan
         _barcodeWin = win;
         win.Show();
+    }
+
+    // ---------- AUTO LOT TRACKING: ilapat ang sagot ng operator sa bagong row ----------
+
+    private bool _autoLotBusy;
+
+    /// <summary>Para sa prompt: nagamit na ba ang barcode sa Lot tracking? Null = bago. (Babala lang.)</summary>
+    public string? AutoLotUsedWarning(string code)
+    {
+        var rows = _state.Rows.Where(r => !r.Unknown && string.Equals(r.Barcode, code, StringComparison.OrdinalIgnoreCase)).OrderByDescending(r => r.Start).ToList();
+        return rows.Count == 0 ? null : $"This barcode was already measured {rows.Count}x (last: {rows[0].StartText}).";
+    }
+
+    /// <summary>Para sa prompt: hindi pa ba tapos ang lot na may barcode na ito (ONGOING, o kulang ang slider count)? Null = mukhang tapos na.</summary>
+    public string? AutoLotOpenInfo(string code)
+    {
+        var last = _state.Rows.Where(r => !r.Unknown && string.Equals(r.Barcode, code, StringComparison.OrdinalIgnoreCase)).OrderByDescending(r => r.Start).FirstOrDefault();
+        if (last == null) return null;
+        if (last.IsOngoing) return "still ONGOING";
+        if (last.Sliders.HasValue && last.Sliders.Value < 30) return $"only {last.Sliders.Value} sliders measured";
+        return null;
+    }
+
+    /// <summary>
+    /// May sagot (pending) mula sa Auto lot tracking prompt? Ilapat sa pinakaunang row na nagsimula pagkatapos nito (1 minutong palugit sa orasan):
+    /// Lot = Operator (kung blangko) at Barcode (kung walang barcode ang row; ang barcode na galing sa machine file ay hindi pinapalitan);
+    /// Trial = OVERRIDE na "Test / trial run" (kung walang barcode). Isang pending = isang row; ang ulit na measurement ng parehong lot ay may sariling prompt.
+    /// </summary>
+    private void TryApplyAutoLot()
+    {
+        if (_autoLotBusy) return;
+        var s = _settings;
+        var p = AutoLotSession.Peek(s);
+        if (p == null) return;
+        var row = _state.Rows.Where(r => r.Start >= p.At.AddMinutes(-1)).OrderBy(r => r.Start).FirstOrDefault();
+        if (row == null) return;                       // wala pang bagong row; maghihintay (hanggang PendingMinutes)
+        AutoLotSession.ClearPending(s);
+        _autoLotBusy = true;
+        _ = ApplyAutoLotAsync(row, p);
+    }
+
+    private async Task ApplyAutoLotAsync(LotRow row, AutoLotPending p)
+    {
+        try
+        {
+            static bool NoName(string op) => string.IsNullOrWhiteSpace(op) || op == "DS-OPERATOR" || op == "NS-OPERATOR";
+            if (p.Mode == AutoLotMode.Lot && p.Operator.Length > 0 && NoName(row.Operator)) row.Operator = p.Operator;
+
+            // Re-measure (error): markahan ang nauna at pumalyang measurement ng parehong barcode bilang RETRY (hindi madoble sa lot)
+            if (p.Mode == AutoLotMode.Lot && p.Retry && p.Barcode.Length > 0)
+            {
+                var prev = _state.Rows
+                    .Where(r => !ReferenceEquals(r, row) && !r.Unknown && r.Start < row.Start && string.Equals(r.Barcode, p.Barcode, StringComparison.OrdinalIgnoreCase))
+                    .OrderByDescending(r => r.Start).FirstOrDefault();
+                if (prev != null && !(prev.Note ?? "").Contains("RETRY", StringComparison.Ordinal))
+                    prev.Note = ((prev.Note ?? "").Trim().Length > 0 ? prev.Note + " | " : "") + "RETRY: measurement failed, re-measured at " + row.Start.ToString("HH:mm", CultureInfo.InvariantCulture);
+            }
+
+            // huwag galawin ang popup ng ibang row (ang ApplyBarcodeChoiceAsync ay nagbabalik ng _barcodeWin sa null)
+            var other = _barcodeWin != null && !ReferenceEquals(_barcodeWin.Row, row) ? _barcodeWin : null;
+            if (_barcodeWin != null && other == null) { var w = _barcodeWin; _barcodeWin = null; w.ForceClose(); }
+
+            if (row.NeedsBarcode && p.Mode == AutoLotMode.Lot && p.Barcode.Length > 0)
+                await ApplyBarcodeChoiceAsync(row, new BarcodeChoice(p.Barcode, null));
+            else if (row.NeedsBarcode && p.Mode == AutoLotMode.Trial)
+                await ApplyBarcodeChoiceAsync(row, new BarcodeChoice(null, "Test / trial run"));
+            else
+                await AfterEditAsync();                // Operator lang ang nabago (o walang kailangan)
+
+            if (other != null) _barcodeWin = other;
+        }
+        catch (Exception ex) { ErrorTrap.Log("Auto lot apply", ex); }
+        finally { _autoLotBusy = false; }
     }
 
     /// <summary>BARCODE-05 (#6): babala kung ginagamit na ang barcode ng ibang ONGOING / bagong lot sa machine na ito. Null = walang babala.</summary>

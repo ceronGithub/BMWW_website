@@ -28,6 +28,19 @@ public class TrendRowVm : INotifyPropertyChanged
 
     public string Key { get; set; } = "";
     public string Label { get; set; } = "";
+    /// <summary>Placeholder (sample lang, hindi laman) ng path box ayon sa Label.</summary>
+    public string Hint => Label switch
+    {
+        "Server path" => @"e.g. \\SERVER01\BMWW",
+        "Saving path" => @"e.g. D:\BMWW\Saving",
+        "Send to path" => @"e.g. \\SERVER01\BMWW\SendTo",
+        "Data source 1" => @"e.g. D:\Machine\Data\Master",
+        "Data source 2" => @"e.g. D:\Machine\Data\Lot_DS2",
+        "Data source 3" => @"e.g. D:\Machine\Data\Lot_DS3",
+        "Data source 4" => @"e.g. D:\Machine\Data\MasterUnit (optional)",
+        "Data source 5" => @"e.g. D:\Machine\Recipe  (folder of Current.ini)",
+        _ => "",
+    };
 
     // pag may tinype ulit ang user, mawawala ang pulang frame ng cell na iyon
     public string Ucl { get => _ucl; set { _ucl = value; UclBad = false; Raise(nameof(Ucl)); } }
@@ -169,6 +182,8 @@ public partial class SettingsView : UserControl
         AlarmWindowsBox.Text = s.AlarmWindows ?? "";
         AutoContinueWindowsBox.Text = s.AutoContinueWindows ?? "";
         AutoContinueButtonsBox.Text = s.AutoContinueButtons ?? "";
+        AutoLotWindowsBox.Text = s.AutoLotWindows ?? "";
+        AutoLotButtonsBox.Text = s.AutoLotButtons ?? "";
         LoadAutoCaptureRules(s.AutoCaptureWindows);
         AutoMaintWindowsBox.Text = s.AutoMaintWindows ?? "";
         RecipeKeyBox.Text = string.IsNullOrWhiteSpace(s.RecipeKey) ? "HostRecipe" : s.RecipeKey;
@@ -272,6 +287,7 @@ public partial class SettingsView : UserControl
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var titleBox = new TextBox { Text = title, MaxLength = 200, ToolTip = "Window title (or part of it)", Margin = new Thickness(0, 0, 8, 0) };
+        Hint.SetText(titleBox, "e.g. Measurement Result");
         var combo = new ComboBox { Margin = new Thickness(0, 0, 8, 0), ToolTip = "Where the picture goes" };
         foreach (var (key, label) in EndorsementCapture.Targets)
         {
@@ -832,6 +848,8 @@ public partial class SettingsView : UserControl
             AlarmDefaultsApplied = true,                    // blangko pagkatapos ng Save = sinadyang walang bantay
             AutoContinueWindows = AutoContinueWindowsBox.Text.Trim(),
             AutoContinueButtons = AutoContinueButtonsBox.Text.Trim(),
+            AutoLotWindows = AutoLotWindowsBox.Text.Trim(),
+            AutoLotButtons = AutoLotButtonsBox.Text.Trim(),
             AutoCaptureWindows = SaveAutoCaptureRules(),
             AutoMaintWindows = AutoMaintWindowsBox.Text.Trim(),
             TagList = string.Join("\n", newTags),            // T15

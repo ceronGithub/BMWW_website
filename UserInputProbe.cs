@@ -72,6 +72,55 @@ public static class UserInputProbe
         return found;
     }
 
+    /// <summary>
+    /// AUTO LOT TRACKING: hanapin ang mga bukas na window na ang title ay tugma sa <paramref name="windowsRaw"/>. Kung may <paramref name="buttonsRaw"/>,
+    /// hinahanap din ang naka-enable na button na tugma (Button = IntPtr.Zero kung wala o hindi nakita: walang pipindutin). Wala itong pinipindot.
+    /// </summary>
+    public static List<(IntPtr Window, string Title, IntPtr Button)> FindAutoLot(string? windowsRaw, string? buttonsRaw)
+    {
+        var found = new List<(IntPtr, string, IntPtr)>();
+        var keys = Keywords(windowsRaw);
+        var btns = Keywords(buttonsRaw);
+        if (keys.Count == 0) return found;
+
+        uint self = (uint)Environment.ProcessId;
+        EnumWindows((h, _) =>
+        {
+            try
+            {
+                if (!IsWindowVisible(h)) return true;
+                int len = GetWindowTextLength(h);
+                if (len <= 0) return true;
+                GetWindowThreadProcessId(h, out uint pid);
+                if (pid == self) return true;
+                var sb = new StringBuilder(len + 1);
+                GetWindowText(h, sb, sb.Capacity);
+                var title = sb.ToString();
+                if (!keys.Any(k => title.Contains(k, StringComparison.OrdinalIgnoreCase))) return true;
+
+                IntPtr hit = IntPtr.Zero;
+                if (btns.Count > 0)
+                    EnumChildWindows(h, (c, __) =>
+                    {
+                        var cls = new StringBuilder(64);
+                        GetClassName(c, cls, cls.Capacity);
+                        if (cls.ToString().IndexOf("BUTTON", StringComparison.OrdinalIgnoreCase) < 0) return true;
+                        int l = GetWindowTextLength(c);
+                        if (l <= 0 || l > 32) return true;
+                        var t = new StringBuilder(l + 1);
+                        GetWindowText(c, t, t.Capacity);
+                        var text = t.ToString().Replace("&", "").Trim();
+                        if (IsWindowEnabled(c) && btns.Any(b => text.Equals(b, StringComparison.OrdinalIgnoreCase))) { hit = c; return false; }
+                        return true;
+                    }, IntPtr.Zero);
+                found.Add((h, title, hit));
+            }
+            catch { /* laktawan ang window na hindi mabasa */ }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+
     /// <summary>Pindutin ang button (BM_CLICK; hindi gumagalaw ang mouse).</summary>
     public static void Click(IntPtr button) => PostMessage(button, BM_CLICK, IntPtr.Zero, IntPtr.Zero);
 
