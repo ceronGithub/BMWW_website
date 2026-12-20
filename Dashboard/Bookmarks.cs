@@ -5,7 +5,7 @@ using System.Windows.Media;
 namespace Dashboard;
 
 /// <summary>
-/// Mga bookmark sa kaliwang gilid (taas pababa): CYCLE, BSL, CLO1A, BMWW, QST.
+/// Mga bookmark sa kaliwang gilid (taas pababa): TARGETING, CYCLE, BSL, CLO1A, BMWW, QST.
 /// Bawat isa ay may sariling slide-out panel at sariling view. Ang BMWW ang dashboard (dating itsura, walang binago);
 /// ang iba ay may placeholder muna ("Nothing here yet.") hanggang malagay ang laman.
 /// Pindot sa ibang bookmark = lilipat sa view niya; pindot ulit = bukas / sara ang panel; pindot sa BMWW = balik sa dashboard.
@@ -26,6 +26,9 @@ public partial class MainWindow
         public UIElement? View { get; }     // null = ang dashboard (ContentGrid)
     }
 
+    /// <summary>Host ng Targeting page (dating tab sa BMWW dashboard; ngayon nasa TARGETING bookmark). TargetingPage.Init ang pumupuno.</summary>
+    private readonly StackPanel TargetingHost = new();
+
     private readonly List<Bm> _bms = new();
     private Bm _activeBm = null!;
     private Bm _bmBmww = null!;
@@ -34,9 +37,11 @@ public partial class MainWindow
     {
         var viewHost = (Grid)QstView.Parent;           // parehong grid ng dashboard content
 
-        // CYCLE, BSL, CLO1A: nasa itaas ng BMWW, ayon sa pagkakasunod
+        TargetingHost.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "InkBrush");
+
+        // TARGETING, CYCLE, BSL, CLO1A: nasa itaas ng BMWW, ayon sa pagkakasunod
         int tabIndex = 0;
-        foreach (var name in new[] { "CYCLE", "BSL", "CLO1A" })
+        foreach (var name in new[] { "TARGETING", "CYCLE", "BSL", "CLO1A" })
         {
             var panel = BuildBookmarkPanel(name, out var panelShift);
             var tabShift = new TranslateTransform();
@@ -139,6 +144,18 @@ public partial class MainWindow
         head.Children.Add(sub);
         // CLO1A: header na kapareho ng BMWW (Clo1aHeader.cs) + Dashboard / Settings sa ilalim (Clo1aSidebar.cs); ang iba ay simpleng title lang
         if (name == "CLO1A") return BuildClo1aView(view);
+        if (name == "TARGETING")
+        {
+            // Targeting page (TargetingPage.cs): pamagat sa itaas, ang page sa ilalim (kapareho ng dating tab, walang scroll na dinagdag)
+            view.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            view.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            var title = new TextBlock { Text = "Targeting", FontSize = 22, FontWeight = FontWeights.Bold, Margin = new Thickness(40, 22, 28, 0) };
+            TargetingHost.Margin = new Thickness(40, 0, 28, 0);
+            Grid.SetRow(TargetingHost, 1);
+            view.Children.Add(title);
+            view.Children.Add(TargetingHost);
+            return view;
+        }
         view.Children.Add(head);
 
         var empty = new TextBlock

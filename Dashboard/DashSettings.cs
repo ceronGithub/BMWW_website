@@ -42,6 +42,9 @@ public class DashSettings
     /// <summary>NOPOPUP-01: kapag true, hindi lalabas sa harap ang Dashboard (hindi ibabalik kung naka-minimize at walang Activate / agaw ng focus) kapag may bagong ongoing. Lilipat pa rin ang tab / bookmark sa loob. Para sa naka-minimize na Dashboard (hal. VIEWER PC).</summary>
     public bool NoPopup { get; set; } = false;
 
+    /// <summary>RECIPE dropdown: ang huling piniling recipe (blangko = All recipes). Binabalik pagbukas ng Dashboard.</summary>
+    public string Recipe { get; set; } = "";
+
     /// <summary>Password ng Games: hash (PBKDF2) at salt lang ang sine-save, hindi ang mismong password.</summary>
     public string GamesPasswordSalt { get; set; } = "";
 

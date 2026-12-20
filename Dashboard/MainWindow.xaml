@@ -239,7 +239,7 @@
                                   Style="{StaticResource SwitchCheck}" Click="AutoRefresh_Click"/>
                         <TextBlock Text="RECIPE" Style="{StaticResource FieldLabel}" VerticalAlignment="Center" Margin="24,0,8,0"/>
                         <ComboBox x:Name="RecipePick" Style="{StaticResource ModernCombo}" MinWidth="200" SelectionChanged="RecipePick_SelectionChanged"
-                                  ToolTip="Recipe for About machine/s and Endorsement (Master, Calibration, Trend, Master trend). Latest recipe = the newest data, as before."/>
+                                  ToolTip="Recipe for About machine/s and Endorsement (Master, Calibration, Trend, Master trend). All recipes = every recipe (Master trend is combined; Master, Calibration and Trend show the newest data)."/>
                         </StackPanel>
                     </StackPanel>
                     <!-- Layout 7: Status card sa kanan (Connection / Reader / Last refresh); Refresh + Auto-refresh nasa ilalim ng path sa kaliwa -->
@@ -638,11 +638,7 @@
                         </ScrollViewer>
                     </TabItem>
 
-                    <!-- S4-28: TARGETING (2026-12-07: may laman na; TargetingPage.cs ang gumagawa ng laman, galing sa Excel / PPT ng dHDC targeting) -->
-                    <TabItem Header="Targeting">
-                        <StackPanel x:Name="TargetingHost" TextElement.Foreground="{DynamicResource InkBrush}"/>
-                    </TabItem>
-
+                    <!-- TARGETING: inilipat sa bookmark (TARGETING, sa itaas ng CYCLE; Bookmarks.cs). Inalis na sa BMWW tabs. -->
 
                     <!-- improvement_3 #14: ABOUT MACHINE/S: Master & Calibration at Trend (inilipat mula sa Dashboard) -->
                     <TabItem Header="About machine/s">
@@ -885,11 +881,10 @@
                                                     <TextBlock Text="BMWW" Foreground="White" FontSize="16" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,0,0"/>
                                                 </StackPanel>
                                                 <RadioButton GroupName="Nav" Content="Dashboard" Tag="0" IsChecked="True" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
-                                                <RadioButton GroupName="Nav" Content="About machine/s" Tag="5" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
+                                                <RadioButton GroupName="Nav" Content="About machine/s" Tag="4" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
                                                 <RadioButton GroupName="Nav" Content="Lot tracking" Tag="1" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
                                                 <RadioButton GroupName="Nav" Content="Endorsement" Tag="2" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
                                                 <RadioButton GroupName="Nav" Content="Tags" Tag="3" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
-                                                <RadioButton GroupName="Nav" Content="Targeting" Tag="4" Style="{StaticResource NavItem}" Checked="Nav_Checked"/>
                                             </StackPanel>
                                         </DockPanel>
             </Border>

@@ -4,20 +4,20 @@ using System.IO;
 namespace Dashboard;
 
 /// <summary>
-/// Sheet5 #182: ang recipe na pinili sa Dashboard (blangko = Latest recipe, ang dating daloy). Ang BMWW ay may sariling subfolder kada recipe:
+/// Sheet5 #182: ang recipe na pinili sa Dashboard (default = All recipes; wala nang "Latest recipe" na pagpipilian). Ang BMWW ay may sariling subfolder kada recipe:
 /// [Server]\sender\[PC]\[Sender]\trend\trend\[recipe]\ at trend\master_trend\[recipe]\, at ang recipe ay nasa pangalan ng
 /// Master / Calibration file (...@[Recipe].xlsx / .png). Binabasa lang ito dito; walang sinusulat sa Server.
 /// </summary>
 public static class DashRecipe
 {
-    /// <summary>Ang piniling recipe; blangko = Latest recipe.</summary>
-    public static string Chosen { get; set; } = "";
+    /// <summary>Ang piniling recipe; default ay All recipes.</summary>
+    public static string Chosen { get; set; } = All;
 
     /// <summary>Mga nasukat BAGO nagkaroon ng recipe (Data source 5). Folder ito sa loob ng master_trend ([master_trend]\\(no recipe)\\), kaya lumalabas ito sa Recipe box.</summary>
     public const string Legacy = "(no recipe)";
 
     /// <summary>Lahat ng recipe sa isang chart (Master trend): pinagsama ang bawat recipe ayon sa oras, may patayong linya sa bawat pagpalit ng recipe.</summary>
-    public const string All = "All recipes (combined)";
+    public const string All = "All recipes";
 
     /// <summary>Ang recipe na ginagamit sa paghahanap ng file / folder: ang All ay gumagana gaya ng Latest recipe (blangko); ang pinagsama ay sa Master trend lang.</summary>
     public static string Effective => string.Equals(Chosen, All, StringComparison.Ordinal) ? "" : Chosen;
@@ -59,7 +59,14 @@ public static class DashRecipe
         return i >= 0 ? b[(i + 1)..] : "";
     }
 
-    /// <summary>True kung ang file ay sa piniling recipe (Latest recipe = lahat).</summary>
+    /// <summary>"Recipe: [pangalan]" galing sa pangalan ng file (...@[Recipe]); blangko kung walang recipe sa pangalan.</summary>
+    public static string Label(string fileName)
+    {
+        var r = FromFileName(fileName ?? "");
+        return r.Length > 0 ? "Recipe: " + r : "";
+    }
+
+    /// <summary>True kung ang file ay sa piniling recipe (All recipes = lahat).</summary>
     public static bool Matches(string fileName) => FileIs(fileName, Effective);
 
     /// <summary>Mga recipe na nakita sa machine na ito: subfolder ng trend at ng master trend, at ang @recipe ng mga Master / Calibration file.</summary>

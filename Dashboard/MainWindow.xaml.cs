@@ -49,6 +49,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        DashRecipe.Chosen = string.IsNullOrWhiteSpace(_settings.Recipe) ? DashRecipe.All : _settings.Recipe;      // binabalik ang huling piniling recipe
         TargetingPage.Init(TargetingHost, _settings);                  // S4-28: Targeting tab (records, CLO1A ELG_R, KPIV/KPOV, slides)
         _alerts = new AlertWatch(new AlertCenter(AlertsHost, this, _settings), _settings);
         // S5-03h: abiso kapag na-update (o hindi ma-update) ang group Excel
@@ -287,14 +288,12 @@ public partial class MainWindow : Window
     // ---------- refresh ----------
 
     private bool _fillingRecipe;
-    private const string LatestRecipeText = "Latest recipe";
 
     /// <summary>Sheet5 #182: punuin ang Recipe dropdown ng mga recipe na nakita sa Server (lahat ng machine); nananatili ang pinili.</summary>
     private void FillRecipePick(DashSnapshot snap)
     {
-        var wanted = new List<string> { LatestRecipeText };
+        var wanted = new List<string> { DashRecipe.All };       // All recipes ang una at ang default (wala nang Latest recipe)
         var found = snap.Machines.SelectMany(m => m.Recipes).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(r => r, StringComparer.OrdinalIgnoreCase).ToList();
-        if (found.Count > 0) wanted.Add(DashRecipe.All);        // lahat ng recipe sa isang chart (may divider sa pagpalit ng recipe)
         wanted.AddRange(found);
         if (DashRecipe.Chosen.Length > 0 && !wanted.Contains(DashRecipe.Chosen, StringComparer.OrdinalIgnoreCase)) wanted.Add(DashRecipe.Chosen);
         if (RecipePick.ItemsSource is List<string> old && old.SequenceEqual(wanted)) return;
@@ -302,7 +301,7 @@ public partial class MainWindow : Window
         try
         {
             RecipePick.ItemsSource = wanted;
-            RecipePick.SelectedItem = DashRecipe.Chosen.Length == 0 ? LatestRecipeText : wanted.First(r => string.Equals(r, DashRecipe.Chosen, StringComparison.OrdinalIgnoreCase));
+            RecipePick.SelectedItem = wanted.FirstOrDefault(r => string.Equals(r, DashRecipe.Chosen, StringComparison.OrdinalIgnoreCase)) ?? DashRecipe.All;
         }
         finally { _fillingRecipe = false; }
     }
@@ -310,8 +309,9 @@ public partial class MainWindow : Window
     private async void RecipePick_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!_ready || _fillingRecipe) return;
-        var pick = RecipePick.SelectedItem as string ?? LatestRecipeText;
-        DashRecipe.Chosen = pick == LatestRecipeText ? "" : pick;
+        DashRecipe.Chosen = RecipePick.SelectedItem as string ?? DashRecipe.All;
+        _settings.Recipe = DashRecipe.Chosen == DashRecipe.All ? "" : DashRecipe.Chosen;       // naka-save para sa susunod na bukas
+        _settings.Save();
         if (!_loading) await RefreshAsync(true);       // kung may kasalukuyang load, ang susunod na refresh ang gagamit ng bagong recipe
     }
 
@@ -662,7 +662,7 @@ public partial class MainWindow : Window
         }
         // improvement_3 #14: Master / Calibration ay nasa ABOUT MACHINE/S na (Tag 5); Master Unit = Dashboard (Tag 0)
         bool about = kind == "Master" || kind == "Calibration" || kind == "Master or Calibration";
-        MainTabs.SelectedIndex = about ? 5 : 0; SyncNav(about ? "5" : "0");
+        MainTabs.SelectedIndex = about ? 4 : 0; SyncNav(about ? "4" : "0");
         if (about) AboutMachineTabs.SelectedIndex = 0;
     }
 

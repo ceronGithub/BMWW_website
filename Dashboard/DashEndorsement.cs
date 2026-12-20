@@ -224,6 +224,8 @@ public static class DashEndorsement
                 }
                 card.MasterRecord = string.IsNullOrWhiteSpace(m.Master.Record) ? "" : "Record: " + m.Master.Record;
                 if (masterLatest) card.MasterRecord += (card.MasterRecord.Length > 0 ? "  " : "") + "(not in this shift)";
+                var masterRecipe = DashRecipe.Label(m.Master.FileName);       // aling recipe ang ipinapakita
+                if (masterRecipe.Length > 0) card.MasterRecord += (card.MasterRecord.Length > 0 ? "  " : "") + masterRecipe;
                 if (m.Master.FilePath.Length > 0)
                 {
                     card.MasterFile = m.Master.FilePath;
@@ -247,6 +249,8 @@ public static class DashEndorsement
                 });
             var rec = string.IsNullOrWhiteSpace(m.Calibration.Record) ? "" : "Record: " + m.Calibration.Record;
             card.CalibrationRecord = rec + (InShift(m.Calibration.FileTime) ? "" : (rec.Length > 0 ? "  " : "") + "(not in this shift)");
+            var calRecipe = DashRecipe.Label(m.Calibration.FileName);
+            if (calRecipe.Length > 0) card.CalibrationRecord += (card.CalibrationRecord.Length > 0 ? "  " : "") + calRecipe;
         }
 
         // trend: master_trend.png (laging kasama), trend_latest.png (ng shift na ito lang), isang png kada parameter
@@ -299,14 +303,16 @@ public static class DashEndorsement
             var senderName = string.IsNullOrWhiteSpace(m.Sender) ? "" : m.Sender.Trim() + "  -  ";
             if (m.LatestTrendSeries is { Points.Count: > 0 } latestSeries)
             {
-                var cap = (m.LatestTrendFromMaster ? "Real data points from master_trend.xlsx (trend_latest.xlsx is not on the Server yet), updated " : "One chart per parameter  -  latest run, updated ") + Time(latestSeries.Updated) + (InShift(latestSeries.Updated) ? "" : NotThisShift);
+                var cap = (m.LatestTrendFromMaster ? "Real data points from master_trend.xlsx (trend_latest.xlsx is not on the Server yet), updated " : "One chart per parameter  -  latest run, updated ") + Time(latestSeries.Updated) + (!m.LatestTrendFromMaster && DashRecipe.Chosen == DashRecipe.All ? "  (newest recipe)" : "") + (InShift(latestSeries.Updated) ? "" : NotThisShift);
                 card.TrendNativeFactory = () => DashTrendChart.BuildAll(latestSeries, cap, senderName);
                 card.TrendMetrics = new(); card.TrendLatestImage = null; card.TrendLatestNote = "";
             }
             if (m.MasterTrendSeries is { Points.Count: > 0 } masterSeries)
             {
                 var shown = masterSeries.TotalPoints > masterSeries.Points.Count ? $"latest {masterSeries.Points.Count} of {masterSeries.TotalPoints} points, " : "";
-                var cap = "One chart per parameter  -  all Data source 1 (" + shown + "updated " + Time(masterSeries.Updated) + ")";
+                var recs = string.Join(", ", masterSeries.Points.Select(pt => pt.Recipe).Where(r => !string.IsNullOrEmpty(r)).Distinct());
+                var cap = "One chart per parameter  -  all Data source 1 (" + shown + (recs.Length > 0 ? "recipes: " + recs + ", " : "") + "updated " + Time(masterSeries.Updated) + ")"
+                    + (recs.Length == 0 && DashRecipe.Chosen == DashRecipe.All && m.Recipes.Count > 0 ? "  -  not combined: no per-recipe master_trend on the Server yet (Stop and Start BMWW_server_reader.bat)" : "");
                 card.MasterTrendNativeFactory = () => DashTrendChart.BuildAll(masterSeries, cap, "Master trend  -  ");
                 card.MasterTrendMetrics = new(); card.TrendImage = null; card.MasterTrendNote = "";
             }
