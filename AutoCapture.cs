@@ -9,15 +9,17 @@ namespace BMWW;
 
 /// <summary>
 /// Sheet 5: AUTO CAPTURE. Window na ang title ay nasa Settings > Auto capture (blangko = OFF) ay kinukunan ng picture nang isang beses
-/// sa bawat pagbukas, at sine-save sa loob ng endorsement shift folder: [Saving / Server path]\endorsement\[petsa]-[shift]\auto_capture (ang shift ng oras ng capture). Walang pinipindot o binabago sa window.
+/// sa bawat pagbukas (ayon sa rule: title + target, tingnan ang AutoCaptureRules.cs), at sine-save sa loob ng endorsement shift folder: [Saving / Server path]\endorsement\[petsa]-[shift]\auto_capture (ang shift ng oras ng capture). Walang pinipindot o binabago sa window.
 /// </summary>
 public sealed class AutoCapture
 {
     public const string Folder = "auto_capture";
-    private const int DelaySeconds = 1;     // hintaying matapos i-drawing ang window (bago pa ang Auto continue na 3 segundo)
-    private const int MaxTries = 3;
+    private const int DelaySeconds = 1;         // unang kuha: hintaying matapos i-drawing ang window (bago pa ang Auto continue na 3 segundo)
+    private const int SecondShotSeconds = 4;    // ikalawang kuha: pumapalit sa una (parehong pangalan ng file) kapag hindi blangko; kapag blangko, nananatili ang una
+    private const int MaxTries = 6;
+    private const int MaxKeep = 20;             // pinakabagong kuha kada machine kada target kada shift; ang mas luma ay binubura
 
-    private readonly Dictionary<IntPtr, (DateTime First, int Tries, bool Done)> _seen = new();
+    private readonly Dictionary<IntPtr, (DateTime First, int Tries, int Shots)> _seen = new();
 
     private delegate bool EnumProc(IntPtr hWnd, IntPtr lParam);
     [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
@@ -41,19 +43,62 @@ public sealed class AutoCapture
     /// <summary>Tawagin kada scan (2 segundo).</summary>
     public void Run(AppSettings s)
     {
-        var keys = UserInputProbe.Keywords(s.AutoCaptureWindows);
-        var open = keys.Count == 0 ? new List<(IntPtr Window, string Title)>() : Find(keys);
+        var rules = AutoCaptureRule.Parse(s.AutoCaptureWindows);
+        var open = rules.Count == 0 ? new List<(IntPtr Window, string Title)>() : Find(rules.Select(r => r.Title).ToList());
         foreach (var gone in _seen.Keys.Where(k => !open.Any(w => w.Window == k)).ToList()) _seen.Remove(gone);
 
         var now = DateTime.Now;
         foreach (var (window, title) in open)
         {
-            if (!_seen.TryGetValue(window, out var st)) { _seen[window] = (now, 0, false); continue; }
-            if (st.Done || st.Tries >= MaxTries || (now - st.First).TotalSeconds < DelaySeconds || IsIconic(window)) continue;
-            _seen[window] = (st.First, st.Tries + 1, false);
-            Save(window, title, s, st.First);                // iisang pangalan kahit umulit dahil pumalya
-            _seen[window] = (st.First, st.Tries + 1, true);
+            if (!_seen.TryGetValue(window, out var st)) { _seen[window] = (now, 0, 0); continue; }
+            if (st.Shots >= 2 || st.Tries >= MaxTries || IsIconic(window)) continue;
+            if ((now - st.First).TotalSeconds < (st.Shots == 0 ? DelaySeconds : SecondShotSeconds)) continue;
+            _seen[window] = (st.First, st.Tries + 1, st.Shots);
+            // kung tumugma sa dalawang rule: isang kuha, nakalagay sa bawat target (iisang target = isang beses lang)
+            var targets = rules.Where(r => AutoCaptureRule.Matches(r, title)).Select(r => r.Target).Distinct().ToList();
+            bool saved = Save(window, title, s, st.First, targets);       // iisang pangalan kahit umulit o ikalawang kuha
+            _seen[window] = (st.First, st.Tries + 1, saved ? st.Shots + 1 : st.Shots);
         }
+    }
+
+    /// <summary>
+    /// Button na "Test rule": may bukas bang window na tumutugma sa title, saan mapupunta ang kuha, at totoong kuha (preview, hindi sine-save)
+    /// para makita kung gumagana ang pagkuha sa window na iyon (hindi itim o blangko).
+    /// </summary>
+    public static string Test(string title, string target, out BitmapSource? preview)
+    {
+        preview = null;
+        title = (title ?? "").Trim();
+        if (title.Length == 0) return "Type the window title first.";
+        var open = Find(new List<string> { title });
+        var where = Describe(target);
+        if (open.Count == 0)
+            return "No open window matches \"" + title + "\" right now. When one opens, the picture goes to: " + where + ".";
+
+        var sb = new StringBuilder();
+        sb.AppendLine(open.Count == 1 ? "1 open window matches:" : open.Count + " open windows match (the first is captured below):");
+        foreach (var (_, wt) in open.Take(8)) sb.AppendLine("  - " + wt);
+        sb.AppendLine("The picture goes to: " + where + ".");
+        try
+        {
+            if (IsIconic(open[0].Window)) sb.Append("The window is minimized, so it cannot be captured now. Restore it and test again.");
+            else
+            {
+                preview = Grab(open[0].Window, open[0].Title);
+                sb.Append(IsBlank(preview)
+                    ? "WARNING: the picture is blank or black. This window may not be capturable (PrintWindow)."
+                    : "The preview below is what BMWW will save.");
+            }
+        }
+        catch (Exception ex) { sb.Append("Capture failed: " + ex.Message); }
+        return sb.ToString();
+    }
+
+    public static string Describe(string target)
+    {
+        var key = AutoCaptureRule.NormalizeTarget(target);
+        foreach (var (k, label) in EndorsementCapture.Targets) if (k == key) return label + " (of the machine that took it)";
+        return "Images sheet";
     }
 
     private static List<(IntPtr Window, string Title)> Find(List<string> keys)
@@ -74,7 +119,8 @@ public sealed class AutoCapture
         return list;
     }
 
-    private static void Save(IntPtr window, string title, AppSettings s, DateTime at)
+    /// <summary>Kumuha ng picture ng window (kahit natatakpan ng ibang window). Nagta-throw kapag pumalya.</summary>
+    private static BitmapSource Grab(IntPtr window, string title)
     {
         if (!GetWindowRect(window, out var r)) throw new IOException("Window size not available: " + title);
         int width = r.Right - r.Left, height = r.Bottom - r.Top;
@@ -86,20 +132,12 @@ public sealed class AutoCapture
             memory = CreateCompatibleDC(screen);
             bitmap = CreateCompatibleBitmap(screen, width, height);
             var old = SelectObject(memory, bitmap);
-            bool ok = PrintWindow(window, memory, PrintFullContent);     // kahit natatakpan ng ibang window
+            bool ok = PrintWindow(window, memory, PrintFullContent);
             SelectObject(memory, old);
             if (!ok) throw new IOException("Capture failed: " + title);
-
             var image = Imaging.CreateBitmapSourceFromHBitmap(bitmap, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(image));
-
-            var safe = string.Concat(title.Split(Path.GetInvalidFileNameChars())).Trim();
-            if (safe.Length > 60) safe = safe[..60];
-            using var png = new MemoryStream();
-            encoder.Save(png);
-            var shiftFolder = EndorsementReport.NameOf(ShiftAssigner.Assign(at, s.Shifts).Key);      // hal. 2026-12-19-Morning (kapareho ng folder ng Endorsement PDF)
-            Write(s, shiftFolder, $"{at:yyyyMMdd_HHmmss}_{SettingsRules.MachineFolderName}_{safe}.png", png.ToArray());
+            image.Freeze();
+            return image;
         }
         finally
         {
@@ -109,8 +147,44 @@ public sealed class AutoCapture
         }
     }
 
+    /// <summary>Isang kulay lang ang buong picture (itim o puti = hindi nakuha ang laman ng window).</summary>
+    private static bool IsBlank(BitmapSource image)
+    {
+        try
+        {
+            if (image.Format.BitsPerPixel != 32) return false;
+            int stride = image.PixelWidth * 4;
+            var px = new byte[stride * image.PixelHeight];
+            image.CopyPixels(px, stride, 0);
+            for (int i = 4; i + 2 < px.Length; i += 4 * 61)
+                if (px[i] != px[0] || px[i + 1] != px[1] || px[i + 2] != px[2]) return false;
+            return true;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>I-save ang kuha. Ibinabalik false kapag blangko (hindi sine-save, para hindi mapalitan ng itim ang magandang kuha).</summary>
+    private static bool Save(IntPtr window, string title, AppSettings s, DateTime at, List<string> targets)
+    {
+        var image = Grab(window, title);
+        if (IsBlank(image)) return false;
+
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(image));
+        var safe = string.Concat(title.Split(Path.GetInvalidFileNameChars())).Trim();
+        if (safe.Length > 60) safe = safe[..60];
+        using var png = new MemoryStream();
+        encoder.Save(png);
+        var shiftFolder = EndorsementReport.NameOf(ShiftAssigner.Assign(at, s.Shifts).Key);      // hal. 2026-12-19-Morning (kapareho ng folder ng Endorsement PDF)
+        var bytes = png.ToArray();
+        var pc = SettingsRules.MachineFolderName;
+        foreach (var target in targets.Count == 0 ? new List<string> { "" } : targets)
+            Write(s, shiftFolder, target, pc, $"{at:yyyyMMdd_HHmmss}__{pc}__{safe}.png", bytes);      // dobleng underscore: tingnan ang EndorsementAutoImages.TryParse
+        return true;
+    }
+
     /// <summary>Isulat sa Saving at sa Server; kahit pumalya ang isa, sinusubukan pa rin ang isa.</summary>
-    private static void Write(AppSettings s, string shiftFolder, string fileName, byte[] bytes)
+    private static void Write(AppSettings s, string shiftFolder, string target, string pc, string fileName, byte[] bytes)
     {
         var errors = new List<string>();
         foreach (var root in new[] { EndorsementReport.SavingRoot(s), EndorsementReport.ServerRoot(s) })
@@ -119,11 +193,26 @@ public sealed class AutoCapture
             try
             {
                 var folder = Path.Combine(root, shiftFolder, Folder);
+                if (target.Length > 0) folder = Path.Combine(folder, target);     // Images sheet = auto_capture mismo; ang iba = auto_capture\[target]
                 Directory.CreateDirectory(folder);
                 File.WriteAllBytes(Path.Combine(folder, fileName), bytes);
+                Prune(folder, pc);
             }
             catch (Exception ex) { errors.Add(root + ": " + ex.Message); }
         }
         if (errors.Count > 0) throw new IOException(string.Join(" | ", errors));
+    }
+
+    /// <summary>Panatilihin ang pinakabagong MaxKeep kuha ng PC na ito sa folder; burahin ang mas luma (nasa pangalan ang petsa at oras).</summary>
+    private static void Prune(string folder, string pc)
+    {
+        try
+        {
+            var mine = new DirectoryInfo(folder).EnumerateFiles("*.png")
+                .Where(f => EndorsementAutoImages.TryParse(f.Name, pc, out _))
+                .OrderByDescending(f => f.Name, StringComparer.Ordinal).Skip(MaxKeep).ToList();
+            foreach (var old in mine) { try { old.Delete(); } catch { /* naka-lock; sa susunod */ } }
+        }
+        catch { /* hindi mabasa ang folder; laktawan */ }
     }
 }

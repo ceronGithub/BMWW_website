@@ -217,30 +217,6 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Master trend limits (MASTER-TREND-LIMIT) -->
-                <TextBlock Text="Master trend limits" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
-                <TextBlock Text="UCL, CL and LCL of each MASTER TREND value (master_trend charts, PNG and Excel). Leave a value blank (UCL, CL and LCL all empty) to use its Trend limit above."
-                           Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
-                <Border Style="{StaticResource Sheet}">
-                    <StackPanel>
-                        <Border BorderBrush="{StaticResource RuleBrush}" BorderThickness="0,0,0,1" Padding="16,9">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="130"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBlock Text="Value" FontWeight="Bold"/>
-                                <TextBlock Grid.Column="1" Text="UCL" FontWeight="Bold" HorizontalAlignment="Center"/>
-                                <TextBlock Grid.Column="2" Text="CL" FontWeight="Bold" HorizontalAlignment="Center"/>
-                                <TextBlock Grid.Column="3" Text="LCL" FontWeight="Bold" HorizontalAlignment="Center"/>
-                            </Grid>
-                        </Border>
-                        <ItemsControl x:Name="MasterTrendList" ItemTemplate="{StaticResource TrendRow}"/>
-                    </StackPanel>
-                </Border>
-
                 <!-- Master unit limits (MU-LIMIT) -->
                 <TextBlock Text="Master unit limits" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
                 <TextBlock Text="UCL, CL and LCL of the Master Unit average, used by the Master Unit chart (band, lines and the red FAIL points). Leave blank to keep the old way: CL = STANDARD READING, UCL / LCL = CL +- 2. The PASS / FAIL of Lot tracking is not changed."
@@ -383,14 +359,26 @@
 
                 <!-- Sheet 5: Auto capture -->
                 <TextBlock Text="Auto capture" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
-                <TextBlock Text="Windows that BMWW takes a picture of each time they open. Type the title (or part of it) of the window, one per line or separated with a semicolon. The pictures are saved in endorsement\auto_capture of the Saving path and the Server path. Leave it BLANK to keep this OFF."
+                <TextBlock Text="Windows that BMWW takes a picture of each time they open. One row per rule: type the title (or part of it) of the window, then pick where the picture goes in the Endorsement Excel. Images sheet = the Images sheet (all pictures). The other choices put the LATEST picture of each machine in that machine's block in the Summary sheet; older pictures stay in endorsement\\auto_capture of the Saving path and the Server path. If a window matches two rules, the picture goes to both. Delete all rows to keep this OFF."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                 <Border Style="{StaticResource Sheet}">
                     <Border Padding="16,12">
-                        <TextBox x:Name="AutoCaptureWindowsBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" MaxHeight="140"
-                                 VerticalScrollBarVisibility="Auto" MaxLength="1000"/>
+                        <StackPanel>
+                            <StackPanel x:Name="AutoCaptureRulesPanel"/>
+                            <Button Content="Add rule" Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Padding="14,6" Margin="0,8,0,0"
+                                    Click="AddAutoCaptureRule_Click"/>
+                        </StackPanel>
                     </Border>
                 </Border>
+
+                <Expander Header="How to use Auto capture" Margin="0,8,0,0">
+                    <Border Style="{StaticResource Sheet}" Margin="0,6,0,0">
+                        <Border Padding="16,12">
+                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource MutedBrush}"
+                                       Text="1. Click Add rule.&#x0A;2. Window title: type the title of the window, or part of it (not case sensitive). Make it specific. &quot;Master&quot; matches every window that has &quot;Master&quot; in its title.&#x0A;3. Pick where the picture goes (Images sheet, Correl, Repeatability, Master trend, Machine trend or Lots).&#x0A;4. Click Test rule while the window is open. It tells you if the title matches and where the picture goes.&#x0A;5. Click Save. Leave BMWW running on the machine PC.&#x0A;6. When the window opens, BMWW waits about 1 to 3 seconds and takes one picture. It does not click or change anything in the window. A minimized window is captured when it is restored.&#x0A;7. Open the Endorsement Excel. Images sheet = all pictures of the shift. Other targets = the LATEST picture of each machine, in that machine's block in the Summary sheet, under the section you picked. Older pictures stay in endorsement\\[date]-[shift]\\auto_capture\\[target] of the Saving path and the Server path.&#x0A;&#x0A;Notes: a window that matches two rules is placed in both. A title cannot contain a semicolon or =&gt;. To turn this OFF, remove all rows and Save."/>
+                        </Border>
+                    </Border>
+                </Expander>
 
                 <!-- Sheet 5: Auto maintenance -->
                 <TextBlock Text="Auto maintenance" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>

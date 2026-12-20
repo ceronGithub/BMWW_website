@@ -142,7 +142,7 @@ public static class EndorsementCapture
             {
                 var dir = Path.Combine(root, name, EndorsementAutoImages.FolderName);
                 if (Directory.Exists(dir))
-                    foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*.png"))
+                    foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*.png", SearchOption.AllDirectories))      // kasama ang auto_capture\[target]
                     {
                         count++; bytes += f.Length;
                         if (f.LastWriteTimeUtc.Ticks > newest) newest = f.LastWriteTimeUtc.Ticks;

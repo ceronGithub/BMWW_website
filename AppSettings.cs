@@ -104,18 +104,12 @@ public class AppSettings
     /// <summary>MU-LIMIT: UCL/CL/LCL ng average ng Master Unit (chart ng Master Unit tab). Blangko = ang dati: CL = standard reading, UCL / LCL = CL +- Tolerance. Hindi ito ang PASS / FAIL ng Lot tracking (55 / 70).</summary>
     public TrendLimit MasterUnitLimits { get; set; } = new();
 
-    /// <summary>MASTER-TREND-LIMIT: UCL/CL/LCL ng bawat value ng MASTER TREND (key = TrendMetrics.List). Ang metric na blangko lahat (UCL, CL, LCL) ay gumagamit ng Trend limits nito, kaya walang nagbago hangga't walang inilalagay.</summary>
-    public Dictionary<string, TrendLimit> MasterTrendLimits { get; set; } = new();
-
-    /// <summary>Limit ng isang value: master = Master trend limits (blangko = Trend limits), kung hindi = Trend limits.</summary>
+    /// <summary>Limit ng isang value ng Trend / Master trend. Inalis na ang hiwalay na Master trend limits: pareho ang Trend limits (ang <paramref name="master"/> ay hindi na ginagamit; naiwan para hindi baguhin ang mga tumatawag). Ang lumang "MasterTrendLimits" sa settings file ay hindi pinapansin.</summary>
     public TrendLimit LimitFor(string key, bool master)
     {
         TrendLimit? trend = null;
         if (TrendLimits != null) TrendLimits.TryGetValue(key, out trend);
-        trend ??= new TrendLimit();
-        if (!master || MasterTrendLimits == null) return trend;
-        return MasterTrendLimits.TryGetValue(key, out var own) && own != null && (own.Ucl != null || own.Cl != null || own.Lcl != null)
-            ? own : trend;
+        return trend ?? new TrendLimit();
     }
 
     /// <summary>Global na oras ng shift (Day start/end, Night start/end).</summary>
@@ -143,14 +137,6 @@ public class AppSettings
             : TrendMetrics.Defaults();
 
         MasterUnitLimits ??= new TrendLimit();
-        var masterMap = new Dictionary<string, TrendLimit>();                         // MASTER-TREND-LIMIT
-        foreach (var (key, _) in TrendMetrics.List)
-        {
-            TrendLimit? own = null;
-            if (MasterTrendLimits != null) MasterTrendLimits.TryGetValue(key, out own);
-            masterMap[key] = own ?? new TrendLimit();
-        }
-        MasterTrendLimits = masterMap;
         AlarmWindows ??= "";
         AutoContinueWindows ??= "";
         AutoCaptureWindows ??= "";

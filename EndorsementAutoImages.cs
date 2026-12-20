@@ -7,7 +7,7 @@ namespace BMWW;
 
 /// <summary>
 /// Endorsement > machine tab > Images: ang mga auto-captured picture (AutoCapture.cs) ng machine na ito sa shift na ito.
-/// Nasa [Server path]\endorsement\[petsa]-[shift]\auto_capture, at ang pangalan ng file ay [yyyyMMdd_HHmmss]_[PC]_[title].png,
+/// Nasa [Server path]\endorsement\[petsa]-[shift]\auto_capture, at ang pangalan ng file ay [yyyyMMdd_HHmmss]__[PC]__[title].png (luma: isang underscore),
 /// kaya ang picture ng isang machine ay nakikilala sa PC name. Walang dependency sa AppSettings (naka-link din sa Dashboard).
 /// </summary>
 public static class EndorsementAutoImages
@@ -15,6 +15,42 @@ public static class EndorsementAutoImages
     public const string FolderName = "auto_capture";     // kapareho ng AutoCapture.Folder
     private const int MaxImages = 24;                    // pinakabago lang; ayaw nating mabigat ang pahina
     private const int ThumbWidth = 900;                  // naka-decode nang maliit; ang buong laki ay lalabas sa click (enlarge)
+
+    /// <summary>Maikling label ng target (key = pangalan ng subfolder ng auto_capture). Blangko ang key = Images sheet (walang label).</summary>
+    public static string TargetLabel(string key) => key switch
+    {
+        "correl" => "Correl",
+        "repeat" => "Repeatability",
+        "mastertrend" => "Master trend",
+        "machinetrend" => "Machine trend",
+        "lots" => "Lots",
+        _ => ""
+    };
+
+    private static readonly string[] TargetKeys = { "", "correl", "repeat", "mastertrend", "machinetrend", "lots" };
+
+    /// <summary>
+    /// Pangalan ng file: bago = [yyyyMMdd_HHmmss]__[PC]__[title].png (dobleng underscore, kaya ang PC "M1" ay hindi na mapagkakamalang "M1_2");
+    /// luma = [yyyyMMdd_HHmmss]_[PC]_[title].png (tinatanggap pa rin). Ibinabalik kung sa PC na ito ang file at ang title.
+    /// </summary>
+    public static bool TryParse(string fileName, string pc, out string title)
+    {
+        title = "";
+        var stem = Path.GetFileNameWithoutExtension(fileName);
+        var p = (pc ?? "").Trim();
+        if (p.Length == 0 || stem.Length < 17) return false;
+        var rest = stem[15..];                                  // pagkatapos ng yyyyMMdd_HHmmss
+        var marker = rest.StartsWith("__", StringComparison.Ordinal) ? "__" + p + "__" : "_" + p + "_";
+        if (!rest.StartsWith(marker, StringComparison.OrdinalIgnoreCase)) return false;
+        title = rest[marker.Length..].Trim();
+        return true;
+    }
+
+    /// <summary>Ang mga folder ng auto_capture: ang mismong folder (Images sheet) at ang subfolder ng bawat target.</summary>
+    private static IEnumerable<(string Key, string Dir)> Dirs(string autoDir)
+    {
+        foreach (var key in TargetKeys) yield return (key, key.Length == 0 ? autoDir : Path.Combine(autoDir, key));
+    }
 
     /// <param name="endorsementRoot">[Server path]\endorsement</param>
     /// <param name="shiftKey">hal. 2026-12-19|Morning</param>
@@ -25,22 +61,27 @@ public static class EndorsementAutoImages
         if (string.IsNullOrWhiteSpace(endorsementRoot) || string.IsNullOrWhiteSpace(pc)) return list;
         try
         {
-            var dir = Path.Combine(endorsementRoot, shiftKey.Replace('|', '-'), FolderName);
-            if (!Directory.Exists(dir)) return list;
+            var auto = Path.Combine(endorsementRoot, shiftKey.Replace('|', '-'), FolderName);
+            if (!Directory.Exists(auto)) return list;
 
-            var marker = "_" + pc.Trim() + "_";
-            var files = new DirectoryInfo(dir).EnumerateFiles("*.png")
-                .Where(f => f.Name.Contains(marker, StringComparison.OrdinalIgnoreCase))
-                .OrderByDescending(f => f.Name, StringComparer.Ordinal)        // nasa pangalan ang petsa at oras: pinakabago muna
-                .Take(MaxImages).ToList();
+            // kasama na ang auto_capture\[target]; nasa pangalan ang petsa at oras kaya pinakabago muna sa lahat ng folder
+            var files = new List<(FileInfo File, string Key, string Title)>();
+            foreach (var (key, dir) in Dirs(auto))
+            {
+                if (!Directory.Exists(dir)) continue;
+                foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*.png"))
+                    if (TryParse(f.Name, pc, out var title)) files.Add((f, key, title));
+            }
 
-            foreach (var f in files)
+            foreach (var (f, key, title) in files.OrderByDescending(x => x.File.Name, StringComparer.Ordinal).Take(MaxImages))
             {
                 var image = Decode(f.FullName);
                 if (image == null) continue;
+                var label = title.Length == 0 ? Path.GetFileNameWithoutExtension(f.Name) : title;
+                var tag = TargetLabel(key);
                 list.Add(new EndorsementAutoImage
                 {
-                    Label = TitleOf(f.Name, marker),
+                    Label = tag.Length > 0 ? "[" + tag + "] " + label : label,
                     Time = TimeOf(f),
                     Path = f.FullName,
                     Source = image
@@ -51,7 +92,7 @@ public static class EndorsementAutoImages
         return list;
     }
 
-    /// <summary>Bilang at pinakabagong oras ng mga picture ng shift; nagbabago kapag may nadagdag, para mag-refresh ang Images tab.</summary>
+    /// <summary>Bilang at pinakabagong oras ng mga picture ng shift (kasama ang subfolder ng target); nagbabago kapag may nadagdag, para mag-refresh ang Images tab.</summary>
     public static string Signature(string? endorsementRoot, string shiftKey)
     {
         long count = 0, newest = 0;
@@ -61,7 +102,7 @@ public static class EndorsementAutoImages
             {
                 var dir = Path.Combine(endorsementRoot, shiftKey.Replace('|', '-'), FolderName);
                 if (Directory.Exists(dir))
-                    foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*.png"))
+                    foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*.png", SearchOption.AllDirectories))
                     {
                         count++;
                         if (f.LastWriteTimeUtc.Ticks > newest) newest = f.LastWriteTimeUtc.Ticks;
@@ -95,15 +136,6 @@ public static class EndorsementAutoImages
             return bmp;
         }
         catch { return null; }
-    }
-
-    /// <summary>"20261219_083012_PC01_Move Adjust (Rowbar).png" -> "Move Adjust (Rowbar)".</summary>
-    private static string TitleOf(string fileName, string marker)
-    {
-        var name = Path.GetFileNameWithoutExtension(fileName);
-        int i = name.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
-        var title = i >= 0 ? name[(i + marker.Length)..] : name;
-        return title.Length == 0 ? name : title;
     }
 
     /// <summary>Oras ng capture mula sa pangalan ng file; kapag hindi mabasa, ang date modified.</summary>

@@ -62,7 +62,6 @@ public partial class SettingsView : UserControl
 
     private List<PathItem> _items = new();
     private List<TrendRowVm> _trendRows = new();
-    private List<TrendRowVm> _masterTrendRows = new();                                 // MASTER-TREND-LIMIT
     private readonly TrendRowVm _masterRow = new() { Key = "masterUnit", Label = "Master unit" };       // MU-LIMIT
     private string _lastChecked = "";     // huling Saving path na na-check (para hindi paulit-ulit)
 
@@ -107,16 +106,12 @@ public partial class SettingsView : UserControl
         _trendRows = TrendMetrics.List
             .Select(m => new TrendRowVm { Key = m.Key, Label = m.Label })
             .ToList();
-        _masterTrendRows = TrendMetrics.List                                                   // MASTER-TREND-LIMIT
-            .Select(m => new TrendRowVm { Key = m.Key, Label = m.Label })
-            .ToList();
         ApplyTrendAndShift(s);
 
         Motion.FadeIn(IntroText, baseDelayMs);
         Motion.Reload(LocationList, _items.Take(3).ToList(), baseDelayMs);        // server, saving, send to
         Motion.Reload(SourceList, _items.Skip(3).ToList(), baseDelayMs + 3 * 55); // data source 1-3
         Motion.Reload(TrendList, _trendRows, baseDelayMs + 6 * 55);               // trend limits
-        Motion.Reload(MasterTrendList, _masterTrendRows, baseDelayMs + 9 * 55);                // master trend limits
         Motion.Reload(MasterUnitList, new List<TrendRowVm> { _masterRow }, baseDelayMs + 12 * 55);   // master unit limits
         Motion.FadeIn(ShiftSheet, baseDelayMs + 12 * 55);                         // shift
 
@@ -152,14 +147,6 @@ public partial class SettingsView : UserControl
             row.Lcl = Fmt(limit.Lcl);
         }
 
-        foreach (var row in _masterTrendRows)                                  // MASTER-TREND-LIMIT
-        {
-            var own = s.MasterTrendLimits[row.Key];
-            row.Ucl = Fmt(own.Ucl);
-            row.Cl  = Fmt(own.Cl);
-            row.Lcl = Fmt(own.Lcl);
-        }
-
         var mu = s.MasterUnitLimits ?? new TrendLimit();                       // MU-LIMIT
         _masterRow.Ucl = Fmt(mu.Ucl);
         _masterRow.Cl  = Fmt(mu.Cl);
@@ -182,7 +169,7 @@ public partial class SettingsView : UserControl
         AlarmWindowsBox.Text = s.AlarmWindows ?? "";
         AutoContinueWindowsBox.Text = s.AutoContinueWindows ?? "";
         AutoContinueButtonsBox.Text = s.AutoContinueButtons ?? "";
-        AutoCaptureWindowsBox.Text = s.AutoCaptureWindows ?? "";
+        LoadAutoCaptureRules(s.AutoCaptureWindows);
         AutoMaintWindowsBox.Text = s.AutoMaintWindows ?? "";
         RecipeKeyBox.Text = string.IsNullOrWhiteSpace(s.RecipeKey) ? "HostRecipe" : s.RecipeKey;
         RecipeSeparatorBox.Text = string.IsNullOrEmpty(s.RecipeSeparator) ? "_" : s.RecipeSeparator;
@@ -254,6 +241,85 @@ public partial class SettingsView : UserControl
             : d.State == MachineStatusRules.UnderMaint ? "Under-maint is manual: turn off the checkbox above and Save." : "This machine is not under-maint because of failed Masters.";
     }
 
+    // ---- Sheet 5: Auto capture rules (Window title + "Ilalagay sa") ----
+
+    private void LoadAutoCaptureRules(string? raw)
+    {
+        AutoCaptureRulesPanel.Children.Clear();
+        foreach (var r in AutoCaptureRule.Parse(raw)) AddAutoCaptureRow(r.Title, r.Target);
+    }
+
+    private string SaveAutoCaptureRules()
+    {
+        var rules = new List<AutoCaptureRule>();
+        foreach (Grid row in AutoCaptureRulesPanel.Children.OfType<Grid>())
+        {
+            var title = row.Children.OfType<TextBox>().FirstOrDefault()?.Text.Trim() ?? "";
+            var target = (row.Children.OfType<ComboBox>().FirstOrDefault()?.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+            if (title.Length > 0) rules.Add(new AutoCaptureRule { Title = title, Target = target });
+        }
+        return AutoCaptureRule.Serialize(rules);
+    }
+
+    private void AddAutoCaptureRule_Click(object sender, RoutedEventArgs e) => AddAutoCaptureRow("", "");
+
+    private void AddAutoCaptureRow(string title, string target)
+    {
+        var row = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(260) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var titleBox = new TextBox { Text = title, MaxLength = 200, ToolTip = "Window title (or part of it)", Margin = new Thickness(0, 0, 8, 0) };
+        var combo = new ComboBox { Margin = new Thickness(0, 0, 8, 0), ToolTip = "Where the picture goes" };
+        foreach (var (key, label) in EndorsementCapture.Targets)
+        {
+            var item = new ComboBoxItem { Content = key.Length == 0 ? label : label, Tag = key };
+            combo.Items.Add(item);
+            if (key == AutoCaptureRule.NormalizeTarget(target)) combo.SelectedItem = item;
+        }
+        if (combo.SelectedItem == null) combo.SelectedIndex = 0;
+
+        var test = new Button { Content = "Test rule", Style = (Style)FindResource("GhostButton"), Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 8, 0) };
+        var remove = new Button { Content = "Remove", Style = (Style)FindResource("GhostButton"), Padding = new Thickness(12, 4, 12, 4) };
+        test.Click += (_, _) =>
+        {
+            var key = (combo.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+            var message = AutoCapture.Test(titleBox.Text, key, out var preview);
+            ShowAutoCaptureTest(message, preview);
+        };
+        remove.Click += (_, _) => AutoCaptureRulesPanel.Children.Remove(row);
+
+        Grid.SetColumn(titleBox, 0); Grid.SetColumn(combo, 1); Grid.SetColumn(test, 2); Grid.SetColumn(remove, 3);
+        row.Children.Add(titleBox); row.Children.Add(combo); row.Children.Add(test); row.Children.Add(remove);
+        AutoCaptureRulesPanel.Children.Add(row);
+    }
+
+
+    private void ShowAutoCaptureTest(string message, System.Windows.Media.Imaging.BitmapSource? preview)
+    {
+        var panel = new StackPanel { Margin = new Thickness(16) };
+        panel.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
+        if (preview != null)
+            panel.Children.Add(new Image { Source = preview, Stretch = Stretch.Uniform, MaxHeight = 420, HorizontalAlignment = HorizontalAlignment.Left });
+        var ok = new Button { Content = "OK", IsDefault = true, IsCancel = true, Padding = new Thickness(24, 4, 24, 4), Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Right };
+        panel.Children.Add(ok);
+        var dialog = new Window
+        {
+            Title = "Auto capture - Test rule",
+            Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
+            SizeToContent = SizeToContent.WidthAndHeight,
+            MaxWidth = 760,
+            MaxHeight = 640,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Owner = Window.GetWindow(this),
+            ShowInTaskbar = false
+        };
+        ok.Click += (_, _) => dialog.Close();
+        dialog.ShowDialog();
+    }
+
     private void ClearAutoMaint_Click(object sender, RoutedEventArgs e)
     {
         var s = _loadedSettings;
@@ -289,41 +355,6 @@ public partial class SettingsView : UserControl
     {
         MessageBox.Show(owner, message, "Settings", MessageBoxButton.OK, MessageBoxImage.Warning);
         return false;
-    }
-
-    /// <summary>MASTER-TREND-LIMIT: sinusuri ang Master trend limits (numero lang, UCL >= CL >= LCL; puwedeng blangko = Trend limits).</summary>
-    private bool TryReadMasterTrend(Window? owner, out Dictionary<string, TrendLimit> limits)
-    {
-        limits = new Dictionary<string, TrendLimit>();
-        foreach (var row in _masterTrendRows) row.UclBad = row.ClBad = row.LclBad = false;
-
-        const string notNumber = ": numero lang ang puwede (hal. 0.5 o -2).";
-        var parsed = new Dictionary<string, TrendLimit>();
-        foreach (var row in _masterTrendRows)
-        {
-            if (!SettingsRules.TryParseLimit(row.Ucl, out var ucl))
-            { row.UclBad = true; Reveal(MasterTrendList); return Fail(owner, "Master trend " + row.Label + " UCL" + notNumber); }
-            if (!SettingsRules.TryParseLimit(row.Cl, out var cl))
-            { row.ClBad = true; Reveal(MasterTrendList); return Fail(owner, "Master trend " + row.Label + " CL" + notNumber); }
-            if (!SettingsRules.TryParseLimit(row.Lcl, out var lcl))
-            { row.LclBad = true; Reveal(MasterTrendList); return Fail(owner, "Master trend " + row.Label + " LCL" + notNumber); }
-            parsed[row.Key] = new TrendLimit { Ucl = ucl, Cl = cl, Lcl = lcl };
-        }
-
-        string? firstOrderError = null;
-        foreach (var row in _masterTrendRows)
-        {
-            if (SettingsRules.IsOrdered(parsed[row.Key])) continue;
-            row.UclBad = row.ClBad = row.LclBad = true;
-            firstOrderError ??= "Master trend " + row.Label + ": dapat UCL ay hindi bababa sa CL, at ang CL ay hindi bababa sa LCL.";
-        }
-        if (firstOrderError != null)
-        {
-            Reveal(MasterTrendList);
-            return Fail(owner, firstOrderError);
-        }
-        limits = parsed;
-        return true;
     }
 
     /// <summary>MU-LIMIT: sinusuri ang Master unit limits (numero lang, UCL >= CL >= LCL; puwedeng blangko).</summary>
@@ -722,7 +753,6 @@ public partial class SettingsView : UserControl
 
         // 1b) trend limits at shift: dapat tama bago mag-save
         if (!TryReadTrend(owner, out var trendLimits)) return;
-        if (!TryReadMasterTrend(owner, out var masterTrendLimits)) return;             // MASTER-TREND-LIMIT
         if (!TryReadMasterUnit(owner, out var masterLimits)) return;                  // MU-LIMIT
         if (!TryReadShift(owner, out var shiftTimes)) return;
         if (!TryReadCleanup(owner, out var cleanup)) return;
@@ -793,7 +823,6 @@ public partial class SettingsView : UserControl
             RecipeBarTypes = RecipeBarTypesBox.Text.Trim(),
             SenderName  = senderName,
             TrendLimits = trendLimits,
-            MasterTrendLimits = masterTrendLimits,
             MasterUnitLimits = masterLimits,
             Shifts      = shiftTimes,
             ManualUnderMaint = ManualMaintBox.IsChecked == true,
@@ -803,7 +832,7 @@ public partial class SettingsView : UserControl
             AlarmDefaultsApplied = true,                    // blangko pagkatapos ng Save = sinadyang walang bantay
             AutoContinueWindows = AutoContinueWindowsBox.Text.Trim(),
             AutoContinueButtons = AutoContinueButtonsBox.Text.Trim(),
-            AutoCaptureWindows = AutoCaptureWindowsBox.Text.Trim(),
+            AutoCaptureWindows = SaveAutoCaptureRules(),
             AutoMaintWindows = AutoMaintWindowsBox.Text.Trim(),
             TagList = string.Join("\n", newTags),            // T15
             TagListApplied = true,

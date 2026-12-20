@@ -148,12 +148,16 @@ public static class EndorsementXlsx
                 MachineBar(summary, detailRow, d.M, d.State);
                 detailRow += 2;
                 detailRow = CorrelBlocks(s, summary, detailRow, d.M, InShift, images, false, true);
+                detailRow = AutoTargetBlock(summary, detailRow, s, shiftKey, d.M, "correl", "AUTO CAPTURED - CORREL");
                 detailRow = RepeatSection(s, summary, detailRow, "MASTER REPEATABILITY", "Master", d.M, InShift, below: true);
                 detailRow = RepeatSection(s, summary, detailRow, "CALIBRATION REPEATABILITY", "Calibration", d.M, InShift, below: true);
+                detailRow = AutoTargetBlock(summary, detailRow, s, shiftKey, d.M, "repeat", "AUTO CAPTURED - REPEATABILITY");
                 Section(summary, detailRow, "MASTER TREND (master_trend.png)", SumCols, true);
                 detailRow = TrendPng(summary, detailRow + 2, d.M.TrendImage, d.M.TrendTime, Bytes(images, d.M.TrendImage), InShift);
+                detailRow = AutoTargetBlock(summary, detailRow, s, shiftKey, d.M, "mastertrend", "AUTO CAPTURED - MASTER TREND");
                 Section(summary, detailRow, "MACHINE TREND (trend_latest.png)", SumCols, true);
                 detailRow = TrendPng(summary, detailRow + 2, d.M.TrendLatestImage, d.M.TrendLatestTime, Bytes(images, d.M.TrendLatestImage), InShift);
+                detailRow = AutoTargetBlock(summary, detailRow, s, shiftKey, d.M, "machinetrend", "AUTO CAPTURED - MACHINE TREND");
                 detailRow++;
             }
             detailRow = CapturedBlock(summary, detailRow, s, shiftKey, "correl", "CAPTURED PICTURES - CORREL");
@@ -178,7 +182,8 @@ public static class EndorsementXlsx
                 afterLots = LotTable(summary, combo, allLots, false) + 1;
                 lotLastRow = afterLots - 2;
             }
-            Captured(summary, afterLots, s, shiftKey, "lots");
+            afterLots = Captured(summary, afterLots, s, shiftKey, "lots");
+            foreach (var d in details) afterLots = AutoTargetBlock(summary, afterLots, s, shiftKey, d.M, "lots", "AUTO CAPTURED - LOTS");
             statusLastRow = sumRow - 1;
         }
 
@@ -293,6 +298,59 @@ public static class EndorsementXlsx
         }
     }
 
+    /// <summary>
+    /// Auto capture rule na may target (Settings > Auto capture): ang PINAKABAGONG kuha ng machine na ito para sa target (auto_capture\[target]\)
+    /// ay nilalagay sa Summary, sa block ng machine, sa ilalim ng section ng target. Ang mga lumang kuha ay nananatili sa folder (hindi isinasama sa Excel).
+    /// Walang kuha = walang bar. Ibinabalik ang susunod na row.
+    /// </summary>
+    private static int AutoTargetBlock(IXLWorksheet ws, int row, AppSettings s, string shiftKey, EndorsementMachine m, string target, string title)
+    {
+        var shot = LatestAuto(s, shiftKey, m.Pc, target);
+        if (shot == null) return row;
+        Section(ws, row, m.Pc + " / " + m.Sender + " - " + title, SumCols, true);
+        row += 2;
+        ws.Cell(row, 1).Value = shot.Value.Title + "   " + Time(shot.Value.Time);
+        ws.Cell(row, 1).Style.Font.Bold = true;
+        ws.Cell(row, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
+        row++;
+        try { row += Picture(ws, shot.Value.Data, row, 1, PicWidth); }
+        catch (Exception ex)
+        {
+            ws.Cell(row, 1).Value = "Cannot show this picture: " + ex.Message;
+            ws.Cell(row, 1).Style.Font.FontColor = Bad;
+            row++;
+        }
+        return row + 1;
+    }
+
+    private static (string Title, DateTime Time, byte[] Data)? LatestAuto(AppSettings s, string shiftKey, string pc, string target)
+    {
+        if (string.IsNullOrWhiteSpace(pc) || target.Length == 0) return null;
+        FileInfo? best = null;
+        foreach (var root in new[] { EndorsementReport.ServerRoot(s), EndorsementReport.SavingRoot(s) })
+        {
+            if (root == null) continue;
+            try
+            {
+                var dir = Path.Combine(root, EndorsementReport.NameOf(shiftKey), EndorsementAutoImages.FolderName, target);
+                if (!Directory.Exists(dir)) continue;
+                foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*.png"))
+                    if (EndorsementAutoImages.TryParse(f.Name, pc, out _)
+                        && (best == null || string.CompareOrdinal(f.Name, best.Name) > 0)) best = f;      // nasa pangalan ang petsa at oras
+            }
+            catch (Exception ex) { ErrorTrap.Log("Endorsement xlsx auto target", ex); }
+        }
+        if (best == null) return null;
+        try
+        {
+            var stem = Path.GetFileNameWithoutExtension(best.Name);
+            EndorsementAutoImages.TryParse(best.Name, pc, out var title);
+            var time = stem.Length >= 15 && DateTime.TryParseExact(stem[..15], "yyyyMMdd_HHmmss", Inv, DateTimeStyles.None, out var parsed) ? parsed : best.LastWriteTime;
+            return (title.Length > 0 ? title : "Image", time, File.ReadAllBytes(best.FullName));
+        }
+        catch (Exception ex) { ErrorTrap.Log("Endorsement xlsx auto target read", ex); return null; }
+    }
+
     private const int MaxAutoImages = 24;       // kapareho ng app (EndorsementAutoImages): pinakabago lang, para hindi bumigat ang Excel
 
     /// <summary>Auto-captured picture ng PC na ito sa shift na ito: [Server / Saving path]\[petsa-shift]\auto_capture\[stamp]_[PC]_[title].png. Pinakabago ang kinukuha; ayos ay pataas ayon sa oras.</summary>
@@ -300,7 +358,6 @@ public static class EndorsementXlsx
     {
         var list = new List<(string Title, DateTime Time, byte[] Data)>();
         if (string.IsNullOrWhiteSpace(pc)) return list;
-        var marker = "_" + pc.Trim() + "_";
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var files = new List<FileInfo>();
         foreach (var root in new[] { EndorsementReport.ServerRoot(s), EndorsementReport.SavingRoot(s) })
@@ -311,7 +368,7 @@ public static class EndorsementXlsx
                 var dir = Path.Combine(root, EndorsementReport.NameOf(shiftKey), EndorsementAutoImages.FolderName);
                 if (!Directory.Exists(dir)) continue;
                 foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*.png"))
-                    if (f.Name.Contains(marker, StringComparison.OrdinalIgnoreCase) && seen.Add(f.Name)) files.Add(f);
+                    if (EndorsementAutoImages.TryParse(f.Name, pc, out _) && seen.Add(f.Name)) files.Add(f);
             }
             catch (Exception ex) { ErrorTrap.Log("Endorsement xlsx auto images", ex); }
         }
@@ -321,8 +378,7 @@ public static class EndorsementXlsx
             try
             {
                 var stem = Path.GetFileNameWithoutExtension(f.Name);
-                int at = stem.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
-                var title = at >= 0 ? stem[(at + marker.Length)..].Trim() : stem;
+                EndorsementAutoImages.TryParse(f.Name, pc, out var title);
                 var time = stem.Length >= 15 && DateTime.TryParseExact(stem[..15], "yyyyMMdd_HHmmss", Inv, DateTimeStyles.None, out var parsed) ? parsed : f.LastWriteTime;
                 list.Add((title.Length > 0 ? title : "Image", time, File.ReadAllBytes(f.FullName)));
             }

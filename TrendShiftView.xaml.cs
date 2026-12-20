@@ -39,11 +39,11 @@ public partial class TrendShiftView : UserControl
             };
         }).ToList();
 
-        var masterTrend = TrendMetrics.List.Select(m =>                                  // MASTER-TREND-LIMIT: ang limit na ginagamit talaga (blangko = Trend limit)
+        var mu = s.MasterUnitLimits ?? new TrendLimit();                                  // MU-LIMIT
+        var masterUnit = new List<TrendRowVm>
         {
-            var limit = s.LimitFor(m.Key, true);
-            return new TrendRowVm { Key = m.Key, Label = m.Label, Ucl = Fmt(limit.Ucl), Cl = Fmt(limit.Cl), Lcl = Fmt(limit.Lcl) };
-        }).ToList();
+            new() { Key = "masterUnit", Label = "Master unit", Ucl = Fmt(mu.Ucl), Cl = Fmt(mu.Cl), Lcl = Fmt(mu.Lcl) }
+        };
 
         var shift = new List<InfoRowVm>
         {
@@ -59,7 +59,7 @@ public partial class TrendShiftView : UserControl
         };
 
         Motion.Reload(TrendList, trend, baseDelayMs);
-        Motion.Reload(MasterTrendList, masterTrend, baseDelayMs + 4 * 55);
+        Motion.Reload(MasterUnitList, masterUnit, baseDelayMs + 4 * 55);
         Motion.Reload(ShiftList, shift, baseDelayMs + 6 * 55);
         Motion.Reload(StatusList, status, baseDelayMs + 10 * 55);
     }
