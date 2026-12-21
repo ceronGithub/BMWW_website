@@ -75,6 +75,8 @@ public class LotRow
     public string Id { get; set; } = "";               // [DS2|DS3]|[key]
     public string Source { get; set; } = "";
     public string Barcode { get; set; } = "";
+    // AUTO LOT: lot unit ng rowbar mula sa pangalan ng file (hal. 4A25C20A); hiwalay na sa Barcode ng lot (hal. P2530) na itinatanong sa operator
+    public string FileUnit { get; set; } = "";
     public bool Unknown { get; set; }                  // UNKNOWN-n: walang barcode (naka-flag)
     // BARCODE-01: dahilan ng OVERRIDE (walang barcode pero pinayagan ng user). Blangko = hindi nag-override.
     public string OverrideReason { get; set; } = "";
@@ -139,11 +141,12 @@ public class LotRow
     [JsonIgnore] public string EndText => End.HasValue ? LotFormat.Time(End.Value) : "";
     [JsonIgnore] public string AverageText => Average.HasValue ? Average.Value.ToString("0.0000", CultureInfo.InvariantCulture) : "";
     [JsonIgnore] public bool IsOngoing => Status == LotConfig.Ongoing;
-    // Lot unit (hal. 4A25C20A) = Wafer (4A25C) + Rowbar No. (20) + Block (A); kinukuha sa barcode, walang dagdag na save
-    // Manual (LotUnitEdit / WaferEdit / RowbarEdit / BlockEdit) ang nauuna; kung wala, galing sa barcode.
-    [JsonIgnore] public string Wafer => WaferEdit.Length > 0 ? WaferEdit : LotFormat.Part(LotUnitEdit.Length > 0 ? LotUnitEdit : Barcode, "w");
-    [JsonIgnore] public string RowbarNo => RowbarEdit.Length > 0 ? RowbarEdit : LotFormat.Part(LotUnitEdit.Length > 0 ? LotUnitEdit : Barcode, "r");
-    [JsonIgnore] public string Block => BlockEdit.Length > 0 ? BlockEdit : LotFormat.Part(LotUnitEdit.Length > 0 ? LotUnitEdit : Barcode, "b");
+    // Lot unit (hal. 4A25C20A) = Wafer (4A25C) + Rowbar No. (20) + Block (A); kinukuha sa FileUnit (pangalan ng file)
+    // Manual (LotUnitEdit / WaferEdit / RowbarEdit / BlockEdit) ang nauuna; kung wala, galing sa FileUnit; lumang row na walang FileUnit = sa barcode.
+    [JsonIgnore] private string UnitSource => LotUnitEdit.Length > 0 ? LotUnitEdit : FileUnit.Length > 0 ? FileUnit : Barcode;
+    [JsonIgnore] public string Wafer => WaferEdit.Length > 0 ? WaferEdit : LotFormat.Part(UnitSource, "w");
+    [JsonIgnore] public string RowbarNo => RowbarEdit.Length > 0 ? RowbarEdit : LotFormat.Part(UnitSource, "r");
+    [JsonIgnore] public string Block => BlockEdit.Length > 0 ? BlockEdit : LotFormat.Part(UnitSource, "b");
     [JsonIgnore] public string LotUnit => LotUnitEdit.Length > 0 && WaferEdit.Length + RowbarEdit.Length + BlockEdit.Length == 0 ? LotUnitEdit
         : Wafer.Length == 0 ? "" : Wafer + RowbarNo + Block;
     [JsonIgnore] public string DateText => Start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -183,6 +186,7 @@ public class LotState
     public DateTime UpdatedAt { get; set; }
     public int NextUnknown { get; set; }
     public bool BarcodeRuleOn { get; set; }              // BARCODE-02: true = naipatupad na ang barcode rule (ang mga lumang UNKNOWN ay BarcodeExempt na)
+    public DateTime? BarcodeAskSince { get; set; }      // AUTO LOT: mga measurement mula rito ay hinihingan ng barcode (hindi na galing sa file name)
     public DateTime? BarcodeRuleSince { get; set; }      // BARCODE-05 (#2): petsa ng unang takbo ng rule; ang DONE na lot na natapos bago nito ay exempt. Nasa barcode_rule.json din (Saving at Server)
     public List<string> Groups { get; set; } = new();
     public List<LotRow> Rows { get; set; } = new();
@@ -542,6 +546,7 @@ public static class LotTracker
         bool changed = false;
         var byId = new Dictionary<string, LotRow>(StringComparer.OrdinalIgnoreCase);
         foreach (var r in st.Rows) byId[r.Id] = r;
+        if (!st.BarcodeAskSince.HasValue) { st.BarcodeAskSince = DateTime.Now; changed = true; }
 
         foreach (var e in entries)
         {
@@ -549,7 +554,8 @@ public static class LotTracker
             if (!byId.TryGetValue(id, out var row))
             {
                 row = new LotRow { Id = id, Source = e.Source, Start = e.Start, Machine = SettingsRules.MachineFolderName };
-                if (string.IsNullOrWhiteSpace(e.Barcode))
+                // ang lumang measurement (bago ang BarcodeAskSince) ay barcode pa rin ang nasa file name
+                if (string.IsNullOrWhiteSpace(e.Barcode) || e.Start >= st.BarcodeAskSince.Value.AddMinutes(-1))
                 {
                     st.NextUnknown++;
                     row.Barcode = "UNKNOWN-" + st.NextUnknown;
@@ -560,6 +566,7 @@ public static class LotTracker
                 byId[id] = row;
                 changed = true;
             }
+            if (row.FileUnit.Length == 0 && LotFormat.Part(e.Barcode ?? "", "w").Length > 0) { row.FileUnit = e.Barcode!.Trim(); changed = true; }
             if (AutoGroup(row)) changed = true;
             if (RecipeReader.Stamp(row)) changed = true;      // Sheet5: Project / recipe galing sa Data source 5
             if (row.DataPath != e.DataPath) { row.DataPath = e.DataPath; changed = true; }

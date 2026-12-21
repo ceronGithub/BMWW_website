@@ -378,7 +378,7 @@ public partial class LotView : UserControl
 
     /// <summary>
     /// May sagot (pending) mula sa Auto lot tracking prompt? Ilapat sa pinakaunang row na nagsimula pagkatapos nito (1 minutong palugit sa orasan):
-    /// Lot = Operator (kung blangko) at Barcode (kung walang barcode ang row; ang barcode na galing sa machine file ay hindi pinapalitan);
+    /// Lot = Operator at Barcode (ang bagong row ay laging walang barcode; lot unit lang ang galing sa machine file);
     /// Trial = OVERRIDE na "Test / trial run" (kung walang barcode). Isang pending = isang row; ang ulit na measurement ng parehong lot ay may sariling prompt.
     /// </summary>
     private void TryApplyAutoLot()
@@ -398,8 +398,7 @@ public partial class LotView : UserControl
     {
         try
         {
-            static bool NoName(string op) => string.IsNullOrWhiteSpace(op) || op == "DS-OPERATOR" || op == "NS-OPERATOR";
-            if (p.Mode == AutoLotMode.Lot && p.Operator.Length > 0 && NoName(row.Operator)) row.Operator = p.Operator;
+            if (p.Mode == AutoLotMode.Lot && p.Operator.Length > 0) row.Operator = p.Operator;      // ang sagot ng operator ang masusunod sa bagong row
 
             // Re-measure (error): markahan ang nauna at pumalyang measurement ng parehong barcode bilang RETRY (hindi madoble sa lot)
             if (p.Mode == AutoLotMode.Lot && p.Retry && p.Barcode.Length > 0)

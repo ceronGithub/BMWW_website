@@ -54,7 +54,8 @@ public static class TargetingPage
         var k = Wafer5(wafer);
         if (k.Length < 5) return new();
         return _lots.Where(l => !l.IsPrevious && ((l.Group ?? "").Trim().Equals(k, StringComparison.OrdinalIgnoreCase)
-                                                   || (l.Barcode ?? "").StartsWith(k, StringComparison.OrdinalIgnoreCase))).ToList();
+                                                   || (l.Barcode ?? "").StartsWith(k, StringComparison.OrdinalIgnoreCase)
+                                                   || (l.Wafer ?? "").Equals(k, StringComparison.OrdinalIgnoreCase))).ToList();
     }
 
     private static string LotsLabel(string wafer)

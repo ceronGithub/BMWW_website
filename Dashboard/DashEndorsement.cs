@@ -366,7 +366,7 @@ public static class DashEndorsement
             card.LotLines = ordered.Take(maxLines).Select(r => new LotLine
             {
                 Barcode = r.Unknown ? r.Barcode + (string.IsNullOrWhiteSpace(r.OverrideReason) ? "  (no barcode)" : "  (override)") : r.Barcode,
-                Wafer = Part(r.Barcode, "w"), Rowbar = Part(r.Barcode, "r"), Block = Part(r.Barcode, "b"),
+                Wafer = Part(string.IsNullOrWhiteSpace(r.FileUnit) ? r.Barcode : r.FileUnit, "w"), Rowbar = Part(string.IsNullOrWhiteSpace(r.FileUnit) ? r.Barcode : r.FileUnit, "r"), Block = Part(string.IsNullOrWhiteSpace(r.FileUnit) ? r.Barcode : r.FileUnit, "b"),
                 BarType = r.Sliders.HasValue ? r.Sliders.Value.ToString(Inv) : "",
                 Start = r.Start.ToString("MM-dd hh:mm tt", Inv),
                 End = r.End.HasValue ? r.End.Value.ToString("MM-dd hh:mm tt", Inv) : "",

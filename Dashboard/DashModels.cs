@@ -63,6 +63,7 @@ public class LotRowJson
     public string RecipeBar { get; set; } = "";      // LB / MB galing sa recipe (Long / Middle)
     public string? ImageFile { get; set; }           // larawang inattach ng user: [Server]\sender\[PC]\[Sender]\lot_tracking\images\[ImageFile]
     public DateTime? UpdatedAt { get; set; }         // huling pagbabago ng DATA file habang ONGOING ("updating" indicator)
+    public string FileUnit { get; set; } = "";       // lot unit mula sa pangalan ng file (hiwalay sa Barcode ng lot)
     public string LotUnitEdit { get; set; } = "";    // manual na Lot unit / Wafer / Rowbar No. / Block / Meas. No. galing sa BMWW (blangko = galing sa barcode)
     public string WaferEdit { get; set; } = "";
     public string RowbarEdit { get; set; } = "";
@@ -550,7 +551,7 @@ public class LotRowVm
     public static LotRowVm From(DashMachine m, LotRowJson r)
     {
         var status = string.IsNullOrWhiteSpace(r.Status) ? "" : r.Status.Trim().ToUpperInvariant();
-        var unit = UnitName.Match((r.Barcode ?? "").Trim());
+        var unit = UnitName.Match((string.IsNullOrWhiteSpace(r.FileUnit) ? r.Barcode ?? "" : r.FileUnit).Trim());
         // manual (galing sa BMWW) ang nauuna: Wafer / Rowbar / Block edit, tapos Lot unit edit, tapos barcode
         var editUnit = string.IsNullOrWhiteSpace(r.LotUnitEdit) ? null : UnitName.Match(r.LotUnitEdit.Trim());
         var baseUnit = editUnit ?? unit;
