@@ -181,7 +181,7 @@ public partial class MainWindow : Window
                 if (req.Button != IntPtr.Zero) UserInputProbe.Click(req.Button);    // ituloy ang machine software (hal. OK)
             }, Lot.AutoLotUsedWarning, Lot.AutoLotOpenInfo);
             win.Closed += (_, _) => _autoLotWin = null;
-            Closed += (_, _) => { try { win.Close(); } catch { /* sarado na */ } };
+            Closed += (_, _) => { try { win.ForceClose(); } catch { /* sarado na */ } };
             _autoLotWin = win;
             win.Show();
         }

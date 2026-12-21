@@ -6,6 +6,7 @@
 //          Gawa sa code, walang XAML (tulad ng BarcodeRequiredWindow).
 // DEPENDS: LotTracking.cs (LotFormat, LotConfig), ShiftAssigner.cs, AppSettings.cs, BarcodeRequiredWindow.cs (BarcodeOverrideReasons), Theme.xaml
 // VERSION: v1 | 2026-12-20 | bago
+//          v2 | 2026-12-21 | R17: full-screen block (kapareho ng Shift handover): madilim na screen sa lahat ng monitor, topmost, laging may focus, naka-block ang Alt+F4 / Alt+Tab / Win key; ang card at ang laman ay hindi ginalaw
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -243,16 +244,17 @@ public sealed class AutoLotWindow : Window
         _lastCount = AutoLotSession.LastBarcodeCount(s);
 
         Title = "AUTO LOT TRACKING";
-        Width = 560;
-        SizeToContent = SizeToContent.Height;
+        // R17: full-screen block (kapareho ng ShiftLockWindow ng Shift handover); ang card sa gitna ang may dating laman
+        WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
-        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        WindowStartupLocation = WindowStartupLocation.Manual;
         Topmost = true;
-        ShowInTaskbar = true;
-        Background = Res("PanelBrush", Brushes.White);
+        ShowInTaskbar = false;
+        FitToScreens();
+        Background = new SolidColorBrush(Color.FromRgb(0x0E, 0x14, 0x1C));
 
         var shift = ShiftAssigner.Assign(DateTime.Now, s.Shifts);
-        var root = new StackPanel { Margin = new Thickness(20) };
+        var root = new StackPanel { Margin = new Thickness(20), Width = 520 };
         root.Children.Add(new TextBlock
         {
             Text = "AUTO LOT TRACKING", FontSize = 20, FontWeight = FontWeights.Bold,
@@ -346,12 +348,93 @@ public sealed class AutoLotWindow : Window
 
         var skip = new Button { Content = "SKIP (ask me later)", MinWidth = 150, MinHeight = 30, Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Right };
         ApplyStyle(skip, "GhostButton");
-        skip.Click += (_, _) => Close();
+        skip.Click += (_, _) => { _allowClose = true; Close(); };
         root.Children.Add(skip);
 
-        Content = root;
+        Content = new Border
+        {
+            Background = Res("PanelBrush", Brushes.White), CornerRadius = new CornerRadius(14), Padding = new Thickness(14),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            Child = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = root,
+                MaxHeight = Math.Max(300, SystemParameters.PrimaryScreenHeight - 120),
+            },
+        };
 
-        Loaded += (_, _) => { ForceForeground(); FocusLater(_firstModeBtn!); };
+        // R17: walang X / Alt+F4 / Alt+Tab / Win key; SKIP at ang sagot lang ang nagsasara
+        PreviewKeyDown += (_, e) =>
+        {
+            var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            bool alt = (Keyboard.Modifiers & ModifierKeys.Alt) != 0;
+            if ((alt && (key == Key.F4 || key == Key.Tab || key == Key.Space)) || key == Key.Escape || key == Key.LWin || key == Key.RWin)
+                e.Handled = true;
+        };
+        SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WndProc);
+        Deactivated += (_, _) => KeepOnTop();
+        Loaded += (_, _) =>
+        {
+            HandoverKeys.Install();
+            _keep.Tick += (_, _) => KeepOnTop();
+            _keep.Start();
+            ForceForeground();
+            FocusLater(_firstModeBtn!);
+        };
+        Closing += (_, e) => { if (!_allowClose) e.Cancel = true; };
+        Closed += (_, _) =>
+        {
+            _keep.Stop();
+            HandoverKeys.Uninstall();
+            if (Application.Current != null) Application.Current.SessionEnding -= OnSessionEnding;
+        };
+        if (Application.Current != null) Application.Current.SessionEnding += OnSessionEnding;
+    }
+
+    // ---------- R17: full-screen block ----------
+
+    private bool _allowClose;
+    private readonly DispatcherTimer _keep = new() { Interval = TimeSpan.FromMilliseconds(300) };
+
+    /// <summary>Isara kahit hindi pa sinasagot (isinasara ang app). Ang SKIP, sagot at Finish ay dumadaan pa rin sa Close().</summary>
+    public void ForceClose() { _allowClose = true; Close(); }
+
+    private void OnSessionEnding(object? sender, SessionEndingCancelEventArgs e) => _allowClose = true;     // huwag harangin ang shutdown / log off
+
+    private void FitToScreens()
+    {
+        Left = SystemParameters.VirtualScreenLeft;
+        Top = SystemParameters.VirtualScreenTop;
+        Width = SystemParameters.VirtualScreenWidth;
+        Height = SystemParameters.VirtualScreenHeight;
+    }
+
+    private void KeepOnTop()
+    {
+        if (_allowClose) return;
+        try
+        {
+            if (Math.Abs(Left - SystemParameters.VirtualScreenLeft) > 1 || Math.Abs(Width - SystemParameters.VirtualScreenWidth) > 1 ||
+                Math.Abs(Top - SystemParameters.VirtualScreenTop) > 1 || Math.Abs(Height - SystemParameters.VirtualScreenHeight) > 1)
+                FitToScreens();                                      // may monitor na isinaksak / inalis
+            if (WindowState != WindowState.Normal) WindowState = WindowState.Normal;
+            var h = new WindowInteropHelper(this).Handle;
+            if (h == IntPtr.Zero) return;
+            HandoverNative.SetWindowPos(h, HandoverNative.HWND_TOPMOST, 0, 0, 0, 0,
+                HandoverNative.SWP_NOMOVE | HandoverNative.SWP_NOSIZE | HandoverNative.SWP_NOACTIVATE);
+            if (HandoverNative.GetForegroundWindow() != h) ForceForeground();
+        }
+        catch (Exception ex) { ErrorTrap.Log("Auto lot keep on top", ex); }
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WM_SYSCOMMAND = 0x0112;
+        if (msg == WM_SYSCOMMAND && !_allowClose)
+        {
+            int cmd = (int)(wParam.ToInt64() & 0xFFF0);
+            if (cmd == 0xF010 || cmd == 0xF020 || cmd == 0xF060 || cmd == 0xF100) handled = true;      // move, minimize, close, key menu
+        }
+        return IntPtr.Zero;
     }
 
     // ---------- mga hakbang ----------
@@ -460,6 +543,7 @@ public sealed class AutoLotWindow : Window
         _done = true;
         try { _onResolved(result); }
         catch (Exception ex) { ErrorTrap.Log("Auto lot tracking", ex); }
+        _allowClose = true;
         Close();
     }
 
