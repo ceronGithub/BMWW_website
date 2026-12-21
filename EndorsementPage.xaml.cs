@@ -72,6 +72,14 @@ public partial class EndorsementPage : UserControl
         }
     }
 
+    // Images tab: walang dropdown (nasa Settings > Auto capturing na ang pagpili ng lalagyan)
+    private void AutoImage_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not Image { Source: { } source } img) return;
+        try { ShowChartDialog(Window.GetWindow(this), img.Tag as string ?? "Image", source, allowAdd: false); }
+        catch (Exception ex) { System.Diagnostics.Debug.WriteLine("Image dialog: " + ex.Message); }
+    }
+
     /// <summary>
     /// Pindot sa kahit anong chart (Master chart, Trend, Master trend): bubukas sa isang dialog na malaki. Ctrl + gulong = zoom,
     /// double-click = ibalik sa fit, Esc = isara. Ginawa sa code para gumana pareho sa BMWW at Dashboard (iisang pahina).
@@ -98,7 +106,7 @@ public partial class EndorsementPage : UserControl
     /// <summary>Mga pagpipilian sa dropdown ng dialog (Key, Label); itinatakda kasabay ng CaptureHandler.</summary>
     internal static IReadOnlyList<(string Key, string Label)> CaptureTargets { get; set; } = Array.Empty<(string Key, string Label)>();
 
-    internal static void ShowChartDialog(Window? owner, string title, ImageSource source)
+    internal static void ShowChartDialog(Window? owner, string title, ImageSource source, bool allowAdd = true)
     {
         double zoom = 1;                                      // 1 = fit sa window
         var image = new Image { Source = source, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -120,7 +128,7 @@ public partial class EndorsementPage : UserControl
 
         var capture = CaptureHandler;
         var targets = CaptureTargets;
-        if (capture != null && targets.Count > 0)
+        if (allowAdd && capture != null && targets.Count > 0)
         {
             var added = new HashSet<string>();
             var status = new TextBlock { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 10, 0), TextWrapping = TextWrapping.Wrap };

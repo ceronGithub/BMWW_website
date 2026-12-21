@@ -319,7 +319,7 @@ public partial class TrendView : UserControl
 
         var today = DateTime.Today;
         TrendEnd.SelectedDate = today;
-        TrendStart.SelectedDate = today.AddMonths(-1);      // 1 month + today
+        TrendStart.SelectedDate = today.AddDays(-TrendConfig.DefaultDays);      // 2 months + today
         TrendRecipe.SelectedIndex = 0;                      // Sheet5 #182: auto = pinakabagong recipe
         await RunTrendAsync();
 

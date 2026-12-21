@@ -284,7 +284,7 @@
                             <DataTemplate>
                                 <StackPanel Width="360" Margin="0,8,14,6">
                                     <Image Source="{Binding Source}" Tag="{Binding Label}" Cursor="Hand" ToolTip="Click to enlarge"
-                                           MouseLeftButtonUp="Chart_Click" Stretch="Uniform" MaxHeight="240" HorizontalAlignment="Left"/>
+                                           MouseLeftButtonUp="AutoImage_Click" Stretch="Uniform" MaxHeight="240" HorizontalAlignment="Left"/>
                                     <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,4,0,0" ToolTip="{Binding Label}"/>
                                     <Grid>
                                         <TextBlock Text="{Binding Time}" Style="{StaticResource Caption}"/>

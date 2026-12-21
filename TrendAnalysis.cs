@@ -8,7 +8,7 @@ namespace BMWW;
 public static class TrendConfig
 {
     public const int CantileverColumn = 2;              // column C
-    public const int DefaultDays = 14;
+    public const int DefaultDays = MaxDays - 1;   // 2 buwan, paatras mula ngayon
     public const int MaxDays = 62;
     public const int MaxFiles = 300;
     public const int FileLookaheadDays = 2;             // ang mas bagong file ay may record ng nakaraang araw
