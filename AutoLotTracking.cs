@@ -4,10 +4,12 @@
 //          (laging CAPITAL, laging naka-focus). Pagkatapos masagutan, pipindutin ng BMWW ang button ng machine window (hal. OK).
 //          Ang sagot ay iniipon bilang "pending" at ilalapat ng Lot tracking sa bagong row ng measurement (LotView.TryApplyAutoLot).
 //          Gawa sa code, walang XAML (tulad ng BarcodeRequiredWindow).
-// DEPENDS: LotTracking.cs (LotFormat, LotConfig), ShiftAssigner.cs, AppSettings.cs, BarcodeRequiredWindow.cs (BarcodeOverrideReasons), Theme.xaml
+// DEPENDS: LotTracking.cs (LotFormat, LotConfig), ShiftAssigner.cs, AppSettings.cs, BarcodeRequiredWindow.cs (BarcodeOverrideReasons), ShiftHandover.cs (ShiftLockWindow), Theme.xaml
 // VERSION: v1 | 2026-12-20 | bago
 //          v2 | 2026-12-21 | R17: full-screen block (kapareho ng Shift handover): madilim na screen sa lahat ng monitor, topmost, laging may focus, naka-block ang Alt+F4 / Alt+Tab / Win key; ang card at ang laman ay hindi ginalaw
 //          v3 | 2026-12-22 | walang SKIP kapag LOT MEASUREMENT ang pinili
+//          v4 | 2026-12-22 | lockdown: tinanggal na ang SKIP; hindi sumasabay sa Shift handover dialog
+//          v5 | 2026-12-22 | iisang lockdown code na: galing sa ShiftLockWindow ng Shift handover
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -204,10 +206,9 @@ public static class AutoLotSession
 
 /// <summary>
 /// Ang prompt. Show() lang (hindi ShowDialog) para tuloy ang timer ng Lot tracking. Kinukuha ang focus (sadyang hiniling: dapat naka-focus
-/// sa Lot tracking ang operator). Walang SKIP kapag LOT MEASUREMENT ang pinili (BACK lang). Ang SKIP (sa pagpili ng sukat) = walang sagot: walang pipindutin at ang BARCODE REQUIRED popup ng Lot tracking
-/// pa rin ang sasalo kung walang barcode ang measurement.
+/// sa Lot tracking ang operator). Walang SKIP: ang sagot lang (Lot / Trial / Master) ang daan palabas, tulad ng UNDERSTOOD ng Shift handover.
 /// </summary>
-public sealed class AutoLotWindow : Window
+public sealed class AutoLotWindow : ShiftLockWindow
 {
     private readonly Action<AutoLotResult> _onResolved;
     private readonly string _last;
@@ -231,7 +232,6 @@ public sealed class AutoLotWindow : Window
     private readonly Func<string, string?>? _usedWarning;      // babala kung nagamit na ang barcode (galing sa Lot tracking)
     private readonly Func<string, string?>? _openInfo;          // kung hindi pa tapos ang huling lot (galing sa Lot tracking)
     private Button? _firstModeBtn;
-    private Button? _skipBtn;                                  // nakatago habang LOT MEASUREMENT
 
     public AutoLotWindow(AppSettings s, string machineWindowTitle, Action<AutoLotResult> onResolved,
                          Func<string, string?>? usedWarning = null, Func<string, string?>? openInfo = null)
@@ -246,14 +246,7 @@ public sealed class AutoLotWindow : Window
         _lastCount = AutoLotSession.LastBarcodeCount(s);
 
         Title = "AUTO LOT TRACKING";
-        // R17: full-screen block (kapareho ng ShiftLockWindow ng Shift handover); ang card sa gitna ang may dating laman
-        WindowStyle = WindowStyle.None;
-        ResizeMode = ResizeMode.NoResize;
-        WindowStartupLocation = WindowStartupLocation.Manual;
-        Topmost = true;
-        ShowInTaskbar = false;
-        FitToScreens();
-        Background = new SolidColorBrush(Color.FromRgb(0x0E, 0x14, 0x1C));
+        // Ang full-screen lockdown ay galing sa ShiftLockWindow (ShiftHandover.cs); ang card sa gitna lang ang ginagawa dito
 
         var shift = ShiftAssigner.Assign(DateTime.Now, s.Shifts);
         var root = new StackPanel { Margin = new Thickness(20), Width = 520 };
@@ -339,7 +332,7 @@ public sealed class AutoLotWindow : Window
 
         var back = new Button { Content = "BACK", MinWidth = 90, MinHeight = 32, Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         ApplyStyle(back, "GhostButton");
-        back.Click += (_, _) => { _error.Text = ""; _lotPanel.Visibility = Visibility.Collapsed; _modePanel.Visibility = Visibility.Visible; _skipBtn!.Visibility = Visibility.Visible; FocusLater(_firstModeBtn!); };
+        back.Click += (_, _) => { _error.Text = ""; _lotPanel.Visibility = Visibility.Collapsed; _modePanel.Visibility = Visibility.Visible; FocusLater(_firstModeBtn!); };
         _lotPanel.Children.Add(back);
         root.Children.Add(_lotPanel);
 
@@ -347,12 +340,6 @@ public sealed class AutoLotWindow : Window
         _error.TextWrapping = TextWrapping.Wrap;
         _error.Margin = new Thickness(0, 10, 0, 0);
         root.Children.Add(_error);
-
-        var skip = new Button { Content = "SKIP (ask me later)", MinWidth = 150, MinHeight = 30, Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Right };
-        ApplyStyle(skip, "GhostButton");
-        skip.Click += (_, _) => { _allowClose = true; Close(); };
-        root.Children.Add(skip);
-        _skipBtn = skip;
 
         Content = new Border
         {
@@ -365,80 +352,18 @@ public sealed class AutoLotWindow : Window
             },
         };
 
-        // R17: walang X / Alt+F4 / Alt+Tab / Win key; SKIP at ang sagot lang ang nagsasara
-        PreviewKeyDown += (_, e) =>
-        {
-            var key = e.Key == Key.System ? e.SystemKey : e.Key;
-            bool alt = (Keyboard.Modifiers & ModifierKeys.Alt) != 0;
-            if ((alt && (key == Key.F4 || key == Key.Tab || key == Key.Space)) || key == Key.Escape || key == Key.LWin || key == Key.RWin)
-                e.Handled = true;
-        };
-        SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(WndProc);
-        Deactivated += (_, _) => KeepOnTop();
-        Loaded += (_, _) =>
-        {
-            HandoverKeys.Install();
-            _keep.Tick += (_, _) => KeepOnTop();
-            _keep.Start();
-            ForceForeground();
-            FocusLater(_firstModeBtn!);
-        };
-        Closing += (_, e) => { if (!_allowClose) e.Cancel = true; };
-        Closed += (_, _) =>
-        {
-            _keep.Stop();
-            HandoverKeys.Uninstall();
-            if (Application.Current != null) Application.Current.SessionEnding -= OnSessionEnding;
-        };
-        if (Application.Current != null) Application.Current.SessionEnding += OnSessionEnding;
     }
 
-    // ---------- R17: full-screen block ----------
+    // ---------- lockdown (ShiftLockWindow) ----------
 
-    private bool _allowClose;
-    private readonly DispatcherTimer _keep = new() { Interval = TimeSpan.FromMilliseconds(300) };
-
-    /// <summary>Isara kahit hindi pa sinasagot (isinasara ang app). Ang SKIP, sagot at Finish ay dumadaan pa rin sa Close().</summary>
-    public void ForceClose() { _allowClose = true; Close(); }
-
-    private void OnSessionEnding(object? sender, SessionEndingCancelEventArgs e) => _allowClose = true;     // huwag harangin ang shutdown / log off
-
-    private void FitToScreens()
+    protected override void FocusFirst()
     {
-        Left = SystemParameters.VirtualScreenLeft;
-        Top = SystemParameters.VirtualScreenTop;
-        Width = SystemParameters.VirtualScreenWidth;
-        Height = SystemParameters.VirtualScreenHeight;
+        ForceForeground();
+        FocusLater(_firstModeBtn!);
     }
 
-    private void KeepOnTop()
-    {
-        if (_allowClose) return;
-        try
-        {
-            if (Math.Abs(Left - SystemParameters.VirtualScreenLeft) > 1 || Math.Abs(Width - SystemParameters.VirtualScreenWidth) > 1 ||
-                Math.Abs(Top - SystemParameters.VirtualScreenTop) > 1 || Math.Abs(Height - SystemParameters.VirtualScreenHeight) > 1)
-                FitToScreens();                                      // may monitor na isinaksak / inalis
-            if (WindowState != WindowState.Normal) WindowState = WindowState.Normal;
-            var h = new WindowInteropHelper(this).Handle;
-            if (h == IntPtr.Zero) return;
-            HandoverNative.SetWindowPos(h, HandoverNative.HWND_TOPMOST, 0, 0, 0, 0,
-                HandoverNative.SWP_NOMOVE | HandoverNative.SWP_NOSIZE | HandoverNative.SWP_NOACTIVATE);
-            if (HandoverNative.GetForegroundWindow() != h) ForceForeground();
-        }
-        catch (Exception ex) { ErrorTrap.Log("Auto lot keep on top", ex); }
-    }
-
-    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
-    {
-        const int WM_SYSCOMMAND = 0x0112;
-        if (msg == WM_SYSCOMMAND && !_allowClose)
-        {
-            int cmd = (int)(wParam.ToInt64() & 0xFFF0);
-            if (cmd == 0xF010 || cmd == 0xF020 || cmd == 0xF060 || cmd == 0xF100) handled = true;      // move, minimize, close, key menu
-        }
-        return IntPtr.Zero;
-    }
+    // sumusulpot ito habang gamit ang machine software, kaya mas malakas na pag-agaw ng focus
+    protected override void TakeFocus() => ForceForeground();
 
     // ---------- mga hakbang ----------
 
@@ -453,7 +378,6 @@ public sealed class AutoLotWindow : Window
     {
         _modePanel.Visibility = Visibility.Collapsed;
         _lotPanel.Visibility = Visibility.Visible;
-        _skipBtn!.Visibility = Visibility.Collapsed;               // walang SKIP sa Lot measurement: kailangan ang Operator at Barcode
         if (_needOperator) ShowOperatorStep(); else ShowBarcodeStep();
     }
 
@@ -547,8 +471,7 @@ public sealed class AutoLotWindow : Window
         _done = true;
         try { _onResolved(result); }
         catch (Exception ex) { ErrorTrap.Log("Auto lot tracking", ex); }
-        _allowClose = true;
-        Close();
+        ForceClose();
     }
 
     // ---------- focus ----------

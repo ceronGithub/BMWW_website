@@ -289,18 +289,18 @@ internal static class HandoverKeys
 /// Full-screen dialog sa lahat ng monitor: topmost, laging may focus, walang minimize / X, naka-block ang Alt+F4 / Alt+Tab / Win key / Ctrl+Esc.
 /// Isang button lang: UNDERSTOOD. Code lang (walang XAML) para magamit ng BMWW at ng Dashboard.
 /// </summary>
-public sealed class ShiftLockWindow : Window
+public class ShiftLockWindow : Window
 {
     /// <summary>Tinatawag kapag pinindot ang UNDERSTOOD (bago magsara).</summary>
     public event Action? Understood;
 
     private bool _allowClose;
     private readonly DispatcherTimer _keep = new() { Interval = TimeSpan.FromMilliseconds(300) };
-    private readonly Button _ok;
+    private readonly Button? _ok;
 
-    public ShiftLockWindow(string previousLabel, HandoverNote? note, List<string> recommendation)
+    /// <summary>Ang lockdown mismo (walang laman). Ginagamit din ng Auto lot tracking prompt (AutoLotTracking.cs).</summary>
+    protected ShiftLockWindow()
     {
-        Title = "Shift handover";
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
@@ -308,15 +308,6 @@ public sealed class ShiftLockWindow : Window
         WindowStartupLocation = WindowStartupLocation.Manual;
         FitToScreens();
         Background = new SolidColorBrush(Color.FromRgb(0x0E, 0x14, 0x1C));
-
-        _ok = new Button
-        {
-            Content = "UNDERSTOOD", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = Brushes.White, Cursor = System.Windows.Input.Cursors.Hand,
-            Background = new SolidColorBrush(Color.FromRgb(0x1E, 0x8E, 0x4E)), BorderThickness = new Thickness(0),
-            Padding = new Thickness(46, 13, 46, 13), Margin = new Thickness(0, 22, 0, 0), HorizontalAlignment = HorizontalAlignment.Center,
-        };
-        _ok.Click += (_, _) => Finish();
-        Content = BuildContent(previousLabel, note, recommendation);
 
         // Ctrl+Alt+Del lang ang hindi mapipigilan; ang iba ay hinaharang dito at sa key hook
         PreviewKeyDown += (_, e) =>
@@ -335,7 +326,7 @@ public sealed class ShiftLockWindow : Window
             _keep.Tick += (_, _) => KeepFocus();
             _keep.Start();
             KeepFocus();
-            _ok.Focus();
+            FocusFirst();
         };
         Closing += (_, e) => { if (!_allowClose) e.Cancel = true; };      // walang X / Alt+F4 / taskbar close
         Closed += (_, _) =>
@@ -345,6 +336,36 @@ public sealed class ShiftLockWindow : Window
             if (Application.Current != null) Application.Current.SessionEnding -= OnSessionEnding;
         };
         if (Application.Current != null) Application.Current.SessionEnding += OnSessionEnding;
+    }
+
+    public ShiftLockWindow(string previousLabel, HandoverNote? note, List<string> recommendation) : this()
+    {
+        Title = "Shift handover";
+        _ok = new Button
+        {
+            Content = "UNDERSTOOD", FontSize = 18, FontWeight = FontWeights.Bold, Foreground = Brushes.White, Cursor = System.Windows.Input.Cursors.Hand,
+            Background = new SolidColorBrush(Color.FromRgb(0x1E, 0x8E, 0x4E)), BorderThickness = new Thickness(0),
+            Padding = new Thickness(46, 13, 46, 13), Margin = new Thickness(0, 22, 0, 0), HorizontalAlignment = HorizontalAlignment.Center,
+        };
+        _ok.Click += (_, _) => Finish();
+        Content = BuildContent(previousLabel, note, recommendation);
+    }
+
+    /// <summary>Saan mapupunta ang keyboard focus pagkabukas.</summary>
+    protected virtual void FocusFirst() => _ok?.Focus();
+
+    /// <summary>Bawiin ang focus kapag napunta sa ibang app.</summary>
+    protected virtual void TakeFocus()
+    {
+        Activate();
+        HandoverNative.SetForegroundWindow(new WindowInteropHelper(this).Handle);
+    }
+
+    /// <summary>Alisin ang lockdown at isara.</summary>
+    public void ForceClose()
+    {
+        _allowClose = true;
+        Close();
     }
 
     private void OnSessionEnding(object? sender, SessionEndingCancelEventArgs e) => _allowClose = true;     // huwag harangin ang shutdown / log off
@@ -380,11 +401,7 @@ public sealed class ShiftLockWindow : Window
             if (h == IntPtr.Zero) return;
             HandoverNative.SetWindowPos(h, HandoverNative.HWND_TOPMOST, 0, 0, 0, 0,
                 HandoverNative.SWP_NOMOVE | HandoverNative.SWP_NOSIZE | HandoverNative.SWP_NOACTIVATE);
-            if (HandoverNative.GetForegroundWindow() != h)
-            {
-                Activate();
-                HandoverNative.SetForegroundWindow(h);
-            }
+            if (HandoverNative.GetForegroundWindow() != h) TakeFocus();
         }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine("Shift handover focus: " + ex.Message); }
     }
@@ -525,6 +542,9 @@ public sealed class ShiftHandoverController
     private readonly Dictionary<string, HandoverAck> _acked = new();
     private ShiftLockWindow? _window;
     private bool _busy;
+
+    /// <summary>True habang bukas ang lockdown dialog.</summary>
+    public bool IsLocked => _window != null;
     private string _recoKey = "";
     private List<string> _reco = new();
 

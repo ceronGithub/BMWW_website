@@ -162,6 +162,7 @@ public partial class MainWindow : Window
     // ---------- AUTO LOT TRACKING (Settings > Auto lot tracking) ----------
 
     private AutoLotWindow? _autoLotWin;
+    private AutoLotRequest? _autoLotWaiting;    // naghihintay na masara ang Shift handover dialog
 
     /// <summary>
     /// Lumabas ang window ng machine software na nasa Settings > Auto lot tracking: ilabas sa harap ang Lot tracking at ang prompt.
@@ -172,6 +173,13 @@ public partial class MainWindow : Window
         try
         {
             if (_autoLotWin != null) return;                 // may bukas nang prompt
+            if (_handover?.IsLocked == true)                 // huwag magsabay ang dalawang lockdown (mag-aagawan ng focus)
+            {
+                bool retrying = _autoLotWaiting != null;
+                _autoLotWaiting = req;
+                if (!retrying) _ = ShowAutoLotAfterHandoverAsync();
+                return;
+            }
             BringToFront();
             Navigate(4);                                     // Lot tracking
             var settings = _settings;
@@ -186,6 +194,14 @@ public partial class MainWindow : Window
             win.Show();
         }
         catch (Exception ex) { ErrorTrap.Log("Auto lot tracking", ex); _autoLotWin = null; }
+    }
+
+    private async Task ShowAutoLotAfterHandoverAsync()
+    {
+        while (_handover?.IsLocked == true) await Task.Delay(500);
+        var req = _autoLotWaiting;
+        _autoLotWaiting = null;
+        if (req != null) OnAutoLotRequested(req);
     }
 
     // ---------- ongoing measurement ----------
@@ -474,7 +490,7 @@ public partial class MainWindow : Window
             "BMWW",
             () => (_settings.ServerPath ?? "").Trim(),
             () => ShiftClock.KeyNow(_settings.Shifts),
-            () => !OngoingProbe.Locks(_ongoing),
+            () => !OngoingProbe.Locks(_ongoing) && _autoLotWin == null,
             () => true,
             prevKey => Endorsement.RecommendationForAsync(_settings, prevKey),
             HandoverBanner);
