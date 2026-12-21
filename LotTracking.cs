@@ -515,6 +515,19 @@ public static class LotTracker
     /// <summary>Alarm fix: true habang tumatakbo ang machine (Stop enabled) o may bukas na alarm window (naghihintay ng user). Hindi ito minamarkahang DONE ng Method B / C.</summary>
     public static volatile bool MachineBusy;
 
+    /// <summary>R88 / R113: hiwalay na flag kung alarm window ang dahilan ng MachineBusy (False = Stop button lang ng Production Mode).</summary>
+    public static volatile bool AlarmOpen;
+    /// <summary>R88 / R113: hanggang ilang minuto na tahimik ang DATA file ay hawak pa ng MachineBusy ang lot bilang ONGOING. Pagkatapos nito, tuloy ang Method B / C (DONE).</summary>
+    public const int RunningHoldMinutes = 30, AlarmHoldMinutes = 120;
+
+    /// <summary>True kung dapat pang hawakan bilang ONGOING ang pinakahuling row dahil busy ang machine. May hangganan para hindi ma-stuck ang lot na tapos na (walang END TIME).</summary>
+    private static bool BusyHolds(LotRow row)
+    {
+        if (!MachineBusy) return false;
+        var last = LotScanner.FileTime(row.DataPath) ?? row.UpdatedAt ?? row.Start;
+        return (DateTime.Now - last).TotalMinutes < (AlarmOpen ? AlarmHoldMinutes : RunningHoldMinutes);
+    }
+
     private static readonly JsonSerializerOptions Opt = new() { WriteIndented = true };
 
     /// <summary>
@@ -852,7 +865,7 @@ public static class LotTracker
                 row.End = end ?? rows[i + 1].Start;
                 changed = true;
             }
-            else if (MachineBusy && ReadEndFromData(row.DataPath, row.Start) == null) { /* may user interaction o tumatakbo pa ang machine: hindi pa tapos */ }
+            else if (BusyHolds(row) && ReadEndFromData(row.DataPath, row.Start) == null) { /* may user interaction o tumatakbo pa ang machine: hindi pa tapos */ }
             else if (end.HasValue)                                 // Method B: may END TIME na ang pinakahuli
             {
                 row.Status = LotConfig.Done;

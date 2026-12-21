@@ -149,6 +149,7 @@ public sealed class MachineStatusDetector : IDisposable
             bool ongoingChanged = kind != _ongoing;
             if (ongoingChanged) { _ongoing = kind; _ongoingSince = DateTime.Now; }
             LotTracker.MachineBusy = running || alarm.Length > 0;
+            LotTracker.AlarmOpen = alarm.Length > 0;
 
             if (ongoingChanged || alarmChanged || runningChanged || running || alarm.Length > 0 || kind != MeasureKind.None)         // heartbeat habang ongoing, para makita ng Dashboard
             {
