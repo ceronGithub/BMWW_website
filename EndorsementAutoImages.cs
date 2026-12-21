@@ -20,6 +20,7 @@ public static class EndorsementAutoImages
     public static string TargetLabel(string key) => key switch
     {
         "correl" => "Correl",
+        "calibration" => "Calibration",
         "repeat" => "Repeatability",
         "mastertrend" => "Master trend",
         "machinetrend" => "Machine trend",
@@ -27,7 +28,7 @@ public static class EndorsementAutoImages
         _ => ""
     };
 
-    private static readonly string[] TargetKeys = { "", "correl", "repeat", "mastertrend", "machinetrend", "lots" };
+    private static readonly string[] TargetKeys = { "", "correl", "calibration", "repeat", "mastertrend", "machinetrend", "lots" };
 
     /// <summary>
     /// Pangalan ng file: bago = [yyyyMMdd_HHmmss]__[PC]__[title].png (dobleng underscore, kaya ang PC "M1" ay hindi na mapagkakamalang "M1_2");

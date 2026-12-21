@@ -147,8 +147,7 @@ public static class EndorsementXlsx
             {
                 MachineBar(summary, detailRow, d.M, d.State);
                 detailRow += 2;
-                detailRow = CorrelBlocks(s, summary, detailRow, d.M, InShift, images, false, true);
-                detailRow = AutoTargetBlock(summary, detailRow, s, shiftKey, d.M, "correl", "AUTO CAPTURED - CORREL");
+                detailRow = CorrelBlocks(s, shiftKey, summary, detailRow, d.M, InShift, images, false, true);
                 detailRow = RepeatSection(s, summary, detailRow, "MASTER REPEATABILITY", "Master", d.M, InShift, below: true);
                 detailRow = RepeatSection(s, summary, detailRow, "CALIBRATION REPEATABILITY", "Calibration", d.M, InShift, below: true);
                 detailRow = AutoTargetBlock(summary, detailRow, s, shiftKey, d.M, "repeat", "AUTO CAPTURED - REPEATABILITY");
@@ -161,6 +160,7 @@ public static class EndorsementXlsx
                 detailRow++;
             }
             detailRow = CapturedBlock(summary, detailRow, s, shiftKey, "correl", "CAPTURED PICTURES - CORREL");
+            detailRow = CapturedBlock(summary, detailRow, s, shiftKey, "calibration", "CAPTURED PICTURES - CALIBRATION");
             detailRow = CapturedBlock(summary, detailRow, s, shiftKey, "repeat", "CAPTURED PICTURES - REPEATABILITY");
             detailRow = CapturedBlock(summary, detailRow, s, shiftKey, "mastertrend", "CAPTURED PICTURES - MASTER TREND");
             detailRow = CapturedBlock(summary, detailRow, s, shiftKey, "machinetrend", "CAPTURED PICTURES - MACHINE TREND");
@@ -494,7 +494,7 @@ public static class EndorsementXlsx
 
         int row = 5;
 
-        row = CorrelBlocks(s, ws, row, m, inShift, images, true);
+        row = CorrelBlocks(s, shiftKey, ws, row, m, inShift, images, true);
 
         // ---- MASTER COMPARE SLIDERS (sheet ng machine lang; wala sa Summary) ----
         row = CompareSection(ws, row, m, inShift, true);
@@ -560,8 +560,17 @@ public static class EndorsementXlsx
     internal static List<RecipeRun> RunsInShift(EndorsementMachine m, Func<DateTime?, bool> inShift) =>
         m.Runs.Where(r => RunMasterIn(m, r, inShift) || RunCalIn(m, r, inShift)).ToList();
 
+    /// <summary>B89 (Excel lang): ang kasalukuyang measurement na may recipe lang. May run na may recipe = ang pinakabago lang; wala = dating daloy.</summary>
+    private static List<RecipeRun> CurrentRuns(EndorsementMachine m, Func<DateTime?, bool> inShift)
+    {
+        var runs = RunsInShift(m, inShift);
+        DateTime Latest(RecipeRun r) => new[] { inShift(r.MasterTime) ? r.MasterTime : null, inShift(r.CalTime) ? r.CalTime : null }.Max() ?? DateTime.MinValue;
+        var current = runs.Where(r => r.Recipe.Length > 0).OrderByDescending(Latest).Take(1).ToList();
+        return current.Count > 0 ? current : runs;
+    }
+
     private static string RecipesText(EndorsementMachine m, Func<DateTime?, bool> inShift) =>
-        string.Join("; ", RunsInShift(m, inShift).Where(r => r.Recipe.Length > 0).Select(r => r.Recipe));
+        string.Join("; ", CurrentRuns(m, inShift).Where(r => r.Recipe.Length > 0).Select(r => r.Recipe));
 
     private static byte[]? PngBytes(IReadOnlyDictionary<string, (byte[]? Data, string Error)> images, string? path)
     {
@@ -595,7 +604,7 @@ public static class EndorsementXlsx
         bool multi = false;
         foreach (var d in details)
         {
-            var runs = RunsInShift(d.M, inShift);
+            var runs = CurrentRuns(d.M, inShift);
             if (runs.Count > 1) multi = true;
             foreach (var r in runs) items.Add((d.M, r));
         }
@@ -625,11 +634,11 @@ public static class EndorsementXlsx
     /// MASTER CORREL at CALIBRATION CORREL (table + chart). Ginagamit ng sheet ng machine at ng Summary.
     /// Kung may recipe file sa server: isang bloke kada recipe (may banner kapag 2 o higit); kung wala, ang dating daloy.
     /// </summary>
-    private static int CorrelBlocks(AppSettings s, IXLWorksheet ws, int row, EndorsementMachine m, Func<DateTime?, bool> inShift,
+    private static int CorrelBlocks(AppSettings s, string shiftKey, IXLWorksheet ws, int row, EndorsementMachine m, Func<DateTime?, bool> inShift,
         IReadOnlyDictionary<string, (byte[]? Data, string Error)> images, bool side = false, bool below = false)
     {
-        var runs = RunsInShift(m, inShift);
-        if (runs.Count == 0) return CorrelBlocksSingle(s, ws, row, m, inShift, images, side, below);
+        var runs = CurrentRuns(m, inShift);
+        if (runs.Count == 0) return CorrelBlocksSingle(s, shiftKey, ws, row, m, inShift, images, side, below);
 
         bool multi = runs.Count > 1;
         foreach (var run in runs)
@@ -646,29 +655,29 @@ public static class EndorsementXlsx
             if (side)       // Option A: Master sa kaliwa, Calibration sa kanan, parehong row
             {
                 int left = CorrelSection(ws, row, "MASTER CORREL", masterIn, run.MasterRecord, run.MasterRows, null,
-                    "No Master in this shift.", images, masterIn ? PngBytes(images, run.MasterImage) : null, 1, HalfCols, true);
+                    "No Master in this shift.", images, masterIn ? PngBytes(images, run.MasterImage) : null, 1, HalfCols, true, shot: LatestAuto(s, shiftKey, m.Pc, "correl"));
                 int right = CorrelSection(ws, row, "CALIBRATION CORREL", calIn, run.CalRecord, run.CalRows, null,
-                    "No Calibration in this shift.", images, calIn ? PngBytes(images, run.CalImage) : null, RightCol, HalfCols, true);
+                    "No Calibration in this shift.", images, calIn ? PngBytes(images, run.CalImage) : null, RightCol, HalfCols, true, shot: LatestAuto(s, shiftKey, m.Pc, "calibration"));
                 row = Math.Max(left, right);
                 continue;
             }
             row = CorrelSection(ws, row, "MASTER CORREL", masterIn, run.MasterRecord, run.MasterRows, null,
-                "No Master in this shift.", images, masterIn ? PngBytes(images, run.MasterImage) : null, below: below);
+                "No Master in this shift.", images, masterIn ? PngBytes(images, run.MasterImage) : null, below: below, shot: LatestAuto(s, shiftKey, m.Pc, "correl"));
             row = CorrelSection(ws, row, "CALIBRATION CORREL", calIn, run.CalRecord, run.CalRows, null,
-                "No Calibration in this shift.", images, calIn ? PngBytes(images, run.CalImage) : null, below: below);
+                "No Calibration in this shift.", images, calIn ? PngBytes(images, run.CalImage) : null, below: below, shot: LatestAuto(s, shiftKey, m.Pc, "calibration"));
         }
         return row;
     }
 
     /// <summary>Ang dating daloy (isang Master at isang Calibration kada machine), kapag walang recipe file.</summary>
-    private static int CorrelBlocksSingle(AppSettings s, IXLWorksheet ws, int row, EndorsementMachine m, Func<DateTime?, bool> inShift,
+    private static int CorrelBlocksSingle(AppSettings s, string shiftKey, IXLWorksheet ws, int row, EndorsementMachine m, Func<DateTime?, bool> inShift,
         IReadOnlyDictionary<string, (byte[]? Data, string Error)> images, bool side = false, bool below = false)
     {
         // ---- MASTER CORREL + chart ----
         bool masterIn = inShift(m.MasterImageTime) || inShift(m.Status?.LastMasterDate);
         int row0 = row;
         int masterEnd = CorrelSection(ws, row, "MASTER CORREL", masterIn, m.MasterRecord ?? "", m.MasterRows,
-            masterIn ? m.MasterImage : null, "No Master in this shift.", images, null, 1, side ? HalfCols : Cols, side, below);
+            masterIn ? m.MasterImage : null, "No Master in this shift.", images, null, 1, side ? HalfCols : Cols, side, below, LatestAuto(s, shiftKey, m.Pc, "correl"));
         row = side ? row0 : masterEnd;
 
         // ---- CALIBRATION CORREL + chart (huling Calibration sa server) ----
@@ -701,7 +710,7 @@ public static class EndorsementXlsx
             else { var read = ImageLoader.ReadBytes(calPng); calBytes = read.Data; }
         }
         int calEnd = CorrelSection(ws, row, "CALIBRATION CORREL", calIn, calRecord, calRows, null, "No Calibration in this shift.", images, calBytes,
-            side ? RightCol : 1, side ? HalfCols : Cols, side, below);
+            side ? RightCol : 1, side ? HalfCols : Cols, side, below, LatestAuto(s, shiftKey, m.Pc, "calibration"));
         return side ? Math.Max(masterEnd, calEnd) : calEnd;
     }
 
@@ -725,16 +734,18 @@ public static class EndorsementXlsx
 
     private static int CorrelSection(IXLWorksheet ws, int row, string title, bool has, string record, List<MasterReadingRow> rows,
         string? pngPath, string emptyText, IReadOnlyDictionary<string, (byte[]? Data, string Error)> images, byte[]? pngBytes = null,
-        int c0 = 1, int span = Cols, bool top = false, bool below = false)
+        int c0 = 1, int span = Cols, bool top = false, bool below = false, (string Title, DateTime Time, byte[] Data)? shot = null)
     {
-        // below = SUMMARY-L2: table muna, chart sa ILALIM. top = Option A: kalahating lapad (c0..c0+span-1), chart sa taas at table sa ilalim. Kung hindi, ang dating anyo (chart sa kanan ng table).
+        // B90: below (Summary) = table | chart | captured image, magkakatabi. top (sheet ng machine) = kalahating lapad: table, chart sa ilalim, captured image sa ilalim.
         Section(ws, row, title, span, top, c0);
         row++;
         if (!has)
         {
             ws.Cell(row, c0).Value = emptyText;
             ws.Cell(row, c0).Style.Font.FontColor = Gray;
-            return row + 2;
+            row++;
+            if (shot != null) row += Picture(ws, shot.Value.Data, row, c0, top ? HalfPicWidth : CorrelPicWidth);
+            return row + 1;
         }
         if (record.Length > 0)
         {
@@ -744,17 +755,6 @@ public static class EndorsementXlsx
         }
 
         var bytes = pngBytes ?? Bytes(images, pngPath);
-        if (top)
-        {
-            if (bytes != null) row += Picture(ws, bytes, row, c0, HalfPicWidth);
-            else
-            {
-                ws.Cell(row, c0).Value = "Chart not available.";
-                ws.Cell(row, c0).Style.Font.FontColor = Gray;
-                row++;
-            }
-        }
-
         int start = row;
         var heads = new[] { "Barcode", "Actual", "Master", "Diff", "Level" };
         for (int i = 0; i < heads.Length; i++) ws.Cell(row, c0 + i).Value = heads[i];
@@ -775,8 +775,19 @@ public static class EndorsementXlsx
         XlStyle.Table(ws, start, row - 1, c0, c0 + heads.Length - 1, "Correl");        // Table Style Dark 10
         if (rows.Count == 0) { ws.Cell(row, c0).Value = "No readings could be read from the file."; ws.Cell(row, c0).Style.Font.FontColor = Gray; row++; }
         else row = Legend(ws, row, c0);
-        if (below) return BelowChart(ws, row, c0, bytes);
-        if (top) return row + 2;
+        if (top)
+        {
+            row++;
+            if (bytes != null) row += Picture(ws, bytes, row, c0, HalfPicWidth);
+            else
+            {
+                ws.Cell(row, c0).Value = "Chart not available.";
+                ws.Cell(row, c0).Style.Font.FontColor = Gray;
+                row++;
+            }
+            if (shot != null) row += Picture(ws, shot.Value.Data, row + 1, c0, HalfPicWidth) + 1;
+            return row + 2;
+        }
 
         // chart sa kanan ng table
         int picRows = 0;
@@ -786,7 +797,10 @@ public static class EndorsementXlsx
             ws.Cell(start, 7).Value = "Chart not available.";
             ws.Cell(start, 7).Style.Font.FontColor = Gray;
         }
-        return Math.Max(row, start + picRows) + 2;
+        // captured image sa kanan ng chart
+        int shotRows = 0;
+        if (shot != null) shotRows = Picture(ws, shot.Value.Data, start, 7 + (int)Math.Ceiling(CorrelPicWidth / (ColWidth * 7)) + 1, CorrelPicWidth);
+        return Math.Max(row, start + Math.Max(picRows, shotRows)) + 2;
     }
 
     /// <summary>
@@ -795,7 +809,7 @@ public static class EndorsementXlsx
     /// </summary>
     private static int CompareSection(IXLWorksheet ws, int row, EndorsementMachine m, Func<DateTime?, bool> inShift, bool light = false)
     {
-        var runs = RunsInShift(m, inShift);
+        var runs = CurrentRuns(m, inShift);
         if (runs.Count == 0)
         {
             // parehong batayan ng MASTER CORREL: Master lang ng shift na ito

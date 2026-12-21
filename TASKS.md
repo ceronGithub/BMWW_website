@@ -1,6 +1,8 @@
 # TASKS
 
 ## NEXT
+BAGO (2026-12-22, Fix sheet B89 B90, BMWW): (B89) Endorsement Excel: ang kasalukuyang Master / Calibration na may recipe lang (hindi na doble sa no recipe); hindi ginalaw ang PDF. (B90) Bagong Auto capture target na Summary > CALIBRATION CORREL (ang dating correl = MASTER CORREL); sheet ng machine: table, chart, captured image; Summary: table | chart | captured image. Hindi pa na-build / na-test sa Windows.
+
 BAGO (2026-12-22, AUTO LOT TRACKING, iisang lockdown code): ang AutoLotWindow ay galing na sa ShiftLockWindow ng Shift handover (ShiftHandover.cs). Hindi ginalaw ang itsura. Hindi pa na-build / na-test sa Windows.
 
 BAGO (2026-12-22, AUTO LOT TRACKING lockdown, BMWW): tinanggal ang SKIP (ask me later); Lot / Trial / Master na lang ang daan palabas. Hindi na sumasabay ang prompt sa SHIFT HANDOVER dialog: kung bukas ang isa, naghihintay ang isa. Hindi pa na-build / na-test sa Windows.

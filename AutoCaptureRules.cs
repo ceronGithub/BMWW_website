@@ -38,7 +38,7 @@ public sealed class AutoCaptureRule
     public static string NormalizeTarget(string? target)
     {
         var t = (target ?? "").Trim().ToLowerInvariant();
-        return t is "correl" or "repeat" or "mastertrend" or "machinetrend" or "lots" ? t : "";
+        return t is "correl" or "calibration" or "repeat" or "mastertrend" or "machinetrend" or "lots" ? t : "";
     }
 
     public static bool Matches(AutoCaptureRule rule, string windowTitle) =>

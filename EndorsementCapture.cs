@@ -25,7 +25,8 @@ public static class EndorsementCapture
     public static readonly IReadOnlyList<(string Key, string Label)> Targets = new (string Key, string Label)[]
     {
         ("", "Images sheet"),
-        ("correl", "Summary > MASTER & CALIBRATION CORREL"),
+        ("correl", "Summary > MASTER CORREL"),
+        ("calibration", "Summary > CALIBRATION CORREL"),
         ("repeat", "Summary > MASTER & CALIBRATION REPEATABILITY"),
         ("mastertrend", "Summary > MASTER TREND"),
         ("machinetrend", "Summary > MACHINE TREND"),
