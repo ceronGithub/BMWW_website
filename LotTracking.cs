@@ -852,7 +852,7 @@ public static class LotTracker
                 row.End = end ?? rows[i + 1].Start;
                 changed = true;
             }
-            else if (MachineBusy) { /* may user interaction o tumatakbo pa ang machine: hindi pa tapos */ }
+            else if (MachineBusy && ReadEndFromData(row.DataPath, row.Start) == null) { /* may user interaction o tumatakbo pa ang machine: hindi pa tapos */ }
             else if (end.HasValue)                                 // Method B: may END TIME na ang pinakahuli
             {
                 row.Status = LotConfig.Done;
