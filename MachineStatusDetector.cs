@@ -122,6 +122,7 @@ public sealed class MachineStatusDetector : IDisposable
             catch (Exception ex) { ErrorTrap.Log("Auto maintenance", ex); }
             try { _autoCapture.Run(s); }                 // una ang capture bago pindutin ng Auto continue
             catch (Exception ex) { ErrorTrap.Log("Auto capture", ex); }
+            _sliderImages.Run(s);                        // Fix sheet C18: auto capture ng pangit na slider image
             try { AutoContinue(s); }
             catch (Exception ex) { ErrorTrap.Log("Auto continue", ex); }
             try { AutoLot(s); }
@@ -174,6 +175,7 @@ public sealed class MachineStatusDetector : IDisposable
     private const int AutoContinueDelaySeconds = 3;
     private const int AutoContinueMaxTries = 3;
     private readonly AutoCapture _autoCapture = new();
+    private readonly SliderImageWatcher _sliderImages = new();
     private readonly Dictionary<IntPtr, (DateTime First, DateTime LastTry, int Tries)> _autoSeen = new();
 
     /// <summary>

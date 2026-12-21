@@ -19,6 +19,8 @@
 
   <ItemGroup>
     <Resource Include="BMWW.ico" />
+    <!-- base sample ng magandang slider image (SliderImageWatcher) -->
+    <EmbeddedResource Include="slider_base\*.png" />
   </ItemGroup>
 
   <ItemGroup>
