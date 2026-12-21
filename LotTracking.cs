@@ -240,15 +240,16 @@ public static class LotFormat
         @"^(?<w>[A-Za-z0-9]{5})(?<r>[A-Za-z0-9]{2})(?<b>[A-Za-z0-9])$", RegexOptions.Compiled);
 
     /// <summary>
-    /// BARCODE-05 (#6): suriin ang barcode. Hugis (5 + 2 + 1) at hindi puro pareho / halos pareho (hal. AAAAAAAA). Ibabalik ang mensahe ng mali; null = ayos.
+    /// BARCODE-06: ang barcode ay ang barcode ng LOT (hal. P2530), hindi ang lot unit; maraming rowbar sa isang barcode. Walang hugis na hinihingi:
+    /// titik at / o numero lang, hindi bababa sa 5, walang maximum. Ibabalik ang mensahe ng mali; null = ayos.
     /// </summary>
+    public const int MinBarcodeLength = 5;
+
     public static string? CheckBarcode(string? code)
     {
         var c = (code ?? "").Trim();
-        if (Part(c, "w").Length == 0)
-            return "This is not a valid lot barcode (example: 4A25C20A). Scan again, or use OVERRIDE if the bar really has no barcode.";
-        if (c.ToUpperInvariant().Distinct().Count() < 3)
-            return "This barcode looks wrong (almost all the same character, like AAAAAAAA). Scan again.";
+        if (c.Length < MinBarcodeLength || !c.All(ch => char.IsAsciiLetterOrDigit(ch)))
+            return $"This is not a valid lot barcode (example: P2530). Use letters and / or numbers only, at least {MinBarcodeLength} characters. Scan again, or use OVERRIDE if the bar really has no barcode.";
         return null;
     }
 
@@ -592,6 +593,7 @@ public static class LotTracker
     {
         if (row.GroupManual) return false;                 // manual na group mula sa Dashboard
         var wafer = row.Wafer;
+        if (wafer.Length == 0 && !row.Unknown) wafer = row.Barcode.Trim();   // BARCODE-06: barcode ng lot (hal. P2530) na walang hugis ng lot unit = ang group
         if (wafer.Length == 0 || string.Equals(row.Group, wafer, StringComparison.OrdinalIgnoreCase)) return false;
         row.Group = wafer;
         return true;

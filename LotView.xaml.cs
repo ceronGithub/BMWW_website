@@ -880,7 +880,7 @@ public partial class LotView : UserControl
     private string _promptedBarcodeId = "";  // huling row na pinag-prompt ng barcode (para hindi paulit-ulit)
 
     /// <summary>Walang valid na barcode ang row (UNKNOWN-n / blangko): hingin ang barcode (scan o manual) at ituon agad ang BARCODE box.</summary>
-    private static bool NeedsBarcode(LotRow r) => r.Unknown || r.Barcode.Trim().Length == 0 || LotFormat.Part(r.Barcode, "w").Length == 0;
+    private static bool NeedsBarcode(LotRow r) => r.Unknown || r.Barcode.Trim().Length == 0;   // BARCODE-06: walang hinihinging hugis (hal. P2530)
 
     private void PromptBarcodeIfMissing(LotRow row, bool force = false)
     {

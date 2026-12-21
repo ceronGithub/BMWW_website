@@ -206,7 +206,7 @@ public sealed class BarcodeRequiredWindow : Window
     {
         var code = _barcodeBox.Text.Trim();
         if (code.Length == 0) { _error.Text = "Scan or type the barcode first."; return; }
-        // Kapareho ng ginagamit ng Lot tracking: kailangang mahati sa Wafer / Rowbar / Block; BARCODE-05 (#6): hindi puro pareho (AAAAAAAA)
+        // Kapareho ng ginagamit ng Lot tracking: BARCODE-06: titik / numero lang, hindi bababa sa 5 (hal. P2530); walang hugis na hinihingi
         var bad = LotFormat.CheckBarcode(code);
         if (bad != null)
         {

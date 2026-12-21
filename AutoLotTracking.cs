@@ -304,7 +304,7 @@ public sealed class AutoLotWindow : Window
         StyleBox(_barcodeBox);
         _barcodeBox.FontSize = 18;
         _barcodeBox.CharacterCasing = CharacterCasing.Upper;          // laging CAPITAL, kahit mag-type ng maliit
-        _barcodeBox.MaxLength = 40;
+        _barcodeBox.MaxLength = 100;       // walang maximum ang barcode; malaking limit lang para hindi bumagal
         _barcodeBox.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; ConfirmBarcode(); } };
         _barcodePanel.Children.Add(_barcodeBox);
 

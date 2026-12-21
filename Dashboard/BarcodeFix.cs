@@ -23,14 +23,14 @@ public sealed class BarcodeFixWindow : Window
         "Test / trial run",
         OtherText,
     };
-    private static readonly Regex Shape = new("^[A-Za-z0-9]{8}$", RegexOptions.Compiled);
+    private static readonly Regex Shape = new("^[A-Za-z0-9]{5,}$", RegexOptions.Compiled);   // BARCODE-06: titik / numero lang, hindi bababa sa 5, walang maximum (hal. P2530)
     private static readonly TimeSpan RecentWindow = TimeSpan.FromHours(24);
 
     /// <summary>Lahat ng lot na huling nakita ng alert watch (para sa babala ng barcode na ginagamit na).</summary>
     public static IReadOnlyList<LotRowVm>? KnownLots { get; set; }
 
     private readonly LotRowVm _row;
-    private readonly TextBox _codeBox = new() { FontSize = 15, Padding = new Thickness(6, 4, 6, 4), MinHeight = 34, MaxLength = 40 };
+    private readonly TextBox _codeBox = new() { FontSize = 15, Padding = new Thickness(6, 4, 6, 4), MinHeight = 34, MaxLength = 100 };
     private readonly ComboBox _reasonBox = new() { MinHeight = 32 };
     private readonly TextBox _otherBox = new() { Padding = new Thickness(6, 4, 6, 4), MinHeight = 32, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
     private readonly TextBlock _msg = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0), FontWeight = FontWeights.SemiBold };
@@ -105,8 +105,7 @@ public sealed class BarcodeFixWindow : Window
     /// <summary>Kapareho ng LotFormat.CheckBarcode ng BMWW.</summary>
     private static string? CheckBarcode(string code)
     {
-        if (!Shape.IsMatch(code)) return "This is not a valid lot barcode (example: 4A25C20A). Scan again, or use OVERRIDE if the bar really has no barcode.";
-        if (code.ToUpperInvariant().Distinct().Count() < 3) return "This barcode looks wrong (almost all the same character, like AAAAAAAA). Scan again.";
+        if (!Shape.IsMatch(code)) return "This is not a valid lot barcode (example: P2530). Use letters and / or numbers only, at least 5 characters. Scan again, or use OVERRIDE if the bar really has no barcode.";
         return null;
     }
 
