@@ -224,7 +224,8 @@
                                            FontFamily="Consolas" FontSize="12" TextTrimming="CharacterEllipsis" MaxWidth="620"/>
                             </StackPanel>
                         </Border>
-                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <TextBlock Text="CONTROLS" Style="{StaticResource FieldLabel}" Margin="0,10,0,4"/>
+                        <StackPanel Orientation="Horizontal">
                         <Button x:Name="RefreshBtn" Style="{StaticResource RefreshButton}" Click="Refresh_Click">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="RefreshIcon" Text="&#x27F3;" FontSize="16" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
@@ -246,6 +247,7 @@
                     <Border x:Name="StatusCard" Grid.Column="1" Background="{StaticResource SubtleBrush}" BorderBrush="{StaticResource CardEdgeBrush}" BorderThickness="1"
                             CornerRadius="12" Padding="16,12" MinWidth="250" Margin="24,0,0,0" VerticalAlignment="Center" HorizontalAlignment="Right">
                         <StackPanel>
+                            <TextBlock Text="SYSTEM STATUS" Style="{StaticResource FieldLabel}" Margin="0,0,0,8"/>
                             <Border x:Name="UpdatedBadge" Visibility="Collapsed" CornerRadius="13" Padding="10,4" Margin="0,0,0,8" HorizontalAlignment="Right">
                                 <TextBlock x:Name="UpdatedBadgeText" Foreground="White" FontWeight="SemiBold" FontSize="12"/>
                             </Border>
@@ -339,7 +341,9 @@
                 </Border>
 
                 <!-- Machine cards: isang card kada machine (pangalan, status, lot na minemeasure, progress). May scroll kapag marami. -->
-                <ScrollViewer x:Name="MachineCardsScroll" Grid.Column="0" Grid.ColumnSpan="5" Grid.Row="0" Grid.RowSpan="5"
+                <StackPanel Grid.Column="0" Grid.ColumnSpan="5" Grid.Row="0" Grid.RowSpan="5">
+                <TextBlock Text="MACHINE STATUS" Style="{StaticResource FieldLabel}" Margin="0,0,0,6"/>
+                <ScrollViewer x:Name="MachineCardsScroll"
                               VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="230">
                     <ItemsControl x:Name="MachineCards">
                         <ItemsControl.ItemsPanel>
@@ -384,6 +388,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
+                </StackPanel>
             </Grid>
 
             <!-- Tab Strip layout: pill tabs (nakatago sa ibang layout) -->
@@ -653,7 +658,9 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="*"/>
                             </Grid.RowDefinitions>
-                            <Border Style="{StaticResource Card}" Padding="0,0,0,6" Grid.Row="0">
+                            <StackPanel Grid.Row="0">
+<TextBlock Text="Results" Style="{StaticResource SectionTitle}" Margin="0,0,0,6"/>
+<Border Style="{StaticResource Card}" Padding="0,0,0,6">
 <!-- Lahat ng column ay Auto + MinWidth (walang star): kapag sobra ang lapad, lalabas ang pahalang na scroll sa halip na magsiksikan at maputol ang text -->
 <DataGrid x:Name="ResultsGrid" MaxHeight="260" SelectionChanged="ResultsGrid_SelectionChanged">
                                 <DataGrid.Columns>
@@ -670,21 +677,30 @@
                                     </DataGridTemplateColumn>
                                     <DataGridTextColumn Header="RECORD" Binding="{Binding Record}" Width="Auto" MinWidth="200" CanUserSort="False"/>
                                     <DataGridTextColumn Header="SHIFT" Binding="{Binding Shift}" Width="Auto" MinWidth="100" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="R SQUARE" Binding="{Binding RSquare}" Width="Auto" MinWidth="110" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="SLOPE" Binding="{Binding Slope}" Width="Auto" MinWidth="100" CanUserSort="False"/>
-                                    <DataGridTextColumn Header="INTERCEPT" Binding="{Binding Intercept}" Width="Auto" MinWidth="120" CanUserSort="False"/>
-                                    <!-- 6 na value ng Trend (Master file); "-" kung wala (hal. Calibration) -->
                                     <DataGridTextColumn Header="MEAN OFFSET" Binding="{Binding MeanOffset}" Width="Auto" MinWidth="130" CanUserSort="False"/>
                                     <DataGridTextColumn Header="STDEV" Binding="{Binding Stdev}" Width="Auto" MinWidth="100" CanUserSort="False"/>
                                     <DataGridTextColumn Header="CV" Binding="{Binding Cv}" Width="Auto" MinWidth="90" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="SLOPE" Binding="{Binding Slope}" Width="Auto" MinWidth="100" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="R SQUARE" Binding="{Binding RSquare}" Width="Auto" MinWidth="110" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="INTERCEPT" Binding="{Binding Intercept}" Width="Auto" MinWidth="120" CanUserSort="False"/>
                                     <DataGridTextColumn Header="ACTUAL AVG" Binding="{Binding ActualAvg}" Width="Auto" MinWidth="120" CanUserSort="False"/>
                                     <DataGridTextColumn Header="MASTER AVG" Binding="{Binding MasterAvg}" Width="Auto" MinWidth="120" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="RECIPE" Binding="{Binding Recipe}" Width="Auto" MinWidth="200" CanUserSort="False"/>
                                 </DataGrid.Columns>
                             </DataGrid>
 </Border>
+</StackPanel>
 
-                            <TextBlock x:Name="ReadingsTitle" Grid.Row="1" Style="{StaticResource SectionTitle}" Margin="0,14,0,6"
-                                       Text="Readings"/>
+                            <Grid Grid.Row="1" Margin="0,14,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.15*"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="1.55*"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="ReadingsTitle" Grid.Column="0" Style="{StaticResource SectionTitle}"
+                                           Text="Readings" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Grid.Column="2" Style="{StaticResource SectionTitle}" Text="Chart"/>
+                            </Grid>
 
                             <!-- 1 row, 2 columns: readings (kaliwa) | Master / Calibration png (kanan) -->
                             <Grid Grid.Row="2">

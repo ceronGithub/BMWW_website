@@ -366,6 +366,7 @@ public class ResultRow
     public string MeanOffset { get; set; } = "";
     public string Stdev { get; set; } = "";
     public string Cv { get; set; } = "";
+    public string Recipe { get; set; } = "";         // galing sa @recipe sa pangalan ng file
     public string TrendSlope { get; set; } = "";
     public string TrendIntercept { get; set; } = "";
     public string TrendR2 { get; set; } = "";
@@ -402,6 +403,7 @@ public class ResultRow
             TrendIntercept = Dash(r.TrendIntercept),
             TrendR2 = Dash(r.TrendR2),
             FileName = r.FileName,
+            Recipe = Dash(DashRecipe.FromFileName(r.FileName)),
             Readings = r.Rows.Select(x => new ReadingRow
             {
                 Barcode = x.Barcode,

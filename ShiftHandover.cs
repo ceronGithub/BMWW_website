@@ -471,7 +471,8 @@ public sealed class ShiftReminderBanner : Border
         Padding = new Thickness(28, 6, 16, 6);
         MaxHeight = 84;
         ClipToBounds = true;
-        Child = _text;
+        // scroll kapag mas mahaba ang note kaysa sa MaxHeight ng banner
+        Child = new ScrollViewer { Content = _text, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
     }
 
     public void HideReminder()
