@@ -7,6 +7,7 @@
 // DEPENDS: LotTracking.cs (LotFormat, LotConfig), ShiftAssigner.cs, AppSettings.cs, BarcodeRequiredWindow.cs (BarcodeOverrideReasons), Theme.xaml
 // VERSION: v1 | 2026-12-20 | bago
 //          v2 | 2026-12-21 | R17: full-screen block (kapareho ng Shift handover): madilim na screen sa lahat ng monitor, topmost, laging may focus, naka-block ang Alt+F4 / Alt+Tab / Win key; ang card at ang laman ay hindi ginalaw
+//          v3 | 2026-12-22 | walang SKIP kapag LOT MEASUREMENT ang pinili
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -203,7 +204,7 @@ public static class AutoLotSession
 
 /// <summary>
 /// Ang prompt. Show() lang (hindi ShowDialog) para tuloy ang timer ng Lot tracking. Kinukuha ang focus (sadyang hiniling: dapat naka-focus
-/// sa Lot tracking ang operator). Ang pagsara sa X o SKIP = walang sagot: walang pipindutin at ang BARCODE REQUIRED popup ng Lot tracking
+/// sa Lot tracking ang operator). Walang SKIP kapag LOT MEASUREMENT ang pinili (BACK lang). Ang SKIP (sa pagpili ng sukat) = walang sagot: walang pipindutin at ang BARCODE REQUIRED popup ng Lot tracking
 /// pa rin ang sasalo kung walang barcode ang measurement.
 /// </summary>
 public sealed class AutoLotWindow : Window
@@ -230,6 +231,7 @@ public sealed class AutoLotWindow : Window
     private readonly Func<string, string?>? _usedWarning;      // babala kung nagamit na ang barcode (galing sa Lot tracking)
     private readonly Func<string, string?>? _openInfo;          // kung hindi pa tapos ang huling lot (galing sa Lot tracking)
     private Button? _firstModeBtn;
+    private Button? _skipBtn;                                  // nakatago habang LOT MEASUREMENT
 
     public AutoLotWindow(AppSettings s, string machineWindowTitle, Action<AutoLotResult> onResolved,
                          Func<string, string?>? usedWarning = null, Func<string, string?>? openInfo = null)
@@ -337,7 +339,7 @@ public sealed class AutoLotWindow : Window
 
         var back = new Button { Content = "BACK", MinWidth = 90, MinHeight = 32, Margin = new Thickness(0, 12, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         ApplyStyle(back, "GhostButton");
-        back.Click += (_, _) => { _error.Text = ""; _lotPanel.Visibility = Visibility.Collapsed; _modePanel.Visibility = Visibility.Visible; FocusLater(_firstModeBtn!); };
+        back.Click += (_, _) => { _error.Text = ""; _lotPanel.Visibility = Visibility.Collapsed; _modePanel.Visibility = Visibility.Visible; _skipBtn!.Visibility = Visibility.Visible; FocusLater(_firstModeBtn!); };
         _lotPanel.Children.Add(back);
         root.Children.Add(_lotPanel);
 
@@ -350,6 +352,7 @@ public sealed class AutoLotWindow : Window
         ApplyStyle(skip, "GhostButton");
         skip.Click += (_, _) => { _allowClose = true; Close(); };
         root.Children.Add(skip);
+        _skipBtn = skip;
 
         Content = new Border
         {
@@ -450,6 +453,7 @@ public sealed class AutoLotWindow : Window
     {
         _modePanel.Visibility = Visibility.Collapsed;
         _lotPanel.Visibility = Visibility.Visible;
+        _skipBtn!.Visibility = Visibility.Collapsed;               // walang SKIP sa Lot measurement: kailangan ang Operator at Barcode
         if (_needOperator) ShowOperatorStep(); else ShowBarcodeStep();
     }
 
