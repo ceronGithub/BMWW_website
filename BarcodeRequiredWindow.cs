@@ -59,18 +59,15 @@ public sealed class BarcodeRequiredWindow : Window
     private readonly ComboBox _reasonBox = new();
     private readonly TextBox _otherBox = new();
     private readonly Action<BarcodeChoice> _onResolved;
-    private readonly Func<string, string?>? _inUseWarning;     // BARCODE-05 (#6): ibabalik ang babala kung ginagamit na ang barcode ng ibang lot
-    private string _confirmedCode = "";
     private bool _allowClose;
 
     /// <summary>Ang row na hinihingian ng barcode (para malaman ng LotView kung naayos na sa ibang paraan).</summary>
     public LotRow Row { get; }
 
-    public BarcodeRequiredWindow(LotRow row, Action<BarcodeChoice> onResolved, Func<string, string?>? inUseWarning = null)
+    public BarcodeRequiredWindow(LotRow row, Action<BarcodeChoice> onResolved)
     {
         Row = row;
         _onResolved = onResolved;
-        _inUseWarning = inUseWarning;
 
         Title = "BARCODE REQUIRED";
         Width = 520;
@@ -205,24 +202,7 @@ public sealed class BarcodeRequiredWindow : Window
     private void SetBarcode()
     {
         var code = _barcodeBox.Text.Trim();
-        if (code.Length == 0) { _error.Text = "Scan or type the barcode first."; return; }
-        // Kapareho ng ginagamit ng Lot tracking: BARCODE-06: titik / numero lang, hindi bababa sa 5 (hal. P2530); walang hugis na hinihingi
-        var bad = LotFormat.CheckBarcode(code);
-        if (bad != null)
-        {
-            _error.Text = bad;
-            _barcodeBox.SelectAll();
-            _barcodeBox.Focus();
-            return;
-        }
-        // BARCODE-05 (#6): ginagamit na ng ibang ONGOING / bagong lot = babala; pindutin ulit ang SET BARCODE para ituloy
-        var warn = _inUseWarning?.Invoke(code);
-        if (warn != null && !string.Equals(_confirmedCode, code, StringComparison.OrdinalIgnoreCase))
-        {
-            _confirmedCode = code;
-            _error.Text = warn + "\nPress SET BARCODE again if this is really the right barcode.";
-            return;
-        }
+        if (code.Length == 0) code = LotFormat.NoBarcode;     // BARCODE-07: blangko = NO BARCODE; walang checker
         Finish(new BarcodeChoice(code, null));
     }
 

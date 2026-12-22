@@ -243,19 +243,8 @@ public static class LotFormat
     private static readonly Regex UnitName = new(
         @"^(?<w>[A-Za-z0-9]{5})(?<r>[A-Za-z0-9]{2})(?<b>[A-Za-z0-9])$", RegexOptions.Compiled);
 
-    /// <summary>
-    /// BARCODE-06: ang barcode ay ang barcode ng LOT (hal. P2530), hindi ang lot unit; maraming rowbar sa isang barcode. Walang hugis na hinihingi:
-    /// titik at / o numero lang, hindi bababa sa 5, walang maximum. Ibabalik ang mensahe ng mali; null = ayos.
-    /// </summary>
-    public const int MinBarcodeLength = 5;
-
-    public static string? CheckBarcode(string? code)
-    {
-        var c = (code ?? "").Trim();
-        if (c.Length < MinBarcodeLength || !c.All(ch => char.IsAsciiLetterOrDigit(ch)))
-            return $"This is not a valid lot barcode (example: P2530). Use letters and / or numbers only, at least {MinBarcodeLength} characters. Scan again, or use OVERRIDE if the bar really has no barcode.";
-        return null;
-    }
+    /// <summary>BARCODE-07: walang checker; kahit anong barcode ay tinatanggap (bahala ang user). Blangko = NoBarcode.</summary>
+    public const string NoBarcode = "NO BARCODE";
 
     /// <summary>Hatiin ang lot unit: w = Wafer, r = Rowbar No., b = Block. Blangko kung hindi tugma ang barcode (hal. UNKNOWN-1).</summary>
     public static string Part(string barcode, string group)
@@ -600,7 +589,7 @@ public static class LotTracker
     {
         if (row.GroupManual) return false;                 // manual na group mula sa Dashboard
         var wafer = row.Wafer;
-        if (wafer.Length == 0 && !row.Unknown) wafer = row.Barcode.Trim();   // BARCODE-06: barcode ng lot (hal. P2530) na walang hugis ng lot unit = ang group
+        if (wafer.Length == 0 && !row.Unknown && row.Barcode != LotFormat.NoBarcode) wafer = row.Barcode.Trim();   // BARCODE-06: barcode ng lot (hal. P2530) na walang hugis ng lot unit = ang group
         if (wafer.Length == 0 || string.Equals(row.Group, wafer, StringComparison.OrdinalIgnoreCase)) return false;
         row.Group = wafer;
         return true;
@@ -783,7 +772,6 @@ public static class LotTracker
         if (!string.IsNullOrWhiteSpace(e.Barcode))
         {
             var code = e.Barcode!.Trim();
-            if (LotFormat.CheckBarcode(code) != null) { ErrorTrap.Log("Lot row edits", new InvalidDataException("Dashboard barcode ignored (invalid): " + code)); return false; }
             if (!r.Unknown && string.Equals(r.Barcode, code, StringComparison.OrdinalIgnoreCase)) return false;
             var old = r.Barcode;
             var action = r.Unknown ? "SET" : "CHANGE";
@@ -1110,20 +1098,6 @@ public static class LotTracker
                 changed = true;
             }
         return changed;
-    }
-
-    /// <summary>
-    /// BARCODE-05 (#6): ibang ONGOING o bagong lot (huling LotTracker.RecentDone) sa machine na ito na ginagamit na ang barcode.
-    /// Babala lang (puwedeng re-measure), hindi hadlang.
-    /// </summary>
-    public static LotRow? FindBarcodeInUse(LotState st, LotRow self, string code)
-    {
-        var c = (code ?? "").Trim();
-        if (c.Length == 0) return null;
-        return st.Rows
-            .Where(r => !ReferenceEquals(r, self) && !r.Unknown && string.Equals(r.Barcode, c, StringComparison.OrdinalIgnoreCase)
-                        && (r.IsOngoing || DateTime.Now - r.Start <= RecentDone))
-            .OrderByDescending(r => r.Start).FirstOrDefault();
     }
 
     public static string ToJson(LotState st) => JsonSerializer.Serialize(st, Opt);

@@ -23,18 +23,12 @@ public sealed class BarcodeFixWindow : Window
         "Test / trial run",
         OtherText,
     };
-    private static readonly Regex Shape = new("^[A-Za-z0-9]{5,}$", RegexOptions.Compiled);   // BARCODE-06: titik / numero lang, hindi bababa sa 5, walang maximum (hal. P2530)
-    private static readonly TimeSpan RecentWindow = TimeSpan.FromHours(24);
-
-    /// <summary>Lahat ng lot na huling nakita ng alert watch (para sa babala ng barcode na ginagamit na).</summary>
-    public static IReadOnlyList<LotRowVm>? KnownLots { get; set; }
 
     private readonly LotRowVm _row;
     private readonly TextBox _codeBox = new() { FontSize = 15, Padding = new Thickness(6, 4, 6, 4), MinHeight = 34, MaxLength = 100 };
     private readonly ComboBox _reasonBox = new() { MinHeight = 32 };
     private readonly TextBox _otherBox = new() { Padding = new Thickness(6, 4, 6, 4), MinHeight = 32, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
     private readonly TextBlock _msg = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0), FontWeight = FontWeights.SemiBold };
-    private string _confirmedCode = "";
 
     public static void Open(Window? owner, LotRowVm row)
     {
@@ -102,13 +96,6 @@ public sealed class BarcodeFixWindow : Window
         _msg.Foreground = (Brush)Application.Current.FindResource(bad ? "BadBrush" : "OkBrush");
     }
 
-    /// <summary>Kapareho ng LotFormat.CheckBarcode ng BMWW.</summary>
-    private static string? CheckBarcode(string code)
-    {
-        if (!Shape.IsMatch(code)) return "This is not a valid lot barcode (example: P2530). Use letters and / or numbers only, at least 5 characters. Scan again, or use OVERRIDE if the bar really has no barcode.";
-        return null;
-    }
-
     /// <summary>Kapareho ng BarcodeOverrideReasons.Check ng BMWW.</summary>
     private static string? CheckReason(string reason)
     {
@@ -120,30 +107,10 @@ public sealed class BarcodeFixWindow : Window
         return null;
     }
 
-    /// <summary>Ibang ONGOING o bagong lot (huling 24 oras) sa kahit anong machine na gumagamit na ng barcode. Babala lang.</summary>
-    private string? InUseWarning(string code)
-    {
-        var other = (KnownLots ?? Array.Empty<LotRowVm>())
-            .Where(l => l.Key != _row.Key && !string.IsNullOrEmpty(l.RawBarcode) && string.Equals(l.RawBarcode, code, StringComparison.OrdinalIgnoreCase)
-                        && (l.Status == "ONGOING" || DateTime.Now - l.StartTime <= RecentWindow))
-            .OrderByDescending(l => l.StartTime).FirstOrDefault();
-        return other == null ? null
-            : $"This barcode is already used by another {(other.Status == "ONGOING" ? "ONGOING" : "recent")} lot ({other.Machine}, started {other.StartTime:yyyy-MM-dd hh:mm tt}).";
-    }
-
     private void SetBarcode()
     {
         var code = _codeBox.Text.Trim();
-        if (code.Length == 0) { Say("Scan or type the barcode first."); return; }
-        var bad = CheckBarcode(code);
-        if (bad != null) { Say(bad); _codeBox.SelectAll(); _codeBox.Focus(); return; }
-        var warn = InUseWarning(code);
-        if (warn != null && !string.Equals(_confirmedCode, code, StringComparison.OrdinalIgnoreCase))
-        {
-            _confirmedCode = code;
-            Say(warn + "\nPress SET BARCODE again if this is really the right barcode.");
-            return;
-        }
+        if (code.Length == 0) code = "NO BARCODE";      // BARCODE-07: blangko = NO BARCODE; walang checker
         Save(e => { e.Barcode = code; e.OverrideReason = null; });
     }
 

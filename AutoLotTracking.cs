@@ -112,9 +112,6 @@ public static class AutoLotSession
     public static string LastBarcode(AppSettings s) { lock (Gate) { EnsureLoaded(s); return _d.LastBarcode; } }
     public static int LastBarcodeCount(AppSettings s) { lock (Gate) { EnsureLoaded(s); return _d.LastBarcodeCount; } }
 
-    /// <summary>Kailan at sa anong shift huling na-scan ang huling barcode (para itanong kung "same lot pa ba?" kapag matagal na o ibang shift na).</summary>
-    public static (DateTime? At, string Shift) LastBarcodeWhen(AppSettings s) { lock (Gate) { EnsureLoaded(s); return (_d.LastBarcodeAt, _d.LastBarcodeShift); } }
-
     /// <summary>Log ng pagpapalit ng operator (kapareho ng barcode_history): [Saving path]\lot_tracking\auto_lot_operator_history.csv.</summary>
     private static void LogOperator(AppSettings s, string oldName, string newName)
     {
@@ -154,6 +151,7 @@ public static class AutoLotSession
         lock (Gate)
         {
             EnsureLoaded(s);
+            var code = r.Barcode.Trim().ToUpperInvariant();
             if (r.Mode == AutoLotMode.Lot)
             {
                 var newOp = NormalizeName(r.Operator);
@@ -161,17 +159,19 @@ public static class AutoLotSession
                     LogOperator(s, _d.Operator, newOp);
                 _d.Operator = newOp;
                 _d.OperatorShift = ShiftKey(s);
-                var code = r.Barcode.Trim().ToUpperInvariant();
-                _d.LastBarcodeCount = string.Equals(_d.LastBarcode, code, StringComparison.OrdinalIgnoreCase) ? _d.LastBarcodeCount + 1 : 1;
-                _d.LastBarcode = code;
-                _d.LastBarcodeAt = DateTime.Now;
-                _d.LastBarcodeShift = ShiftKey(s);
+                if (code != LotFormat.NoBarcode)
+                {
+                    _d.LastBarcodeCount = string.Equals(_d.LastBarcode, code, StringComparison.OrdinalIgnoreCase) ? _d.LastBarcodeCount + 1 : 1;
+                    _d.LastBarcode = code;
+                    _d.LastBarcodeAt = DateTime.Now;
+                    _d.LastBarcodeShift = ShiftKey(s);
+                }
             }
             _d.Pending = r.Mode == AutoLotMode.Master ? null : new AutoLotPending
             {
                 Mode = r.Mode,
                 Operator = r.Mode == AutoLotMode.Lot ? _d.Operator : "",
-                Barcode = r.Mode == AutoLotMode.Lot ? _d.LastBarcode : "",
+                Barcode = r.Mode == AutoLotMode.Lot ? code : "",
                 At = DateTime.Now,
                 Retry = r.Mode == AutoLotMode.Lot && r.Retry,
             };
@@ -215,7 +215,6 @@ public sealed class AutoLotWindow : Window
     private readonly int _lastCount;
     private bool _needOperator;
     private string _operator;
-    private string _confirmedCode = "";
     private bool _done;
 
     private readonly StackPanel _modePanel = new();
@@ -229,16 +228,11 @@ public sealed class AutoLotWindow : Window
     private readonly TextBlock _error = new();
     private readonly CheckBox _retryBox = new();
     private readonly AppSettings _s;
-    private readonly Func<string, string?>? _usedWarning;      // babala kung nagamit na ang barcode (galing sa Lot tracking)
-    private readonly Func<string, string?>? _openInfo;          // kung hindi pa tapos ang huling lot (galing sa Lot tracking)
     private Button? _firstModeBtn;
 
-    public AutoLotWindow(AppSettings s, string machineWindowTitle, Action<AutoLotResult> onResolved,
-                         Func<string, string?>? usedWarning = null, Func<string, string?>? openInfo = null)
+    public AutoLotWindow(AppSettings s, string machineWindowTitle, Action<AutoLotResult> onResolved)
     {
         _s = s;
-        _usedWarning = usedWarning;
-        _openInfo = openInfo;
         _onResolved = onResolved;
         _needOperator = AutoLotSession.NeedsOperator(s);
         _operator = _needOperator ? "" : AutoLotSession.CurrentOperator(s);
@@ -304,7 +298,7 @@ public sealed class AutoLotWindow : Window
         _opSummary.Children.Add(change);
         _lotPanel.Children.Add(_opSummary);
 
-        _barcodePanel.Children.Add(Caption("BARCODE  (scan or type, then press Enter)"));
+        _barcodePanel.Children.Add(Caption("BARCODE  (scan or type, then press Enter; blank = NO BARCODE)"));
         StyleBox(_barcodeBox);
         _barcodeBox.FontSize = 18;
         _barcodeBox.CharacterCasing = CharacterCasing.Upper;          // laging CAPITAL, kahit mag-type ng maliit
@@ -332,8 +326,8 @@ public sealed class AutoLotWindow : Window
         _barcodePanel.Children.Add(new TextBlock
         {
             Text = _last.Length > 0
-                ? $"Always scan the barcode, so we know the right bar is on the machine. Last lot: {_last} (measured {_lastCount}x). Same barcode = same lot continues. A different barcode = a new lot."
-                : "Scan the barcode of the lot. Always capital letters.",
+                ? $"Last lot: {_last} (measured {_lastCount}x)."
+                : "Scan or type any barcode, or leave it blank. Always capital letters.",
             TextWrapping = TextWrapping.Wrap, Foreground = Muted, Margin = new Thickness(0, 10, 0, 0),
         });
         _lotPanel.Children.Add(_barcodePanel);
@@ -484,56 +478,9 @@ public sealed class AutoLotWindow : Window
     private void ConfirmBarcode()
     {
         var code = _barcodeBox.Text.Trim().ToUpperInvariant();
-        if (code.Length == 0) { _error.Text = "Scan or type the barcode first."; _barcodeBox.Focus(); return; }
-        var bad = LotFormat.CheckBarcode(code);                   // kapareho ng popup ng BARCODE REQUIRED
-        if (bad != null) { _error.Text = bad; _barcodeBox.SelectAll(); _barcodeBox.Focus(); return; }
-
-        bool same = _last.Length > 0 && string.Equals(code, _last, StringComparison.OrdinalIgnoreCase);
-        // mga tanong na kailangang kumpirmahin: pindutin ulit ang START (o Enter) para ituloy; palitan ang barcode para itama
-        var ask = new List<string>();
-        if (same)
-        {
-            // parehong barcode pero lampas na ng ilang oras o ibang shift na: same lot pa ba?
-            var (at, shift) = AutoLotSession.LastBarcodeWhen(_s);
-            var nowShift = AutoLotSession.ShiftKey(_s);
-            if (at.HasValue && (DateTime.Now - at.Value).TotalHours >= StaleHours)
-                ask.Add($"This barcode was last scanned {(DateTime.Now - at.Value).TotalHours:0.#} hours ago.");
-            else if (shift.Length > 0 && !string.Equals(shift, nowShift, StringComparison.Ordinal))
-                ask.Add("This barcode was last scanned in another shift.");
-            if (ask.Count > 0) ask.Add("Is it still the SAME lot? Press START again if yes. If not, scan the correct bar.");
-        }
-        else
-        {
-            // bagong lot: tapos na ba ang huling lot? nagamit na ba ang barcode? baka typo (1-2 character lang ang layo)
-            if (_last.Length > 0)
-            {
-                var open = _openInfo?.Invoke(_last);
-                if (open != null) ask.Add($"The last lot {_last} may not be finished: {open}. Is that lot finished?");
-                if (NearlySame(code, _last)) ask.Add($"This barcode is almost the same as the last lot ({_last}). Maybe a wrong scan?");
-            }
-            var used = _usedWarning?.Invoke(code);
-            if (used != null) ask.Add(used);
-            if (ask.Count > 0) ask.Add("Press START again if this is really a NEW lot. If not, scan again.");
-        }
-        if (ask.Count > 0 && !string.Equals(_confirmedCode, code, StringComparison.Ordinal))
-        {
-            _confirmedCode = code;
-            _error.Text = string.Join("\n", ask);
-            _barcodeBox.Focus();
-            return;
-        }
+        if (code.Length == 0) code = LotFormat.NoBarcode;          // BARCODE-07: walang inilagay = NO BARCODE; walang checker
+        bool same = code != LotFormat.NoBarcode && string.Equals(code, _last, StringComparison.OrdinalIgnoreCase);
         Finish(new AutoLotResult(AutoLotMode.Lot, _operator, code, same, same && _retryBox.IsChecked == true));
-    }
-
-    /// <summary>Lampas ng ilang oras mula sa huling scan ng parehong barcode, itatanong na kung same lot pa.</summary>
-    private const double StaleHours = 4;
-
-    private static bool NearlySame(string a, string b)
-    {
-        if (a.Length != b.Length) return false;
-        int diff = 0;
-        for (int i = 0; i < a.Length; i++) if (char.ToUpperInvariant(a[i]) != char.ToUpperInvariant(b[i])) diff++;
-        return diff > 0 && diff <= 2;
     }
 
     private void Finish(AutoLotResult result)

@@ -348,7 +348,7 @@ public partial class LotView : UserControl
         var row = _state.Rows.Where(r => r.NeedsBarcodeNow).OrderByDescending(r => r.IsOngoing).ThenBy(r => r.Start).FirstOrDefault();
         if (row == null) return;
 
-        var win = new BarcodeRequiredWindow(row, choice => _ = ApplyBarcodeChoiceAsync(row, choice), code => InUseWarning(row, code));
+        var win = new BarcodeRequiredWindow(row, choice => _ = ApplyBarcodeChoiceAsync(row, choice));
         var host = Window.GetWindow(this);
         if (host != null) host.Closed += (_, _) => win.ForceClose();         // isinasara ang app: huwag harangan
         _barcodeWin = win;
@@ -358,23 +358,6 @@ public partial class LotView : UserControl
     // ---------- AUTO LOT TRACKING: ilapat ang sagot ng operator sa bagong row ----------
 
     private bool _autoLotBusy;
-
-    /// <summary>Para sa prompt: nagamit na ba ang barcode sa Lot tracking? Null = bago. (Babala lang.)</summary>
-    public string? AutoLotUsedWarning(string code)
-    {
-        var rows = _state.Rows.Where(r => !r.Unknown && string.Equals(r.Barcode, code, StringComparison.OrdinalIgnoreCase)).OrderByDescending(r => r.Start).ToList();
-        return rows.Count == 0 ? null : $"This barcode was already measured {rows.Count}x (last: {rows[0].StartText}).";
-    }
-
-    /// <summary>Para sa prompt: hindi pa ba tapos ang lot na may barcode na ito (ONGOING, o kulang ang slider count)? Null = mukhang tapos na.</summary>
-    public string? AutoLotOpenInfo(string code)
-    {
-        var last = _state.Rows.Where(r => !r.Unknown && string.Equals(r.Barcode, code, StringComparison.OrdinalIgnoreCase)).OrderByDescending(r => r.Start).FirstOrDefault();
-        if (last == null) return null;
-        if (last.IsOngoing) return "still ONGOING";
-        if (last.Sliders.HasValue && last.Sliders.Value < 30) return $"only {last.Sliders.Value} sliders measured";
-        return null;
-    }
 
     /// <summary>
     /// May sagot (pending) mula sa Auto lot tracking prompt? Ilapat sa pinakaunang row na nagsimula pagkatapos nito (1 minutong palugit sa orasan):
@@ -425,14 +408,6 @@ public partial class LotView : UserControl
         }
         catch (Exception ex) { ErrorTrap.Log("Auto lot apply", ex); }
         finally { _autoLotBusy = false; }
-    }
-
-    /// <summary>BARCODE-05 (#6): babala kung ginagamit na ang barcode ng ibang ONGOING / bagong lot sa machine na ito. Null = walang babala.</summary>
-    private string? InUseWarning(LotRow row, string code)
-    {
-        var other = LotTracker.FindBarcodeInUse(_state, row, code);
-        return other == null ? null
-            : $"This barcode is already used by another {(other.IsOngoing ? "ONGOING" : "recent")} lot ({other.MachineText}, started {other.StartText}).";
     }
 
     private async Task ApplyBarcodeChoiceAsync(LotRow row, BarcodeChoice choice)
@@ -919,8 +894,7 @@ public partial class LotView : UserControl
         var rows = SelectedRows();
         var code = BarcodeBox.Text.Trim();
         if (rows.Count != 1) { ShowEdit("Select exactly one row to set its barcode.", false); return; }
-        if (code.Length == 0) { ShowEdit("Scan or type the barcode first.", false); return; }
-        if (!ConfirmNewBarcode(rows[0], code)) return;       // BARCODE-05 (#6): balido ang hugis; babala kung ginagamit na
+        if (code.Length == 0) code = LotFormat.NoBarcode;     // BARCODE-07: blangko = NO BARCODE; walang checker
 
         BarcodeHistory.Add(rows[0].Unknown ? "SET" : "CHANGE", rows[0], rows[0].Barcode, code, "", BarcodeHistory.ThisUser);      // BARCODE-05 (#8)
         rows[0].Barcode = code;
@@ -931,20 +905,6 @@ public partial class LotView : UserControl
         BarcodeBox.Clear();
         ShowEdit($"Barcode set to {code}.", true);
         await AfterEditAsync();
-    }
-
-    /// <summary>BARCODE-05 (#6): suriin ang bagong barcode ng row. Maling hugis = mensahe at hindi tuloy; ginagamit na ng ibang ONGOING / bagong lot = tanong (Yes para ituloy).</summary>
-    private bool ConfirmNewBarcode(LotRow row, string code)
-    {
-        var bad = LotFormat.CheckBarcode(code);
-        if (bad != null) { ShowEdit(bad, false); return false; }
-        var warn = InUseWarning(row, code);
-        if (warn == null) return true;
-        var host = Window.GetWindow(this);
-        var ans = host == null
-            ? MessageBox.Show(warn + "\n\nUse it anyway?", "BMWW", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
-            : MessageBox.Show(host, warn + "\n\nUse it anyway?", "BMWW", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        return ans == MessageBoxResult.Yes;
     }
 
     private async void SetTag_Click(object sender, RoutedEventArgs e)
@@ -1059,7 +1019,6 @@ public partial class LotView : UserControl
         var barcode = BarcodeBox.Text.Trim();
         bool doBarcode = D(nameof(BarcodeBox)) && barcode.Length > 0;
         if (doBarcode && rows.Count != 1) { ShowEdit("Select exactly one row to set its barcode.", false); return; }
-        if (doBarcode && !ConfirmNewBarcode(rows[0], barcode)) return;       // BARCODE-05 (#6)
         int? meas = null;
         if (D(nameof(MeasNoBox)) && MeasNoBox.Text.Trim().Length > 0)
         {
