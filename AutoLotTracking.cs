@@ -9,6 +9,7 @@
 //          v2 | 2026-12-21 | R17: full-screen block (kapareho ng Shift handover): madilim na screen sa lahat ng monitor, topmost, laging may focus, naka-block ang Alt+F4 / Alt+Tab / Win key; ang card at ang laman ay hindi ginalaw
 //          v3 | 2026-12-22 | walang SKIP kapag LOT MEASUREMENT ang pinili
 //          v4 | 2026-12-22 | lockdown: tinanggal na ang SKIP; hindi sumasabay sa Shift handover dialog
+//          v5 | 2026-12-23 | dark na card, kapareho ng kulay ng Shift handover (kulay lang; walang binago sa daloy)
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -259,12 +260,12 @@ public sealed class AutoLotWindow : Window
         root.Children.Add(new TextBlock
         {
             Text = "AUTO LOT TRACKING", FontSize = 20, FontWeight = FontWeights.Bold,
-            Foreground = Res("InkBrush", Brushes.Black), Margin = new Thickness(0, 0, 0, 2),
+            Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 2),
         });
         root.Children.Add(new TextBlock
         {
             Text = $"Machine window: {machineWindowTitle}     Shift: {shift.Name} ({shift.DayKey})",
-            TextWrapping = TextWrapping.Wrap, Foreground = Res("MutedBrush", Brushes.Gray), Margin = new Thickness(0, 0, 0, 14),
+            TextWrapping = TextWrapping.Wrap, Foreground = Muted, Margin = new Thickness(0, 0, 0, 14),
         });
 
         // --- 1. ano ang sinusukat ---
@@ -282,7 +283,7 @@ public sealed class AutoLotWindow : Window
         _opPanel.Children.Add(new TextBlock
         {
             Text = "Type your full name, then press Enter. It cannot be empty. BMWW asks it only ONCE per shift; every lot you measure in this shift will use this name. It is asked again when the next shift starts.",
-            TextWrapping = TextWrapping.Wrap, Foreground = Res("MutedBrush", Brushes.Gray), Margin = new Thickness(0, 0, 0, 6),
+            TextWrapping = TextWrapping.Wrap, Foreground = Muted, Margin = new Thickness(0, 0, 0, 6),
         });
         StyleBox(_opBox);
         _opBox.MaxLength = 60;
@@ -294,7 +295,7 @@ public sealed class AutoLotWindow : Window
         _opSummary.Orientation = Orientation.Horizontal;
         _opSummary.Margin = new Thickness(0, 0, 0, 10);
         _opSummaryText.VerticalAlignment = VerticalAlignment.Center;
-        _opSummaryText.Foreground = Res("InkBrush", Brushes.Black);
+        _opSummaryText.Foreground = Brushes.White;
         _opSummaryText.FontWeight = FontWeights.SemiBold;
         _opSummary.Children.Add(_opSummaryText);
         var change = new Button { Content = "CHANGE", MinWidth = 80, MinHeight = 28, Margin = new Thickness(12, 0, 0, 0) };
@@ -320,6 +321,7 @@ public sealed class AutoLotWindow : Window
         _retryBox.Content = "Re-measure (the previous measurement of this lot failed with an error)";
         _retryBox.Margin = new Thickness(0, 12, 0, 0);
         _retryBox.Visibility = Visibility.Collapsed;
+        _retryBox.Foreground = Brushes.White;
         _barcodePanel.Children.Add(_retryBox);
         _barcodeBox.TextChanged += (_, _) =>
         {
@@ -332,7 +334,7 @@ public sealed class AutoLotWindow : Window
             Text = _last.Length > 0
                 ? $"Always scan the barcode, so we know the right bar is on the machine. Last lot: {_last} (measured {_lastCount}x). Same barcode = same lot continues. A different barcode = a new lot."
                 : "Scan the barcode of the lot. Always capital letters.",
-            TextWrapping = TextWrapping.Wrap, Foreground = Res("MutedBrush", Brushes.Gray), Margin = new Thickness(0, 10, 0, 0),
+            TextWrapping = TextWrapping.Wrap, Foreground = Muted, Margin = new Thickness(0, 10, 0, 0),
         });
         _lotPanel.Children.Add(_barcodePanel);
 
@@ -342,14 +344,15 @@ public sealed class AutoLotWindow : Window
         _lotPanel.Children.Add(back);
         root.Children.Add(_lotPanel);
 
-        _error.Foreground = Res("BadBrush", Brushes.Red);
+        _error.Foreground = Warn;
         _error.TextWrapping = TextWrapping.Wrap;
         _error.Margin = new Thickness(0, 10, 0, 0);
         root.Children.Add(_error);
 
         Content = new Border
         {
-            Background = Res("PanelBrush", Brushes.White), CornerRadius = new CornerRadius(14), Padding = new Thickness(14),
+            Background = new SolidColorBrush(Color.FromRgb(0x18, 0x21, 0x2C)), CornerRadius = new CornerRadius(14), Padding = new Thickness(14),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(0x2C, 0x3A, 0x4A)), BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             Child = new ScrollViewer
             {
@@ -581,9 +584,13 @@ public sealed class AutoLotWindow : Window
 
     // ---------- maliliit na gawa ng UI ----------
 
+    // kulay na kapareho ng ShiftLockWindow (Shift handover)
+    private static readonly Brush Muted = new SolidColorBrush(Color.FromRgb(0x9A, 0xA8, 0xB8));
+    private static readonly Brush Warn = new SolidColorBrush(Color.FromRgb(0xFF, 0xC8, 0x57));
+
     private static TextBlock Caption(string text) => new()
     {
-        Text = text, FontWeight = FontWeights.SemiBold, Foreground = Res("InkBrush", Brushes.Black), Margin = new Thickness(0, 0, 0, 6),
+        Text = text, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, Margin = new Thickness(0, 0, 0, 6),
     };
 
     private static void StyleBox(TextBox b)
@@ -620,5 +627,6 @@ public sealed class AutoLotWindow : Window
     private static void ApplyStyle(Button b, string key)
     {
         if (Application.Current.TryFindResource(key) is System.Windows.Style st) b.Style = st;
+        if (key == "GhostButton") b.Foreground = Brushes.White;
     }
 }
