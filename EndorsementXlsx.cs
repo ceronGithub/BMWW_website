@@ -1299,6 +1299,7 @@ public static class EndorsementXlsx
         // Per-machine LOT MEASURED at COMBINE LOT MEASUREMENT: Table Style Dark 7, center, fit to word.
         // May merged cell (DATE / WAFER / MACHINE / OPERATOR) kaya bawal ang totoong Excel Table: ginagaya ng TableDark7 ang itsura ng Dark 7.
         XlStyle.TableDark7(ws, headerRow, last, 1, cols, "LotMeasurement");
+        all.Style.Alignment.WrapText = true;          // wrap text ang Lot measurement table (ang ibang Excel na gumagamit ng TableDark7 ay hindi ginagalaw)
 
         if (autoFit)
             for (int c = 1; c <= cols; c++)
