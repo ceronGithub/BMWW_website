@@ -466,6 +466,7 @@ public sealed class LotGroupsView
         Col("REMARKS", nameof(LotRowVm.Note), 160, fill: true);
         Col("STATUS", nameof(LotRowVm.StatusText), 170);
         Col("TAG", nameof(LotRowVm.Tag), 130);
+        Col("TYPE", nameof(LotRowVm.Type), 80);
         // green = DONE, red = ONGOING (kapareho ng main table)
         grid.LoadingRow += (_, e) =>
         {

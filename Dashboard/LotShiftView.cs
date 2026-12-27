@@ -1345,6 +1345,7 @@ public sealed class LotShiftView
         var tagOptions = BaseTags.Concat(g.Rows.Select(r => r.Tag)).Where(t => t.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (!ViewOnly && onPick == null && !dialogEdit && !ViewerMode.BmwwViewer) grid.Columns.Add(ComboColumn("TAG", 190, _ => tagOptions, r => r.Tag, (r, v) => SetTagWithConflict(grid, r, v), modify));
         else Col("TAG", nameof(LotRowVm.Tag), 190);                   // layout 25: read-only sa table; MODIFY panel lang ang nag-eedit
+        Col("TYPE", nameof(LotRowVm.Type), 80);
         // S4-16: pagpili ng row = hihingin ang operator ng shift (isang beses lang)
         grid.SelectionChanged += (_, _) =>
         {

@@ -599,6 +599,7 @@
                                         </DataGridTextColumn.ElementStyle>
                                     </DataGridTextColumn>
                                     <DataGridTextColumn Header="TAG" Binding="{Binding Tag}" Width="Auto" MinWidth="130" CanUserSort="False"/>
+                                    <DataGridTextColumn Header="TYPE" Binding="{Binding Type}" Width="Auto" MinWidth="80" CanUserSort="False"/>
                                     <DataGridTextColumn Header="GROUP" Binding="{Binding Group}" Width="Auto" MinWidth="120" CanUserSort="False"/>
                                     <DataGridTemplateColumn Header="ACTIONS" Width="100" CanUserSort="False" Visibility="Collapsed">
                                         <DataGridTemplateColumn.CellTemplate>

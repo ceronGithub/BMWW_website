@@ -60,6 +60,7 @@ public class LotRowJson
     public string Project { get; set; } = "";
     public string ProjectModel { get; set; } = "";
     public string ProjectName { get; set; } = "";
+    public string Type { get; set; } = "";           // Auto lot tracking: LOT / TRIAL / MIT (galing sa BMWW)
     public string RecipeBar { get; set; } = "";      // LB / MB galing sa recipe (Long / Middle)
     public string? ImageFile { get; set; }           // larawang inattach ng user: [Server]\sender\[PC]\[Sender]\lot_tracking\images\[ImageFile]
     public DateTime? UpdatedAt { get; set; }         // huling pagbabago ng DATA file habang ONGOING ("updating" indicator)
@@ -528,6 +529,7 @@ public class LotRowVm
     public string Project { get; set; } = "";
     public string ProjectModel { get; set; } = "";
     public string ProjectName { get; set; } = "";
+    public string Type { get; set; } = "";           // Auto lot tracking: LOT / TRIAL / MIT (galing sa BMWW)
     public string RawBarcode { get; set; } = "";
     public bool NeedsBarcode { get; set; }             // BARCODE-01: walang barcode at walang override (NO BARCODE)
     public string OverrideReason { get; set; } = "";   // BARCODE-01: dahilan ng override (blangko = wala)
@@ -626,6 +628,7 @@ public class LotRowVm
             Project = r.Project ?? "",
             ProjectModel = r.ProjectModel ?? "",
             ProjectName = r.ProjectName ?? "",
+            Type = r.Type ?? "",
             ImagePath = image,
             UpdatedAt = r.UpdatedAt,
             AlarmAt = m.Ongoing is { UserInput: true } ? m.Ongoing.UpdatedAt : null,
