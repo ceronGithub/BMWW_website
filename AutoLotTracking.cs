@@ -10,6 +10,7 @@
 //          v3 | 2026-12-22 | walang SKIP kapag LOT MEASUREMENT ang pinili
 //          v4 | 2026-12-22 | lockdown: tinanggal na ang SKIP; hindi sumasabay sa Shift handover dialog
 //          v5 | 2026-12-23 | dark na card, kapareho ng kulay ng Shift handover (kulay lang; walang binago sa daloy)
+//          v6 | 2026-12-28 | bagong option: MIT MEASUREMENT (walang Operator / barcode); Remarks = DONE MIT MEASUREMENT kapag tapos
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -23,7 +24,7 @@ using System.Windows.Threading;
 namespace BMWW;
 
 /// <summary>Anong sinusukat: Lot (may Operator at Barcode), Trial (test, walang barcode) o Master (hindi Lot).</summary>
-public enum AutoLotMode { Lot, Trial, Master }
+public enum AutoLotMode { Lot, Trial, Master, Mit }
 
 /// <summary>Ang window ng machine software na nag-trigger ng prompt (at ang button na pipindutin pagkatapos).</summary>
 public sealed record AutoLotRequest(IntPtr Window, string Title, IntPtr Button);
@@ -268,6 +269,7 @@ public sealed class AutoLotWindow : Window
         _modePanel.Children.Add(_firstModeBtn);
         _modePanel.Children.Add(ModeButton("TRIAL MEASUREMENT  (test run, no barcode)", "GhostButton", () => Choose(AutoLotMode.Trial)));
         _modePanel.Children.Add(ModeButton("MASTER MEASUREMENT  (not a lot)", "GhostButton", () => Choose(AutoLotMode.Master)));
+        _modePanel.Children.Add(ModeButton("MIT MEASUREMENT", "GhostButton", () => Choose(AutoLotMode.Mit)));
         root.Children.Add(_modePanel);
 
         // --- 2. Lot: operator + barcode ---
@@ -436,7 +438,7 @@ public sealed class AutoLotWindow : Window
     {
         _error.Text = "";
         if (mode == AutoLotMode.Lot) { ShowLot(); return; }
-        Finish(new AutoLotResult(mode, "", "", false));          // Trial / Master: walang operator at barcode
+        Finish(new AutoLotResult(mode, "", "", false));          // Trial / Master / MIT: walang operator at barcode
     }
 
     private void ShowLot()

@@ -81,6 +81,7 @@ public class LotRow
     // BARCODE-01: dahilan ng OVERRIDE (walang barcode pero pinayagan ng user). Blangko = hindi nag-override.
     public string OverrideReason { get; set; } = "";
     public bool BarcodeExempt { get; set; }             // BARCODE-02: lumang UNKNOWN na lot (bago ang rule); hindi hinihingan ng barcode at kasama pa rin sa output
+    public bool IsMit { get; set; }                     // MIT MEASUREMENT (Auto lot tracking): Remarks = DONE MIT MEASUREMENT
     public DateTime? OverrideAt { get; set; }
     public string OverrideBy { get; set; } = "";        // "[PC] / [Windows user]"
     public DateTime Start { get; set; }
@@ -915,6 +916,7 @@ public static class LotTracker
 
     private const string RemarkDone = "DONE MEASUREMENT";
     private const string RemarkRemeasure = "FOR RE-MEASURE";
+    private const string RemarkMitDone = "DONE MIT MEASUREMENT";
     private const string RemarkRemeasureOld = "RE-MEASURE";      // dating text: awtomatiko rin, napapalitan ng bago
 
     /// <summary>
@@ -924,12 +926,12 @@ public static class LotTracker
     private static bool AutoRemark(LotRow row)
     {
         var current = row.Note ?? "";
-        if (current.Length > 0 && current != RemarkDone && current != RemarkRemeasure && current != RemarkRemeasureOld) return false;
+        if (current.Length > 0 && current != RemarkDone && current != RemarkRemeasure && current != RemarkRemeasureOld && current != RemarkMitDone) return false;
 
         string wanted = row.Status != LotConfig.Done ? ""
             : row.Tag.Length > 0 ? RemarkRemeasure
             : !row.Sliders.HasValue || row.SliderLive ? current
-            : row.Sliders.Value < LotConfig.IncompleteBelow ? RemarkRemeasure : RemarkDone;
+            : row.Sliders.Value < LotConfig.IncompleteBelow ? RemarkRemeasure : row.IsMit ? RemarkMitDone : RemarkDone;
         if (wanted == current) return false;
         row.Note = wanted;
         return true;

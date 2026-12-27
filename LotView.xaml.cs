@@ -383,6 +383,8 @@ public partial class LotView : UserControl
         {
             if (p.Mode == AutoLotMode.Lot && p.Operator.Length > 0) row.Operator = p.Operator;      // ang sagot ng operator ang masusunod sa bagong row
 
+            if (p.Mode == AutoLotMode.Mit) row.IsMit = true;                                         // para sa Remarks na DONE MIT MEASUREMENT
+
             // Re-measure (error): markahan ang nauna at pumalyang measurement ng parehong barcode bilang RETRY (hindi madoble sa lot)
             if (p.Mode == AutoLotMode.Lot && p.Retry && p.Barcode.Length > 0)
             {
@@ -401,6 +403,8 @@ public partial class LotView : UserControl
                 await ApplyBarcodeChoiceAsync(row, new BarcodeChoice(p.Barcode, null));
             else if (row.NeedsBarcode && p.Mode == AutoLotMode.Trial)
                 await ApplyBarcodeChoiceAsync(row, new BarcodeChoice(null, "Test / trial run"));
+            else if (row.NeedsBarcode && p.Mode == AutoLotMode.Mit)
+                await ApplyBarcodeChoiceAsync(row, new BarcodeChoice(null, "MIT measurement"));
             else
                 await AfterEditAsync();                // Operator lang ang nabago (o walang kailangan)
 
