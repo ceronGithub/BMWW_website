@@ -836,6 +836,8 @@ public partial class EndorsementView : UserControl
             if (isMaster) card.FailDetailMaster = " " + kpi.Sub; else card.FailDetailCalibration = " " + kpi.Sub;
         }
         card.MissingCalibration = string.Join(", ", EndorsementXlsx.MissingCalibration(m, InShift));
+        kMaster.Sub += EndorsementXlsx.EarlierNote(m, InShift, true);
+        kCal.Sub += EndorsementXlsx.EarlierNote(m, InShift, false);
         var single = EndorsementXlsx.SingleRecipe(m, InShift);
         if (single != null)
         {

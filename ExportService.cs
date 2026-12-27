@@ -213,6 +213,26 @@ public static class ExportService
         return result;
     }
 
+    /// <summary>Iisa ang file kada araw / shift / recipe, kaya itinatala ang Record ng bawat FAIL (isang linya, walang doble). Hindi nagta-throw.</summary>
+    private static void KeepFail(XLWorkbook workbook, string failPath)
+    {
+        try
+        {
+            if (!workbook.TryGetWorksheet("Correlation", out var ws)) return;
+            string record = "", status = "";
+            for (int r = 1; r <= 20; r++)
+            {
+                var label = ws.Cell(r, 1).GetString().Trim();
+                if (label == "Record") record = ws.Cell(r, 2).GetString().Trim();
+                if (label == "Status") status = ws.Cell(r, 2).GetString().Trim();
+            }
+            if (record.Length == 0 || !status.Contains("FAIL", StringComparison.OrdinalIgnoreCase)) return;
+            if (File.Exists(failPath) && File.ReadAllLines(failPath).Contains(record)) return;
+            File.AppendAllLines(failPath, new[] { record });
+        }
+        catch (Exception ex) { ErrorTrap.Log("Keep FAIL history", ex); }
+    }
+
     private static ExportResult Write(AppSettings s, string topFolder, string kind, DateTime date, string shiftName,
         XLWorkbook workbook, byte[]? mainPng, byte[]? comparePng, string recipe = "")
     {
@@ -236,6 +256,7 @@ public static class ExportService
                 Directory.CreateDirectory(dir);
 
                 var path = Path.Combine(dir, baseName + FileExtension);
+                if (topFolder == CorrelFolder) KeepFail(workbook, Path.Combine(dir, baseName + ".fails"));   // bago mapatungan ang file
                 workbook.SaveAs(path);
                 result.Files.Add(path);
 

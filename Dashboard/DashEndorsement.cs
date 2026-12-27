@@ -398,6 +398,8 @@ public static class DashEndorsement
             card.FailDetailMaster = CombineRecipes(m.SenderDir, "Master", InShift, kMaster);
             card.FailDetailCalibration = CombineRecipes(m.SenderDir, "Calibration", InShift, kCal);
             card.MissingCalibration = NoCalibration(m.SenderDir, InShift);
+            kMaster.Sub += EarlierNote(m.SenderDir, "Master", InShift);
+            kCal.Sub += EarlierNote(m.SenderDir, "Calibration", InShift);
         }
 
         var kWorst = new EndorsementKpi { Label = "WORST SLIDER", Brush = Res("MutedBrush"), Sub = "No Master reading" };
@@ -441,6 +443,25 @@ public static class DashEndorsement
         }
         catch (Exception ex) { DashLog.Error("Recipe status " + senderDir, ex); }
         return "";
+    }
+
+    /// <summary>Bilang ng naunang FAIL (.fails katabi ng xlsx) na napatungan ng bagong sukat sa shift.</summary>
+    private static string EarlierNote(string senderDir, string kind, Func<DateTime?, bool> inShift)
+    {
+        try
+        {
+            var dir = Path.Combine(senderDir, "Correlation", kind);
+            if (!Directory.Exists(dir)) return "";
+            int n = 0;
+            foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*.fails", SearchOption.AllDirectories))
+            {
+                var xlsx = Path.ChangeExtension(f.FullName, ".xlsx");
+                if (!File.Exists(xlsx) || !inShift(File.GetLastWriteTime(xlsx))) continue;
+                n += Math.Max(0, File.ReadAllLines(f.FullName).Count(l => l.Trim().Length > 0) - (CorrelStatus(xlsx).Contains("FAIL") ? 1 : 0));
+            }
+            return n == 0 ? "" : "   |   " + n + " earlier FAIL";
+        }
+        catch (Exception ex) { DashLog.Error("Earlier FAIL " + senderDir, ex); return ""; }
     }
 
     private static string CorrelStatus(string path)

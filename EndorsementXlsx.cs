@@ -135,6 +135,13 @@ public static class EndorsementXlsx
             if (masterAll != null) summary.Cell(sumRow, 4).Value = masterAll;
             if (calAll != null) summary.Cell(sumRow, 5).Value = calAll;
             if (masterAll != null || calAll != null) summary.Range(sumRow, 4, sumRow, 5).Style.Alignment.WrapText = true;
+            foreach (var (col, isMaster) in new[] { (4, true), (5, false) })
+            {
+                var note = EarlierNote(m, InShift, isMaster);
+                if (note.Length == 0) continue;
+                summary.Cell(sumRow, col).Value = summary.Cell(sumRow, col).GetString() + note;
+                summary.Cell(sumRow, col).Style.Alignment.WrapText = true;
+            }
             summary.Cell(sumRow, 6).Value = lots.Count(r => r.Status == LotConfig.Ongoing);
             summary.Cell(sumRow, 7).Value = lots.Count(r => r.Status == LotConfig.Done);
             summary.Cell(sumRow, 8).Value = RecipesText(m, InShift);                    // Sheet5: recipe ng Master / Calibration sa shift (sa dulo para hindi magalaw ang ibang column)
@@ -436,6 +443,16 @@ public static class EndorsementXlsx
         return pass == runs.Count ? "PASS (" + pass + " recipes)" : "NOT RATED (" + (runs.Count - pass) + " of " + runs.Count + " recipes)";
     }
 
+    /// <summary>"   |   1 earlier FAIL (recipe)" kapag may naunang FAIL sa shift na napatungan ng bagong sukat; blangko kung wala.</summary>
+    internal static string EarlierNote(EndorsementMachine m, Func<DateTime?, bool> inShift, bool master)
+    {
+        var hit = CurrentRuns(m, inShift)
+            .Where(r => (master ? RunMasterIn(m, r, inShift) : RunCalIn(m, r, inShift)) && (master ? r.MasterEarlierFails : r.CalEarlierFails) > 0).ToList();
+        if (hit.Count == 0) return "";
+        var names = string.Join(", ", hit.Select(r => r.Recipe).Where(n => n.Length > 0));
+        return "   |   " + hit.Sum(r => master ? r.MasterEarlierFails : r.CalEarlierFails) + " earlier FAIL" + (names.Length > 0 ? " (" + names + ")" : "");
+    }
+
     /// <summary>Recipe na may Master pero walang Calibration sa shift (kapag 2+ recipe lang).</summary>
     internal static List<string> MissingCalibration(EndorsementMachine m, Func<DateTime?, bool> inShift)
     {
@@ -540,12 +557,12 @@ public static class EndorsementXlsx
         var masterAll = RecipeStatus(m, inShift, true);
         if (masterAll != null) { masterText = masterAll; masterIn = true; }
         var masterUp = masterText.ToUpperInvariant();
-        Chip(ws, 3, 1, 3, "Master: " + masterText,
+        Chip(ws, 3, 1, 3, "Master: " + masterText + EarlierNote(m, inShift, true),
             !masterIn ? yellow : masterUp.Contains("FAIL") ? red : masterUp.Contains("PASS") ? green : yellow,
             !masterIn ? Warn : masterUp.Contains("FAIL") ? Bad : masterUp.Contains("PASS") ? Ok : Warn);
         var calAll = RecipeStatus(m, inShift, false);
         var calText = calAll ?? (!calIn || m.Status == null ? "none in this shift" : m.Status.LastCalibrationPass ? "PASS" : "FAIL");
-        Chip(ws, 3, 4, 7, "Calibration: " + calText,
+        Chip(ws, 3, 4, 7, "Calibration: " + calText + EarlierNote(m, inShift, false),
             calText.StartsWith("FAIL") ? red : calText.StartsWith("PASS") ? green : calText.StartsWith("none") ? gray : yellow,
             calText.StartsWith("FAIL") ? Bad : calText.StartsWith("PASS") ? Ok : calText.StartsWith("none") ? Gray : Warn);
         int done = lots.Count(r => r.Status == LotConfig.Done), ongoing = lots.Count(r => r.Status == LotConfig.Ongoing);
@@ -553,7 +570,7 @@ public static class EndorsementXlsx
         int issues = MachineIssues(m, inShift).Count;
         Chip(ws, 3, 11, Cols, issues > 0 ? "Attention: " + issues : "Attention: none", issues > 0 ? red : green, issues > 0 ? Bad : Ok);
         ws.Row(3).Height = 24;
-        if (masterAll != null || calAll != null)        // mahaba ang may pangalan ng recipe
+        if (masterAll != null || calAll != null || EarlierNote(m, inShift, true).Length + EarlierNote(m, inShift, false).Length > 0)        // mahaba ang may pangalan ng recipe
         {
             ws.Range(3, 1, 3, 7).Style.Alignment.WrapText = true;
             ws.Row(3).Height = 36;

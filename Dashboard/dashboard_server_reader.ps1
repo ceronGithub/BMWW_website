@@ -138,6 +138,10 @@ function Sync-Newest([string]$srcDir, [string]$dstDir) {
         $p = Get-ChildItem -LiteralPath $srcDir -Filter *.png  -File | Where-Object { $_.Name -notlike '*-compare.png' } | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
         foreach ($f in @($x, $p)) {
             if ($f) { $keepNames[$f.Name.ToLowerInvariant()] = $true; $n += Sync-File $f.FullName (Join-Path $dstDir $f.Name) }
+            if ($f) {       # history ng naunang FAIL na katabi ng xlsx
+                $fails = [System.IO.Path]::ChangeExtension($f.FullName, '.fails')
+                if (Test-Path -LiteralPath $fails) { $n += Sync-File $fails (Join-Path $dstDir ([System.IO.Path]::GetFileName($fails))) }
+            }
         }
     }
     if ((Test-Path -LiteralPath $srcDir) -and (Test-Path -LiteralPath $dstDir)) {

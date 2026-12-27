@@ -58,6 +58,7 @@ public class RecipeRun
     public string? MasterFile { get; set; }
     public string MasterRecord { get; set; } = "";
     public string MasterStatus { get; set; } = "";
+    public int MasterEarlierFails { get; set; }
     public List<MasterReadingRow> MasterRows { get; set; } = new();
 
     public string? CalImage { get; set; }
@@ -65,6 +66,7 @@ public class RecipeRun
     public string? CalFile { get; set; }
     public string CalRecord { get; set; } = "";
     public string CalStatus { get; set; } = "";
+    public int CalEarlierFails { get; set; }
     public List<MasterReadingRow> CalRows { get; set; } = new();
 
     // Sheet5 #177: Trend, Master trend at Repeatability ng recipe na ito (galing sa subfolder / file na may @recipe)
@@ -260,14 +262,23 @@ public static class EndorsementLoader
                         sig.Append(xlsx).Append('|').Append(new FileInfo(xlsx).LastWriteTimeUtc.Ticks).Append(';');
                         EndorsementXlsx.ReadCorrelFull(xlsx, out record, out status, rows);
                     }
+                    int earlier = 0;                 // naunang FAIL na napatungan ng sukat na ito
+                    var fails = Path.ChangeExtension(png.FullName, ".fails");
+                    if (File.Exists(fails))
+                    {
+                        sig.Append(fails).Append('|').Append(new FileInfo(fails).LastWriteTimeUtc.Ticks).Append(';');
+                        earlier = Math.Max(0, File.ReadAllLines(fails).Count(l => l.Trim().Length > 0) - (status.Contains("FAIL", StringComparison.OrdinalIgnoreCase) ? 1 : 0));
+                    }
                     if (kv.Key.Kind == "Master")
                     {
+                        run.MasterEarlierFails = earlier;
                         run.MasterImage = png.FullName; run.MasterTime = png.LastWriteTime;
                         run.MasterFile = File.Exists(xlsx) ? xlsx : null;
                         run.MasterRecord = record; run.MasterStatus = status; run.MasterRows = rows;
                     }
                     else
                     {
+                        run.CalEarlierFails = earlier;
                         run.CalImage = png.FullName; run.CalTime = png.LastWriteTime;
                         run.CalFile = File.Exists(xlsx) ? xlsx : null;
                         run.CalRecord = record; run.CalStatus = status; run.CalRows = rows;

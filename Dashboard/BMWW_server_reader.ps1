@@ -159,6 +159,9 @@ function Sync-Newest([string]$srcDir, [string]$dstDir) {
                 $rel = $f.FullName.Substring($srcRoot.Length)
                 $keepRel[$rel.ToLowerInvariant()] = $true
                 $n += Sync-File $f.FullName (Join-Path $dstDir $rel)
+                # history ng naunang FAIL na katabi ng xlsx
+                $fails = [System.IO.Path]::ChangeExtension($f.FullName, '.fails')
+                if (Test-Path -LiteralPath $fails) { $n += Sync-File $fails (Join-Path $dstDir ([System.IO.Path]::ChangeExtension($rel, '.fails'))) }
             }
         }
     }
