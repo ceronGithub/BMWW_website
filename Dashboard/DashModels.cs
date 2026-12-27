@@ -125,6 +125,9 @@ public class DashResult
 
 public class DashMachine
 {
+    /// <summary>All recipes: lahat ng nasukat na Master at Calibration (pinakabago muna). Blangko kapag may piniling recipe.</summary>
+    public List<DashResult> AllResults { get; set; } = new();
+
     public string Pc { get; set; } = "";
     public string Sender { get; set; } = "";
     public StatusJson? Status { get; set; }
@@ -385,7 +388,7 @@ public class ResultRow
         var status = string.IsNullOrWhiteSpace(r.Status) ? "NO DATA" : r.Status.Trim().ToUpperInvariant();
         return new ResultRow
         {
-            Key = m.Name + "|" + r.Kind,
+            Key = m.Name + "|" + r.Kind + "|" + r.FilePath,
             Machine = m.Name,
             Kind = r.Kind,
             Status = status,

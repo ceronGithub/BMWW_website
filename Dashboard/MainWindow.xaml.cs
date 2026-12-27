@@ -542,6 +542,28 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _doneTimer = new() { Interval = TimeSpan.FromSeconds(30) };
     private bool _doneTimerHooked;
 
+    // Machine na may tumatakbong measurement -> klase nito (para sa tunog + boses kapag natapos)
+    private readonly Dictionary<string, string> _voiceRunning = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Tapos = sariwa pa ang heartbeat ng BMWW pero wala nang ongoing. Ang stale / naputol na heartbeat ay hindi "tapos".</summary>
+    private void AnnounceFinished(DashSnapshot snap)
+    {
+        foreach (var m in snap.Machines)
+        {
+            var kind = m.OngoingKind;
+            if (kind.Length > 0)
+            {
+                if (kind != "Measurement" || !_voiceRunning.ContainsKey(m.Name)) _voiceRunning[m.Name] = kind;
+            }
+            else if (m.Ongoing != null && (DateTime.Now - m.Ongoing.UpdatedAt).TotalSeconds < 60 && _voiceRunning.Remove(m.Name, out var done))
+            {
+                if (!_settings.AlertSound) continue;
+                var what = done == "Master or Calibration" || done == "Measurement" ? "Measurement" : done + " measurement";
+                BMWW.VoiceAnnouncer.Say(System.Media.SystemSounds.Asterisk, what + " is done on " + m.Sender + ".");
+            }
+        }
+    }
+
     private void HandleOngoing(DashSnapshot snap)
     {
         // S6-01: kasama ang machine na may bukas na Alarm window (kailangan ng user) kahit anong klase ng measurement
@@ -550,6 +572,7 @@ public partial class MainWindow : Window
         var key = string.Join("|", current.Select(c => c.Name + ":" + c.Kind + (c.Needs ? "!" + c.Window : "") + "#" + c.Detail).OrderBy(x => x));
         if (key == _ongoingKey) return;
         _ongoingKey = key;
+        AnnounceFinished(snap);
 
         var now = current.Select(c => c.Name + ":" + c.Kind).ToHashSet();
         var started = current.Where(c => !_ongoingSet.Contains(c.Name + ":" + c.Kind)).ToList();
@@ -696,13 +719,16 @@ public partial class MainWindow : Window
         {
             machines.Add(MachineRow.From(m));
 
-            foreach (var r in light ? Array.Empty<DashResult?>() : new[] { m.Master, m.Calibration })
+            var shown = m.AllResults.Count > 0 ? m.AllResults.ToArray() : new[] { m.Master, m.Calibration };     // All recipes = lahat ng nasukat
+            foreach (var r in light ? Array.Empty<DashResult?>() : shown)
             {
                 if (r == null) continue;
                 var row = ResultRow.From(m, r);
-                AttachChart(row, m, r.Kind == "Master" ? ImgKeys.MasterChart : ImgKeys.CalibrationChart);
+                bool newest = r.FilePath == m.Master?.FilePath || r.FilePath == m.Calibration?.FilePath;
+                if (newest) AttachChart(row, m, r.Kind == "Master" ? ImgKeys.MasterChart : ImgKeys.CalibrationChart);      // ang png ay sa pinakabago lang
+                else row.ChartNote = "Not enough readings in this file to draw a chart.";
                 results.Add(row);
-                if (row.Status == "FAIL" || row.Status == "WARNING") issues++;
+                if (newest && (row.Status == "FAIL" || row.Status == "WARNING")) issues++;      // KPI: pinakabago lang, gaya ng dati
             }
 
             if (m.Lots != null)

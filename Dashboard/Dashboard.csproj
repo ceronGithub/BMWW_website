@@ -32,6 +32,8 @@
     <!-- S4-24: credits strip (code lang; naka-link, hindi kinopya) -->
     <Compile Include="..\CreditsBar.cs" Link="CreditsBar.cs" />
     <Compile Include="..\ButtonIcons.cs" Link="ButtonIcons.cs" />
+    <!-- Tunog + boses kapag tapos na ang measurement (naka-link, hindi kinopya) -->
+    <Compile Include="..\VoiceAnnouncer.cs" Link="VoiceAnnouncer.cs" />
     <Compile Include="..\CorrelChart.cs" Link="CorrelChart.cs" />
     <Compile Include="..\EndorsementAttention.cs" Link="EndorsementAttention.cs" />
     <Compile Include="..\ShiftHandover.cs" Link="ShiftHandover.cs" />

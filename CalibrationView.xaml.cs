@@ -318,7 +318,7 @@ public partial class CalibrationView : UserControl
         // Correl = auto na rin ang compare vs previous (kasama na sa export)
         if (_latest != null && _compare == null) await RunCompareAsync();
 
-        if (_latest != null) CorrelExport_Click(this, new RoutedEventArgs());
+        if (_latest != null) { CorrelExport_Click(this, new RoutedEventArgs()); VoiceAnnouncer.Result("Calibration", _latest.Status); }
         else ErrorTrap.Log("Auto calibration correl", new Exception("No result: " + CorrelStatus.Text));
     }
 

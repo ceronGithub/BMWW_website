@@ -22,6 +22,8 @@ public class DashLoader
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     private readonly Dictionary<string, DashMachine> _cache = new(StringComparer.OrdinalIgnoreCase);
+    // All recipes: nabasa nang Master / Calibration xlsx (path -> oras ng file + result), para hindi binabasa ulit ang hindi nagbago
+    private readonly Dictionary<string, (long Ticks, DashResult Result)> _results = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DateTime> _slowAt = new(StringComparer.OrdinalIgnoreCase);   // kailan huling sinuri ang mabibigat na file
 
     // Status / ongoing / lot ay sinusuri kada refresh (mabilis lumabas sa Dashboard);
@@ -112,8 +114,14 @@ public class DashLoader
         // All recipes (combined): ang master_trend.xlsx ng bawat recipe folder (kasama ang (no recipe)) ay pinagsasama sa isang chart
         var combined = string.Equals(DashRecipe.Chosen, DashRecipe.All, StringComparison.Ordinal) ? DashRecipe.MasterTrendFiles(trendDir) : new List<(string Recipe, FileInfo File)>();
 
+        // All recipes: lahat ng Master / Calibration xlsx, hindi lang ang pinakabago
+        var allFiles = new List<(string Kind, FileInfo File)>();
+        if (string.Equals(DashRecipe.Chosen, DashRecipe.All, StringComparison.Ordinal))
+            foreach (var kind in new[] { "Master", "Calibration" })
+                allFiles.AddRange(AllXlsx(Path.Combine(senderDir, "Correlation", kind)).Select(f => (kind, f)));
+
         var sig = new StringBuilder();
-        foreach (var f in new FileInfo?[] { masterFile, calFile, trendXlsx, latestXlsx }.Concat(combined.Select(cf => (FileInfo?)cf.File)).Concat(imageFiles.Select(i => i.File)))
+        foreach (var f in allFiles.Select(a => (FileInfo?)a.File).Concat(new FileInfo?[] { masterFile, calFile, trendXlsx, latestXlsx }).Concat(combined.Select(cf => (FileInfo?)cf.File)).Concat(imageFiles.Select(i => i.File)))
             if (f != null && f.Exists) sig.Append(f.FullName).Append('|').Append(f.LastWriteTimeUtc.Ticks).Append(';');
         var slow = sig.ToString();
         _slowAt[senderDir] = DateTime.UtcNow;
@@ -181,9 +189,23 @@ public class DashLoader
                 : $"Cannot read any data point from {trendXlsx.FullName} (see dashboard.log).";
         foreach (var (caption, file) in imageFiles)
             if (file != null && file.Exists) m.Images.Add(DashImageLoader.Read(caption, file.FullName));
+        bool anyReadFailed = false;
+        foreach (var (kind, file) in allFiles)
+        {
+            var ticks = file.LastWriteTimeUtc.Ticks;
+            DashResult result;
+            if (_results.TryGetValue(file.FullName, out var hit) && hit.Ticks == ticks) result = hit.Result;
+            else
+            {
+                result = ReadResult(file, kind);
+                if (result.ReadFailed) { anyReadFailed = true; continue; }
+                _results[file.FullName] = (ticks, result);
+            }
+            if (result.Rows.Count > 0 || result.Status.Length > 0) m.AllResults.Add(result);      // walang "Correlation" sheet = hindi result
+        }
         // Sheet 3 #7: kapag hindi nabasa ang Master / Calibration xlsx (naka-lock habang sinusulat), huwag itong i-cache bilang "walang laman":
         // ibang signature para mabasa ulit sa susunod, at ibang signature rin ang kapag nabasa na para mag-update ang screen.
-        if (m.Master?.ReadFailed == true || m.Calibration?.ReadFailed == true)
+        if (anyReadFailed || m.Master?.ReadFailed == true || m.Calibration?.ReadFailed == true)
         {
             m.SlowSignature = slow + "|retry";
             m.Signature = fast + m.SlowSignature;
@@ -237,6 +259,13 @@ public class DashLoader
             .OrderByDescending(f => f.LastWriteTimeUtc)
             .FirstOrDefault();
     }
+
+    /// <summary>Lahat ng result xlsx sa folder, pinakabago muna.</summary>
+    private static List<FileInfo> AllXlsx(string dir) =>
+        !Directory.Exists(dir) ? new() : new DirectoryInfo(dir).EnumerateFiles("*.xlsx", SearchOption.AllDirectories)
+            .Where(f => !f.Name.StartsWith("~$", StringComparison.Ordinal))
+            .OrderByDescending(f => f.LastWriteTimeUtc)
+            .ToList();
 
     private static FileInfo? Newest(string dir, string recipe = "")
     {
