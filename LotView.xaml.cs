@@ -383,7 +383,7 @@ public partial class LotView : UserControl
         {
             if (p.Mode == AutoLotMode.Lot && p.Operator.Length > 0) row.Operator = p.Operator;      // ang sagot ng operator ang masusunod sa bagong row
 
-            if (p.Mode == AutoLotMode.Mit) row.IsMit = true;                                         // para sa Remarks na DONE MIT MEASUREMENT
+            row.Type = p.Mode.ToString().ToUpperInvariant();                                          // TYPE column: LOT / TRIAL / MIT
 
             // Re-measure (error): markahan ang nauna at pumalyang measurement ng parehong barcode bilang RETRY (hindi madoble sa lot)
             if (p.Mode == AutoLotMode.Lot && p.Retry && p.Barcode.Length > 0)

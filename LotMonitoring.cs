@@ -22,7 +22,7 @@ public static class LotMonitoringExport
     public static readonly string[] Headers =
     {
         "DATE", "LOT UNIT", "WAFER", "ROWBAR NO.", "BLOCK", "MACHINE NAME", "RECEIVE TIME", "END TIME",
-        "BARCODE", "OPERATOR", "BAR TYPE", "REMARKS", "STATUS", "TAG", "MASTER UNIT", "PROJECT", "PROJECT MODEL", "PROJECT NAME",
+        "BARCODE", "OPERATOR", "BAR TYPE", "REMARKS", "STATUS", "TAG", "MASTER UNIT", "PROJECT", "PROJECT MODEL", "PROJECT NAME", "TYPE",
     };
 
     /// <summary>True kapag may lot_monitoring file na hindi naisulat sa huling Save (hal. nakabukas sa Excel): uulitin ng LotView.</summary>
@@ -38,7 +38,7 @@ public static class LotMonitoringExport
     private static string[] Values(LotRow r) => new[]
     {
         r.DateText, r.LotUnit, r.Wafer, r.RowbarNo, r.Block, r.MachineText, r.StartText, r.EndText,
-        r.BarcodeText, r.Operator, r.BarTypeText, r.Note, r.StatusText, r.TagText, r.MuText, r.Project, r.ProjectModel, r.ProjectName,
+        r.BarcodeText, r.Operator, r.BarTypeText, r.Note, r.StatusText, r.TagText, r.MuText, r.Project, r.ProjectModel, r.ProjectName, r.Type,
     };
 
     /// <summary>Isulat sa Saving path at Server path. Ang rows ay kopya (snapshot) na galing sa UI thread.</summary>
@@ -166,7 +166,7 @@ public static class GroupLotMonitoringExport
 
     public static readonly string[] Headers =
     {
-        "DATE", "WAFER", "BAR CODE", "ROWBAR", "BLOCK", "BAR TYPE", "START", "END", "MACHINE", "OPERATOR", "STATUS", "TAG", "REMARKS", "MASTER UNIT", "PROJECT", "PROJECT MODEL", "PROJECT NAME",
+        "DATE", "WAFER", "BAR CODE", "ROWBAR", "BLOCK", "BAR TYPE", "START", "END", "MACHINE", "OPERATOR", "STATUS", "TAG", "REMARKS", "MASTER UNIT", "PROJECT", "PROJECT MODEL", "PROJECT NAME", "TYPE",
     };
 
     private static readonly Dictionary<string, string> _cache = new(StringComparer.OrdinalIgnoreCase);
@@ -213,7 +213,7 @@ public static class GroupLotMonitoringExport
 
     private static string[] Values(LotRow r) => new[]
     {
-        r.DateText, r.Wafer, r.BarcodeText, r.RowbarNo, r.Block, r.BarTypeText, r.StartText, r.EndText, r.MachineText, r.Operator, r.StatusText, r.TagText, r.Note ?? "", r.MuText, r.Project, r.ProjectModel, r.ProjectName,
+        r.DateText, r.Wafer, r.BarcodeText, r.RowbarNo, r.Block, r.BarTypeText, r.StartText, r.EndText, r.MachineText, r.Operator, r.StatusText, r.TagText, r.Note ?? "", r.MuText, r.Project, r.ProjectModel, r.ProjectName, r.Type,
     };
 
     /// <summary>Key ng group: "yyyy-MM-dd_Shift_LotUnit_Machine" (ligtas sa filename).</summary>
@@ -377,6 +377,7 @@ public static class GroupLotMonitoringExport
             ws.Cell(row, 15).Value = r.Project;
             ws.Cell(row, 16).Value = r.ProjectModel;
             ws.Cell(row, 17).Value = r.ProjectName;
+            ws.Cell(row, 18).Value = r.Type;
         }
 
         var all = ws.Range(top, 1, Math.Max(top, first + n - 1), Headers.Length);

@@ -265,6 +265,7 @@
                             </DataGridTextColumn.ElementStyle>
                         </DataGridTextColumn>
                         <DataGridTextColumn Header="TAG" Binding="{Binding TagText}" Width="*" MinWidth="80" CanUserSort="False"/>
+                        <DataGridTextColumn Header="TYPE" Binding="{Binding Type}" Width="Auto" MinWidth="80" CanUserSort="False"/>
                     </DataGrid.Columns>
                 </DataGrid>
             </Border>

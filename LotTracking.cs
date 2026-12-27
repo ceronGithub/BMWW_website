@@ -81,7 +81,7 @@ public class LotRow
     // BARCODE-01: dahilan ng OVERRIDE (walang barcode pero pinayagan ng user). Blangko = hindi nag-override.
     public string OverrideReason { get; set; } = "";
     public bool BarcodeExempt { get; set; }             // BARCODE-02: lumang UNKNOWN na lot (bago ang rule); hindi hinihingan ng barcode at kasama pa rin sa output
-    public bool IsMit { get; set; }                     // MIT MEASUREMENT (Auto lot tracking): Remarks = DONE MIT MEASUREMENT
+    public string Type { get; set; } = "";              // Auto lot tracking: LOT / TRIAL / MIT (blangko = walang sagot sa prompt)
     public DateTime? OverrideAt { get; set; }
     public string OverrideBy { get; set; } = "";        // "[PC] / [Windows user]"
     public DateTime Start { get; set; }
@@ -917,6 +917,7 @@ public static class LotTracker
     private const string RemarkDone = "DONE MEASUREMENT";
     private const string RemarkRemeasure = "FOR RE-MEASURE";
     private const string RemarkMitDone = "DONE MIT MEASUREMENT";
+    private const string RemarkTrialDone = "DONE TRIAL MEASUREMENT";
     private const string RemarkRemeasureOld = "RE-MEASURE";      // dating text: awtomatiko rin, napapalitan ng bago
 
     /// <summary>
@@ -926,12 +927,12 @@ public static class LotTracker
     private static bool AutoRemark(LotRow row)
     {
         var current = row.Note ?? "";
-        if (current.Length > 0 && current != RemarkDone && current != RemarkRemeasure && current != RemarkRemeasureOld && current != RemarkMitDone) return false;
+        if (current.Length > 0 && current != RemarkDone && current != RemarkRemeasure && current != RemarkRemeasureOld && current != RemarkMitDone && current != RemarkTrialDone) return false;
 
         string wanted = row.Status != LotConfig.Done ? ""
             : row.Tag.Length > 0 ? RemarkRemeasure
             : !row.Sliders.HasValue || row.SliderLive ? current
-            : row.Sliders.Value < LotConfig.IncompleteBelow ? RemarkRemeasure : row.IsMit ? RemarkMitDone : RemarkDone;
+            : row.Sliders.Value < LotConfig.IncompleteBelow ? RemarkRemeasure : row.Type == "MIT" ? RemarkMitDone : row.Type == "TRIAL" ? RemarkTrialDone : RemarkDone;
         if (wanted == current) return false;
         row.Note = wanted;
         return true;
@@ -1109,14 +1110,14 @@ public static class LotTracker
     public static string ToCsv(IEnumerable<LotRow> rows)
     {
         var sb = new StringBuilder();
-        sb.AppendLine("Source,Barcode,NoBarcode,Start,End,Status,Tag,Group,Average,Note,Wafer,Rowbar,Block,Sliders,Operator,BarType,Machine,MeasNo,Project,ProjectModel,ProjectName");
+        sb.AppendLine("Source,Barcode,NoBarcode,Start,End,Status,Tag,Group,Average,Note,Wafer,Rowbar,Block,Sliders,Operator,BarType,Machine,MeasNo,Project,ProjectModel,ProjectName,Type");
         foreach (var r in rows.OrderByDescending(x => x.Start))
         {
             sb.AppendLine(string.Join(",",
                 Csv(r.Source), Csv(r.Barcode), r.Unknown ? "YES" : "", Csv(r.StartText), Csv(r.EndText),
                 Csv(r.Status), Csv(r.Tag), Csv(r.Group), Csv(r.AverageText), Csv(r.Note),
                 Csv(r.Wafer), Csv(r.RowbarNo), Csv(r.Block), Csv(r.SliderText),
-                Csv(r.Operator), Csv(r.BarTypeText), Csv(r.MachineText), r.MeasNoText, Csv(r.Project), Csv(r.ProjectModel), Csv(r.ProjectName)));
+                Csv(r.Operator), Csv(r.BarTypeText), Csv(r.MachineText), r.MeasNoText, Csv(r.Project), Csv(r.ProjectModel), Csv(r.ProjectName), Csv(r.Type)));
         }
         return sb.ToString();
     }
