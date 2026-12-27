@@ -156,7 +156,7 @@ public sealed class BarcodeRequiredWindow : Window
 
         Content = root;
         Closing += (_, e) => { if (!_allowClose) e.Cancel = true; };      // walang paraan para isara nang hindi naaayos
-        Loaded += (_, _) => { SystemSounds.Exclamation.Play(); Flash(); };        // paalala lang; walang Activate()
+        Loaded += (_, _) => { if (VoiceAnnouncer.SoundOn) SystemSounds.Exclamation.Play(); Flash(); };        // paalala lang; walang Activate()
         Activated += (_, _) => _barcodeBox.Focus();                                // ang operator mismo ang nag-click: ngayon lang kukunin ang focus
     }
 

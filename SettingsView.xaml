@@ -432,6 +432,15 @@
                     </StackPanel>
                 </Border>
 
+                <!-- Sound at voice -->
+                <TextBlock Text="Sound and voice" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
+                <Border Style="{StaticResource Sheet}">
+                    <StackPanel Margin="16,12">
+                        <CheckBox x:Name="SoundOnBox" Content="Sound ON (beep)"/>
+                        <CheckBox x:Name="VoiceOnBox" Content="Voice ON (spoken announcement)" Margin="0,8,0,0"/>
+                    </StackPanel>
+                </Border>
+
                 <!-- Cleanup -->
                 <TextBlock Text="Cleanup" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
                 <TextBlock Text="Deletes old export files (Correlation, Repeatability and dated Trend exports) older than the days below. It never touches the Data sources, the settings, machine status, master unit, master_trend or trend_latest. Lot tracking only loses its DONE rows older than the days below (ongoing rows are never removed). Off until you turn it on. The Saving path and the Server path are cleaned separately and every deleted file is logged in the cleanup folder."

@@ -44,6 +44,8 @@ public partial class SettingsWindow : Window
         ShowGamesBox.IsChecked = current.ShowGames;
         FocusBox.SelectedIndex = current.Focus == "BMWW" ? 1 : current.Focus == "CLO1A" ? 2 : 0;     // FOCUS-01
         NoPopupBox.IsChecked = current.NoPopup;                                                        // NOPOPUP-01
+        SoundBox.IsChecked = current.AlertSound;
+        VoiceBox.IsChecked = current.AlertVoice;
 
         Result = new DashSettings
         {
@@ -52,6 +54,8 @@ public partial class SettingsWindow : Window
             ShowGames = current.ShowGames,
             Focus = current.Focus,
             NoPopup = current.NoPopup,
+            AlertSound = current.AlertSound,
+            AlertVoice = current.AlertVoice,
             GamesPasswordSalt = current.GamesPasswordSalt,
             GamesPasswordHash = current.GamesPasswordHash,
         };
@@ -506,6 +510,8 @@ public partial class SettingsWindow : Window
         Result.ShowGames = ShowGamesBox.IsChecked == true;
         Result.Focus = FocusBox.SelectedIndex == 1 ? "BMWW" : FocusBox.SelectedIndex == 2 ? "CLO1A" : "Off";     // FOCUS-01
         Result.NoPopup = NoPopupBox.IsChecked == true;                                                          // NOPOPUP-01
+        Result.AlertSound = SoundBox.IsChecked == true;
+        Result.AlertVoice = VoiceBox.IsChecked == true;
         DialogResult = true;
     }
 

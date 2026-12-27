@@ -184,6 +184,8 @@ public partial class SettingsView : UserControl
         AutoContinueButtonsBox.Text = s.AutoContinueButtons ?? "";
         AutoLotWindowsBox.Text = s.AutoLotWindows ?? "";
         AutoLotButtonsBox.Text = s.AutoLotButtons ?? "";
+        SoundOnBox.IsChecked = s.SoundOn;
+        VoiceOnBox.IsChecked = s.VoiceOn;
         LoadAutoCaptureRules(s.AutoCaptureWindows);
         AutoMaintWindowsBox.Text = s.AutoMaintWindows ?? "";
         RecipeKeyBox.Text = string.IsNullOrWhiteSpace(s.RecipeKey) ? "HostRecipe" : s.RecipeKey;
@@ -857,6 +859,8 @@ public partial class SettingsView : UserControl
             AutoContinueButtons = AutoContinueButtonsBox.Text.Trim(),
             AutoLotWindows = AutoLotWindowsBox.Text.Trim(),
             AutoLotButtons = AutoLotButtonsBox.Text.Trim(),
+            SoundOn = SoundOnBox.IsChecked == true,
+            VoiceOn = VoiceOnBox.IsChecked == true,
             AutoCaptureWindows = SaveAutoCaptureRules(),
             AutoMaintWindows = AutoMaintWindowsBox.Text.Trim(),
             TagList = string.Join("\n", newTags),            // T15

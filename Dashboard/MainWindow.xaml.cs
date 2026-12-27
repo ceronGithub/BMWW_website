@@ -237,6 +237,8 @@ public partial class MainWindow : Window
         _settings.GamesPasswordHash = r.GamesPasswordHash;
         _settings.Focus = r.Focus;
         _settings.NoPopup = r.NoPopup;                  // NOPOPUP-01
+        _settings.AlertSound = r.AlertSound;
+        _settings.AlertVoice = r.AlertVoice;
         ApplyGamesButton();
         OnFocusSettingChanged();                        // FOCUS-01
 
@@ -557,7 +559,8 @@ public partial class MainWindow : Window
             }
             else if (m.Ongoing != null && (DateTime.Now - m.Ongoing.UpdatedAt).TotalSeconds < 60 && _voiceRunning.Remove(m.Name, out var done))
             {
-                if (!_settings.AlertSound) continue;
+                BMWW.VoiceAnnouncer.SoundOn = _settings.AlertSound;
+                BMWW.VoiceAnnouncer.VoiceOn = _settings.AlertVoice;
                 var what = done == "Master or Calibration" || done == "Measurement" ? "Measurement" : done + " measurement";
                 BMWW.VoiceAnnouncer.Say(System.Media.SystemSounds.Asterisk, what + " is done on " + m.Sender + ".");
             }

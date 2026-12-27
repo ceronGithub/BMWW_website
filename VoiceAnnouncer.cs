@@ -14,6 +14,9 @@ public static class VoiceAnnouncer
     private static readonly Queue<(SystemSound Sound, string Text)> Pending = new();
     private static bool _working;
 
+    /// <summary>Settings > Sound at voice. Parehong ON by default.</summary>
+    public static volatile bool SoundOn = true, VoiceOn = true;
+
     /// <summary>"Master passed." / "Calibration failed." / "... warning." Ibang status = walang tunog.</summary>
     public static void Result(string kind, string status)
     {
@@ -27,6 +30,7 @@ public static class VoiceAnnouncer
 
     public static void Say(SystemSound sound, string text)
     {
+        if (!SoundOn && !VoiceOn) return;
         lock (Gate)
         {
             Pending.Enqueue((sound, text));
@@ -58,9 +62,8 @@ public static class VoiceAnnouncer
             }
             try
             {
-                next.Sound.Play();
-                Thread.Sleep(900);                    // para hindi magsabay ang tunog at boses
-                voice?.Speak(next.Text);              // hinihintay matapos bago ang susunod
+                if (SoundOn) { next.Sound.Play(); Thread.Sleep(900); }     // para hindi magsabay ang tunog at boses
+                if (VoiceOn) voice?.Speak(next.Text);              // hinihintay matapos bago ang susunod
             }
             catch { /* hindi dapat masira ang app dahil sa tunog */ }
         }

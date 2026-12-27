@@ -71,6 +71,8 @@ public class AppSettings
 
     /// <summary>Auto lot tracking: text ng button na pipindutin pagkatapos masagutan ang prompt (hal. OK). BLANGKO = walang pipindutin (sasagutan lang ang prompt).</summary>
     public string AutoLotButtons { get; set; } = "OK";
+    public bool SoundOn { get; set; } = true;       // tunog (beep) ng BMWW
+    public bool VoiceOn { get; set; } = true;       // boses (hal. "Master passed.")
 
     /// <summary>Sheet 5: AUTO MAINTENANCE. UNDER-MAINT ang machine habang bukas ang window na may ganitong title. BLANGKO = OFF.</summary>
     public string AutoMaintWindows { get; set; } = "BM Maintenance Mode";
@@ -361,7 +363,7 @@ public static class SettingsService
                 if (dir.Length > 0 && File.Exists(path))
                 {
                     var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path));
-                    if (s != null) { s.Normalize(); CurrentFilePath = path; return s; }
+                    if (s != null) { s.Normalize(); ApplySound(s); CurrentFilePath = path; return s; }
                 }
             }
 
@@ -369,7 +371,7 @@ public static class SettingsService
             if (File.Exists(LegacyFile))
             {
                 var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(LegacyFile));
-                if (s != null) { s.Normalize(); CurrentFilePath = LegacyFile; return s; }
+                if (s != null) { s.Normalize(); ApplySound(s); CurrentFilePath = LegacyFile; return s; }
             }
         }
         catch { /* corrupt file -> blank settings */ }
@@ -378,8 +380,11 @@ public static class SettingsService
         return new AppSettings();
     }
 
+    private static void ApplySound(AppSettings s) { VoiceAnnouncer.SoundOn = s.SoundOn; VoiceAnnouncer.VoiceOn = s.VoiceOn; }
+
     public static void Save(AppSettings s)
     {
+        ApplySound(s);
         if (Uninstaller.Finished) return;       // S4-26: pagkatapos ng uninstall, wala nang isusulat
         Directory.CreateDirectory(s.SavingPath);
         var path = Path.Combine(s.SavingPath, SettingsFileName);

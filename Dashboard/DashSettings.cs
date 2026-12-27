@@ -23,6 +23,7 @@ public class DashSettings
 
     /// <summary>S5: tunog ng Windows kapag may bagong babala (kumikislap din ang taskbar kapag hindi aktibo ang window).</summary>
     public bool AlertSound { get; set; } = true;
+    public bool AlertVoice { get; set; } = true;
 
     /// <summary>S5: ilang minutong walang bagong data bago ituring na tumigil ang machine.</summary>
     public int StaleMinutes { get; set; } = 60;
