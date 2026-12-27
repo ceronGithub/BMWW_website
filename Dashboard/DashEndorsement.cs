@@ -159,6 +159,90 @@ public static class DashEndorsement
         return list;
     }
 
+    public static string RecipeOf(DashResult r)
+    {
+        var n = Path.GetFileNameWithoutExtension(r.FileName);
+        int i = n.LastIndexOf('@');
+        return i < 0 ? "" : n[(i + 1)..];
+    }
+
+    /// <summary>Pinakabagong resulta ng bawat (kind, recipe), loob ng 12 oras mula sa pinakabago ng kind (All recipes lang may laman ang AllResults).</summary>
+    public static List<DashResult> LatestPerRecipe(DashMachine m) =>
+        m.AllResults.Where(r => RecipeOf(r).Length > 0)
+            .GroupBy(r => r.Kind).SelectMany(kind =>
+            {
+                var newest = kind.Max(r => r.FileTime);
+                return kind.Where(r => (newest - r.FileTime).TotalHours < 12)
+                    .GroupBy(RecipeOf).Select(g => g.OrderByDescending(r => r.FileTime).First());
+            }).ToList();
+
+    public static ImageSource? ChartOf(DashResult r)
+    {
+        var png = Path.ChangeExtension(r.FilePath, ".png");
+        if (!File.Exists(png)) return null;
+        var data = DashImageLoader.Read("Recipe chart", png).Data;
+        return data == null ? null : DashImageLoader.Decode(data, out _);
+    }
+
+    /// <summary>2+ recipe sa shift: isang dagdag na pahina (Master / Calibration) kada recipe. Kulang sa 2 = walang dagdag.</summary>
+    public static List<EndorsementCard> RecipePages(DashMachine m, ShiftTimesJson shifts, string shiftKey)
+    {
+        var pages = new List<EndorsementCard>();
+        var inShift = m.AllResults.Where(r => RecipeOf(r).Length > 0 && DashShift.KeyAt(r.FileTime, shifts) == shiftKey).ToList();
+        var recipes = inShift.GroupBy(RecipeOf).OrderBy(g => g.Min(r => r.FileTime)).ToList();
+        if (recipes.Count < 2) return pages;
+
+        foreach (var g in recipes)
+        {
+            var master = g.Where(r => r.Kind == "Master").OrderByDescending(r => r.FileTime).FirstOrDefault();
+            var cal = g.Where(r => r.Kind == "Calibration").OrderByDescending(r => r.FileTime).FirstOrDefault();
+            var c = Build(m, shifts, shiftKey);
+            c.Key += "|" + g.Key;
+            c.Title += "  [" + g.Key + "]";
+            c.ShiftLabel += "   |   RECIPE: " + g.Key;
+
+            c.MasterText = master == null ? "No Master of this recipe in this shift." : $"Last Master: {master.Status} on {Time(master.FileTime)}";
+            c.MasterLines = Lines(master);
+            c.MasterRecord = master == null || master.Record.Length == 0 ? "" : "Record: " + master.Record;
+            c.MasterFile = master?.FilePath ?? "";
+            c.MasterFileName = master == null ? "" : master.FileName + "   (updated " + Time(master.FileTime) + ")";
+            c.MasterImage = master == null ? null : ChartOf(master);
+            c.MasterImageNote = "";
+            c.CalibrationLines = Lines(cal);
+            c.CalibrationRecord = cal == null ? "" : "Record: " + cal.Record;
+
+            c.Kpis = new[] { (Label: "LAST MASTER", Result: master), (Label: "LAST CALIBRATION", Result: cal) }
+                .Select(k => new EndorsementKpi
+                {
+                    Label = k.Label,
+                    Value = k.Result?.Status ?? "",
+                    Brush = k.Result == null ? Res("MutedBrush") : StatusWordBrush(k.Result.Status),
+                    Sub = k.Result == null ? "None of this recipe in this shift" : Time(k.Result.FileTime)
+                }).ToList();
+            c.FailDetailMaster = c.FailDetailCalibration = c.MissingCalibration = "";
+
+            // Trend, Repeatability at Lots: nasa unang pahina ng machine
+            c.TrendNativeFactory = null; c.MasterTrendNativeFactory = null;
+            c.TrendImage = null; c.TrendLatestImage = null; c.TrendMetrics = new(); c.MasterTrendMetrics = new();
+            c.TrendText = "Trend and Repeatability: on the first page of this machine.";
+            c.MasterRep.NoDataText = c.CalRep.NoDataText = "On the first page of this machine.";
+            c.HasLots = false; c.LotText = "Lots: on the first page of this machine."; c.LotLines = new(); c.LotNow = "";
+            pages.Add(c);
+        }
+        return pages;
+    }
+
+    private static List<MasterLine> Lines(DashResult? r) => (r?.Rows ?? new()).Select(x =>
+    {
+        var lvl = (x.Level ?? "").Trim();
+        var tone = lvl.ToLowerInvariant() switch { "green" => "Ok", "yellow" => "Warn", "red" => "Bad", _ => "" };
+        return new MasterLine
+        {
+            Barcode = x.Barcode, ActualText = Num(x.Actual), MasterText = Num(x.Master), DiffText = Num(x.Diff), Level = lvl,
+            LevelBack = Res(tone.Length > 0 ? tone + "SoftBrush" : "SubtleBrush"), LevelFore = Res(tone.Length > 0 ? tone + "Brush" : "MutedBrush")
+        };
+    }).ToList();
+
     public static EndorsementCard Build(DashMachine m, ShiftTimesJson shifts, string shiftKey)
     {
         bool InShift(DateTime? t) => t.HasValue && t.Value.Year > 1 && DashShift.KeyAt(t.Value, shifts) == shiftKey;

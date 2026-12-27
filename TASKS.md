@@ -1,6 +1,7 @@
 # TASKS
 
 ## NEXT
+BAGO (2026-12-28, Dashboard): issues, Last Master / Calibration at chart kada recipe; dagdag na Endorsement page kada recipe. HINDI PA na-build / na-test.
 BAGO (2026-12-28): naunang FAIL na napatungan ng re-measure = itinatala sa .fails at ipinapakita bilang 'earlier FAIL'. HINDI PA na-build / na-test (i-check kung nasi-sync ang .fails).
 BAGO (2026-12-28): (1) Repeatability ng tamang recipe kahit isa lang; 'No Calibration (recipe)' sa Attention. (2) Pinagsamang status sa BMWW Endorsement at Dashboard. (3) Trend / Master trend kada recipe sa Excel. HINDI PA na-build / na-test.
 BAGO (2026-12-28, BMWW): Endorsement Excel: kapag 2+ recipe, ang status sa Summary table, chips at Attention ay FAIL kung may FAIL na recipe (display lang). HINDI PA na-build / na-test.

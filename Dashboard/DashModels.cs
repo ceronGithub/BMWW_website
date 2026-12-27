@@ -313,6 +313,14 @@ public class MachineRow
     {
         var s = m.Status;
         var state = s == null || string.IsNullOrWhiteSpace(s.State) ? "NO DATA" : s.State.Trim().ToUpperInvariant();
+        // 2+ recipe na may FAIL: ipakita kung alin (hindi natatabunan ng pinakabagong PASS)
+        var perRecipe = DashEndorsement.LatestPerRecipe(m);
+        string? RecipeFail(string kind)
+        {
+            var all = perRecipe.Where(r => r.Kind == kind).ToList();
+            var hit = all.Where(r => r.Status == "FAIL").Select(DashEndorsement.RecipeOf).ToList();
+            return all.Count < 2 || hit.Count == 0 ? null : "FAIL (" + string.Join(", ", hit) + "), " + hit.Count + " of " + all.Count;
+        }
         return new MachineRow
         {
             Name = m.Name,
@@ -322,8 +330,8 @@ public class MachineRow
             MeasuringBrush = m.OngoingKind.Length > 0 ? Palette.Get("BadBrush") : Palette.Get("BarMutedBrush"),
             Reason = s == null ? "" : s.Reason + (s.Manual ? " (manual)" : ""),
             FailCount = s == null ? "" : s.FailCount.ToString(),
-            LastMaster = s == null || string.IsNullOrWhiteSpace(s.LastMasterStatus) ? "" : s.LastMasterStatus + "  " + Fmt.Time(s.LastMasterDate),
-            LastCalibration = s == null || s.LastCalibrationDate == null ? "" : (s.LastCalibrationPass ? "PASS" : "FAIL") + "  " + Fmt.Time(s.LastCalibrationDate),
+            LastMaster = RecipeFail("Master") ?? (s == null || string.IsNullOrWhiteSpace(s.LastMasterStatus) ? "" : s.LastMasterStatus + "  " + Fmt.Time(s.LastMasterDate)),
+            LastCalibration = RecipeFail("Calibration") ?? (s == null || s.LastCalibrationDate == null ? "" : (s.LastCalibrationPass ? "PASS" : "FAIL") + "  " + Fmt.Time(s.LastCalibrationDate)),
             Updated = s == null ? "" : Fmt.Time(s.UpdatedAt),
         };
     }

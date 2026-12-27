@@ -720,15 +720,17 @@ public partial class MainWindow : Window
             machines.Add(MachineRow.From(m));
 
             var shown = m.AllResults.Count > 0 ? m.AllResults.ToArray() : new[] { m.Master, m.Calibration };     // All recipes = lahat ng nasukat
+            var perRecipe = DashEndorsement.LatestPerRecipe(m);
             foreach (var r in light ? Array.Empty<DashResult?>() : shown)
             {
                 if (r == null) continue;
                 var row = ResultRow.From(m, r);
                 bool newest = r.FilePath == m.Master?.FilePath || r.FilePath == m.Calibration?.FilePath;
                 if (newest) AttachChart(row, m, r.Kind == "Master" ? ImgKeys.MasterChart : ImgKeys.CalibrationChart);      // ang png ay sa pinakabago lang
-                else row.ChartNote = "Not enough readings in this file to draw a chart.";
+                else if (perRecipe.Contains(r) && (row.Chart = DashEndorsement.ChartOf(r)) != null) row.ChartNote = "";
+                else row.ChartNote = "Chart is shown for the latest file of each recipe only.";
                 results.Add(row);
-                if (newest && (row.Status == "FAIL" || row.Status == "WARNING")) issues++;      // KPI: pinakabago lang, gaya ng dati
+                if ((perRecipe.Count > 0 ? perRecipe.Contains(r) : newest) && (row.Status == "FAIL" || row.Status == "WARNING")) issues++;      // KPI: pinakabago ng bawat recipe
             }
 
             if (m.Lots != null)

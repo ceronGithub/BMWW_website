@@ -100,6 +100,12 @@ public partial class EndorsementTab : UserControl
             return card;
         }).ToList();
         _count = cards.Count;
+        var machineCards = cards.ToList();                  // ang Attention at rekomendasyon ay sa unang pahina lang ng machine
+        for (int i = snap.Machines.Count - 1; i >= 0; i--)
+        {
+            try { cards.InsertRange(i + 1, DashEndorsement.RecipePages(snap.Machines[i], shifts, key)); }
+            catch (Exception ex) { DashLog.Error("Recipe pages", ex); }
+        }
         EmptyNote.Visibility = Visibility.Collapsed;
         MachineTabs.Visibility = Visibility.Visible;
         // Kapag may ongoing measurement, paulit-ulit na nagbabago ang server at nare-rebuild ang pahina: dati bumabalik sa TOP.
@@ -113,8 +119,8 @@ public partial class EndorsementTab : UserControl
         }
         else _restoreTo = -1;
         MachineTabs.ItemsSource = cards;
-        BMWW.EndorsementAttention.Apply(AttentionBox, AttentionText, cards);
-        ShowReco(BMWW.ShiftRecommendation.From(cards));
+        BMWW.EndorsementAttention.Apply(AttentionBox, AttentionText, machineCards);
+        ShowReco(BMWW.ShiftRecommendation.From(machineCards));
         MachineTabs.SelectedIndex = idx < 0 ? 0 : idx;
         if (_restoreTo >= 0)
             Dispatcher.BeginInvoke(new Action(() => { if (Restoring) PageScroll.ScrollToVerticalOffset(Math.Min(_restoreTo, PageScroll.ScrollableHeight)); }), DispatcherPriority.Loaded);
