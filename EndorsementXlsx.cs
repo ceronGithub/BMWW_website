@@ -147,9 +147,13 @@ public static class EndorsementXlsx
             {
                 MachineBar(summary, detailRow, d.M, d.State);
                 detailRow += 2;
-                detailRow = CorrelBlocks(s, shiftKey, summary, detailRow, d.M, InShift, images, false, true);
-                detailRow = RepeatSection(s, summary, detailRow, "MASTER REPEATABILITY", "Master", d.M, InShift, below: true);
-                detailRow = RepeatSection(s, summary, detailRow, "CALIBRATION REPEATABILITY", "Calibration", d.M, InShift, below: true);
+                foreach (var run in RecipeBlocksOf(d.M, InShift))      // isang buong bloke kada recipe: result, correl, repeatability
+                {
+                    if (run != null) detailRow = RecipeResult(summary, detailRow, d.M, run, InShift);
+                    detailRow = CorrelBlocks(s, shiftKey, summary, detailRow, d.M, InShift, images, false, true, run);
+                    detailRow = RepeatSection(s, summary, detailRow, "MASTER REPEATABILITY" + Suffix(run), "Master", d.M, InShift, below: true, recipe: run?.Recipe);
+                    detailRow = RepeatSection(s, summary, detailRow, "CALIBRATION REPEATABILITY" + Suffix(run), "Calibration", d.M, InShift, below: true, recipe: run?.Recipe);
+                }
                 detailRow = AutoTargetBlock(summary, detailRow, s, shiftKey, d.M, "repeat", "AUTO CAPTURED - REPEATABILITY");
                 Section(summary, detailRow, "MASTER TREND (master_trend.png)", SumCols, true);
                 detailRow = TrendPng(summary, detailRow + 2, d.M.TrendImage, d.M.TrendTime, Bytes(images, d.M.TrendImage), InShift);
@@ -494,15 +498,26 @@ public static class EndorsementXlsx
 
         int row = 5;
 
-        row = CorrelBlocks(s, shiftKey, ws, row, m, inShift, images, true);
+        foreach (var run in RecipeBlocksOf(m, inShift))      // 2+ recipe: result, correl, repeatability ng bawat isa
+        {
+            if (run != null) row = RecipeResult(ws, row, m, run, inShift);
+            row = CorrelBlocks(s, shiftKey, ws, row, m, inShift, images, true, only: run);
+            if (run == null) continue;
+            int left = RepeatSection(s, ws, row, "MASTER REPEATABILITY" + Suffix(run), "Master", m, inShift, 1, HalfCols, true, recipe: run.Recipe);
+            int right = RepeatSection(s, ws, row, "CALIBRATION REPEATABILITY" + Suffix(run), "Calibration", m, inShift, RightCol, HalfCols, true, recipe: run.Recipe);
+            row = Math.Max(left, right);
+        }
 
         // ---- MASTER COMPARE SLIDERS (sheet ng machine lang; wala sa Summary) ----
         row = CompareSection(ws, row, m, inShift, true);
 
         // ---- MASTER REPEATABILITY (kaliwa) at CALIBRATION REPEATABILITY (kanan) (S4-18; auto tuwing Lunes, S4-06a) ----
-        int repMaster = RepeatSection(s, ws, row, "MASTER REPEATABILITY", "Master", m, inShift, 1, HalfCols, true);
-        int repCal = RepeatSection(s, ws, row, "CALIBRATION REPEATABILITY", "Calibration", m, inShift, RightCol, HalfCols, true);
-        row = Math.Max(repMaster, repCal);
+        if (RecipeBlocksOf(m, inShift)[0] == null)          // may 2+ recipe = nasa bloke na ng bawat recipe sa itaas
+        {
+            int repMaster = RepeatSection(s, ws, row, "MASTER REPEATABILITY", "Master", m, inShift, 1, HalfCols, true);
+            int repCal = RepeatSection(s, ws, row, "CALIBRATION REPEATABILITY", "Calibration", m, inShift, RightCol, HalfCols, true);
+            row = Math.Max(repMaster, repCal);
+        }
 
         // ---- TREND (latest run, isang chart kada parameter, 3 x 2) ----
         // Kung walang trend na ginawa sa shift na ito, ipinapakita pa rin ang pinakabagong trend (may tala kung kailan ito huling na-update)
@@ -560,12 +575,12 @@ public static class EndorsementXlsx
     internal static List<RecipeRun> RunsInShift(EndorsementMachine m, Func<DateTime?, bool> inShift) =>
         m.Runs.Where(r => RunMasterIn(m, r, inShift) || RunCalIn(m, r, inShift)).ToList();
 
-    /// <summary>B89 (Excel lang): ang kasalukuyang measurement na may recipe lang. May run na may recipe = ang pinakabago lang; wala = dating daloy.</summary>
+    /// <summary>B89 (Excel lang): may run na may recipe = LAHAT ng recipe na nasukat sa shift (ayon sa oras, luma muna); wala = dating daloy.</summary>
     private static List<RecipeRun> CurrentRuns(EndorsementMachine m, Func<DateTime?, bool> inShift)
     {
         var runs = RunsInShift(m, inShift);
         DateTime Latest(RecipeRun r) => new[] { inShift(r.MasterTime) ? r.MasterTime : null, inShift(r.CalTime) ? r.CalTime : null }.Max() ?? DateTime.MinValue;
-        var current = runs.Where(r => r.Recipe.Length > 0).OrderByDescending(Latest).Take(1).ToList();
+        var current = runs.Where(r => r.Recipe.Length > 0).OrderBy(Latest).ToList();
         return current.Count > 0 ? current : runs;
     }
 
@@ -577,6 +592,27 @@ public static class EndorsementXlsx
         if (string.IsNullOrEmpty(path)) return null;
         if (images.TryGetValue(path, out var known) && known.Data != null) return known.Data;
         return ImageLoader.ReadBytes(path).Data;
+    }
+
+    /// <summary>Mga recipe na may sariling bloke. Isa lang o wala = isang null (dating daloy, walang pagbabago sa itsura).</summary>
+    private static List<RecipeRun?> RecipeBlocksOf(EndorsementMachine m, Func<DateTime?, bool> inShift)
+    {
+        var runs = CurrentRuns(m, inShift);
+        return runs.Count > 1 ? runs.Cast<RecipeRun?>().ToList() : new List<RecipeRun?> { null };
+    }
+
+    private static string Suffix(RecipeRun? run) => run == null ? "" : "  -  RECIPE: " + RecipeLabel(run.Recipe);
+
+    /// <summary>Banner ng recipe at ang RESULT ng Master / Calibration nito.</summary>
+    private static int RecipeResult(IXLWorksheet ws, int row, EndorsementMachine m, RecipeRun run, Func<DateTime?, bool> inShift)
+    {
+        row = RecipeBanner(ws, row, run.Recipe) - 1;
+        ws.Cell(row, 1).Value = "MASTER RESULT";
+        ws.Cell(row, 2).Value = RunMasterIn(m, run, inShift) ? StatusTime(run.MasterStatus, run.MasterTime) : "No Master in this shift";
+        ws.Cell(row + 1, 1).Value = "CALIBRATION RESULT";
+        ws.Cell(row + 1, 2).Value = RunCalIn(m, run, inShift) ? StatusTime(run.CalStatus, run.CalTime) : "No Calibration in this shift";
+        ws.Range(row, 1, row + 1, 1).Style.Font.Bold = true;
+        return row + 3;
     }
 
     private static int RecipeBanner(IXLWorksheet ws, int row, string recipe)
@@ -635,16 +671,18 @@ public static class EndorsementXlsx
     /// Kung may recipe file sa server: isang bloke kada recipe (may banner kapag 2 o higit); kung wala, ang dating daloy.
     /// </summary>
     private static int CorrelBlocks(AppSettings s, string shiftKey, IXLWorksheet ws, int row, EndorsementMachine m, Func<DateTime?, bool> inShift,
-        IReadOnlyDictionary<string, (byte[]? Data, string Error)> images, bool side = false, bool below = false)
+        IReadOnlyDictionary<string, (byte[]? Data, string Error)> images, bool side = false, bool below = false, RecipeRun? only = null)
     {
-        var runs = CurrentRuns(m, inShift);
+        var all = CurrentRuns(m, inShift);
+        var runs = only == null ? all : new List<RecipeRun> { only };
         if (runs.Count == 0) return CorrelBlocksSingle(s, shiftKey, ws, row, m, inShift, images, side, below);
 
-        bool multi = runs.Count > 1;
+        bool multi = only == null && runs.Count > 1;
         foreach (var run in runs)
         {
+            var auto = run == all[all.Count - 1];      // isang beses lang ang auto captured: sa pinakabagong recipe
             if (multi) row = RecipeBanner(ws, row, run.Recipe);
-            else if (run.Recipe.Length > 0)
+            else if (only == null && run.Recipe.Length > 0)
             {
                 ws.Cell(row, 1).Value = "Recipe: " + run.Recipe;
                 ws.Cell(row, 1).Style.Font.FontColor = Gray;
@@ -655,16 +693,16 @@ public static class EndorsementXlsx
             if (side)       // Option A: Master sa kaliwa, Calibration sa kanan, parehong row
             {
                 int left = CorrelSection(ws, row, "MASTER CORREL", masterIn, run.MasterRecord, run.MasterRows, null,
-                    "No Master in this shift.", images, masterIn ? PngBytes(images, run.MasterImage) : null, 1, HalfCols, true, shot: LatestAuto(s, shiftKey, m.Pc, "correl"));
+                    "No Master in this shift.", images, masterIn ? PngBytes(images, run.MasterImage) : null, 1, HalfCols, true, shot: auto ? LatestAuto(s, shiftKey, m.Pc, "correl") : null);
                 int right = CorrelSection(ws, row, "CALIBRATION CORREL", calIn, run.CalRecord, run.CalRows, null,
-                    "No Calibration in this shift.", images, calIn ? PngBytes(images, run.CalImage) : null, RightCol, HalfCols, true, shot: LatestAuto(s, shiftKey, m.Pc, "calibration"));
+                    "No Calibration in this shift.", images, calIn ? PngBytes(images, run.CalImage) : null, RightCol, HalfCols, true, shot: auto ? LatestAuto(s, shiftKey, m.Pc, "calibration") : null);
                 row = Math.Max(left, right);
                 continue;
             }
             row = CorrelSection(ws, row, "MASTER CORREL", masterIn, run.MasterRecord, run.MasterRows, null,
-                "No Master in this shift.", images, masterIn ? PngBytes(images, run.MasterImage) : null, below: below, shot: LatestAuto(s, shiftKey, m.Pc, "correl"));
+                "No Master in this shift.", images, masterIn ? PngBytes(images, run.MasterImage) : null, below: below, shot: auto ? LatestAuto(s, shiftKey, m.Pc, "correl") : null);
             row = CorrelSection(ws, row, "CALIBRATION CORREL", calIn, run.CalRecord, run.CalRows, null,
-                "No Calibration in this shift.", images, calIn ? PngBytes(images, run.CalImage) : null, below: below, shot: LatestAuto(s, shiftKey, m.Pc, "calibration"));
+                "No Calibration in this shift.", images, calIn ? PngBytes(images, run.CalImage) : null, below: below, shot: auto ? LatestAuto(s, shiftKey, m.Pc, "calibration") : null);
         }
         return row;
     }
@@ -1065,7 +1103,7 @@ public static class EndorsementXlsx
     /// summary lines ng .xlsx + ang chart (.png na katabi). Walang file = "No ... yet". Binabasa lang.
     /// </summary>
     private static int RepeatSection(AppSettings s, IXLWorksheet ws, int row, string title, string kind, EndorsementMachine m,
-        Func<DateTime?, bool> inShift, int c0 = 1, int span = Cols, bool top = false, bool below = false)
+        Func<DateTime?, bool> inShift, int c0 = 1, int span = Cols, bool top = false, bool below = false, string? recipe = null)
     {
         // below = SUMMARY-L2: stats at table muna, chart sa ILALIM. top = Option A: kalahating lapad (c0..c0+span-1), chart sa taas, tapos stats at table. Kung hindi, ang dating anyo.
         Section(ws, row, title, span, top, c0);
@@ -1080,6 +1118,7 @@ public static class EndorsementXlsx
             {
                 var newest = new DirectoryInfo(dir).EnumerateFiles("*.xlsx")
                     .Where(f => !f.Name.StartsWith("~$", StringComparison.Ordinal))
+                    .Where(f => recipe == null || string.Equals(ExportService.RecipeOfFile(f.Name), recipe, StringComparison.Ordinal))
                     .OrderByDescending(f => f.LastWriteTimeUtc).FirstOrDefault();
                 if (newest != null)
                 {

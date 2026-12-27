@@ -120,7 +120,7 @@ public sealed class MachineStatusDetector : IDisposable
                 if (maint != _maintWindow) { _maintWindow = maint; _force = true; }     // i-update agad ang status
             }
             catch (Exception ex) { ErrorTrap.Log("Auto maintenance", ex); }
-            try { _autoCapture.Run(s); }                 // una ang capture bago pindutin ng Auto continue
+            try { _autoCapture.Run(s, _ongoing); }                 // una ang capture bago pindutin ng Auto continue
             catch (Exception ex) { ErrorTrap.Log("Auto capture", ex); }
             _sliderImages.Run(s);                        // Fix sheet C18: auto capture ng pangit na slider image
             try { AutoContinue(s); }

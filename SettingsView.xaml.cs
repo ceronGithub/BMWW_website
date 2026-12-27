@@ -261,7 +261,7 @@ public partial class SettingsView : UserControl
     private void LoadAutoCaptureRules(string? raw)
     {
         AutoCaptureRulesPanel.Children.Clear();
-        foreach (var r in AutoCaptureRule.Parse(raw)) AddAutoCaptureRow(r.Title, r.Target);
+        foreach (var r in AutoCaptureRule.Parse(raw)) AddAutoCaptureRow(r.Title, r.Target, r.When);
     }
 
     private string SaveAutoCaptureRules()
@@ -271,20 +271,22 @@ public partial class SettingsView : UserControl
         {
             var title = row.Children.OfType<TextBox>().FirstOrDefault()?.Text.Trim() ?? "";
             var target = (row.Children.OfType<ComboBox>().FirstOrDefault()?.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
-            if (title.Length > 0) rules.Add(new AutoCaptureRule { Title = title, Target = target });
+            var when = (row.Children.OfType<ComboBox>().LastOrDefault()?.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+            if (title.Length > 0) rules.Add(new AutoCaptureRule { Title = title, Target = target, When = when });
         }
         return AutoCaptureRule.Serialize(rules);
     }
 
     private void AddAutoCaptureRule_Click(object sender, RoutedEventArgs e) => AddAutoCaptureRow("", "");
 
-    private void AddAutoCaptureRow(string title, string target)
+    private void AddAutoCaptureRow(string title, string target, string when = "")
     {
         var row = new Grid { Margin = new Thickness(0, 0, 0, 6) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(260) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(160) });
 
         var titleBox = new TextBox { Text = title, MaxLength = 200, ToolTip = "Window title (or part of it)", Margin = new Thickness(0, 0, 8, 0) };
         Hint.SetText(titleBox, "e.g. Measurement Result");
@@ -297,6 +299,11 @@ public partial class SettingsView : UserControl
         }
         if (combo.SelectedItem == null) combo.SelectedIndex = 0;
 
+        var whenBox = new ComboBox { Margin = new Thickness(0, 0, 8, 0), ToolTip = "Capture only when this was measured" };
+        foreach (var (key, label) in new[] { ("", "Any measurement"), ("master", "Master"), ("calibration", "Calibration"), ("lot", "Lot tracking") })
+            whenBox.Items.Add(new ComboBoxItem { Content = label, Tag = key });
+        whenBox.SelectedItem = whenBox.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == AutoCaptureRule.NormalizeWhen(when)) ?? whenBox.Items[0];
+
         var test = new Button { Content = "Test rule", Style = (Style)FindResource("GhostButton"), Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(0, 0, 8, 0) };
         var remove = new Button { Content = "Remove", Style = (Style)FindResource("GhostButton"), Padding = new Thickness(12, 4, 12, 4) };
         test.Click += (_, _) =>
@@ -307,8 +314,8 @@ public partial class SettingsView : UserControl
         };
         remove.Click += (_, _) => AutoCaptureRulesPanel.Children.Remove(row);
 
-        Grid.SetColumn(titleBox, 0); Grid.SetColumn(combo, 1); Grid.SetColumn(test, 2); Grid.SetColumn(remove, 3);
-        row.Children.Add(titleBox); row.Children.Add(combo); row.Children.Add(test); row.Children.Add(remove);
+        Grid.SetColumn(titleBox, 0); Grid.SetColumn(combo, 1); Grid.SetColumn(whenBox, 2); Grid.SetColumn(test, 3); Grid.SetColumn(remove, 4);
+        row.Children.Add(titleBox); row.Children.Add(combo); row.Children.Add(whenBox); row.Children.Add(test); row.Children.Add(remove);
         AutoCaptureRulesPanel.Children.Add(row);
     }
 

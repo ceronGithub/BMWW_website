@@ -40,22 +40,32 @@ public sealed class AutoCapture
     [DllImport("gdi32.dll")] private static extern bool DeleteDC(IntPtr dc);
     private const uint PrintFullContent = 2;
 
+    private const int MeasuredHoldMinutes = 5;   // ang result window ay puwedeng lumabas pagkatapos ng sukat
+    private string _measured = "";
+    private DateTime _measuredAt;
+    private readonly Dictionary<IntPtr, string> _kindOf = new();     // ano ang sinusukat noong lumabas ang window
+
     /// <summary>Tawagin kada scan (2 segundo).</summary>
-    public void Run(AppSettings s)
+    public void Run(AppSettings s, MeasureKind ongoing = MeasureKind.None)
     {
+        if (ongoing != MeasureKind.None) { _measured = ongoing.ToString(); _measuredAt = DateTime.Now; }
+        var recent = (DateTime.Now - _measuredAt).TotalMinutes < MeasuredHoldMinutes ? _measured : "";
         var rules = AutoCaptureRule.Parse(s.AutoCaptureWindows);
         var open = rules.Count == 0 ? new List<(IntPtr Window, string Title)>() : Find(rules.Select(r => r.Title).ToList());
         foreach (var gone in _seen.Keys.Where(k => !open.Any(w => w.Window == k)).ToList()) _seen.Remove(gone);
+        foreach (var gone in _kindOf.Keys.Where(k => !open.Any(w => w.Window == k)).ToList()) _kindOf.Remove(gone);
 
         var now = DateTime.Now;
         foreach (var (window, title) in open)
         {
+            if (!_kindOf.TryGetValue(window, out var kind) || kind.Length == 0) _kindOf[window] = kind = recent;
             if (!_seen.TryGetValue(window, out var st)) { _seen[window] = (now, 0, 0); continue; }
             if (st.Shots >= 2 || st.Tries >= MaxTries || IsIconic(window)) continue;
             if ((now - st.First).TotalSeconds < (st.Shots == 0 ? DelaySeconds : SecondShotSeconds)) continue;
-            _seen[window] = (st.First, st.Tries + 1, st.Shots);
             // kung tumugma sa dalawang rule: isang kuha, nakalagay sa bawat target (iisang target = isang beses lang)
-            var targets = rules.Where(r => AutoCaptureRule.Matches(r, title)).Select(r => r.Target).Distinct().ToList();
+            var targets = rules.Where(r => AutoCaptureRule.Matches(r, title) && r.Allows(kind)).Select(r => r.Target).Distinct().ToList();
+            if (targets.Count == 0) continue;                 // hindi ito ang sukat na naka-set sa rule
+            _seen[window] = (st.First, st.Tries + 1, st.Shots);
             bool saved = Save(window, title, s, st.First, targets);       // iisang pangalan kahit umulit o ikalawang kuha
             _seen[window] = (st.First, st.Tries + 1, saved ? st.Shots + 1 : st.Shots);
         }
