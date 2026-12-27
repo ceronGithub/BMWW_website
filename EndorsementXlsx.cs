@@ -130,6 +130,11 @@ public static class EndorsementXlsx
                 ? m.Status.LastMasterStatus + "   " + Time(m.Status.LastMasterDate) : "No Master in this shift";
             summary.Cell(sumRow, 5).Value = calIn && m.Status != null
                 ? (m.Status.LastCalibrationPass ? "PASS" : "FAIL") + "   " + Time(m.Status.LastCalibrationDate) : "No Calibration in this shift";
+            var masterAll = RecipeStatus(m, InShift, true);        // 2+ recipe: pinagsamang status
+            var calAll = RecipeStatus(m, InShift, false);
+            if (masterAll != null) summary.Cell(sumRow, 4).Value = masterAll;
+            if (calAll != null) summary.Cell(sumRow, 5).Value = calAll;
+            if (masterAll != null || calAll != null) summary.Range(sumRow, 4, sumRow, 5).Style.Alignment.WrapText = true;
             summary.Cell(sumRow, 6).Value = lots.Count(r => r.Status == LotConfig.Ongoing);
             summary.Cell(sumRow, 7).Value = lots.Count(r => r.Status == LotConfig.Done);
             summary.Cell(sumRow, 8).Value = RecipesText(m, InShift);                    // Sheet5: recipe ng Master / Calibration sa shift (sa dulo para hindi magalaw ang ibang column)
@@ -403,18 +408,47 @@ public static class EndorsementXlsx
         return lines;
     }
 
+    /// <summary>
+    /// Status ng Master o Calibration kapag 2+ recipe ang nasukat sa shift (display lang): may FAIL sa kahit isa = FAIL, tapos WARNING.
+    /// null = wala pang 2 recipe, kaya ang dating status ng machine ang gamit.
+    /// </summary>
+    private static string? RecipeStatus(EndorsementMachine m, Func<DateTime?, bool> inShift, bool master)
+    {
+        var runs = CurrentRuns(m, inShift)
+            .Where(r => r.Recipe.Length > 0 && (master ? RunMasterIn(m, r, inShift) : RunCalIn(m, r, inShift))).ToList();
+        if (runs.Count < 2) return null;
+
+        string Of(RecipeRun r) => (master ? r.MasterStatus : r.CalStatus).ToUpperInvariant();
+        foreach (var word in new[] { "FAIL", "WARNING" })
+        {
+            var hit = runs.Where(r => Of(r).Contains(word)).Select(r => r.Recipe).ToList();
+            if (hit.Count > 0) return word + " (" + string.Join(", ", hit) + "), " + hit.Count + " of " + runs.Count;
+        }
+        // FAIL sa machine status (hal. Trend limits) kahit PASS ang mga file ng recipe: hindi itinatago
+        bool machineFail = m.Status != null && (master
+            ? inShift(m.Status.LastMasterDate) && m.Status.LastMasterStatus.Contains("FAIL", StringComparison.OrdinalIgnoreCase)
+            : inShift(m.Status.LastCalibrationDate) && !m.Status.LastCalibrationPass);
+        if (machineFail) return "FAIL (latest)";
+        int pass = runs.Count(r => Of(r).Contains("PASS"));
+        return pass == runs.Count ? "PASS (" + pass + " recipes)" : "NOT RATED (" + (runs.Count - pass) + " of " + runs.Count + " recipes)";
+    }
+
     /// <summary>Mga dahilan ng ATTENTION ng isang machine (iisang rule para sa Summary at sa chip ng sheet ng machine).</summary>
     private static List<string> MachineIssues(EndorsementMachine m, Func<DateTime?, bool> inShift)
     {
         var state = m.Status == null || string.IsNullOrWhiteSpace(m.Status.State) ? "NO DATA" : m.Status.State.Trim().ToUpperInvariant();
         var issues = new List<string>();
         if (state != "OPERATIONAL") issues.Add(state);
-        if (m.Status != null)
+        var master = RecipeStatus(m, inShift, true);
+        var cal = RecipeStatus(m, inShift, false);
+        if (master != null) { if (master.StartsWith("FAIL", StringComparison.Ordinal)) issues.Add("Master " + master); }
+        else if (m.Status != null)
         {
             if (!inShift(m.Status.LastMasterDate)) issues.Add("No Master in this shift");
             else if (m.Status.LastMasterStatus.Contains("FAIL", StringComparison.OrdinalIgnoreCase)) issues.Add("Master FAIL");
-            if (inShift(m.Status.LastCalibrationDate) && !m.Status.LastCalibrationPass) issues.Add("Calibration FAIL");
         }
+        if (cal != null) { if (cal.StartsWith("FAIL", StringComparison.Ordinal)) issues.Add("Calibration " + cal); }
+        else if (m.Status != null && inShift(m.Status.LastCalibrationDate) && !m.Status.LastCalibrationPass) issues.Add("Calibration FAIL");
         return issues;
     }
 
@@ -483,18 +517,27 @@ public static class EndorsementXlsx
         var green = XLColor.FromHtml("#DFF1E3"); var yellow = XLColor.FromHtml("#FFF6E0"); var red = XLColor.FromHtml("#FBE9E9"); var gray = XLColor.FromHtml("#F2F2F2");
         bool masterIn = inShift(m.Status?.LastMasterDate), calIn = inShift(m.Status?.LastCalibrationDate);
         var masterText = masterIn && m.Status != null && m.Status.LastMasterStatus.Length > 0 ? m.Status.LastMasterStatus : "none in this shift";
+        var masterAll = RecipeStatus(m, inShift, true);
+        if (masterAll != null) { masterText = masterAll; masterIn = true; }
         var masterUp = masterText.ToUpperInvariant();
         Chip(ws, 3, 1, 3, "Master: " + masterText,
             !masterIn ? yellow : masterUp.Contains("FAIL") ? red : masterUp.Contains("PASS") ? green : yellow,
             !masterIn ? Warn : masterUp.Contains("FAIL") ? Bad : masterUp.Contains("PASS") ? Ok : Warn);
-        Chip(ws, 3, 4, 7, "Calibration: " + (!calIn || m.Status == null ? "none in this shift" : m.Status.LastCalibrationPass ? "PASS" : "FAIL"),
-            !calIn || m.Status == null ? gray : m.Status.LastCalibrationPass ? green : red,
-            !calIn || m.Status == null ? Gray : m.Status.LastCalibrationPass ? Ok : Bad);
+        var calAll = RecipeStatus(m, inShift, false);
+        var calText = calAll ?? (!calIn || m.Status == null ? "none in this shift" : m.Status.LastCalibrationPass ? "PASS" : "FAIL");
+        Chip(ws, 3, 4, 7, "Calibration: " + calText,
+            calText.StartsWith("FAIL") ? red : calText.StartsWith("PASS") ? green : calText.StartsWith("none") ? gray : yellow,
+            calText.StartsWith("FAIL") ? Bad : calText.StartsWith("PASS") ? Ok : calText.StartsWith("none") ? Gray : Warn);
         int done = lots.Count(r => r.Status == LotConfig.Done), ongoing = lots.Count(r => r.Status == LotConfig.Ongoing);
         Chip(ws, 3, RightCol, 10, "Lots: " + done + " done" + (ongoing > 0 ? " / " + ongoing + " ongoing" : ""), green, Ok);
         int issues = MachineIssues(m, inShift).Count;
         Chip(ws, 3, 11, Cols, issues > 0 ? "Attention: " + issues : "Attention: none", issues > 0 ? red : green, issues > 0 ? Bad : Ok);
         ws.Row(3).Height = 24;
+        if (masterAll != null || calAll != null)        // mahaba ang may pangalan ng recipe
+        {
+            ws.Range(3, 1, 3, 7).Style.Alignment.WrapText = true;
+            ws.Row(3).Height = 36;
+        }
 
         int row = 5;
 
