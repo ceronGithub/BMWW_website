@@ -392,6 +392,14 @@ public static class DashEndorsement
             kCal.Brush = Res(m.Status.LastCalibrationPass ? "OkBrush" : "BadBrush");
             kCal.Sub = ShortTime(m.Status.LastCalibrationDate);
         }
+        // "All recipes" at 2+ recipe sa shift: FAIL kapag may FAIL na recipe (kapareho ng BMWW)
+        if (DashRecipe.Effective.Length == 0)
+        {
+            card.FailDetailMaster = CombineRecipes(m.SenderDir, "Master", InShift, kMaster);
+            card.FailDetailCalibration = CombineRecipes(m.SenderDir, "Calibration", InShift, kCal);
+            card.MissingCalibration = NoCalibration(m.SenderDir, InShift);
+        }
+
         var kWorst = new EndorsementKpi { Label = "WORST SLIDER", Brush = Res("MutedBrush"), Sub = "No Master reading" };
         if (masterIn && m.Master != null)
         {
@@ -406,6 +414,61 @@ public static class DashEndorsement
         // improvement_3 #10: inalis ang "LOTS NOW" card; redundant sa LOT MONITORING table sa ibaba (parehong ONGOING / DONE na data)
         card.Kpis = new List<EndorsementKpi> { kMaster, kCal, kWorst };
         return card;
+    }
+
+    /// <summary>Status ng pinakabagong Master / Calibration ng bawat recipe sa shift. Ibinabalik ang detalye ng FAIL (blangko = walang FAIL).</summary>
+    private static string CombineRecipes(string senderDir, string kind, Func<DateTime?, bool> inShift, EndorsementKpi kpi)
+    {
+        try
+        {
+            var dir = Path.Combine(senderDir, "Correlation", kind);
+            if (!Directory.Exists(dir)) return "";
+            var runs = new DirectoryInfo(dir).EnumerateFiles("*.xlsx", SearchOption.AllDirectories)
+                .Where(f => !f.Name.StartsWith("~$", StringComparison.Ordinal) && inShift(f.LastWriteTime) && f.Name.Contains('@'))
+                .GroupBy(f => { var n = Path.GetFileNameWithoutExtension(f.Name); return n[(n.LastIndexOf('@') + 1)..]; })
+                .Select(g => (Recipe: g.Key, Status: CorrelStatus(g.OrderByDescending(f => f.LastWriteTimeUtc).First().FullName)))
+                .ToList();
+            if (runs.Count < 2) return "";
+            foreach (var word in new[] { "FAIL", "WARNING" })
+            {
+                var hit = runs.Where(r => r.Status.Contains(word)).Select(r => r.Recipe).ToList();
+                if (hit.Count == 0) continue;
+                if (word == "WARNING" && kpi.Value == "FAIL") return "";
+                kpi.Value = word; kpi.Brush = StatusWordBrush(word);
+                kpi.Sub = "(" + string.Join(", ", hit) + "), " + hit.Count + " of " + runs.Count;
+                return word == "FAIL" ? " " + kpi.Sub : "";
+            }
+        }
+        catch (Exception ex) { DashLog.Error("Recipe status " + senderDir, ex); }
+        return "";
+    }
+
+    private static string CorrelStatus(string path)
+    {
+        using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var wb = new ClosedXML.Excel.XLWorkbook(fs);
+        if (!wb.TryGetWorksheet("Correlation", out var ws)) return "";
+        for (int r = 1; r <= 20; r++)
+            if (ws.Cell(r, 1).GetString().Trim() == "Status") return ws.Cell(r, 2).GetString().Trim().ToUpperInvariant();
+        return "";
+    }
+
+    /// <summary>Recipe na may Master pero walang Calibration sa shift (kapag 2+ recipe lang).</summary>
+    private static string NoCalibration(string senderDir, Func<DateTime?, bool> inShift)
+    {
+        try
+        {
+            HashSet<string> Of(string kind)
+            {
+                var dir = Path.Combine(senderDir, "Correlation", kind);
+                return !Directory.Exists(dir) ? new HashSet<string>() : new DirectoryInfo(dir).EnumerateFiles("*.xlsx", SearchOption.AllDirectories)
+                    .Where(f => !f.Name.StartsWith("~$", StringComparison.Ordinal) && inShift(f.LastWriteTime) && f.Name.Contains('@'))
+                    .Select(f => { var n = Path.GetFileNameWithoutExtension(f.Name); return n[(n.LastIndexOf('@') + 1)..]; }).ToHashSet();
+            }
+            var master = Of("Master"); var cal = Of("Calibration");
+            return master.Union(cal).Count() < 2 ? "" : string.Join(", ", master.Except(cal));
+        }
+        catch (Exception ex) { DashLog.Error("Recipe calibration " + senderDir, ex); return ""; }
     }
 }
 

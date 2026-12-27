@@ -26,10 +26,11 @@ public static class EndorsementAttention
                 if (master != null)
                 {
                     if (master.Sub.StartsWith("No Master", StringComparison.OrdinalIgnoreCase)) issues.Add("No Master in this shift");
-                    else if (master.Value.Contains("FAIL", StringComparison.OrdinalIgnoreCase)) issues.Add("Master FAIL");
+                    else if (master.Value.Contains("FAIL", StringComparison.OrdinalIgnoreCase)) issues.Add("Master FAIL" + c.FailDetailMaster);
                 }
                 var cal = c.Kpis.FirstOrDefault(k => k.Label == "LAST CALIBRATION");
-                if (cal != null && cal.Value.Contains("FAIL", StringComparison.OrdinalIgnoreCase)) issues.Add("Calibration FAIL");
+                if (cal != null && cal.Value.Contains("FAIL", StringComparison.OrdinalIgnoreCase)) issues.Add("Calibration FAIL" + c.FailDetailCalibration);
+                if (c.MissingCalibration.Length > 0) issues.Add("No Calibration (" + c.MissingCalibration + ")");
             }
             if (issues.Count > 0) lines.Add(c.Title + ": " + string.Join(" | ", issues));
         }

@@ -156,8 +156,11 @@ public static class EndorsementXlsx
                 {
                     if (run != null) detailRow = RecipeResult(summary, detailRow, d.M, run, InShift);
                     detailRow = CorrelBlocks(s, shiftKey, summary, detailRow, d.M, InShift, images, false, true, run);
-                    detailRow = RepeatSection(s, summary, detailRow, "MASTER REPEATABILITY" + Suffix(run), "Master", d.M, InShift, below: true, recipe: run?.Recipe);
-                    detailRow = RepeatSection(s, summary, detailRow, "CALIBRATION REPEATABILITY" + Suffix(run), "Calibration", d.M, InShift, below: true, recipe: run?.Recipe);
+                    detailRow = RepeatSection(s, summary, detailRow, "MASTER REPEATABILITY" + Suffix(run), "Master", d.M, InShift, below: true, recipe: run?.Recipe ?? SingleRecipe(d.M, InShift)?.Recipe);
+                    detailRow = RepeatSection(s, summary, detailRow, "CALIBRATION REPEATABILITY" + Suffix(run), "Calibration", d.M, InShift, below: true, recipe: run?.Recipe ?? SingleRecipe(d.M, InShift)?.Recipe);
+                    if (run == null) continue;
+                    detailRow = RecipeTrend(summary, detailRow, "MASTER TREND" + Suffix(run), run.MasterTrendMetricFiles, images);
+                    detailRow = RecipeTrend(summary, detailRow, "MACHINE TREND (latest run)" + Suffix(run), run.TrendMetricFiles.Where(f => InShift(f.Time)).ToList(), images);
                 }
                 detailRow = AutoTargetBlock(summary, detailRow, s, shiftKey, d.M, "repeat", "AUTO CAPTURED - REPEATABILITY");
                 Section(summary, detailRow, "MASTER TREND (master_trend.png)", SumCols, true);
@@ -412,7 +415,7 @@ public static class EndorsementXlsx
     /// Status ng Master o Calibration kapag 2+ recipe ang nasukat sa shift (display lang): may FAIL sa kahit isa = FAIL, tapos WARNING.
     /// null = wala pang 2 recipe, kaya ang dating status ng machine ang gamit.
     /// </summary>
-    private static string? RecipeStatus(EndorsementMachine m, Func<DateTime?, bool> inShift, bool master)
+    internal static string? RecipeStatus(EndorsementMachine m, Func<DateTime?, bool> inShift, bool master)
     {
         var runs = CurrentRuns(m, inShift)
             .Where(r => r.Recipe.Length > 0 && (master ? RunMasterIn(m, r, inShift) : RunCalIn(m, r, inShift))).ToList();
@@ -433,6 +436,21 @@ public static class EndorsementXlsx
         return pass == runs.Count ? "PASS (" + pass + " recipes)" : "NOT RATED (" + (runs.Count - pass) + " of " + runs.Count + " recipes)";
     }
 
+    /// <summary>Recipe na may Master pero walang Calibration sa shift (kapag 2+ recipe lang).</summary>
+    internal static List<string> MissingCalibration(EndorsementMachine m, Func<DateTime?, bool> inShift)
+    {
+        var runs = CurrentRuns(m, inShift).Where(r => r.Recipe.Length > 0).ToList();
+        return runs.Count < 2 ? new List<string>()
+            : runs.Where(r => RunMasterIn(m, r, inShift) && !RunCalIn(m, r, inShift)).Select(r => r.Recipe).ToList();
+    }
+
+    /// <summary>Ang nag-iisang recipe na nasukat sa shift; null = wala o 2+ (para hindi makuha ang Repeatability ng ibang recipe).</summary>
+    internal static RecipeRun? SingleRecipe(EndorsementMachine m, Func<DateTime?, bool> inShift)
+    {
+        var runs = CurrentRuns(m, inShift);
+        return runs.Count == 1 && runs[0].Recipe.Length > 0 ? runs[0] : null;
+    }
+
     /// <summary>Mga dahilan ng ATTENTION ng isang machine (iisang rule para sa Summary at sa chip ng sheet ng machine).</summary>
     private static List<string> MachineIssues(EndorsementMachine m, Func<DateTime?, bool> inShift)
     {
@@ -449,6 +467,8 @@ public static class EndorsementXlsx
         }
         if (cal != null) { if (cal.StartsWith("FAIL", StringComparison.Ordinal)) issues.Add("Calibration " + cal); }
         else if (m.Status != null && inShift(m.Status.LastCalibrationDate) && !m.Status.LastCalibrationPass) issues.Add("Calibration FAIL");
+        var missing = MissingCalibration(m, inShift);
+        if (missing.Count > 0) issues.Add("No Calibration (" + string.Join(", ", missing) + ")");
         return issues;
     }
 
@@ -549,6 +569,7 @@ public static class EndorsementXlsx
             int left = RepeatSection(s, ws, row, "MASTER REPEATABILITY" + Suffix(run), "Master", m, inShift, 1, HalfCols, true, recipe: run.Recipe);
             int right = RepeatSection(s, ws, row, "CALIBRATION REPEATABILITY" + Suffix(run), "Calibration", m, inShift, RightCol, HalfCols, true, recipe: run.Recipe);
             row = Math.Max(left, right);
+            row = RecipeTrend(ws, row, "TREND (latest run)" + Suffix(run), run.TrendMetricFiles.Where(f => inShift(f.Time)).ToList(), images);
         }
 
         // ---- MASTER COMPARE SLIDERS (sheet ng machine lang; wala sa Summary) ----
@@ -557,8 +578,8 @@ public static class EndorsementXlsx
         // ---- MASTER REPEATABILITY (kaliwa) at CALIBRATION REPEATABILITY (kanan) (S4-18; auto tuwing Lunes, S4-06a) ----
         if (RecipeBlocksOf(m, inShift)[0] == null)          // may 2+ recipe = nasa bloke na ng bawat recipe sa itaas
         {
-            int repMaster = RepeatSection(s, ws, row, "MASTER REPEATABILITY", "Master", m, inShift, 1, HalfCols, true);
-            int repCal = RepeatSection(s, ws, row, "CALIBRATION REPEATABILITY", "Calibration", m, inShift, RightCol, HalfCols, true);
+            int repMaster = RepeatSection(s, ws, row, "MASTER REPEATABILITY", "Master", m, inShift, 1, HalfCols, true, recipe: SingleRecipe(m, inShift)?.Recipe);
+            int repCal = RepeatSection(s, ws, row, "CALIBRATION REPEATABILITY", "Calibration", m, inShift, RightCol, HalfCols, true, recipe: SingleRecipe(m, inShift)?.Recipe);
             row = Math.Max(repMaster, repCal);
         }
 
@@ -657,6 +678,10 @@ public static class EndorsementXlsx
         ws.Range(row, 1, row + 1, 1).Style.Font.Bold = true;
         return row + 3;
     }
+
+    private static int RecipeTrend(IXLWorksheet ws, int row, string title, List<TrendMetricFile> files,
+        IReadOnlyDictionary<string, (byte[]? Data, string Error)> images) =>
+        TrendSection(ws, row, title, files.Select(f => (f.Label, PngBytes(images, f.Path))).ToList(), null, "No Trend of this recipe yet.", "", true);
 
     private static int RecipeBanner(IXLWorksheet ws, int row, string recipe)
     {

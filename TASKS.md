@@ -1,6 +1,7 @@
 # TASKS
 
 ## NEXT
+BAGO (2026-12-28): (1) Repeatability ng tamang recipe kahit isa lang; 'No Calibration (recipe)' sa Attention. (2) Pinagsamang status sa BMWW Endorsement at Dashboard. (3) Trend / Master trend kada recipe sa Excel. HINDI PA na-build / na-test.
 BAGO (2026-12-28, BMWW): Endorsement Excel: kapag 2+ recipe, ang status sa Summary table, chips at Attention ay FAIL kung may FAIL na recipe (display lang). HINDI PA na-build / na-test.
 BAGO (2026-12-28, BMWW): (1) Endorsement Excel: LAHAT ng recipe na nasukat sa shift ay may sariling bloke (result, Master/Calibration correl, repeatability). (2) Settings > Auto capture: dropdown na Any / Master / Calibration / Lot tracking kada rule. HINDI PA na-build / na-test.
 BAGO (2026-12-22, Fix sheet C18 C92, BMWW): (C92) tinanggal ang dropdown sa chart / image dialog; ang button na Add to Endorsement Excel ay sa Images sheet na lang. (C18) bagong SliderImageWatcher.cs / SliderImageCheck.cs: ang bagong Rvs_OscPhs_*.png (pati Rough) sa Data source 2 / 3 na walang katugmang base (slider_base) ay kinokopya sa endorsement\[petsa-shift]\auto_capture. Dagdag na base: [Saving path]\slider_base; OFF: [Saving path]\slider_base\OFF.txt. ASSUMPTION: ang tatlong sample sa Excel ang base. Hindi pa na-build / na-test sa Windows.

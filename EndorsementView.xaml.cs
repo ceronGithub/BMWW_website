@@ -633,6 +633,7 @@ public partial class EndorsementView : UserControl
         var worst = masterIn ? run.MasterRows.Where(r => r.Diff.HasValue).OrderByDescending(r => Math.Abs(r.Diff!.Value)).FirstOrDefault() : null;
         if (worst != null) { kWorst.Value = worst.Barcode; kWorst.Brush = LevelWordBrush(worst.Level ?? ""); kWorst.Sub = "diff " + Num(worst.Diff); }
         c.Kpis = new List<EndorsementKpi> { kMaster, kCal, kWorst };
+        c.FailDetailMaster = c.FailDetailCalibration = c.MissingCalibration = "";
 
         // ang ibang bahagi ay nasa unang pahina ng machine (hindi inuulit sa bawat recipe)
         const string onFirst = "On the first page of this machine.";
@@ -820,6 +821,26 @@ public partial class EndorsementView : UserControl
             kCal.Value = m.Status.LastCalibrationPass ? "PASS" : "FAIL";
             kCal.Brush = Res(m.Status.LastCalibrationPass ? "OkBrush" : "BadBrush");
             kCal.Sub = ShortTime(m.Status.LastCalibrationDate);
+        }
+
+        // 2+ recipe: pinagsamang status (kapareho ng Excel); isang recipe: Repeatability ng recipe na iyon
+        foreach (var (kpi, isMaster) in new[] { (kMaster, true), (kCal, false) })
+        {
+            var all = EndorsementXlsx.RecipeStatus(m, InShift, isMaster);
+            if (all == null) continue;
+            int cut = all.IndexOf(' ');
+            kpi.Value = all.StartsWith("NOT RATED") ? "NOT RATED" : cut < 0 ? all : all[..cut];
+            kpi.Brush = StatusWordBrush(kpi.Value);
+            kpi.Sub = all.StartsWith("NOT RATED") ? all[9..].Trim() : cut < 0 ? "" : all[cut..].Trim();
+            if (kpi.Value != "FAIL") continue;
+            if (isMaster) card.FailDetailMaster = " " + kpi.Sub; else card.FailDetailCalibration = " " + kpi.Sub;
+        }
+        card.MissingCalibration = string.Join(", ", EndorsementXlsx.MissingCalibration(m, InShift));
+        var single = EndorsementXlsx.SingleRecipe(m, InShift);
+        if (single != null)
+        {
+            card.MasterRep = BuildRepeat("MASTER REPEATABILITY", "Master", single.MasterRepeat, images, errors, InShift);
+            card.CalRep = BuildRepeat("CALIBRATION REPEATABILITY", "Calibration", single.CalibrationRepeat, images, errors, InShift);
         }
 
         var kWorst = new EndorsementKpi { Label = "WORST SLIDER", Brush = Res("MutedBrush"), Sub = "No Master reading" };

@@ -38,6 +38,9 @@ public class EndorsementAutoImage
 /// <summary>Isang machine card sa Endorsement tab (mga text at larawan na handa nang ipakita).</summary>
 public class EndorsementCard
 {
+    public string FailDetailMaster { get; set; } = "";          // 2+ recipe: aling recipe ang FAIL (para sa ATTENTION)
+    public string FailDetailCalibration { get; set; } = "";
+    public string MissingCalibration { get; set; } = "";
     public string Title { get; set; } = "";
     public string Key { get; set; } = "";                       // PC|Sender (para manatili ang napiling tab)
     public string ShiftLabel { get; set; } = "";                // hal. "Morning shift  |  2026-12-03"
