@@ -3,7 +3,8 @@
 # When a new or changed CSV appears and BMWW is NOT running, open it (BMWW.exe --auto).
 # When BMWW is already running, its built-in detector does the work (status, auto focus, auto correl),
 # so this script does nothing in that case. It only reads files; it never writes to the data sources.
-param([int]$Interval = 15)
+# AUTO LOT TRACKING: also opens BMWW when a window in Settings > Auto lot tracking appears while BMWW is closed.
+param([int]$Interval = 15, [int]$WindowInterval = 2)
 
 $ErrorActionPreference = 'SilentlyContinue'
 $here    = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -24,7 +25,7 @@ function Write-Log([string]$text) {
     if ((Get-Item -LiteralPath $logFile).Length -gt 500KB) { Set-Content -LiteralPath $logFile -Value '' }
 }
 
-function Get-Sources {
+function Get-Settings {
     # BMWW_settings.json sits in the Saving path; %APPDATA%\BMWW\location.txt points to it
     $pointer = Join-Path $appData 'location.txt'
     $json = $null
@@ -33,6 +34,11 @@ function Get-Sources {
         $f = Join-Path $savingPath 'BMWW_settings.json'
         if (Test-Path -LiteralPath $f) { $json = Get-Content -LiteralPath $f -Raw | ConvertFrom-Json }
     }
+    return $json
+}
+
+function Get-Sources {
+    $json = Get-Settings
     if ($null -eq $json) { return @() }
     return @($json.DataSource1, $json.DataSource2, $json.DataSource3, $json.DataSource4) | Where-Object { $_ -and $_.Trim().Length -gt 0 }
 }
@@ -46,21 +52,79 @@ function Get-Fingerprint([string]$path) {
     return '{0}|{1}' -f $files.Count, $newest.Ticks
 }
 
-Write-Log "Started. Checking every $Interval seconds."
+Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class BmwwWindows {
+    delegate bool EnumProc(IntPtr h, IntPtr p);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr p);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int max);
+    public static string[] Titles() {
+        List<string> list = new List<string>();
+        EnumWindows(delegate(IntPtr h, IntPtr p) {
+            if (IsWindowVisible(h)) {
+                StringBuilder sb = new StringBuilder(512);
+                if (GetWindowText(h, sb, sb.Capacity) > 0) list.Add(sb.ToString());
+            }
+            return true;
+        }, IntPtr.Zero);
+        return list.ToArray();
+    }
+}
+'@
+
+# true when a visible window title contains one of the Auto lot tracking titles (blank setting = OFF)
+function Test-AutoLotWindow {
+    $json = Get-Settings
+    if ($null -eq $json -or -not $json.AutoLotWindows) { return $false }
+    $keys = @($json.AutoLotWindows -split '[;\r\n]' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    foreach ($title in [BmwwWindows]::Titles()) {
+        foreach ($key in $keys) {
+            if ($title.IndexOf($key, [StringComparison]::OrdinalIgnoreCase) -ge 0) { return $true }
+        }
+    }
+    return $false
+}
+
+# the main BMWW app only: the Monitor and the background updaters are also BMWW.exe
+function Test-BmwwOpen {
+    $procs = @(Get-CimInstance Win32_Process -Filter "Name='BMWW.exe'" |
+        Where-Object { $_.CommandLine -notmatch '--(monitor|endorsement-updater|restyle-excel)' })
+    return $procs.Count -gt 0
+}
+
+Write-Log "Started. Checking every $Interval seconds (Auto lot window: every $WindowInterval seconds)."
+$windowWasOpen = $false
+$nextFileCheck = Get-Date
 while ($true) {
     Set-Content -LiteralPath $beatFile -Value (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
-    $sources = Get-Sources
+    # open BMWW once each time the Auto lot window appears
+    $windowOpen = Test-AutoLotWindow
+    if ($windowOpen -and -not $windowWasOpen -and -not (Test-BmwwOpen) -and (Test-Path -LiteralPath $exe)) {
+        Write-Log 'Auto lot window detected and BMWW is closed: opening it.'
+        Start-Process -FilePath $exe -ArgumentList '--auto'
+    }
+    $windowWasOpen = $windowOpen
+
+    $sources = @()
+    if ((Get-Date) -ge $nextFileCheck) {
+        $nextFileCheck = (Get-Date).AddSeconds($Interval)
+        $sources = @(Get-Sources)
+    }
     if ($sources.Count -gt 0) {
         $stamp = ($sources | ForEach-Object { Get-Fingerprint $_ }) -join ';'
         $old = if (Test-Path -LiteralPath $stampFile) { (Get-Content -LiteralPath $stampFile -Raw).Trim() } else { '' }
         if ($stamp -ne $old) {
             Set-Content -LiteralPath $stampFile -Value $stamp
-            $running = @(Get-Process -Name 'BMWW' -ErrorAction SilentlyContinue).Count -gt 0
+            $running = Test-BmwwOpen
             if ($old -ne '' -and -not $running -and (Test-Path -LiteralPath $exe)) {
                 Write-Log 'New or changed file detected and BMWW is closed: opening it.'
                 Start-Process -FilePath $exe -ArgumentList '--auto'
             }
         }
     }
-    Start-Sleep -Seconds $Interval
+    Start-Sleep -Seconds $WindowInterval
 }
