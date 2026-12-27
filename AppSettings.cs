@@ -64,7 +64,7 @@ public class AppSettings
 
     /// <summary>
     /// AUTO LOT TRACKING: mga title (o bahagi ng title) ng window ng machine software na nagsisimula ng measurement. Paglabas ng window, ilalabas ng BMWW
-    /// ang Auto lot tracking prompt (Lot / Trial / Master / MIT measurement, Operator, Barcode) at, pagkatapos sagutan, pipindutin ang button (AutoLotButtons).
+    /// ang Auto lot tracking prompt (Lot / Trial / Master Unit / MIT measurement, Operator, Barcode) at, pagkatapos sagutan, pipindutin ang button (AutoLotButtons).
     /// Paghiwalayin ng ; o bagong linya. BLANGKO = OFF (default). Huwag ilagay dito ang window na nasa Auto continue.
     /// </summary>
     public string AutoLotWindows { get; set; } = "";

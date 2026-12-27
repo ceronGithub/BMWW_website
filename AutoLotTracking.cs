@@ -268,7 +268,7 @@ public sealed class AutoLotWindow : Window
         _firstModeBtn = ModeButton("LOT MEASUREMENT", "PrimaryButton", () => Choose(AutoLotMode.Lot));
         _modePanel.Children.Add(_firstModeBtn);
         _modePanel.Children.Add(ModeButton("TRIAL MEASUREMENT  (test run, no barcode)", "GhostButton", () => Choose(AutoLotMode.Trial)));
-        _modePanel.Children.Add(ModeButton("MASTER MEASUREMENT  (not a lot)", "GhostButton", () => Choose(AutoLotMode.Master)));
+        _modePanel.Children.Add(ModeButton("MASTER UNIT MEASUREMENT  (not a lot)", "GhostButton", () => Choose(AutoLotMode.Master)));
         _modePanel.Children.Add(ModeButton("MIT MEASUREMENT", "GhostButton", () => Choose(AutoLotMode.Mit)));
         root.Children.Add(_modePanel);
 

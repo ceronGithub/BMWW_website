@@ -361,7 +361,7 @@
 
                 <!-- Auto lot tracking -->
                 <TextBlock Text="Auto lot tracking" Style="{StaticResource SectionTitle}" Margin="0,24,0,4"/>
-                <TextBlock Text="When one of these windows of the machine software opens, BMWW comes to the front on Lot tracking and asks: Lot measurement, Trial measurement, Master measurement or MIT measurement. For a Lot measurement it asks the operator name (once per shift, cannot be empty) and the barcode (always capital letters). After you answer, BMWW presses the button below on that window. Type the window title (or part of it), one per line or separated with a semicolon. Leave it BLANK to keep this OFF. Do not type here a window that is also in Auto continue."
+                <TextBlock Text="When one of these windows of the machine software opens, BMWW comes to the front on Lot tracking and asks: Lot measurement, Trial measurement, Master Unit measurement or MIT measurement. For a Lot measurement it asks the operator name (once per shift, cannot be empty) and the barcode (always capital letters). After you answer, BMWW presses the button below on that window. Type the window title (or part of it), one per line or separated with a semicolon. Leave it BLANK to keep this OFF. Do not type here a window that is also in Auto continue."
                            Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
                 <Border Style="{StaticResource Sheet}">
                     <StackPanel>
