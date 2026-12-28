@@ -1,4 +1,5 @@
 using System.IO;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -13,6 +14,25 @@ public sealed class DashChat
     private sealed record Msg(string By, string Pc, string Text, DateTime At);
 
     private const int Days = 30, Show = 200;
+
+    // AES-256 key ng .CMPCbmchat (kapareho dapat ng nasa chat_notify.ps1). File = 16 bytes IV + naka-encrypt na JSON.
+    private static readonly byte[] ChatKey = Convert.FromBase64String("c5jeb8ZWdnQul9isQSvAiXDgdAGyT8PPxI7QDAlvanY=");
+
+    private static byte[] Encrypt(Msg msg)
+    {
+        using var aes = Aes.Create();
+        aes.Key = ChatKey;
+        var iv = RandomNumberGenerator.GetBytes(16);
+        return iv.Concat(aes.EncryptCbc(JsonSerializer.SerializeToUtf8Bytes(msg), iv)).ToArray();
+    }
+
+    private static Msg? Decrypt(byte[] data)
+    {
+        if (data.Length < 32) return null;
+        using var aes = Aes.Create();
+        aes.Key = ChatKey;
+        return JsonSerializer.Deserialize<Msg>(aes.DecryptCbc(data.AsSpan(16), data.AsSpan(0, 16)));
+    }
     private static readonly string SeenFile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Dashboard", "chat_seen.txt");
 
     private readonly Func<string?> _server;
@@ -138,9 +158,9 @@ public sealed class DashChat
                 if (known.Contains(key)) continue;
                 try
                 {
-                    if (JsonSerializer.Deserialize<Msg>(File.ReadAllText(file)) is { } m) found.Add((key, m));
+                    if (Decrypt(File.ReadAllBytes(file)) is { } m) found.Add((key, m));
                 }
-                catch (Exception ex) when (ex is IOException or JsonException) { }   // susubukan ulit sa susunod na ikot
+                catch (Exception ex) when (ex is IOException or JsonException or CryptographicException or UnauthorizedAccessException) { }   // susubukan ulit sa susunod na ikot
             }
         }
         return found;
@@ -159,7 +179,7 @@ public sealed class DashChat
                 var dir = Path.Combine(server, "chat", msg.At.ToString("yyyy-MM-dd"));
                 Directory.CreateDirectory(dir);
                 var path = Path.Combine(dir, $"{msg.At:yyyyMMddHHmmssfff}_{msg.Pc}_{Guid.NewGuid():N}.CMPCbmchat");
-                File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(msg));
+                File.WriteAllBytes(path + ".tmp", Encrypt(msg));
                 File.Move(path + ".tmp", path);
             });
             if (_input.Text.Trim() == text) _input.Clear();

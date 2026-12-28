@@ -4,6 +4,18 @@ $mutex = New-Object System.Threading.Mutex($true, 'Local\BMWW_chat_notify', [ref
 if (-not $created) { exit }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
+$key = [Convert]::FromBase64String('c5jeb8ZWdnQul9isQSvAiXDgdAGyT8PPxI7QDAlvanY=')   # kapareho ng ChatKey sa DashChat.cs
+function Read-Chat($file) {
+    $data = [IO.File]::ReadAllBytes($file)
+    $aes = [Security.Cryptography.Aes]::Create()
+    try {
+        $aes.Key = $key
+        $aes.IV = [byte[]]$data[0..15]
+        $plain = $aes.CreateDecryptor().TransformFinalBlock($data, 16, $data.Length - 16)
+        [Text.Encoding]::UTF8.GetString($plain) | ConvertFrom-Json
+    } finally { $aes.Dispose() }
+}
+
 $settings = Join-Path $env:APPDATA 'Dashboard\dashboard_settings.json'
 $known = @{}
 $server = ''
@@ -25,7 +37,7 @@ while ($true) {
                 if (-not (Test-Path -LiteralPath $dir)) { continue }
                 foreach ($f in Get-ChildItem -LiteralPath $dir -Filter '*.CMPCbmchat') {
                     if ($known.ContainsKey($f.Name)) { continue }
-                    $m = Get-Content -LiteralPath $f.FullName -Raw -Encoding UTF8 | ConvertFrom-Json
+                    try { $m = Read-Chat $f.FullName } catch { continue }   # sira o lumang file: laktawan
                     $known[$f.Name] = $true
                     if ($m.Pc -ne $env:COMPUTERNAME) { $new += $m }
                 }
