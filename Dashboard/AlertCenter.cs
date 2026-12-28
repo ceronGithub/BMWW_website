@@ -110,17 +110,11 @@ public sealed class AlertCenter
 
     // ---------- tunog at taskbar ----------
 
-    private readonly RepeatSound _repeat = new();
-
     private void Notify(AlertLevel level)
     {
         try
         {
-            if (_settings.AlertSound)
-            {
-                var sound = level == AlertLevel.Bad ? SystemSounds.Hand : SystemSounds.Exclamation;
-                _repeat.Start(sound.Play);
-            }
+            if (_settings.AlertSound) (level == AlertLevel.Bad ? SystemSounds.Hand : SystemSounds.Exclamation).Play();
             if (!_owner.IsActive) Flash();
         }
         catch (Exception ex) { DashLog.Error("Alert notify", ex); }

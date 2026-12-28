@@ -67,7 +67,6 @@ public static class Clo1aMaster
     private static WrapPanel _chips = null!;
     private static Border _chartHost = null!;
     private static DataGrid _grid = null!;
-    private static Clo1aPage.Row? _shownRow;                // ang MASTER na ipinapakita (para sa REMOVE / RESTORE)
     private static bool _filling;
     private static int _seq;
     private static string _root = "", _server = "", _lastSig = "", _currentPath = "";
@@ -76,7 +75,6 @@ public static class Clo1aMaster
     // SRV-03: VIEWER PC (Server path lang, walang CLO1A Saving path) = binabasa ang correlation na nasa Server; walang sariling correlation
     private static bool _viewer;
     private static bool _vBusy;
-    private static bool _vLocal;                             // viewer na wala pang correlation sa Server: lokal na MASTER ang ipinapakita (walang sulat)
     private static DateTime _vLastScan = DateTime.MinValue;
     private static string _vSig = "";
     private const int ViewerScanSeconds = 10;
@@ -144,11 +142,6 @@ public static class Clo1aMaster
         _chartHost = new Border { HorizontalAlignment = HorizontalAlignment.Left, MaxWidth = 760, Margin = new Thickness(0, 0, 0, 10) };
         host.Children.Add(_chartHost);
 
-        var edit = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
-        edit.Children.Add(Btn("REMOVE SELECTED", (_, _) => SetRemoved(true)));
-        edit.Children.Add(Btn("RESTORE SELECTED", (_, _) => SetRemoved(false)));
-        host.Children.Add(edit);
-
         _grid = BuildGrid();
         host.Children.Add(_grid);
     }
@@ -203,8 +196,6 @@ public static class Clo1aMaster
         if (viewer != _viewer) { _viewer = viewer; _vSig = ""; _lastSig = ""; _lastOk = false; _manual = false; HidePicker(); }
         if (_viewer)
         {
-            _all = rows.Where(r => string.Equals(r.Kind, "MASTER", StringComparison.OrdinalIgnoreCase))
-                       .OrderByDescending(r => r.Time, StringComparer.Ordinal).ToList();
             if (!_vBusy && (DateTime.Now - _vLastScan).TotalSeconds >= ViewerScanSeconds) _ = ViewerRefreshAsync(_server);
             return;
         }
@@ -253,19 +244,6 @@ public static class Clo1aMaster
         {
             var entries = await Task.Run(() => Clo1aServerCorrel.ListRecent(server));
             if (!_viewer) return;
-            _vLocal = entries.Count == 0 && _all.Count > 0;
-            if (_vLocal)
-            {
-                _bar.Visibility = Visibility.Visible;
-                _date.DisplayDateEnd = DateTime.Today;
-                if (_manual) return;
-                var sig = "local|" + NewKey(_all[0]);
-                if (sig == _vSig && _lastOk) return;
-                _vSig = sig;
-                if (DateTime.TryParseExact(DayShiftOf(_all[0], Clo1aShift.Load()).Day, "yyyy-MM-dd", Inv, DateTimeStyles.None, out var day)) _date.SelectedDate = day;
-                await ShowAsync(_all[0], false);             // save: false = walang isinusulat
-                return;
-            }
             if (entries.Count == 0)
             {
                 _lastOk = false;
@@ -360,7 +338,6 @@ public static class Clo1aMaster
         _info.Text = "Reading the correlation of " + e.Machine + " from the Server ...";
         try
         {
-            _shownRow = null;                                 // viewer: read only
             var data = await Task.Run(() => Clo1aServerCorrel.Load(e));
             if (token != _seq) return;                        // may mas bago nang pinili
             if (data == null || data.Points.Count == 0)
@@ -414,7 +391,7 @@ public static class Clo1aMaster
     /// <summary>MASTER CORREL: hanapin ang MASTER file ng napiling petsa (at shift). Isa = i-correlate agad; higit sa isa = pipili ang user; wala = sabihin.</summary>
     private static void CorrelClick()
     {
-        if (_viewer && !_vLocal) { _ = ViewerCorrelClickAsync(); return; }
+        if (_viewer) { _ = ViewerCorrelClickAsync(); return; }
         HidePicker();
         if (_date.SelectedDate is not DateTime date)
         {
@@ -466,47 +443,6 @@ public static class Clo1aMaster
     {
         var when = r.Time.Length >= 16 ? r.Time.Substring(5, 11) : r.Time;     // MM-dd HH:mm
         return r.MachineShow + "   " + r.FileName + "   " + when;
-    }
-
-    // ---------- mga reading na tinanggal ng user (REMOVE / RESTORE) ----------
-
-    private const string RemovedNote = "removed";
-
-    private static string RemovedFile(string saving) => Path.Combine(saving, "correlation_removed.json");
-
-    private static Dictionary<string, List<int>> LoadRemoved(string saving)
-    {
-        var file = RemovedFile(saving);
-        if (saving.Length == 0 || !File.Exists(file)) return new();
-        return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, List<int>>>(File.ReadAllText(file)) ?? new();
-    }
-
-    private static void SetRemoved(bool remove)
-    {
-        var row = _shownRow;
-        var picked = _grid.SelectedItems.OfType<Pt>().ToList();
-        if (_viewer || row == null || picked.Count == 0) return;
-        try
-        {
-            var saving = Clo1aSaving.Load();
-            if (saving.Length == 0) { _info.Text = "Set the CLO1A Saving path in Settings first."; return; }
-            if (remove && (_grid.ItemsSource as IEnumerable<Pt> ?? Array.Empty<Pt>()).Count(p => p.Note.Length == 0 && !picked.Contains(p)) < 3)
-            {
-                _info.Text = "At least 3 readings must remain.";
-                return;
-            }
-            var all = LoadRemoved(saving);
-            var set = new SortedSet<int>(all.TryGetValue(Key(row), out var old) ? old : new List<int>());
-            foreach (var p in picked) { if (remove) set.Add(p.Pos); else set.Remove(p.Pos); }
-            all[Key(row)] = set.ToList();
-            File.WriteAllText(RemovedFile(saving), System.Text.Json.JsonSerializer.Serialize(all));
-            _ = ShowAsync(row);                               // kuwentahin ulit, i-redraw at i-update ang Excel
-        }
-        catch (Exception ex)
-        {
-            DashLog.Error("CLO1A remove reading", ex);
-            _info.Text = "Cannot save the removed readings: " + ex.Message;
-        }
     }
 
     // ---------- basahin at i-correlate (background) ----------
@@ -589,7 +525,6 @@ public static class Clo1aMaster
         {
             var result = await Task.Run(() => Analyze(row, root, server, reference));
             if (token != _seq) return;                       // may mas bago nang pinili
-            _shownRow = row;
             Render(result);
             _excelPath = "";
             if (result.HasFit && reference.IsStandard)
@@ -730,7 +665,7 @@ public static class Clo1aMaster
         FolderDate = FolderDateOf(row, r.Path),
         MasterWriteUtc = SafeWriteUtc(r.Path),
         StandardWriteUtc = reference.WriteUtc,
-        Points = r.Points.Where(p => p.Note != RemovedNote).ToList()
+        Points = r.Points
     };
 
     // ---------- CM-3f / CM-7: AWTOMATIKONG correlate, KADA MAY NA-DETECT LANG NA BAGONG MASTER FILE sa server ----------
@@ -961,8 +896,6 @@ public static class Clo1aMaster
                 bool sat = a >= r.Max - 1e-6 || a <= r.Min + 1e-6;
                 r.Points.Add(new Pt { Pos = i, Master = master, Actual = a, Level = sat ? "Red" : "", Note = sat ? (a >= r.Max - 1e-6 ? "saturated (Max)" : "saturated (Min)") : "" });
             }
-            if (LoadRemoved(Clo1aSaving.Load()).TryGetValue(Key(row), out var gone))
-                foreach (var p in r.Points.Where(p => gone.Contains(p.Pos))) { p.Note = RemovedNote; p.Level = "Red"; }
             r.Saturated = r.Points.Count(p => p.Note.StartsWith("saturated", StringComparison.Ordinal));
 
             // regression: unang ikot sa lahat ng hindi saturated, tanggalin ang spike, ikalawang ikot
@@ -1046,8 +979,6 @@ public static class Clo1aMaster
         AddChip("No reading", r.Missing.ToString(Inv), null);
 
         // Sheet3 #6: 3 chart (kapareho ng correlation Excel): Correlation (R2), Cycle curve overlay, Deviation; isa-isa pababa
-        var allPoints = r.Points;
-        r.Points = allPoints.Where(p => p.Note != RemovedNote).ToList();     // wala sa chart ang tinanggal
         var charts = new StackPanel();
         foreach (var ch in new[]
                  {
@@ -1057,8 +988,7 @@ public static class Clo1aMaster
                  })
             if (ch != null) { ch.Margin = new Thickness(0, 0, 0, 14); charts.Children.Add(ch); }
         _chartHost.Child = charts.Children.Count > 0 ? charts : null;
-        r.Points = allPoints;
-        _grid.ItemsSource = r.Points;                       // nasa table pa rin para ma-RESTORE
+        _grid.ItemsSource = r.Points;
     }
 
     private static void AddChip(string label, string value, Brush? color)

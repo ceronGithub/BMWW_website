@@ -325,11 +325,6 @@ public static class Clo1aCorrelExcel
         int last = Math.Max(row - 1, FirstDataRow);
         ws.Range(FirstDataRow, 2, last, 3).Style.NumberFormat.Format = "0.###";
         ws.Range(FirstDataRow, 4, last, 4).Style.NumberFormat.Format = "0.00";
-        // R2 / Slope / Intercept = formula, para kusang magbago kapag nag-delete ng row ang user sa Excel
-        string y = $"F{FirstDataRow}:F{last}", x = $"C{FirstDataRow}:C{last}";
-        ws.Cell(6, 2).FormulaA1 = $"RSQ({y},{x})";
-        ws.Cell(7, 2).FormulaA1 = $"SLOPE({y},{x})";
-        ws.Cell(8, 2).FormulaA1 = $"INTERCEPT({y},{x})";
         ws.Range(FirstDataRow, 6, last, 7).Style.NumberFormat.Format = "0.###";
         ws.Range(FirstDataRow, 6, last, 8).Style.Font.FontColor = XLColor.FromHtml("#8A94A0");
         XlStyle.CenterWrap(ws.Range(HeaderRow, 6, last, 8));
