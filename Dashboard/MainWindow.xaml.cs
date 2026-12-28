@@ -544,6 +544,8 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _doneTimer = new() { Interval = TimeSpan.FromSeconds(30) };
     private bool _doneTimerHooked;
 
+    private readonly RepeatSound _doneSound = new();
+
     // Machine na may tumatakbong measurement -> klase nito (para sa tunog + boses kapag natapos)
     private readonly Dictionary<string, string> _voiceRunning = new(StringComparer.OrdinalIgnoreCase);
 
@@ -562,7 +564,8 @@ public partial class MainWindow : Window
                 BMWW.VoiceAnnouncer.SoundOn = _settings.AlertSound;
                 BMWW.VoiceAnnouncer.VoiceOn = _settings.AlertVoice;
                 var what = done == "Master or Calibration" || done == "Measurement" ? "Measurement" : done + " measurement";
-                BMWW.VoiceAnnouncer.Say(System.Media.SystemSounds.Asterisk, what + " is done on " + m.Sender + ".");
+                var text = what + " is done on " + m.Sender + ".";
+                _doneSound.Start(() => BMWW.VoiceAnnouncer.Say(System.Media.SystemSounds.Asterisk, text));
             }
         }
     }

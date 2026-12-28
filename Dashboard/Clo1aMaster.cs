@@ -76,6 +76,7 @@ public static class Clo1aMaster
     // SRV-03: VIEWER PC (Server path lang, walang CLO1A Saving path) = binabasa ang correlation na nasa Server; walang sariling correlation
     private static bool _viewer;
     private static bool _vBusy;
+    private static bool _vLocal;                             // viewer na wala pang correlation sa Server: lokal na MASTER ang ipinapakita (walang sulat)
     private static DateTime _vLastScan = DateTime.MinValue;
     private static string _vSig = "";
     private const int ViewerScanSeconds = 10;
@@ -202,6 +203,8 @@ public static class Clo1aMaster
         if (viewer != _viewer) { _viewer = viewer; _vSig = ""; _lastSig = ""; _lastOk = false; _manual = false; HidePicker(); }
         if (_viewer)
         {
+            _all = rows.Where(r => string.Equals(r.Kind, "MASTER", StringComparison.OrdinalIgnoreCase))
+                       .OrderByDescending(r => r.Time, StringComparer.Ordinal).ToList();
             if (!_vBusy && (DateTime.Now - _vLastScan).TotalSeconds >= ViewerScanSeconds) _ = ViewerRefreshAsync(_server);
             return;
         }
@@ -250,6 +253,19 @@ public static class Clo1aMaster
         {
             var entries = await Task.Run(() => Clo1aServerCorrel.ListRecent(server));
             if (!_viewer) return;
+            _vLocal = entries.Count == 0 && _all.Count > 0;
+            if (_vLocal)
+            {
+                _bar.Visibility = Visibility.Visible;
+                _date.DisplayDateEnd = DateTime.Today;
+                if (_manual) return;
+                var sig = "local|" + NewKey(_all[0]);
+                if (sig == _vSig && _lastOk) return;
+                _vSig = sig;
+                if (DateTime.TryParseExact(DayShiftOf(_all[0], Clo1aShift.Load()).Day, "yyyy-MM-dd", Inv, DateTimeStyles.None, out var day)) _date.SelectedDate = day;
+                await ShowAsync(_all[0], false);             // save: false = walang isinusulat
+                return;
+            }
             if (entries.Count == 0)
             {
                 _lastOk = false;
@@ -398,7 +414,7 @@ public static class Clo1aMaster
     /// <summary>MASTER CORREL: hanapin ang MASTER file ng napiling petsa (at shift). Isa = i-correlate agad; higit sa isa = pipili ang user; wala = sabihin.</summary>
     private static void CorrelClick()
     {
-        if (_viewer) { _ = ViewerCorrelClickAsync(); return; }
+        if (_viewer && !_vLocal) { _ = ViewerCorrelClickAsync(); return; }
         HidePicker();
         if (_date.SelectedDate is not DateTime date)
         {
