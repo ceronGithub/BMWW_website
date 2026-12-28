@@ -1,0 +1,83 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Dashboard</RootNamespace>
+    <AssemblyName>BMWW-Dashboard</AssemblyName>
+    <Product>TPC-TDK DASHBOARD</Product>
+    <ApplicationIcon>..\BMWW.ico</ApplicationIcon>
+    <!-- self-contained, kapareho ng BMWW: hindi na kailangan mag-install ng .NET sa PC -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Iisang design lang: ginagamit ang Theme.xaml ng BMWW (naka-link, hindi kinopya) -->
+    <Page Include="..\Theme.xaml" Link="Theme.xaml" />
+
+    <!-- Endorsement: iisang pahina lang din ang gamit ng BMWW at Dashboard (naka-link, hindi kinopya).
+         EndorsementPage ay nagba-bind sa EndorsementCard; walang ibang kailangan mula sa BMWW. -->
+    <Page Include="..\EndorsementPage.xaml" Link="EndorsementPage.xaml" />
+    <Compile Include="..\EndorsementPage.xaml.cs" Link="EndorsementPage.xaml.cs" DependentUpon="EndorsementPage.xaml" />
+    <Compile Include="..\EndorsementCard.cs" Link="EndorsementCard.cs" />
+    <Compile Include="..\EndorsementAutoImages.cs" Link="EndorsementAutoImages.cs" />
+    <!-- S4-10: banner ng cleanup (code lang, kapareho ng sa BMWW; naka-link, hindi kinopya) -->
+    <Compile Include="..\CleanupBanner.cs" Link="CleanupBanner.cs" />
+    <!-- S4-24: credits strip (code lang; naka-link, hindi kinopya) -->
+    <Compile Include="..\CreditsBar.cs" Link="CreditsBar.cs" />
+    <Compile Include="..\ButtonIcons.cs" Link="ButtonIcons.cs" />
+    <!-- Tunog + boses kapag tapos na ang measurement (naka-link, hindi kinopya) -->
+    <Compile Include="..\VoiceAnnouncer.cs" Link="VoiceAnnouncer.cs" />
+    <Compile Include="..\CorrelChart.cs" Link="CorrelChart.cs" />
+    <Compile Include="..\EndorsementAttention.cs" Link="EndorsementAttention.cs" />
+    <Compile Include="..\ShiftHandover.cs" Link="ShiftHandover.cs" />
+    <Compile Include="..\PageDepth.cs" Link="PageDepth.cs" />
+    <!-- S5-05: pare-parehong style ng lahat ng Excel (naka-link, hindi kinopya) -->
+    <Compile Include="..\ExcelStyle.cs" Link="ExcelStyle.cs" />
+    <Compile Include="..\ShiftFolder.cs" Link="ShiftFolder.cs" />
+    <Compile Include="..\ExcelRestyler.cs" Link="ExcelRestyler.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- BMWW_server_reader: nakalagay katabi ng exe; tuloy-tuloy na binabasa ang Server path at ginagawang lokal na kopya (ServerCache) -->
+    <None Include="dashboard_receiver_reader.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="dashboard_receiver_reader.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="BMWW_server_reader.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="BMWW_server_reader.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- CLO1A_server_reader: nakalagay katabi ng exe; kada 2 segundo ini-scan ang [Server]\CLO1A at ginagawang lokal na kopya (para sa CLO1A tab) -->
+    <None Include="CLO1A_server_reader.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="CLO1A_server_reader.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="chat_notify.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="chat_notify.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- CLO1A_auto_correlate: background watcher (BMWW-Dashboard.exe, argument: clo1a-autocorrel); auto correlate ng bagong MASTER kahit sarado ang Dashboard -->
+    <None Include="CLO1A_auto_correlate.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- dashboard_excel_restyle.bat: ina-update ang mga umiiral nang group Excel sa bagong style (restyle-excel) -->
+    <None Include="dashboard_excel_restyle.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Targeting: data galing sa Excel / PPT (seed, reference, slides); naka-embed sa exe -->
+    <Resource Include="Targeting\**\*.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- binabasa ang .xlsx ng Master / Calibration (read-only, galing sa Server path) -->
+    <PackageReference Include="ClosedXML" Version="0.104.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Check_Average.bat / .ps1: iisang file (naka-link, hindi kinopya) - read-only; hinahanap kung bakit blangko ang AVERAGE (kaya walang chart) -->
+    <None Include="..\Check_Average.bat" Link="Check_Average.bat" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\Check_Average.ps1" Link="Check_Average.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
