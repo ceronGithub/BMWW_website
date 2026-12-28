@@ -39,7 +39,7 @@ public sealed class DashChat
     private SortedDictionary<string, Msg> _msgs = new(StringComparer.Ordinal);
     private readonly HashSet<string> _seen = new();
     private string _loadedFrom = "";
-    private bool _busy;
+    private bool _busy, _sending;
 
     private readonly StackPanel _list = new();
     private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -140,7 +140,7 @@ public sealed class DashChat
             var fresh = await Task.Run(() => ReadNew(server, known, full ? Days : 2));   // hiwalay sa UI thread: puwedeng mabagal ang network
             foreach (var (k, m) in fresh) _msgs[k] = m;
             _status.Text = ViewerMode.BmwwViewer ? ViewerMode.ReadOnlyMessage : "";
-            if (fresh.Count > 0) Render();
+            if (fresh.Count > 0 || (View.IsVisible && _msgs.Keys.Any(k => !_seen.Contains(k)))) Render();
         }
         catch (Exception ex) { _status.Text = "Hindi mabasa ang chat sa Server path."; DashLog.Error("Chat read", ex); }
         finally { _busy = false; }
@@ -151,10 +151,12 @@ public sealed class DashChat
         var found = new List<(string, Msg)>();
         var root = Path.Combine(server, "chat");
         if (!Directory.Exists(server)) throw new DirectoryNotFoundException(server);
-        for (var i = days - 1; i >= 0; i--)
+        if (!Directory.Exists(root)) return found;
+        var from = DateTime.Today.AddDays(1 - days);
+        foreach (var dir in Directory.GetDirectories(root))
         {
-            var dir = Path.Combine(root, DateTime.Today.AddDays(-i).ToString("yyyy-MM-dd"));
-            if (!Directory.Exists(dir)) continue;
+            // walang upper limit: kasama ang folder na "future" (mali ang petsa ng PC ng sender)
+            if (!DateTime.TryParseExact(Path.GetFileName(dir), "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out var date) || date < from) continue;
             foreach (var file in Directory.EnumerateFiles(dir, "*.CMPCbmchat"))
             {
                 var key = Path.GetFileName(file);
@@ -195,7 +197,8 @@ public sealed class DashChat
     {
         text = text.Trim();
         var server = (_server() ?? "").Trim();
-        if (text.Length == 0 || server.Length == 0 || ViewerMode.BmwwViewer) return;
+        if (_sending || text.Length == 0 || server.Length == 0 || ViewerMode.BmwwViewer) return;
+        _sending = true;
         var reply = _reply;
         var msg = new Msg(Environment.UserName, Environment.MachineName, text, DateTime.Now, reply?.By, reply == null ? null : Short(reply.Text));
         try
@@ -213,11 +216,12 @@ public sealed class DashChat
             await Refresh();
         }
         catch (Exception ex) { _status.Text = "Hindi na-send. Subukan ulit."; DashLog.Error("Chat send", ex); }
+        finally { _sending = false; }
     }
 
     private void Render()
     {
-        if (!View.IsVisible)
+        if (!View.IsVisible || Window.GetWindow(View)?.WindowState == WindowState.Minimized)
         {
             var unread = _msgs.Keys.Count(k => !_seen.Contains(k));
             _tabText.Text = unread > 0 ? $"CHAT ({unread})" : "CHAT";

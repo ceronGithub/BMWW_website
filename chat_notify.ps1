@@ -32,9 +32,12 @@ while ($true) {
         if ($path -ne $server) { $server = $path; $known = @{}; $first = $true }
         if ($server -and (Test-Path -LiteralPath $server)) {
             $new = @()
-            foreach ($day in -1, 0) {
-                $dir = Join-Path $server ('chat\' + (Get-Date).AddDays($day).ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture))
-                if (-not (Test-Path -LiteralPath $dir)) { continue }
+            $from = (Get-Date).AddDays(-1).ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
+            $root = Join-Path $server 'chat'
+            # kahapon pataas, kasama ang "future" na folder (mali ang petsa ng PC ng sender)
+            $dirs = @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d{4}-\d{2}-\d{2}$' -and $_.Name -ge $from })
+            foreach ($d in $dirs) {
+                $dir = $d.FullName
                 foreach ($f in Get-ChildItem -LiteralPath $dir -Filter '*.CMPCbmchat') {
                     if ($known.ContainsKey($f.Name)) { continue }
                     try { $m = Read-Chat $f.FullName } catch { continue }   # sira o lumang file: laktawan
