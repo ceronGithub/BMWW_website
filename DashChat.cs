@@ -13,7 +13,7 @@ public sealed class DashChat
 {
     private sealed record Msg(string By, string Pc, string Text, DateTime At, string? ReplyBy = null, string? ReplyText = null);
 
-    private const int Days = 30, Show = 200;
+    private const int Days = 90, Show = 200;   // Days = tagal bago auto delete
 
     // AES-256 key ng .CMPCbmchat (kapareho dapat ng nasa chat_notify.ps1). File = 16 bytes IV + naka-encrypt na JSON.
     private static readonly byte[] ChatKey = Convert.FromBase64String("c5jeb8ZWdnQul9isQSvAiXDgdAGyT8PPxI7QDAlvanY=");
@@ -41,8 +41,6 @@ public sealed class DashChat
     private string _loadedFrom = "";
     private bool _busy;
 
-    private readonly Button _open = new() { Content = "CHAT", Padding = new Thickness(18, 8, 18, 8), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 28, 36) };
-    private readonly Border _panel = new() { Width = 360, HorizontalAlignment = HorizontalAlignment.Right, BorderThickness = new Thickness(1, 0, 0, 0), Padding = new Thickness(14), Visibility = Visibility.Collapsed };
     private readonly StackPanel _list = new();
     private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private readonly TextBox _input = new() { MaxLength = 500, TextWrapping = TextWrapping.Wrap, MaxHeight = 90 };
@@ -67,24 +65,19 @@ public sealed class DashChat
         _input.Focus();
     }
 
-    public static void Attach(Window window, Func<string?> server)
-    {
-        if (window.Content is Grid root) new DashChat(server).Build(window, root);
-    }
+    public Grid View { get; } = new() { Visibility = Visibility.Collapsed };   // view ng CHAT bookmark
+    private readonly TextBlock _tabText;
+    private DateTime _lastFull, _lastPurge;
 
-    private DashChat(Func<string?> server) => _server = server;
-
-    private void Build(Window window, Grid root)
+    public DashChat(Func<string?> server, RadioButton tab)
     {
+        _server = server;
+        _tabText = (TextBlock)tab.Content;
         try { if (File.Exists(SeenFile)) _seen.UnionWith(File.ReadAllLines(SeenFile)); }
         catch (Exception ex) { DashLog.Error("Chat seen read", ex); }
 
-        _panel.SetResourceReference(Border.BackgroundProperty, "PanelBrush");
-        _panel.SetResourceReference(Border.BorderBrushProperty, "CardEdgeBrush");
         _status.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
 
-        var close = new Button { Content = "CLOSE", HorizontalAlignment = HorizontalAlignment.Right };
-        close.Click += (_, _) => Toggle(false);
         _send.Click += async (_, _) => await Send(_input.Text);
         _input.PreviewKeyDown += async (_, e) =>
         {
@@ -105,8 +98,6 @@ public sealed class DashChat
         entry.Children.Add(_input);
 
         var dock = new DockPanel();
-        DockPanel.SetDock(close, Dock.Top);
-        dock.Children.Add(close);
         foreach (var el in new UIElement[] { entry, quick, _replying, _status })   // mula ibaba pataas
         {
             DockPanel.SetDock(el, Dock.Bottom);
@@ -114,31 +105,17 @@ public sealed class DashChat
         }
         _scroll.Content = _list;
         dock.Children.Add(_scroll);
-        _panel.Child = dock;
-
+        dock.Margin = new Thickness(40, 22, 28, 24);
+        dock.MaxWidth = 900;
+        Grid.SetColumn(View, 1);
+        View.SetResourceReference(Panel.BackgroundProperty, "CanvasBrush");
+        View.Children.Add(dock);
         _replying.Click += (_, _) => SetReply(null);
-        _open.Click += (_, _) => Toggle(true);
-        foreach (var el in new FrameworkElement[] { _open, _panel })
-        {
-            Grid.SetRowSpan(el, Math.Max(1, root.RowDefinitions.Count));
-            Grid.SetColumnSpan(el, Math.Max(1, root.ColumnDefinitions.Count));
-            Panel.SetZIndex(el, 900);
-            root.Children.Add(el);
-        }
+        View.IsVisibleChanged += (_, _) => { if (View.IsVisible) { Render(); _input.Focus(); } };
 
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         timer.Tick += async (_, _) => await Refresh();
-        window.Closed += (_, _) => timer.Stop();
         timer.Start();
-    }
-
-    private void Toggle(bool show)
-    {
-        _panel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        _open.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
-        if (!show) return;
-        Render();
-        _input.Focus();
     }
 
     private async Task Refresh()
@@ -153,7 +130,14 @@ public sealed class DashChat
         try
         {
             var known = new HashSet<string>(_msgs.Keys);
-            var fresh = await Task.Run(() => ReadNew(server, known));   // hiwalay sa UI thread: puwedeng mabagal ang network
+            var full = known.Count == 0 || DateTime.Now - _lastFull > TimeSpan.FromHours(1);
+            if (full) _lastFull = DateTime.Now;
+            if (!ViewerMode.BmwwViewer && DateTime.Now - _lastPurge > TimeSpan.FromDays(1))
+            {
+                _lastPurge = DateTime.Now;
+                _ = Task.Run(() => Purge(server));
+            }
+            var fresh = await Task.Run(() => ReadNew(server, known, full ? Days : 2));   // hiwalay sa UI thread: puwedeng mabagal ang network
             foreach (var (k, m) in fresh) _msgs[k] = m;
             _status.Text = ViewerMode.BmwwViewer ? ViewerMode.ReadOnlyMessage : "";
             if (fresh.Count > 0) Render();
@@ -162,12 +146,12 @@ public sealed class DashChat
         finally { _busy = false; }
     }
 
-    private static List<(string, Msg)> ReadNew(string server, HashSet<string> known)
+    private static List<(string, Msg)> ReadNew(string server, HashSet<string> known, int days)
     {
         var found = new List<(string, Msg)>();
         var root = Path.Combine(server, "chat");
         if (!Directory.Exists(server)) throw new DirectoryNotFoundException(server);
-        for (var i = Days - 1; i >= 0; i--)
+        for (var i = days - 1; i >= 0; i--)
         {
             var dir = Path.Combine(root, DateTime.Today.AddDays(-i).ToString("yyyy-MM-dd"));
             if (!Directory.Exists(dir)) continue;
@@ -183,6 +167,28 @@ public sealed class DashChat
             }
         }
         return found;
+    }
+
+    // Auto delete: .CMPCbmchat lang na lampas 90 araw, ayon sa oras ng server (hindi sa clock ng PC).
+    private static void Purge(string server)
+    {
+        try
+        {
+            var root = Path.Combine(server, "chat");
+            if (!Directory.Exists(root)) return;
+            var probe = Path.Combine(root, $"clock_{Environment.MachineName}.tmp");
+            File.WriteAllText(probe, "");
+            var cutoff = File.GetLastWriteTimeUtc(probe).AddDays(-Days);
+            File.Delete(probe);
+            foreach (var dir in Directory.GetDirectories(root))
+            {
+                if (!DateTime.TryParseExact(Path.GetFileName(dir), "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out _)) continue;
+                var old = Directory.GetFiles(dir, "*.CMPCbmchat").Where(f => File.GetLastWriteTimeUtc(f) < cutoff).ToList();
+                foreach (var f in old) File.Delete(f);
+                if (old.Count > 0 && !Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir);
+            }
+        }
+        catch (Exception ex) { DashLog.Error("Chat auto delete", ex); }
     }
 
     private async Task Send(string text)
@@ -211,10 +217,10 @@ public sealed class DashChat
 
     private void Render()
     {
-        if (_panel.Visibility != Visibility.Visible)
+        if (!View.IsVisible)
         {
             var unread = _msgs.Keys.Count(k => !_seen.Contains(k));
-            _open.Content = unread > 0 ? $"CHAT ({unread})" : "CHAT";
+            _tabText.Text = unread > 0 ? $"CHAT ({unread})" : "CHAT";
             return;
         }
 
@@ -244,7 +250,7 @@ public sealed class DashChat
 
         var before = _seen.Count;
         _seen.UnionWith(_msgs.Keys);
-        _open.Content = "CHAT";
+        _tabText.Text = "CHAT";
         if (_seen.Count == before) return;
         try
         {

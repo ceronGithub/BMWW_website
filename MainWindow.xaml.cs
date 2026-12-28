@@ -49,7 +49,6 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        DashChat.Attach(this, () => _settings.ServerPath);   // chat panel (DashChat.cs)
         DashRecipe.Chosen = string.IsNullOrWhiteSpace(_settings.Recipe) ? DashRecipe.All : _settings.Recipe;      // binabalik ang huling piniling recipe
         TargetingPage.Init(TargetingHost, _settings);                  // S4-28: Targeting tab (records, CLO1A ELG_R, KPIV/KPOV, slides)
         _alerts = new AlertWatch(new AlertCenter(AlertsHost, this, _settings), _settings);
