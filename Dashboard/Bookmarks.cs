@@ -41,16 +41,17 @@ public partial class MainWindow
 
         // TARGETING, CYCLE, BSL, CLO1A: nasa itaas ng BMWW, ayon sa pagkakasunod
         int tabIndex = 0;
-        foreach (var name in new[] { "TARGETING", "CYCLE", "BSL", "CLO1A" })
+        foreach (var name in new[] { "TARGETING", "CYCLE", "BSL", "CLO1A", "CHAT" })
         {
             var panel = BuildBookmarkPanel(name, out var panelShift);
             var tabShift = new TranslateTransform();
             var tab = BuildBookmarkTab(name, tabShift);
-            var view = BuildBookmarkView(name);
+            var view = name == "CHAT" ? new DashChat(() => _settings.ServerPath, tab).View : BuildBookmarkView(name);
             tab.Click += Bm_Click;
 
             BookmarkRail.Children.Insert(BookmarkRail.Children.IndexOf(BookmarkTabs), panel);   // nasa ilalim ng mga tab
-            BookmarkTabs.Children.Insert(tabIndex++, tab);
+            if (name == "CHAT") { tab.Margin = new Thickness(0, 8, 0, 0); BookmarkTabs.Children.Add(tab); }   // nasa ilalim ng QST
+            else BookmarkTabs.Children.Insert(tabIndex++, tab);
             viewHost.Children.Add(view);
             _bms.Add(new Bm(name, tab, panel, panelShift, tabShift, view));
         }
@@ -112,7 +113,7 @@ public partial class MainWindow
         body.Children.Add(head);
         var bottom = new StackPanel();
         if (name == "CLO1A") BuildClo1aNav(body, bottom);          // Dashboard sa itaas, Settings sa ibaba (Clo1aSidebar.cs)
-        else body.Children.Add(new TextBlock
+        else if (name != "CHAT" && name != "BSL") body.Children.Add(new TextBlock
         {
             Text = "Nothing here yet.", Foreground = Hex("#8FA3BA"), FontSize = 12,
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 0, 0, 0),
@@ -157,6 +158,17 @@ public partial class MainWindow
             return view;
         }
         view.Children.Add(head);
+        if (name == "BSL")                                  // BslPage.cs
+        {
+            view.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            view.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            sub.Text = "Incoming / oven tracking";
+            var bsl = new BslPage(() => _settings.ServerPath).View;
+            bsl.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "InkBrush");
+            Grid.SetRow(bsl, 1);
+            view.Children.Add(bsl);
+            return view;
+        }
 
         var empty = new TextBlock
         {

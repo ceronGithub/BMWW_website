@@ -65,7 +65,7 @@ public sealed class BslPage
         var saving = Box("Saving path (blangko = Saving path ng Dashboard)", _config.Saving);
         var server = Box("Server path (blangko = Server path ng Dashboard)", _config.Server);
         var oven = Box("Oven TraceData path", _config.Oven);
-        var layers = Box("Layer codes (hal. 1=P1, 2=P2)", _config.Layers);
+        var layers = Box("Layer codes, alphanumeric (hal. 1=P1, AC=PRE TEST)", _config.Layers);
         var save = new Button { Content = "SAVE SETTINGS", Margin = new Thickness(0, 8, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
         save.Click += async (_, _) =>
         {
@@ -154,7 +154,8 @@ public sealed class BslPage
         try
         {
             var layers = _config.Layers.Split(',').Select(x => x.Split('=')).Where(x => x.Length == 2)
-                .GroupBy(x => x[0].Trim()).ToDictionary(g => g.Key, g => g.Last()[1].Trim());
+                .GroupBy(x => x[0].Trim(), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.Last()[1].Trim(), StringComparer.OrdinalIgnoreCase);
             var rows = BslData.Load(Saving);
             var changed = new HashSet<string>();
             var shifts = DashShift.Load(Server, out _);

@@ -89,7 +89,7 @@ public static class BslData
         DateTime.TryParseExact(text ?? "", new[] { "d/M/yyyy H:mm", "d/M/yyyy H:mm:ss", "d/M/yyyy h:mm tt", "d/M/yyyy h:mm:ss tt", "yyyy-MM-dd HH:mm", "yyyy-MM-dd HH:mm:ss" },
             CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var t) ? t : null;
 
-    // H3AC52EA1-001 = wafer H3AC52, blk E, (A hindi ginagamit), layer 1. Ibinabalik ang bilang ng bagong row, na-update, at nilaktawan.
+    // H3AC52EA1-001 = wafer H3AC52, blk E, layer 1 (o A1 kung nasa Settings). Ibinabalik ang bilang ng bagong row, na-update, at nilaktawan.
     public static (int Added, int Updated, int Skipped) Import(string file, List<BslRow> rows, Dictionary<string, string> layers, ShiftTimesJson shifts, HashSet<string> changed)
     {
         var now = DateTime.Now;
@@ -102,9 +102,11 @@ public static class BslData
             var no = line.GetValueOrDefault("WAFERNO", "").ToUpperInvariant();
             var barcode = line.GetValueOrDefault("BARCODE", "").ToUpperInvariant();
             var time = Time(line.GetValueOrDefault("INTIME"));
-            if (no.Length < 9 || barcode.Length == 0 || time == null) { skipped++; continue; }
-            string wafer = no[..6], blk = no.Substring(6, 1), code = no.Substring(8, 1);
-            var id = $"{wafer}|{code}|{barcode}|{time:yyyyMMddHHmm}";
+            if (no.Length < 9 || no[8] == '-' || barcode.Length == 0 || time == null) { skipped++; continue; }
+            string wafer = no[..6], blk = no.Substring(6, 1), suffix = no[7..].Split('-')[0];
+            // Code sa Settings: subukan muna mula ika-8 character (AC=PRE TEST), kung wala, mula ika-9 (1=P1).
+            var code = layers.ContainsKey(suffix) ? suffix : suffix[1..];
+            var id = $"{wafer}|{suffix}|{barcode}|{time:yyyyMMddHHmm}";
             var same = rows.Where(r => r.Key == id || r.Key.StartsWith(id + "#")).ToList();
             if (same.Any(r => r.Blk.Split(',').Contains(blk))) continue;          // dati nang na-upload
             var row = same.FirstOrDefault(r => r.Load == null);                    // nasa oven na = hiwalay na FOR OVEN row
