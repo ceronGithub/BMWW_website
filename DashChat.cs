@@ -11,7 +11,7 @@ namespace Dashboard;
 // Chat ng mga Dashboard user. Isang file kada message: [Server path]\chat\yyyy-MM-dd\*.CMPCbmchat (walang overwrite kahit sabay mag-send).
 public sealed class DashChat
 {
-    private sealed record Msg(string By, string Pc, string Text, DateTime At);
+    private sealed record Msg(string By, string Pc, string Text, DateTime At, string? ReplyBy = null, string? ReplyText = null);
 
     private const int Days = 30, Show = 200;
 
@@ -48,6 +48,24 @@ public sealed class DashChat
     private readonly TextBox _input = new() { MaxLength = 500, TextWrapping = TextWrapping.Wrap, MaxHeight = 90 };
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Button _send = new() { Content = "SEND", Margin = new Thickness(8, 0, 0, 0) };
+
+    private Msg? _reply;   // message na sinasagot ngayon
+    private readonly Button _replying = new() { Visibility = Visibility.Collapsed, HorizontalContentAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0) };
+
+    private static string Short(string text)
+    {
+        text = text.ReplaceLineEndings(" ");
+        return text.Length > 60 ? text[..60] + "..." : text;
+    }
+
+    private void SetReply(Msg? m)
+    {
+        _reply = m;
+        _replying.Visibility = m == null ? Visibility.Collapsed : Visibility.Visible;
+        if (m == null) return;
+        _replying.Content = new TextBlock { Text = $"Reply kay {m.By}: {Short(m.Text)}  (pindutin para i-cancel)", TextWrapping = TextWrapping.Wrap };
+        _input.Focus();
+    }
 
     public static void Attach(Window window, Func<string?> server)
     {
@@ -89,7 +107,7 @@ public sealed class DashChat
         var dock = new DockPanel();
         DockPanel.SetDock(close, Dock.Top);
         dock.Children.Add(close);
-        foreach (var el in new UIElement[] { entry, quick, _status })   // mula ibaba pataas
+        foreach (var el in new UIElement[] { entry, quick, _replying, _status })   // mula ibaba pataas
         {
             DockPanel.SetDock(el, Dock.Bottom);
             dock.Children.Add(el);
@@ -98,6 +116,7 @@ public sealed class DashChat
         dock.Children.Add(_scroll);
         _panel.Child = dock;
 
+        _replying.Click += (_, _) => SetReply(null);
         _open.Click += (_, _) => Toggle(true);
         foreach (var el in new FrameworkElement[] { _open, _panel })
         {
@@ -171,7 +190,8 @@ public sealed class DashChat
         text = text.Trim();
         var server = (_server() ?? "").Trim();
         if (text.Length == 0 || server.Length == 0 || ViewerMode.BmwwViewer) return;
-        var msg = new Msg(Environment.UserName, Environment.MachineName, text, DateTime.Now);
+        var reply = _reply;
+        var msg = new Msg(Environment.UserName, Environment.MachineName, text, DateTime.Now, reply?.By, reply == null ? null : Short(reply.Text));
         try
         {
             await Task.Run(() =>
@@ -183,6 +203,7 @@ public sealed class DashChat
                 File.Move(path + ".tmp", path);
             });
             if (_input.Text.Trim() == text) _input.Clear();
+            if (ReferenceEquals(_reply, reply)) SetReply(null);
             await Refresh();
         }
         catch (Exception ex) { _status.Text = "Hindi na-send. Subukan ulit."; DashLog.Error("Chat send", ex); }
@@ -205,7 +226,19 @@ public sealed class DashChat
             var body = new TextBlock { Text = m.Text, TextWrapping = TextWrapping.Wrap };
             body.SetResourceReference(TextBlock.ForegroundProperty, "InkBrush");
             _list.Children.Add(head);
+            if (m.ReplyBy != null)
+            {
+                var quote = new TextBlock { Text = $"Sagot kay {m.ReplyBy}: {m.ReplyText}", FontSize = 11, FontStyle = FontStyles.Italic, Margin = new Thickness(8, 0, 0, 2), TextWrapping = TextWrapping.Wrap };
+                quote.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+                _list.Children.Add(quote);
+            }
             _list.Children.Add(body);
+            if (!ViewerMode.BmwwViewer)
+            {
+                var answer = new Button { Content = "Reply", FontSize = 11, Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 3, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+                answer.Click += (_, _) => SetReply(m);
+                _list.Children.Add(answer);
+            }
         }
         _scroll.ScrollToEnd();
 
