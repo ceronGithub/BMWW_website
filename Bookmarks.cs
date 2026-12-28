@@ -50,7 +50,8 @@ public partial class MainWindow
             tab.Click += Bm_Click;
 
             BookmarkRail.Children.Insert(BookmarkRail.Children.IndexOf(BookmarkTabs), panel);   // nasa ilalim ng mga tab
-            BookmarkTabs.Children.Insert(tabIndex++, tab);
+            if (name == "CHAT") { tab.Margin = new Thickness(0, 8, 0, 0); BookmarkTabs.Children.Add(tab); }   // nasa ilalim ng QST
+            else BookmarkTabs.Children.Insert(tabIndex++, tab);
             viewHost.Children.Add(view);
             _bms.Add(new Bm(name, tab, panel, panelShift, tabShift, view));
         }
