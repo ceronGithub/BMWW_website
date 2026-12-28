@@ -113,7 +113,7 @@ public partial class MainWindow
         body.Children.Add(head);
         var bottom = new StackPanel();
         if (name == "CLO1A") BuildClo1aNav(body, bottom);          // Dashboard sa itaas, Settings sa ibaba (Clo1aSidebar.cs)
-        else if (name != "CHAT") body.Children.Add(new TextBlock
+        else if (name != "CHAT" && name != "BSL") body.Children.Add(new TextBlock
         {
             Text = "Nothing here yet.", Foreground = Hex("#8FA3BA"), FontSize = 12,
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 0, 0, 0),
@@ -158,6 +158,17 @@ public partial class MainWindow
             return view;
         }
         view.Children.Add(head);
+        if (name == "BSL")                                  // BslPage.cs
+        {
+            view.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            view.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            sub.Text = "Incoming / oven tracking";
+            var bsl = new BslPage(() => _settings.ServerPath).View;
+            bsl.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "InkBrush");
+            Grid.SetRow(bsl, 1);
+            view.Children.Add(bsl);
+            return view;
+        }
 
         var empty = new TextBlock
         {
