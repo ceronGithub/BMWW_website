@@ -105,21 +105,23 @@ public static class BslData
             if (no.Length < 9 || barcode.Length == 0 || time == null) { skipped++; continue; }
             string wafer = no[..6], blk = no.Substring(6, 1), code = no.Substring(8, 1);
             var id = $"{wafer}|{code}|{barcode}|{time:yyyyMMddHHmm}";
-            var row = rows.FirstOrDefault(r => r.Key == id);
+            var same = rows.Where(r => r.Key == id || r.Key.StartsWith(id + "#")).ToList();
+            if (same.Any(r => r.Blk.Split(',').Contains(blk))) continue;          // dati nang na-upload
+            var row = same.FirstOrDefault(r => r.Load == null);                    // nasa oven na = hiwalay na FOR OVEN row
             if (row == null)
             {
                 row = new BslRow
                 {
-                    Key = id, Folder = folder, Date = now.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), InTime = time.Value,
+                    Key = same.Count == 0 ? id : id + "#" + same.Count, Folder = folder, Date = now.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture), InTime = time.Value,
                     Wafer = wafer, Blk = blk, LayerCode = code, Layer = layers.GetValueOrDefault(code, code), Barcode = barcode,
                     Operator = folder.EndsWith("NS") ? "NS-OPERATOR" : "DS-OPERATOR",
                 };
-                rows.Add(row); added.Add(id); changed.Add(row.Folder);
+                rows.Add(row); added.Add(row.Key); changed.Add(row.Folder);
             }
-            else if (!row.Blk.Split(',').Contains(blk))
+            else
             {
                 row.Blk += "," + blk; changed.Add(row.Folder);
-                if (!added.Contains(id)) updated.Add(id);
+                if (!added.Contains(row.Key)) updated.Add(row.Key);
             }
         }
         return (added.Count, updated.Count, skipped);

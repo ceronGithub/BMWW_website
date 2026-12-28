@@ -158,6 +158,8 @@ public sealed class BslPage
             var rows = BslData.Load(Saving);
             var changed = new HashSet<string>();
             var shifts = DashShift.Load(Server, out _);
+            if (rows.Any(r => r.Unload == null))
+                BslData.ApplyOven(rows, BslData.ReadOven(_config.Oven, rows.Where(r => r.Unload == null).Min(r => r.InTime).Date), changed);
             var result = BslData.Import(dialog.FileName, rows, layers, shifts, changed);
             _rows = rows;
             _date.SelectedDate = DateTime.Today;
